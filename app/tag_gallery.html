@@ -376,7 +376,11 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
 #mpvview{flex:1;min-height:0;background:var(--border)}
 /* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
-#mpvbar{width:100%;box-sizing:border-box;height:50px;flex:0 0 50px;display:flex;align-items:center;gap:8px;padding:0 12px;
+/* 控制栏直接贴底贴边：视频画面永远按自己的比例居中，宽度和画面不可能对齐
+   （竖屏视频只有 360px 宽时尤其明显），所以不再假装跟画面同宽，
+   改成一条贯穿整个预览区底部的横栏，左/右/下三个边都贴到容器边缘。 */
+#mpvbar{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;
+        height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;
         background:var(--card);border-top:1px solid var(--border);color:var(--fg);
         font-size:12px;pointer-events:auto;user-select:none}
 #mpvbar .mbtn{flex:0 0 auto;width:34px;height:34px;padding:0;border:0;border-radius:50%;
@@ -1065,7 +1069,7 @@ function mpvRect(){
 function mpvFit(x){
  const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox'),w=$('mpvwrap');if(!b||!w)return;
  const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
- const barH=$('mpvbar')?$('mpvbar').getBoundingClientRect().height:50;
+ const barH=($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50;
  /* 控制栏已经搬到 mpvbox 外面、单独占一行：这里只需为它留出高度，
     宽度由 mpvwrap 决定（铺满主区），画面按自己的比例在中间居中。 */
  const imm=$('lb').classList.contains('immersive');
@@ -1075,7 +1079,10 @@ function mpvFit(x){
  /* 宽高按视频比例互锁，别各自 floor：独立取整会把 16:9 搓成 1.77x，
     mpv keepaspect 就在右缘补一条黑边。 */
  const vwPx=Math.max(1,Math.round(vhPx*vw/vh));
+ /* 控制栏是绝对定位贴在容器底部，不吃布局流；这里用 margin 把画面的居中
+    范围往上让出它的高度，否则画面底边会被横栏压住。 */
  w.style.width=Math.round(availW)+'px';
+ w.style.marginBottom=Math.round(barH)+'px';
  b.style.width=vwPx+'px';b.style.height=vhPx+'px';
 }
 function mpvPoll(){
