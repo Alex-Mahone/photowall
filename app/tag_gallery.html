@@ -363,14 +363,20 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
 /* 视频由 mpv 渲染进主窗口的原生子面板；这里只占一块等比例的黑色区域。
    左右留出箭头空间，面板盖在 WebView2 上面，但不会挡住切换按钮。 */
-#mpvbox{display:none;position:relative;flex:0 0 auto;background:#000;border-radius:3px;
+/* 视频区拆成两段：上面只放画面（mpv 原生面板挂这块），下面控制栏独立一行。
+   原来控制栏塞在 mpvbox 里，竖屏视频画面只有 360px 宽时，控制栏最小宽度约 520px
+   撑不开，overflow:visible 就溢出到画面外一截（截图里白条挂到灰底上）。
+   拆开后两段宽度互不牵连：画面按自身比例居中，控制栏铺满主区宽度。 */
+#mpvwrap{display:none;flex-direction:column;align-items:center;flex:0 0 auto;
+        max-width:100%;min-width:0;pointer-events:none}
+#mpvbox{position:relative;flex:0 0 auto;background:#000;border-radius:3px;
         box-shadow:0 0 0 1px var(--border),0 6px 22px rgba(0,0,0,.16);pointer-events:none;
-        display:none;flex-direction:column;overflow:visible}
+        display:flex;flex-direction:column;overflow:visible;min-width:0}
 /* 原 mpv Panel 与容器边缘差 1px 时，黑色底色会露出一条竖线（用户反复反馈的
    "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
 #mpvview{flex:1;min-height:0;background:var(--border)}
 /* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
-#mpvbar{height:50px;flex:0 0 50px;display:flex;align-items:center;gap:8px;padding:0 12px;
+#mpvbar{width:100%;box-sizing:border-box;height:50px;flex:0 0 50px;display:flex;align-items:center;gap:8px;padding:0 12px;
         background:var(--card);border-top:1px solid var(--border);color:var(--fg);
         font-size:12px;pointer-events:auto;user-select:none}
 #mpvbar .mbtn{flex:0 0 auto;width:34px;height:34px;padding:0;border:0;border-radius:50%;
@@ -780,7 +786,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="lbmain" id="lbmain">
    <img id="big" src="">
    <video id="bigvid" playsinline controls preload="metadata"></video>
-   <div id="mpvbox"><div id="mpvview"></div><div id="mpvbar">
+   <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbar">
     <button class="mbtn" title="后退 5 秒" aria-label="后退 5 秒" onclick="mpvCmd('seek',{seconds:-5})"><svg viewBox="0 0 24 24"><path d="M11.5 12 18 7v10zM5 12l6.5-5v10z"/></svg></button>
     <button class="mbtn play" id="mpvplay" title="播放/暂停（空格）" aria-label="播放/暂停" onclick="mpvPlayToggle()"><svg class="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="ic-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
     <button class="mbtn" title="前进 5 秒" aria-label="前进 5 秒" onclick="mpvCmd('seek',{seconds:5})"><svg viewBox="0 0 24 24"><path d="M12.5 12 6 7v10zM19 12l-6.5-5v10z"/></svg></button>
@@ -936,8 +942,8 @@ function mpvFill(){const s=$('mpvseek');if(!s)return;
 let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0};
 function seekTick(){
  seekA.raf=0;
- const box=$('mpvbox');
- if(!mpvCurrent||!box||box.style.display==='none'){seekA.on=false;return}
+ const w=$('mpvwrap');
+ if(!mpvCurrent||!w||w.style.display==='none'){seekA.on=false;return}
  const s=$('mpvseek');
  if(s&&!mpvDragging){
   let v=seekA.paused?seekA.t:seekA.t+(performance.now()-seekA.at)/1000;
@@ -960,7 +966,7 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
- const b=$('mpvbox'),bar=$('mpvbar');if(b)b.style.display='none';if(bar)bar.classList.remove('paused','muted');
+ const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
  mpvPauseUI=false;mpvPauseAt=0;
  const s=$('mpvseek');if(s){s.value=0;s.max=100;s.style.setProperty('--fill','0%')}
  const c=$('mpvcur'),d=$('mpvdur');
@@ -1049,27 +1055,28 @@ function mpvPlayToggle(){
  mpvCmd('pause');
 }
 function mpvRect(){
- const b=$('mpvbox'),view=$('mpvview');
- if(!b||!view||b.style.display==='none')return Promise.resolve();
+ const w=$('mpvwrap'),view=$('mpvview');
+ if(!w||!view||w.style.display==='none')return Promise.resolve();
  const r=view.getBoundingClientRect();
  try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height,vw:window.innerWidth,vh:window.innerHeight})}).catch(()=>{})}
  catch(e){return Promise.resolve()}
 }
 function mpvFit(x){
- const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox');if(!b)return;
+ const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox'),w=$('mpvwrap');if(!b||!w)return;
  const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
  const barH=$('mpvbar')?$('mpvbar').getBoundingClientRect().height:50;
- /* 控制栏在 mpvbox 内部、占掉真实高度：视频区必须先扣掉它再算比例，
-    否则 mpvview 被压矮、mpv 按原比例缩放后左右出现黑边 */
+ /* 控制栏已经搬到 mpvbox 外面、单独占一行：这里只需为它留出高度，
+    宽度由 mpvwrap 决定（铺满主区），画面按自己的比例在中间居中。 */
  const imm=$('lb').classList.contains('immersive');
- const availW=Math.max(320,main.width-(imm?0:120)),availH=Math.max(180,main.height-(imm?0:32)-barH);
+ const availW=Math.max(180,main.width-(imm?0:120)),availH=Math.max(180,main.height-(imm?0:32)-barH);
  const s=Math.min(availW/vw,availH/vh);
- const barPx=Math.round(barH),vhPx=Math.max(1,Math.round(vh*s));
+ const vhPx=Math.max(1,Math.round(vh*s));
  /* 宽高按视频比例互锁，别各自 floor：独立取整会把 16:9 搓成 1.77x，
     mpv keepaspect 就在右缘补一条黑边。 */
  const vwPx=Math.max(1,Math.round(vhPx*vw/vh));
- b.style.width=vwPx+'px';b.style.height=(vhPx+barPx)+'px';
+ w.style.width=Math.round(availW)+'px';
+ b.style.width=vwPx+'px';b.style.height=vhPx+'px';
 }
 function mpvPoll(){
  const my=mpvSeq,tk=lbSeq;
@@ -1168,8 +1175,8 @@ window.addEventListener('resize',()=>{
   mpvRzPending=true;
   requestAnimationFrame(()=>{
     mpvRzPending=false;
-    const b=$('mpvbox');
-    if(mpvCurrent&&b&&b.style.display!=='none')mpvFit(mpvCurrent);
+    const w=$('mpvwrap');
+    if(mpvCurrent&&w&&w.style.display!=='none')mpvFit(mpvCurrent);
     mpvRect();
   });
 });
@@ -2156,7 +2163,7 @@ function openLb(id){
  if(isVid){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
-  $('mpvbox').style.display='flex';
+  $('mpvwrap').style.display='flex';
   $('lbstat').textContent='正在打开视频…';
  }else{
   mpvClose();
