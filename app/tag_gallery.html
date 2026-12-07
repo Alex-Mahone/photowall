@@ -345,6 +345,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
       stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tbtn:hover{background:var(--accent-soft);color:var(--accent)}
 .tbtn.on{background:var(--accent-soft);color:var(--accent)}
+/* 查看方式：适应窗口 / 原尺寸，两段式开关（用户 2026-12-07 要的两档） */
+.zoomseg{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:2px;border-radius:8px;
+      background:var(--card);border:1px solid var(--border)}
+.zoomseg button{border:0;background:transparent;color:var(--sub);font-size:11.5px;line-height:1;
+      padding:5px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.zoomseg button:hover{color:var(--accent)}
+.zoomseg button.on{background:var(--accent-soft);color:var(--accent)}
 .tbtn.danger{color:var(--danger)}
 #btnHide .ic-eye{display:none}
 #btnHide.hid .ic-eye{display:block}
@@ -662,6 +669,12 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .exifv .starpick span{font-size:16px;line-height:1}
 .exifk{color:var(--sub)}
 .exifv{color:var(--fg);overflow-wrap:anywhere;word-break:normal}
+/* 位置这一行：完整路径 + 可选中 + 一键复制 */
+.pathrow{display:flex;gap:6px;align-items:flex-start}
+.pathrow .pv{flex:1;min-width:0;word-break:break-all;user-select:text;cursor:text;line-height:1.5}
+.copybtn{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
+      font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
+.copybtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 .panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border)}
 .panel-head h2{font-size:17px;font-weight:650}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
@@ -787,7 +800,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
  <div class="lbtop">
   <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
-  <button class="tbtn" id="btnZoom" title="1:1 原图（1）" aria-label="1:1 原图"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 21 21M8.5 11h5M11 8.5v5"/></svg></button>
+  <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）">适应</button><button id="btnFill" class="on" title="铺满窗口：长图按窄边铺满，超出部分滚动看（9）">铺满</button><button id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）">1:1</button></div>
   <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
   <button class="tbtn" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
   <button class="tbtn" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button>
@@ -2208,7 +2221,7 @@ function openLb(id){
  im.onload=null;im.onerror=null;
  vid.onplaying=null;vid.onloadeddata=null;vid.onerror=null;
  try{vid.pause()}catch(e){}
- $('btnZoom').style.display=isVid?'none':'';
+ $('zoomSeg').style.display=isVid?'none':'';
  if(isVid){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
@@ -2364,7 +2377,9 @@ function exifHtml(d){
  add('曝光',exp.join(' · '));
  add('格式',d.ext+(d.raw?' · RAW':''));
  add('大小',d.mb+' MB');
- add('位置',String(d.path||'').replace(/^.*?01_拍摄照片/,'01_拍摄照片').replace(/^.*?02_拍摄视频/,'02_拍摄视频').replace(/^.*?04_其他视频/,'04_其他视频').replace(/^.*?03_网络素材/,'03_网络素材').replace(/[\\/]/g,' / '));
+ /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
+ const pth=String(d.path||'');
+ if(pth)rows.push('<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
  return rows.join('')||'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
 }
 /* 串行排队，别和预览解码抢 IO（RAW 读尺寸要走 LibRaw） */
@@ -2442,11 +2457,11 @@ $('tagInput').onkeydown=e=>{
 };
 $('noteInput').onblur=()=>{const x=shown[cur];if(x&&x.note!==$('noteInput').value)saveMeta(x,{note:$('noteInput').value})};
 function nav(d){if(!shown.length)return;openLb(shown[(cur+d+shown.length)%shown.length].id)}
-/* ---------- 画面适配：比窗口长/宽的图，铺满窄的那条边 ----------
-   长图（比窗口更竖）：按宽度铺满，上下滚动看完整；
-   超宽图（比窗口更横）：按高度铺满，左右拖动看完整；
-   小图不放大，保持 1:1 居中。这样不会出现"整张缩进画面里、字小到看不清"。
-   缩放系数 s = min(1, cover)：cover = max(cw/iw, ch/ih) 就是"铺满窄边"。 */
+/* ---------- 画面适配 ----------
+   「适应」：整张缩放到窗口里，完整可见（长图会变小，适合一眼看全）；
+   「铺满」：按窄边铺满窗口，长图上下滚、超宽图左右拖，1:1 以上不再放大；
+   「1:1」：原像素，可拖动。默认仍是「铺满」，长图看字的习惯不变。 */
+let lbFitMode='fill';         /* 'fit' 适应 | 'fill' 铺满 */
 function fitBig(){
  const m=$('lbmain'),im=$('big');
  if(!m||!im)return;
@@ -2458,7 +2473,9 @@ function fitBig(){
  const cw=m.clientWidth-padX, ch=m.clientHeight-padY;
  const iw=im.naturalWidth, ih=im.naturalHeight;
  if(cw<24||ch<24||!iw||!ih)return;
- const s=Math.min(1,Math.max(cw/iw,ch/ih));
+ /* 适应窗口＝等比缩小到装得下（小图允许放大到窗口大小，就是"和窗口一样大"）；
+    铺满＝按窄边铺满，但不把小图放大，避免糊 */
+ const s=(lbFitMode==='fit')?Math.min(cw/iw,ch/ih):Math.min(1,Math.max(cw/iw,ch/ih));
  let w=Math.max(1,Math.round(iw*s)), h=Math.max(1,Math.round(ih*s));
  /* 取整别越界：铺满的那条边允许差 1px，不然会凭空冒出一条滚动条 */
  if(w>cw&&w-cw<2)w=cw;
@@ -2484,7 +2501,7 @@ function applyZoomAnchor(a){
  m.scrollTop =Math.max(0,Math.min(a.py-a.cy,m.scrollHeight-m.clientHeight));
 }
 function setZoom(on,ev){
- const m=$('lbmain'),im=$('big'),x=shown[cur],b=$('btnZoom');
+ const m=$('lbmain'),im=$('big'),x=shown[cur];
  if(on===lbZoom)return;
  if(on&&isVideo(x))return;            /* 视频用原生控件看，没有 1:1 像素平移 */
  let a=null;
@@ -2496,10 +2513,7 @@ function setZoom(on,ev){
  }
  lbZoom=on;zoomPending=null;
  m.classList.toggle('zoom',on);
- b.classList.toggle('on',on);
- /* 按钮是图标，不再改文字；状态靠 .on + title 说明 */
- b.title=on?'回到适应窗口（1）':'1:1 原图（1）';
- b.setAttribute('aria-label',on?'适应窗口':'1:1 原图');
+ syncViewBtns();
  m.scrollLeft=0;m.scrollTop=0;
  if(!on){fitBig();return}
  /* 进 1:1 前清掉 fitBig 写的 inline 尺寸，否则会盖住 .zoom #big 的 width:auto */
@@ -2541,14 +2555,41 @@ window.addEventListener('mousemove',e=>{
  m.scrollLeft=panSt.sl-dx;m.scrollTop=panSt.st-dy;
 });
 window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan')}});
-$('btnZoom').onclick=()=>setZoom(!lbZoom);
+$('btnFit').onclick=()=>setFitMode('fit');
+$('btnFill').onclick=()=>setFitMode('fill');
+$('btnRaw').onclick=()=>setZoom(true);
+function syncViewBtns(){
+ const plain=!lbZoom;
+ $('btnFit').classList.toggle('on',plain&&lbFitMode==='fit');
+ $('btnFill').classList.toggle('on',plain&&lbFitMode==='fill');
+ $('btnRaw').classList.toggle('on',!!lbZoom);
+}
+function setFitMode(mode){
+ if(lbZoom)setZoom(false);      /* 从 1:1 回来时先把原像素状态清掉 */
+ lbFitMode=mode;
+ syncViewBtns();
+ fitBig();
+}
+/* 复制完整路径：优先用剪贴板 API，失败退回 textarea + execCommand（WebView2 两种都认） */
+function copyPathText(s){
+ const ok=()=>toast('已复制路径');
+ const fb=()=>{
+  try{const ta=document.createElement('textarea');ta.value=s;ta.style.cssText='position:fixed;opacity:0;left:-9999px';
+   document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();ok()}catch(e){toast('复制失败')}
+ };
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(ok).catch(fb)}else fb();
+}
+$('exifRows').addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('.copybtn');if(!b)return;
+ const pv=b.parentElement&&b.parentElement.querySelector('.pv');if(pv)copyPathText(pv.textContent);
+});
 $('btnImmersive').onclick=()=>setImmersive(!immersive);
 $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
 function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
  mpvClose();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
- l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnZoom').style.display='';
+ l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('zoomSeg').style.display='';
  if(scrFull){
   scrFull=false;$('btnScreenFull').classList.remove('on');
   try{fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'}).catch(()=>{})}catch(e){}
@@ -2700,6 +2741,8 @@ document.onkeydown=e=>{
   e.preventDefault();mpvPlayToggle();return;
  }
  if(e.key==='1'){if(!isVideo(shown[cur]))setZoom(!lbZoom);return}
+ if(e.key==='0'){if(!isVideo(shown[cur]))setFitMode('fit');return}
+ if(e.key==='9'){if(!isVideo(shown[cur]))setFitMode('fill');return}
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
