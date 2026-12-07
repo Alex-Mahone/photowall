@@ -382,7 +382,7 @@ def main():
     # 带时间戳参数，强制每次启动都向服务端取最新界面，避免浏览器缓存旧页面
     url = "http://127.0.0.1:%d/?v=%d" % (port, int(time.time()))
     window = webview.create_window(
-        "照片墙 · 标签管理",
+        "照片墙 · 标签管理  v%s" % core.VERSION,
         url,
         width=1400,
         height=900,
