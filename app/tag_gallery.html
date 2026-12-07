@@ -2472,8 +2472,8 @@ function fitBig(){
  const cw=m.clientWidth-padX, ch=m.clientHeight-padY;
  const iw=im.naturalWidth, ih=im.naturalHeight;
  if(cw<24||ch<24||!iw||!ih)return;
- /* 等比缩到装得下：大图缩到正好铺满窗口的短边，小图保持原大小不放大（放大只会糊） */
- const s=Math.min(1,Math.min(cw/iw,ch/ih));
+ /* 等比缩放到正好装进窗口：大图缩小、小图放大，宽度或高度总有一边贴满画面 */
+ const s=Math.min(cw/iw,ch/ih);
  let w=Math.max(1,Math.round(iw*s)), h=Math.max(1,Math.round(ih*s));
  /* 取整别越界：铺满的那条边允许差 1px，不然会凭空冒出一条滚动条 */
  if(w>cw&&w-cw<2)w=cw;
