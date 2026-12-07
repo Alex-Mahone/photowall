@@ -376,10 +376,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
 #mpvview{flex:1;min-height:0;background:var(--border)}
 /* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
-/* 控制栏直接贴底贴边：视频画面永远按自己的比例居中，宽度和画面不可能对齐
+/* 控制栏贴底贴边：视频画面永远按自己的比例居中，宽度和画面不可能对齐
    （竖屏视频只有 360px 宽时尤其明显），所以不再假装跟画面同宽，
-   改成一条贯穿整个预览区底部的横栏，左/右/下三个边都贴到容器边缘。 */
-#mpvbar{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;
+   改成一条贯穿整个预览区底部的横栏，左/右/下三个边都贴到容器边缘。
+   外面再套一个 50px 高、overflow:hidden 的槽：全屏收起时让横栏往下滑出可视区，
+   又不会把滑动量算进 lbmain 的滚动高度（否则会冒出滚动条）。 */
+#mpvbarclip{position:absolute;left:0;right:0;bottom:0;height:50px;overflow:hidden;pointer-events:none}
+#mpvbar{width:100%;box-sizing:border-box;
         height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;
         background:var(--card);border-top:1px solid var(--border);color:var(--fg);
         font-size:12px;pointer-events:auto;user-select:none}
@@ -528,6 +531,11 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 #lb.immersive #mpvview{background:#000}
 #lb.immersive #mpvbar{background:rgba(14,14,16,.82);border-top:1px solid rgba(255,255,255,.13);
   color:#f2f2f2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* 全屏（沉浸 / 屏幕全屏）时控制栏默认收起：鼠标一动才从底部滑出，静止 3 秒自动缩回，
+   和主流播放器一致。收起后画面下缘不留白条，整个屏都是画面。 */
+#lb.immersive #mpvbar{transform:translateY(101%);opacity:0;pointer-events:none;
+  transition:transform .24s ease-out,opacity .24s ease-out}
+#lb.immersive.ctlshow #mpvbar{transform:translateY(0);opacity:1;pointer-events:auto}
 #lb.immersive #mpvbar .mbtn{color:#dedee2}
 #lb.immersive #mpvbar .mbtn:hover{background:rgba(255,255,255,.16);color:#fff}
 #lb.immersive #mpvbar .mtime{color:#c9c9cf}
@@ -790,7 +798,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="lbmain" id="lbmain">
    <img id="big" src="">
    <video id="bigvid" playsinline controls preload="metadata"></video>
-   <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbar">
+   <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbarclip"><div id="mpvbar">
     <button class="mbtn" title="后退 5 秒" aria-label="后退 5 秒" onclick="mpvCmd('seek',{seconds:-5})"><svg viewBox="0 0 24 24"><path d="M11.5 12 18 7v10zM5 12l6.5-5v10z"/></svg></button>
     <button class="mbtn play" id="mpvplay" title="播放/暂停（空格）" aria-label="播放/暂停" onclick="mpvPlayToggle()"><svg class="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="ic-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
     <button class="mbtn" title="前进 5 秒" aria-label="前进 5 秒" onclick="mpvCmd('seek',{seconds:5})"><svg viewBox="0 0 24 24"><path d="M12.5 12 6 7v10zM19 12l-6.5-5v10z"/></svg></button>
@@ -803,7 +811,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
     </div>
     <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
     <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
-   </div></div>
+   </div></div></div>
    <button class="lbarrow l" onclick="nav(-1)" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
    <button class="lbarrow r" onclick="nav(1)" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
@@ -971,6 +979,7 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
+ ctlLeave();                       /* 关视频就停掉光标轮询，横栏恢复常显 */
  mpvPauseUI=false;mpvPauseAt=0;
  const s=$('mpvseek');if(s){s.value=0;s.max=100;s.style.setProperty('--fill','0%')}
  const c=$('mpvcur'),d=$('mpvdur');
@@ -2171,6 +2180,7 @@ function openLb(id){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
   $('mpvwrap').style.display='flex';
+  ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
  }else{
   mpvClose();
@@ -2515,12 +2525,50 @@ function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const 
  l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen')}
 let immersive=false,scrFull=false,immBeforeScr=false;
 function refitVideo(){const x=shown[cur];if(x&&isVideo(x)){mpvFit(x);mpvRect()}}
+/* —— 全屏下的控制栏自动显隐 ——
+   沉浸 / 屏幕全屏都靠 #lb.immersive 这一个类，所以只认它。
+   鼠标一动横栏从底部滑出，静止 3 秒自动缩回；视频关掉或退出全屏立刻恢复常显。
+   关键点：全屏时鼠标大部分时间压在 mpv 的原生子面板上，WebView2 收不到 mousemove，
+   所以除监听 DOM 的 mousemove，还要向后端轮询全局光标（/api/cursor）判断"动没动"。 */
+let ctlTimer=0,ctlPoll=0,ctlX=null,ctlY=null;
+function ctlShow(){
+ if(!immersive||!mpvCurrent)return;
+ $('lb').classList.add('ctlshow');
+ clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,3000);
+}
+function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0}
+function ctlPollStart(){
+ if(ctlPoll)return;
+ ctlX=null;ctlY=null;
+ ctlPoll=setInterval(()=>{
+  if(!immersive||!mpvCurrent){ctlPollStop();return}
+  fetch('/api/cursor').then(r=>r.json()).then(j=>{
+   if(typeof j.x!=='number')return;
+   if(ctlX===null){ctlX=j.x;ctlY=j.y;return}
+   if(Math.abs(j.x-ctlX)>2||Math.abs(j.y-ctlY)>2)ctlShow();
+   ctlX=j.x;ctlY=j.y;
+  }).catch(()=>{});
+ },160);
+}
+function ctlPollStop(){if(ctlPoll){clearInterval(ctlPoll);ctlPoll=0}}
+/* 进全屏 / 切到视频时：先把横栏收起来，3 秒后再确认一次，避免刚进来就一直挂着 */
+function ctlEnterVideo(){
+ if(!immersive)return;
+ $('lb').classList.remove('ctlshow');
+ ctlPollStart();
+ clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,3000);
+}
+function ctlLeave(){ctlPollStop();ctlHide()}
+document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true});
+(function(){const b=document.getElementById('mpvbar');
+ if(b)b.addEventListener('pointerdown',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true})})();
 /* 沉浸模式：仍在软件窗口里，只是把顶栏/信息栏/胶片条收起来，画面撑满整个窗口。
    （旧版只加了个 full 类，却没重算视频尺寸，用户看到的就是"点了全屏什么也没变"） */
 function setImmersive(on){
  immersive=!!on;
  $('lb').classList.toggle('immersive',immersive);
  $('btnImmersive').classList.toggle('on',immersive);
+ if(immersive){if(mpvCurrent)ctlEnterVideo()}else{ctlLeave()}
  requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
 }
 function toggleImmersive(){setImmersive(!immersive)}

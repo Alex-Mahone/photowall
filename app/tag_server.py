@@ -410,6 +410,20 @@ def find_mpv():
     return None
 
 
+def _idle_seconds():
+    """距离上一次键鼠输入的秒数（全屏控制栏自动隐藏用）。取不到就返回 0。"""
+    try:
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+        li = LASTINPUTINFO()
+        li.cbSize = ctypes.sizeof(LASTINPUTINFO)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
+            return 0.0
+        return max(0.0, (ctypes.windll.kernel32.GetTickCount() - li.dwTime) / 1000.0)
+    except Exception:
+        return 0.0
+
+
 def _helper_json(path, data=None, timeout=8):
     url = "http://127.0.0.1:%d%s" % (HELPER_PORT, path)
     try:
@@ -1765,6 +1779,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/mpvpos":
             self.send_json(_helper_json("/mpvpos", timeout=3))
+            return
+        if path == "/api/cursor":
+            # 全屏播放时鼠标多半停在 mpv 的原生面板上，WebView2 收不到 mousemove，
+            # 只能由后端回报全局光标位置，前端据此判断"鼠标动了"再让控制栏升起。
+            pt = wintypes.POINT()
+            ok = bool(ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)))
+            self.send_json({"ok": ok, "x": pt.x, "y": pt.y,
+                            "idle": round(_idle_seconds(), 2)})
             return
         if path == "/api/volnative":
             # 原生音量条拖动后的值；前端轮询到就同步喇叭图标，取走即清
