@@ -1,0 +1,2883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>照片墙 · 标签管理</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
+  --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
+  --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
+  --btn-radius:18px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme]){
+    --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
+    --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
+    --selbg:#49535f; --selbg2:#3c4551; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+    --shadow:0 8px 26px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
+  --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
+}
+:root[data-theme="dark"]{
+  --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
+  --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
+  --selbg:#49535f; --selbg2:#3c4551; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --shadow:0 8px 26px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 滚动条：细、轨道透明、滑块半透明圆角（不再是一条占满宽度的灰槽） */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border:3px solid transparent;background-clip:content-box;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.3);background-clip:content-box}
+::-webkit-scrollbar-thumb:active{background:rgba(0,0,0,.42);background-clip:content-box}
+@media (prefers-color-scheme:dark){
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32);background-clip:content-box}
+}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);background-clip:content-box}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32);background-clip:content-box}
+:root[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);background-clip:content-box}
+/* 固定滚动条占位：打开设置/大图时 overflow:hidden 撤销滚动条，经典滚动条下整页会突然变宽像缩放 */
+html{scroll-behavior:auto;scrollbar-gutter:stable}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 40px 16px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:var(--btn-radius);padding:7px 14px;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .1s}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover{filter:brightness(1.06);color:#fff}
+button.danger{color:var(--danger);border-color:var(--danger)}
+button.danger:hover{border-color:var(--danger);background:rgba(220,38,38,.07)}
+button:disabled{opacity:.55;cursor:default;transform:none}
+input[type=text],select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 11px;font-size:13px;outline:none}
+input[type=text]:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);cursor:pointer}
+
+/* 顶部 */
+/* 顶栏铺满整个窗口宽度：用负边距抵掉 body 的左右内边距，
+   自身再补回同样内边距，内容位置不变、背景一直铺到窗口左右两边 */
+.app-header{position:sticky;top:0;z-index:30;background:var(--bg);padding:16px 16px 10px;margin:0 calc(-16px + var(--sbw,0px)) 0 -16px}
+/* 右侧不再盖净空遮罩：它会把最右列卡片右缘和悬停阴影硬切一条竖边（2026-12-07 用户截图）。
+   防横向溢出交给 .wall 的 overflow-x:clip，列宽本身已经精确贴合容器宽度。 */
+.title-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif}
+.brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 品牌 + 搜索/筛选 + 右侧图标必须始终同一行：按钮组不换行，搜索框和左侧说明可收缩 */
+.actions{flex:1 1 auto;min-width:0;margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
+.actions>button{flex:none;white-space:nowrap}   /* 窄窗口下不许把「筛选」挤成上下两行 */
+/* 只有窗口窄到放不下最小尺寸时才允许换行（正常窗口、150% 缩放都保持一行） */
+@media (max-width:640px){.title-row{flex-wrap:wrap}.actions{flex-wrap:wrap}}
+.icon-btn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:16px}
+.icon-btn svg{display:block}
+/* 搜索框并入顶栏按钮组，紧挨「筛选」左侧；窄窗口自动收缩让整行放得下 */
+#q{flex:1 1 110px;min-width:110px;max-width:340px;background:var(--card);border-radius:var(--btn-radius)}
+.segmented{display:inline-flex;border:1px solid var(--border);border-radius:var(--btn-radius);overflow:hidden;background:var(--card)}
+.segmented button{border:0;border-radius:0;padding:7px 14px;color:var(--sub)}
+.segmented button+button{border-left:1px solid var(--border)}
+.segmented button.primary{color:#fff}
+.tool-sep{width:1px;height:22px;background:var(--border);margin:0 2px}
+.chips-row{display:flex;gap:10px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
+.row-label{flex:none;color:var(--sub);font-size:11px;padding-top:6px;min-width:42px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px}
+#tagChips{max-height:58px;overflow:auto;padding-right:4px}
+.chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip.tagchip{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.chip.tagchip.on{background:var(--accent);color:#fff}
+.chip.hidden-chip{opacity:.65;font-style:italic}
+/* 筛选区（组合版）：一行「键 + 值」，值可点开下拉、去掉胶囊边框；
+   改过的值变主题色，没有任何生效条件时不出现「重置筛选」，避免永远亮着一个无效按钮 */
+.filters{display:none;gap:0;align-items:center;flex-wrap:wrap;row-gap:1px;background:transparent;padding:0;border-radius:0;margin-top:8px}
+.filters.show{display:flex}
+.fitem{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-left:1px solid var(--border);min-height:26px}
+.fitem:first-child{border-left:0;padding-left:0}
+.fk{font-size:11.5px;color:var(--sub);white-space:nowrap}
+.filters .ratebtn,.filters .selbtn{border:0;background:transparent;padding:2px 3px;border-radius:6px;color:var(--fg);opacity:.82;font-size:12px;font-weight:400;min-width:0;max-width:180px}
+.filters .ratebtn svg,.filters .selbtn svg{color:var(--sub)}
+.filters .ratebtn:hover,.filters .selbtn:hover{background:var(--accent-soft);color:var(--accent);opacity:1}
+.filters .ratebtn:hover svg,.filters .selbtn:hover svg{color:var(--accent)}
+.filters .ratebtn.on,.filters .selbtn.on{color:var(--accent);opacity:1;font-weight:500;background:transparent;border-color:transparent}
+.filters .ratebtn.on svg,.filters .selbtn.on svg{color:var(--accent)}
+.fitem.toggle{cursor:pointer;user-select:none}
+.fdot{width:13px;height:13px;border-radius:4px;border:1.5px solid var(--border);box-sizing:border-box;display:inline-block;position:relative;transition:border-color .12s,background .12s}
+.fitem.toggle:hover .fdot{border-color:var(--accent)}
+#fNoTag{display:none}
+#fNoTag:checked+.fdot{background:var(--accent);border-color:var(--accent)}
+#fNoTag:checked+.fdot::after{content:"";position:absolute;left:3px;top:-1px;width:4px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.freset{display:none;margin-left:8px;background:transparent;border:0;padding:2px 6px;color:var(--sub);font-size:11.5px;border-radius:6px}
+.freset.show{display:inline-block}
+.freset:hover{color:var(--accent);background:var(--accent-soft);border:0}
+.filters select{padding:5px 10px;font-size:12px;border-radius:18px} /* 原生的留着存值，界面用自定义按钮 */
+/* 筛选下拉：用自定义弹层替掉浏览器原生菜单（原生样式和软件完全不搭） */
+.selwrap{position:relative;display:inline-flex}
+.selbtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px}
+.selbtn svg{flex:none;width:10px;height:10px;color:var(--sub)}
+.selpop{width:max-content;min-width:0;padding:5px}
+.selpop .opt{display:block;width:100%;text-align:left;padding:5px 7px;border:0;background:transparent;
+  border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap}
+.selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
+.selpop .opt.on{background:var(--accent);color:#fff}
+/* 星级筛选：多选复选框菜单，替代原来的单选下拉 */
+.ratebtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px} /* 与后面三个筛选胶囊完全同款，去掉旧 76px 下限 */
+.ratebtn svg{flex:none;width:12px;height:12px;color:var(--sub)}
+.ratebtn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+#fRatingText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* .pop 的通用 width 在后面，同优先级会覆盖，这里用 ID 锁定宽度 */
+#fRatingPop{width:128px;padding:8px}
+#fSizePop,#fExtPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
+.rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
+.rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
+.rate-link:hover{border:0;background:none;color:var(--accent);opacity:1;text-decoration:underline}
+/* 用 ID 提升优先级，否则会被 .filters label 的 11px 压回去 */
+#fRatingPop .rate-opt{display:flex;align-items:center;gap:6px;padding:5px 4px;border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap}
+#fRatingPop .rate-opt:hover{background:var(--accent-soft)}
+.rate-opt input{accent-color:var(--accent);width:14px;height:14px;margin:0;flex:none}
+.rate-stars{display:flex;align-items:center;flex:none;gap:1px}
+.rate-stars svg{width:14px;height:14px;display:block}
+.rate-stars svg path{fill:#f59e0b;stroke:none}
+.rate-none{color:var(--sub);flex:none;font-size:12px}
+/* 批量操作条：底部悬浮，不占布局——选中后浮在网格之上，网格位置完全不动；
+   出现/消失只做轻微上浮 + 淡入淡出（用户 2026-12-07：位置挪到底部、过渡别太突兀） */
+.batch{position:fixed;left:calc(var(--ox,0px) + (100% - var(--ox,0px))/2);bottom:18px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  width:max-content;max-width:calc(100vw - var(--ox,0px) - 32px);box-sizing:border-box;
+  padding:6px 10px 6px 12px;border-radius:10px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
+  opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,8px) scale(.99);
+  transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear .18s}
+.batch.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);
+  transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear 0s}
+@media (prefers-reduced-motion:reduce){.batch,.batch.show{transition:none}
+  .more-motion .card.sel .ph::before{animation:none}
+  .more-motion .card.deleting,.more-motion .card.deleting .ph::before,
+  .more-motion .card.deleting img{animation:none}
+  .more-motion .card,.more-motion .daylab{transition:none}}
+.batch>*{flex:0 0 auto} /* 条带是 max-content 布局，任何子项都不许被压缩（否则「已选」会被裁掉） */
+.batch .bcount{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
+.batch .bgrow{display:none}
+.batch .bend{display:inline-flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--border)}
+.batch input[type=text]{padding:3px 7px;font-size:12px;width:152px;background:var(--card)}
+.batch button:not(.primary){white-space:nowrap;padding:3px 8px;font-size:12px;gap:4px;background:var(--card)}
+.batch #batchAdd{padding:3px 10px;font-size:12px;white-space:nowrap}
+.batch #batchDel{border-color:var(--danger);color:var(--danger);background:transparent}
+.batch #batchDel:hover{background:rgba(220,38,38,.07)}
+.batch #batchClear{border:0;background:transparent;color:var(--sub);padding:3px 4px}
+.batch #batchClear:hover{color:var(--fg);border:0;background:transparent}
+.syncbox{display:none;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-top:9px;font-size:12px;line-height:1.7;box-shadow:var(--shadow)}
+.syncbox.show{display:block}
+
+/* 计数条与缩放 */
+.bar{display:none;justify-content:space-between;align-items:center;color:var(--sub);font-size:12px;margin:14px 0 4px;gap:14px;flex-wrap:wrap}
+/* 缩放只在「布局」弹层里，正文不再挂第二套 */
+.zoom2 output{min-width:38px;text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-size:11px}
+
+/* 图库 */
+/* overflow-x:clip：兜底闸门——任何卡片/图片/投影都不许画到内容区右缘之外
+   （clip 不建立滚动容器，所以横向裁切不会影响纵向滚动和吸顶表头） */
+.wall{padding-bottom:60px;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
+/* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
+   要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
+.wall.batch-open{margin-bottom:96px}
+.wall.cozy{--gap:18px} .wall.compact{--gap:6px}
+.day{margin:0}
+.day-head{display:flex;align-items:baseline;gap:8px;margin:16px 0 10px;color:var(--sub);font-size:11px}
+.day-head b{font-size:13px;color:var(--fg);font-weight:650;letter-spacing:.2px}
+.wall.dynamic .day-head{display:none}
+.daylab{display:flex;align-items:baseline;gap:6px;padding-top:8px;color:var(--sub);font-size:11px;line-height:1.2;pointer-events:none;overflow:hidden}
+.daylab b{font-size:12.5px;color:var(--fg);font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
+.card:hover{box-shadow:none}
+/* 图片框：裁切只发生在这里，下方的信息行不会被裁掉 */
+.card .ph{position:relative;flex:1;min-height:0;border-radius:var(--radius);overflow:hidden;background:var(--card);transition:box-shadow .16s}
+/* 悬停只用极轻的贴边阴影：24px 的大阴影会被 .wall 的 overflow-x:clip 在最右一列硬切出一条竖带 */
+.card:hover .ph{box-shadow:0 0 0 1px rgba(0,0,0,.05),0 2px 6px rgba(0,0,0,.1)}
+/* 绝对定位 + 100%：图片永远铺满 ph，任何比例/取整缝隙都不会露出底色 */
+.card img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:transparent;transition:top .18s ease,left .18s ease,width .18s ease,height .18s ease,transform .2s ease,opacity .18s,border-radius .2s ease}
+/* 缩略图实在取不到时给个明确说明，不要留一块看着像坏掉的灰底 */
+.card.no-img .ph::before{content:"预览待重建";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub);background:var(--bg);z-index:1}
+/* 悬停放大只给未选中的卡片：选中卡已经“内缩”，再放大两者会打架 */
+.card:not(.sel):hover img{transform:scale(1.025)}
+/* 选中：图片四边等宽内缩 8px，露出的这一圈是「边框」。
+   默认（未开“更多动效”）：静止的蓝灰单色 —— 就是个不动的边框；
+   开启“更多动效”：换成黄黑警示斜条纹并缓慢流动（见下方 .more-motion 规则）。
+   内缩用固定量（--selframe）而不是 scale，四个方向永远等宽；底纹画在 ::before 上铺满整框，
+   图片盖住中间，只剩四周那一圈露出来。 */
+.card.sel{background:transparent;box-shadow:none}
+.card.sel .ph{margin:0;border-radius:var(--radius);background:var(--selbg);
+  box-shadow:0 0 0 1px rgba(0,0,0,.04);
+  transition:background .18s ease,box-shadow .16s}
+.card.sel .ph::before{content:"";position:absolute;inset:0;z-index:0;background:var(--selbg)}
+/* 选中态尺寸固定：hover 也不再放大，避免“内缩”与“放大”互相拉扯 */
+.card.sel img,.card.sel:hover img{top:var(--selframe);left:var(--selframe);z-index:1;
+  width:calc(100% - var(--selframe) * 2);height:calc(100% - var(--selframe) * 2);border-radius:4px}
+/* ---- 更多动效（设置里可关）----
+   ① 选中：黄黑警示条纹 + 缓慢流动；② 删除：条纹伸开吞图 + 整卡淡出；
+   ③ 删除后其余卡片平滑上移（只有开启时才有位移动画，关闭就是瞬移）。 */
+/* 条纹要满足两件事，否则会出现「断层」（尤其在 8px 的窄边框里一眼就看见）：
+   ① background-size 必须是条纹周期的整数倍。12px 周期、-45°，在 x/y 上的投影都是
+      12×√2≈16.97px，取 17px —— tile 边界和图案相位对齐，平铺/分块重绘都不会裂；
+      若留 auto（=元素尺寸），位移一开就与 repeat 补位的图案错开，左边那条正好落在
+      补位区，于是「左边框条纹断开」。
+   ② 流动用 transform 平移整层，不要动 background-position：前者只移动合成层，
+      图案不重绘，WebView2 下也不会因分块栅格化产生相位跳变。
+   inset:-20px 给平移留出一个周期的余量（被 .ph 的 overflow:hidden 裁掉），
+   --sx/--sy 是卡片在墙上的坐标取模，让相邻两张卡的条纹接得上、像同一条警示带。 */
+.more-motion .card.sel .ph::before{
+  inset:-20px;
+  background-image:repeating-linear-gradient(-45deg,var(--warn1) 0 6px,var(--warn2) 6px 12px);
+  background-size:17px 17px;
+  background-position:calc(-1 * var(--sx,0px)) calc(-1 * var(--sy,0px));
+  will-change:transform;
+  animation:selStripe 1.8s linear infinite}
+@keyframes selStripe{from{transform:translate3d(0,0,0)}to{transform:translate3d(17px,0,0)}}
+/* 删除动画 ----
+   选中那圈条纹不消失，而是从四边向中心伸开、把图片“吃掉”，最后整卡淡出。
+   --dd 是每张卡的错开延迟（多选删除时依次倒下，不要十几张一起闪）。 */
+.more-motion .card.deleting{pointer-events:none;animation:delCard 760ms cubic-bezier(.4,0,.2,1) var(--dd,0ms) both}
+/* 未选中的卡也能被删（灯箱里删当前图）：补一层条纹底，保证同一个观感 */
+.more-motion .card.deleting .ph{background:var(--selbg);box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+.more-motion .card.deleting .ph::before{content:"";position:absolute;inset:-20px;z-index:0;
+  background-image:repeating-linear-gradient(-45deg,var(--warn1) 0 6px,var(--warn2) 6px 12px);
+  background-size:17px 17px;
+  background-position:calc(-1 * var(--sx,0px)) calc(-1 * var(--sy,0px));
+  will-change:transform;
+  animation:selStripe .5s linear infinite}
+/* 图片从四边向中心收拢：clip-path 在图片自身盒上收，边缘始终贴着条纹推进。
+   不在这里重写 top/left/width/height —— 选中卡那套 8px 内缩由 .card.sel 提供，
+   未选中的卡（灯箱里删当前图）就保持铺满直接收，条纹随图片消失而露出。 */
+.more-motion .card.deleting img{z-index:1;
+  animation:delImg 460ms cubic-bezier(.55,0,.6,.2) var(--dd,0ms) both}
+.more-motion .card.deleting .pick,.more-motion .card.deleting .ov,
+.more-motion .card.deleting .cap,.more-motion .card.deleting .badge-hidden,
+.more-motion .card.deleting .badge-vid,.more-motion .card.deleting .badge-stars{
+  animation:delFade 180ms ease var(--dd,0ms) both}
+@keyframes delImg{0%,16%{clip-path:inset(0 round 4px)}100%{clip-path:inset(50% round 2px)}}
+@keyframes delFade{to{opacity:0}}
+@keyframes delCard{0%,80%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}
+/* 删除后只让「后面的图」上移让位：卡片位置是用 inline left/top 排的，
+   给位移动画就能平滑滑动；前面那些的 top 本来就不变，所以完全不动 */
+.more-motion .card,.more-motion .daylab{transition:top .3s cubic-bezier(.2,.75,.3,1),left .3s cubic-bezier(.2,.75,.3,1),width .3s,height .3s}
+.card.is-hidden img{opacity:.4}
+/* 选择圈：深色描边 + 阴影保证浅色图片上也看得清；未选中是空心圆（无加号），选中才显示白勾 */
+.card .pick{position:absolute;top:7px;left:7px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.72);color:#333;border:2px solid rgba(0,0,0,.62);font-size:12px;line-height:18px;text-align:center;cursor:pointer;z-index:3;padding:0;opacity:0;transform:scale(.9);transition:.14s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.card:hover .pick,.card.sel .pick{opacity:1;transform:none}
+.card.sel .pick{background:var(--accent);color:#fff;border-color:var(--accent)}
+.card .badge-hidden{position:absolute;top:7px;right:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}
+.card .badge-stars{position:absolute;bottom:7px;right:8px;color:#ffc53d;font-size:10px;letter-spacing:.5px;z-index:3;text-shadow:0 1px 3px rgba(0,0,0,.5);line-height:1.4}
+.card .badge-vid{position:absolute;bottom:7px;left:7px;z-index:3;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
+.card .ov{position:absolute;inset:auto 0 0 0;padding:26px 9px 8px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:1.45}
+.card:hover .ov{opacity:1}
+.card .ov .n{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ov .mini{display:inline-block;background:rgba(255,255,255,.22);color:#fff;padding:0 5px;border-radius:4px;font-size:9px;margin:3px 3px 0 0;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 缩略图下方的信息行（对齐 Billfish：名称一行、类型/大小/尺寸一行） */
+.card .cap{display:none;flex:none;padding:5px 2px 0;line-height:1.35;text-align:center;overflow:hidden}
+.card.has-cap .cap{display:block}
+.card.has-cap:hover .ov{display:none}      /* 已有信息行就不再叠一层 hover 文字 */
+.card .cap .cn{display:block;font-size:11px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .cap .cm{display:block;font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+/* 列表布局：一行一张，左边小图，右侧名称与参数，最右日期 */
+.card.list{flex-direction:row;align-items:center;gap:11px;padding:6px 12px;border-radius:9px;line-height:1.4}
+.card.list:nth-child(even){background:rgba(127,127,127,.045)}
+.card.list:hover{background:var(--accent-soft)}
+.card.list .ph{flex:none;width:44px;height:44px;border-radius:7px}
+.card.list .pick{top:50%;left:4px;transform:translateY(-50%) scale(.9)}
+.card.list .cap{display:block;flex:1;min-width:0;text-align:left;padding:0}
+.card.list .cap .cn{font-size:12.5px;line-height:1.5}
+.card.list .cap .cm{font-size:11px}
+.card.list .ldate{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid{display:none}
+/* 列表吸顶表头：滚到任何位置都贴住顶部工具条下面。列宽与 .card.list 完全同参
+   （44 缩略图 + 11 间距 + 名称弹性 + 日期右对齐 + 12 内边距）才能对得上 */
+#listHead{position:sticky;z-index:6;display:none;align-items:center;gap:11px;height:30px;
+ box-sizing:border-box;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--border);
+ font-size:11px;color:var(--sub);letter-spacing:.04em;pointer-events:none}
+#listHead.on{display:flex}
+#listHead .lh-ph{flex:none;width:44px}
+#listHead .lh-name{flex:1;min-width:0}
+#listHead .lh-date{flex:none;min-width:62px;text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--sub);padding:70px;text-align:center;font-size:13px}
+/* 图库离线提示条 */
+.libwarn{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(196,43,28,.07);border:1px solid rgba(196,43,28,.3);color:var(--danger);border-radius:10px;padding:9px 13px;margin:10px 0 0;font-size:12px}
+.libwarn.show{display:flex}
+.libwarn span{color:var(--sub);word-break:break-all;flex:1;min-width:0}
+.libwarn button{flex:none}
+
+/* 右侧年份 */
+.yearrail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:10px;z-index:18}
+.yearrail.show{display:flex}
+.yearrail .y{font-size:11px;color:var(--sub);cursor:pointer;padding:1px 5px;border-radius:5px;text-align:right;transition:.14s;user-select:none}
+.yearrail .y:hover{color:var(--accent);background:var(--accent-soft)}
+.yearrail .y.on{color:var(--accent);font-weight:700}
+.yearrail .y.hide{opacity:.32}
+
+/* 动态日期（固定在顶部信息栏，不压图片） */
+.date-float{display:none;align-items:center;gap:7px;margin-top:9px;font-size:11px;color:var(--sub)}
+.date-float.show{display:none}
+.date-float:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.date-float span{color:var(--fg);font-size:12px;font-weight:600;letter-spacing:.2px}
+
+/* 大图查看：顶部工具条 + 中间图片/贴边信息栏 + 底部胶片条（参照系统「快速查看」的两栏结构）
+   配色全部走主题变量：浅色主题下是浅底白栏，深色主题下是深底，不再和网格页两种世界 */
+#lb{display:none;position:fixed;inset:0;width:100vw;background:var(--bg);color:var(--fg);z-index:100;flex-direction:column} /* 100vw 盖住 scrollbar-gutter 预留的槽位，否则右边漏一条 */
+#lb.show{display:flex}
+.lbtop{flex:0 0 50px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border-bottom:1px solid var(--border)}
+.lbtop .meta{min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden}
+#lbstat{font-size:11px;color:var(--accent);white-space:nowrap}
+#lbname{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.lbtop .meta .tbtn.back{align-self:center;width:26px;height:26px;margin-left:-4px;margin-right:-2px}
+#lbcats{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbtop .sp{flex:1}
+/* 顶栏按钮统一成图标：30×30 圆角方块，只有悬停/选中才出现底色，文字全部进 title */
+.tbtn{flex:0 0 auto;background:transparent;border:0;color:var(--sub);border-radius:8px;
+      width:30px;height:30px;padding:0;display:grid;place-items:center;cursor:pointer;line-height:1}
+.tbtn svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;
+      stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tbtn:hover{background:var(--accent-soft);color:var(--accent)}
+.tbtn.on{background:var(--accent-soft);color:var(--accent)}
+.tbtn.danger{color:var(--danger)}
+#btnHide .ic-eye{display:none}
+#btnHide.hid .ic-eye{display:block}
+#btnHide.hid .ic-eyeoff{display:none}
+.tbtn.danger:hover{background:rgba(196,43,28,.1);color:var(--danger)}
+.lbbody{flex:1;display:flex;min-height:0;padding-right:300px} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
+/* 画面适配：宽高比和窗口不一致时「铺满窄的那条边」——
+   长图按宽度铺满、上下滚；超宽图按高度铺满、左右拖。
+   所以这里默认就是可滚容器，且用 safe center（溢出时从左上开始，不会被居中裁掉一截）。
+   尺寸由 fitBig() 按图片原始比例算，不用 object-fit 硬撑。 */
+.lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:var(--bg);
+        overflow:auto;overscroll-behavior:contain;align-items:safe center;justify-content:safe center}
+#big{flex:0 0 auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:3px;background:var(--card);cursor:zoom-in}
+/* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
+.lbmain.overflowing .lbarrow{display:none}
+#bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
+/* 视频由 mpv 渲染进主窗口的原生子面板；这里只占一块等比例的黑色区域。
+   左右留出箭头空间，面板盖在 WebView2 上面，但不会挡住切换按钮。 */
+#mpvbox{display:none;position:relative;flex:0 0 auto;background:#000;border-radius:3px;
+        box-shadow:0 0 0 1px var(--border),0 6px 22px rgba(0,0,0,.16);pointer-events:none;
+        display:none;flex-direction:column;overflow:visible}
+/* 原 mpv Panel 与容器边缘差 1px 时，黑色底色会露出一条竖线（用户反复反馈的
+   "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
+#mpvview{flex:1;min-height:0;background:var(--border)}
+/* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
+#mpvbar{height:50px;flex:0 0 50px;display:flex;align-items:center;gap:8px;padding:0 12px;
+        background:var(--card);border-top:1px solid var(--border);color:var(--fg);
+        font-size:12px;pointer-events:auto;user-select:none}
+#mpvbar .mbtn{flex:0 0 auto;width:34px;height:34px;padding:0;border:0;border-radius:50%;
+        background:transparent;color:var(--sub);display:grid;place-items:center;cursor:pointer;
+        transition:background .14s,color .14s}
+#mpvbar .mbtn:hover{background:var(--accent-soft);color:var(--accent)}
+#mpvbar .mbtn svg{width:18px;height:18px;display:block;fill:currentColor}
+#mpvbar .mbtn.play{width:38px;height:38px;background:var(--accent);color:#fff}
+#mpvbar .mbtn.play:hover{background:var(--accent);filter:brightness(1.08);color:#fff}
+#mpvbar .mbtn.play svg{width:16px;height:16px}
+/* 播放/暂停、静音/有声图标随状态切换（选择器要盖过 .mbtn svg{display:block}） */
+#mpvbar .mbtn svg.ic-play,#mpvbar .mbtn svg.ic-muted{display:none}
+#mpvbar.paused .mbtn svg.ic-play{display:block}
+#mpvbar.paused .mbtn svg.ic-pause{display:none}
+#mpvbar.muted .mbtn svg.ic-muted{display:block}
+#mpvbar.muted .mbtn svg.ic-vol{display:none}
+#mpvbar .mtime{min-width:42px;text-align:center;font-size:11px;color:var(--sub);
+        font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 进度条：主题色填充 + 圆点拇指，换掉浏览器原生蓝槽 */
+#mpvseek{flex:1;min-width:80px;height:4px;border:0;border-radius:2px;outline:none;cursor:pointer;
+        -webkit-appearance:none;appearance:none;background:linear-gradient(to right,
+        var(--accent) 0,var(--accent) var(--fill,0%),var(--border) var(--fill,0%),var(--border) 100%)}
+#mpvseek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;
+        border-radius:50%;background:var(--card);border:2px solid var(--accent);
+        box-shadow:0 1px 4px rgba(0,0,0,.22);cursor:grab}
+#mpvseek::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.12)}
+#mpvseek::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--card);
+        border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.22);cursor:grab}
+/* 音量：控制栏里直接画横向滑块（网页 DOM，控制栏在 mpv 面板下方、不受原生窗口遮挡）。
+   原来是「悬停喇叭 → 原生 WinForms 浮层」，鼠标进不去、只能在画面上看数字，
+   现在改成和进度条同款的自绘滑块，随时可见、可直接拖。 */
+#mpvbar .volwrap{position:relative;flex:0 0 auto;display:flex;align-items:center;gap:6px}
+#mpvvolbar{flex:0 0 auto;width:76px;height:4px;margin:0;border:0;border-radius:2px;outline:none;
+        cursor:pointer;-webkit-appearance:none;appearance:none;background:linear-gradient(to right,
+        var(--accent) 0,var(--accent) var(--fill,100%),var(--border) var(--fill,100%),var(--border) 100%)}
+#mpvvolbar::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;
+        border-radius:50%;background:var(--card);border:2px solid var(--accent);
+        box-shadow:0 1px 3px rgba(0,0,0,.22);cursor:grab}
+#mpvvolbar::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.12)}
+#mpvvolbar::-moz-range-thumb{width:9px;height:9px;border-radius:50%;background:var(--card);
+        border:2px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.22);cursor:grab}
+#mpvbar.muted #mpvvolbar{background:linear-gradient(to right,var(--border) 0,var(--border) 100%)}
+#mpvbar.muted #mpvvolbar::-webkit-slider-thumb{border-color:var(--sub)}
+@media (max-width:900px){#mpvvolbar{width:56px}}
+/* 100% 原图：点图片进 1:1，容器自己滚（细滚动条），拖拽可平移。
+   safe center：图片比窗口小时居中，比窗口大时自动退回左上角起始位置——
+   普通 center 在溢出时会裁掉上/左一截，负边距还会和 scrollLeft 叠加（实测锚点漂 420px） */
+.lbmain.zoom{overflow:auto;display:flex;padding:0;overscroll-behavior:contain;align-items:safe center;justify-content:safe center}
+.lbmain.zoom #big{max-width:none;max-height:none;width:auto;height:auto;flex:0 0 auto;margin:0;border-radius:0;background:none;cursor:grab}
+.lbmain.zoom.pan #big{cursor:grabbing}
+/* 1:1 时图片在滚动容器里，左右箭头会跟着内容一起滚走（截图里箭头飘到画面中间），
+   这会儿翻页交给方向键，箭头先收起 */
+.lbmain.zoom .lbarrow{display:none}
+/* 居中用 translate 属性而不是 transform：全局 button:active 会写 transform:translateY(1px)，
+   以前按下瞬间覆盖掉 translateY(-50%)，按钮就从半高处掉到 50% 线（上下跳 32px） */
+/* 翻页箭头：极简半透明圆钮——去掉浏览器原生 button 外观（那圈亮边+投影就是它，
+   写 box-shadow:none 盖不掉），内部 SVG 细线箭头，不用 ‹ › 字形 */
+.lbarrow{position:absolute;top:50%;translate:0 -50%;width:34px;height:34px;box-sizing:border-box;
+  -webkit-appearance:none;appearance:none;background:rgba(120,120,120,.14);border:0;border-radius:50%;
+  color:var(--fg);padding:0;display:grid;place-items:center;cursor:pointer;
+  opacity:0;transition:opacity .15s,background .15s;box-shadow:none;outline:none}
+.lbarrow svg{width:17px;height:17px;display:block;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;fill:none}
+.lbmain:hover .lbarrow{opacity:.85}
+.lbarrow.l{left:8px}
+.lbarrow.r{right:8px}
+.lbarrow:hover{opacity:1;background:rgba(120,120,120,.26)}
+.lbarrow:active{transform:none;background:rgba(120,120,120,.34)}
+#lb.loading::after{content:"正在准备大图…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:101;color:var(--sub);font-size:13px;letter-spacing:.4px}
+#lb.loading #big,#lb.loading #bigvid{opacity:.22}
+#lb.bad::after{content:"这张读不出来";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:101;color:var(--danger);font-size:13px}
+/* 大图打开时锁住整页滚动：否则窗口右侧会多出一条贯穿全高的滚动条 */
+html.lbopen,html.lbopen body,html.setopen,html.setopen body{overflow:hidden}
+/* 灯箱里整页本来就不滚了：scrollbar-gutter:stable 还会白留一条 10px 槽，
+   在 WebView2 里漏在信息栏右边变成灰色竖带。灯箱期间关掉预留，底色铺到窗口边缘；
+   关闭灯箱自动恢复网格页的稳定槽位，不会看到页面缩放。 */
+html.lbopen{scrollbar-gutter:auto}
+/* 打开设置/大图时锁滚动会撤销经典滚动条，补等量右内边距，避免整页突然变宽像缩放 */
+html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
+/* 信息栏贴边、和顶栏同色，不再是一块浮起来的圆角卡片 */
+/* 信息栏：内容超出时才滚，且不显示滚动条（滚轮照常可用），也不再为滚动条预留槽位 */
+.side{position:absolute;top:50px;right:0;bottom:0;width:300px;box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:16px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.side::-webkit-scrollbar{width:0;height:0;display:none}
+#lb.noside .side{display:none}
+#lb.noside .lbbody,#lb.immersive .lbbody{padding-right:0}
+.side h3{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.06em;margin:18px 0 7px;padding-top:14px;border-top:1px solid var(--border)}
+.side h3:first-child{margin-top:0;padding-top:0;border-top:none}
+.side .close{float:none;display:block;width:100%;background:var(--bg);border:1px solid var(--border);color:var(--fg);border-radius:7px;padding:6px 9px;cursor:pointer;font-size:11px}
+.side .close:hover{border-color:var(--accent);color:var(--accent)}
+.taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
+.tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
+.tagx:hover{filter:brightness(.96)}
+.side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
+/* 标签输入框聚焦时弹出的常用标签胶囊：绝对定位浮层，不推挤下面的备注/相册 */
+.tagfield{position:relative}
+.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow-y:auto}
+.tagquick.show{display:flex}
+.tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
+.tagquick .tq:hover{border-color:var(--accent)}
+.tagquick .tq.more{background:none;border-color:var(--border);color:var(--sub);letter-spacing:1px;font-size:13px;line-height:1.1}
+.tagquick .tq.applied{opacity:.45}
+.starpick span{cursor:pointer;font-size:0;line-height:0;color:var(--border)}
+.starpick svg{width:16px;height:16px;display:block}
+.starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
+.starpick svg.on path{fill:#f59e0b;stroke:none}
+.side textarea{width:100%;height:62px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:7px;font-size:12px;resize:vertical;margin-top:6px}
+/* 底部胶片条 */
+/* 底线胶片条：不显示滚动条，鼠标滚轮上下滚就横向走。
+   每格固定尺寸 + object-fit:cover：竖图不再被 max-width 夹窄后左右留出两条
+   浅色衬底（用户截图里的"白线"），未选中的也不再压到 .55 那么淡。 */
+/* 胶片条只占预览区宽度：右边让开 300px 信息栏，隐藏信息栏时再铺满 */
+.filmwrap{position:relative;flex:0 0 auto;margin-right:300px}
+#lb.noside .filmwrap{margin-right:0}
+.filmgrip{position:absolute;top:0;left:0;right:0;height:8px;z-index:6;cursor:ns-resize} /* 顶边整条可拖，不再画把手 */
+.filmnav{position:absolute;top:50%;translate:0 -50%;width:26px;height:26px;box-sizing:border-box;
+  border:0;border-radius:50%;background:rgba(28,28,30,.5);color:#fff;padding:0;
+  display:grid;place-items:center;cursor:pointer;z-index:6;opacity:.9}
+.filmnav:hover{background:rgba(28,28,30,.72);opacity:1}
+.filmnav.hide{display:none}
+.filmnav.l{left:7px}
+.filmnav.r{right:7px}
+.filmnav svg{width:14px;height:14px;display:block;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.lbfilm{position:relative;height:var(--film-h,78px);display:flex;align-items:center;gap:9px;padding:0 36px;overflow-x:auto;overflow-y:hidden;background:var(--card);border-top:1px solid var(--border);scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain}
+.lbfilm::-webkit-scrollbar{width:0;height:0;display:none}
+/* 格子尺寸跟着胶片条高度和原图比例走：拖动整条时缩略图同步缩放；cover 填满不留白边 */
+.lbfilm .fitem{position:relative;flex:0 0 auto;height:calc(var(--film-h,78px) - 20px);box-sizing:border-box;
+  width:clamp(48px,calc((var(--film-h,78px) - 20px) * var(--ar,1.68)),210px);border-radius:5px;overflow:hidden;
+  border:0;background:var(--card);cursor:pointer;opacity:.9;transition:opacity .15s,box-shadow .15s,transform .12s}
+.lbfilm .fitem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* 选中描边必须画在图片之上：inset box-shadow 会被铺满的 img 盖住（之前就是看不见选框的原因） */
+.lbfilm .fitem::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px var(--accent);opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
+.lbfilm .fitem.on{opacity:1}
+.lbfilm .fitem.on::after{opacity:1}
+.lbfilm .fitem:hover{opacity:1}
+.lbfilm .fitem .fd{position:absolute;left:4px;bottom:3px;font-size:9px;line-height:1.5;color:#fff;
+  background:rgba(0,0,0,.55);border-radius:3px;padding:0 4px;font-variant-numeric:tabular-nums}
+/* 全屏/沉浸：只留图 */
+#lb.immersive .lbtop,#lb.immersive .side,#lb.immersive .filmwrap{display:none}
+#lb.immersive .lbmain{padding:0;background:#000}
+#lb.immersive #big{border-radius:0}
+/* 沉浸/屏幕全屏下画面四周全是黑底，白色控制栏会像贴上去的一块面板。
+   改成半透明深色：按钮白色、轨道半透明白，连到画面边缘不再有亮色断层。 */
+#lb.immersive #mpvbox{box-shadow:none;border-radius:0}
+#lb.immersive #mpvview{background:#000}
+#lb.immersive #mpvbar{background:rgba(14,14,16,.82);border-top:1px solid rgba(255,255,255,.13);
+  color:#f2f2f2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lb.immersive #mpvbar .mbtn{color:#dedee2}
+#lb.immersive #mpvbar .mbtn:hover{background:rgba(255,255,255,.16);color:#fff}
+#lb.immersive #mpvbar .mtime{color:#c9c9cf}
+#lb.immersive #mpvseek{background:linear-gradient(to right,
+  var(--accent) 0,var(--accent) var(--fill,0%),rgba(255,255,255,.3) var(--fill,0%),rgba(255,255,255,.3) 100%)}
+#lb.immersive #mpvseek::-webkit-slider-thumb{background:#fff;border-color:var(--accent)}
+#lb.immersive #mpvseek::-moz-range-thumb{background:#fff;border-color:var(--accent)}
+
+/* 布局弹层 */
+.pop{display:none;position:fixed;top:58px;right:26px;width:286px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:14px;z-index:60}
+.pop.show{display:block;animation:popIn .16s ease-out}
+@keyframes popIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+/* 布局弹层：跟着按钮走，随滚动/缩放重新定位 */
+#layoutPop{max-height:76vh;overflow:auto;overscroll-behavior:contain}
+#btnLayout.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.pop.fixed{position:fixed;top:auto;right:auto;bottom:92px;left:50%;transform:translateX(-50%);width:330px;max-height:62vh;overflow:auto;z-index:130}
+.pop.fixed.show{display:block;animation:popFixedIn .16s ease-out}
+@keyframes popFixedIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.pop .grp{margin-bottom:12px}
+.pop .grp:last-child{margin-bottom:0}
+.pop .grp>label{display:block;font-size:11px;color:var(--sub);margin:0 0 6px 2px}
+.opt{display:flex;align-items:center;gap:9px;width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--sub);font-size:12px;margin-bottom:6px;justify-content:flex-start}
+/* 布局弹层：选项两列并排，弹层更矮，不遮太多画面 */
+#layoutPop{width:268px;padding:12px}
+#layoutPop .grp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+#layoutPop .grp>label{grid-column:1/-1;margin-bottom:2px}
+#layoutPop .opt{width:auto;margin-bottom:0;justify-content:center;padding:7px 8px}
+#layoutPop .zoom2{grid-column:1/-1}
+/* 排序 / 信息弹层 */
+#sortPop{width:206px;padding:8px}
+#infoPop{width:196px;padding:8px}
+#sortPop .grp,#infoPop .grp{margin-bottom:0}
+#sortPop .grp>label,#infoPop .grp>label{margin:4px 0 4px 4px}
+#sortPop .opt{justify-content:flex-start;border:0;margin-bottom:0;padding:7px 10px;border-radius:9px}
+#sortPop .opt:hover{background:var(--accent-soft)}
+#sortPop .opt.on{border:0}
+#infoPop .chk{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;font-size:12px;color:var(--fg);cursor:pointer}
+#infoPop .chk:hover{background:var(--accent-soft)}
+#infoPop .chk input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
+.pop .sep{height:1px;background:var(--border);margin:6px 6px}
+#btnSort.on,#btnInfo.on,#btnLayout.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.opt svg{width:15px;height:15px;flex:none}
+.opt:hover{border-color:var(--accent);color:var(--accent)}
+.opt.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
+.pop .zoom2{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 10px}
+.pop .zoom2 button{border:0;background:transparent;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;padding:0;color:var(--sub)}
+.pop .zoom2 button:hover{background:var(--accent-soft);color:var(--accent)}
+.pop .zoom2 input[type=range]{flex:1}
+.pop .hintline{font-size:10px;color:var(--sub);margin-top:4px;line-height:1.6}
+
+/* 设置抽屉 */
+.mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:110}
+.mask.show{display:block}
+.panel{position:fixed;top:0;right:0;bottom:0;width:356px;max-width:92vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+/* 全软件统一细滚动条：白色容器里轨道与容器同色（看不见宽槽），只留细灰滑块，和主页一致 */
+.panel::-webkit-scrollbar-track,.panelL::-webkit-scrollbar-track,
+.pop::-webkit-scrollbar-track,.tagquick::-webkit-scrollbar-track{background:var(--card)}
+/* 收起时不能留阴影：抽屉平移出屏了，-14px/42px 的阴影还会糊回窗口右缘约 40px，
+   看着就像窗口边缘漏了一条缝（就是这么被发现的） */
+.panel.show{transform:none;box-shadow:-14px 0 42px rgba(0,0,0,.2)}
+/* 左侧文件夹抽屉 */
+.maskL{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:110}
+.maskL.show{display:block}
+/* 收起时移出屏外，但 box-shadow 会跟着渗进窗口左缘（大图里看着像箭头一侧的阴影）——
+   和右侧 .panel 同样处理：只在展开时给阴影 */
+.panelL{position:fixed;top:0;left:0;bottom:0;width:298px;max-width:88vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(-105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:16px 12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panelL.show{box-shadow:14px 0 42px rgba(0,0,0,.2)}
+.panelL.show{transform:none}
+/* 锁定在左侧：不再浮在内容上，而是占住一列，页面整体右移。
+   z-index 要高于吸顶顶栏(30)，否则顶栏会盖住抽屉上沿。 */
+.panelL.pinned{transform:none;box-shadow:none;border-right:1px solid var(--border);z-index:40}
+body.pinleft{padding-left:314px}
+body.pinleft .maskL{display:none!important}
+/* 左上角「库」既是标题也是文件夹栏开关；收起时整栏移出，中间不留窄条 */
+.brand-btn{border:0;background:transparent;color:var(--fg);font-size:26px;font-weight:600;
+  font-family:inherit;letter-spacing:0;white-space:nowrap;padding:0 8px;margin:0 -8px;
+  border-radius:8px;cursor:pointer;line-height:1.15}
+.brand-btn:hover{background:var(--accent-soft);color:var(--accent)}
+.brand-btn.off{color:var(--sub)}
+/* 收起文件夹栏后保留与窗口右侧一致的 16px 页边距，不让内容贴边 */
+body.notree{padding-left:16px!important}
+body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
+/* 文件夹 chip：图标 + 末级名字 + 数量，完整路径放 title */
+.chip.folder{display:inline-flex;align-items:center;gap:5px}
+.chip.folder svg{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chip.folder .cnt{font-size:10px;opacity:.65;font-variant-numeric:tabular-nums}
+.chip.folder.sub{margin-left:10px}
+.treehint{font-size:11px;color:var(--sub);line-height:1.6;padding:0 3px}
+.tnode{display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:7px;cursor:pointer;font-size:12.5px;user-select:none}
+.tnode:hover{background:var(--accent-soft)}
+/* 选中态：轻阴影（只在边缘一圈，像悬停那样浮起一点点），背景比悬停略深 */
+.tnode.on{background:var(--accent-sel);color:var(--accent);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.09)}
+.tnode .tw{width:13px;flex:none;text-align:center;color:var(--sub);transition:transform .14s ease;font-size:11px}
+.tnode.open .tw{transform:rotate(90deg)}
+.tnode .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tnode .cnt{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
+/* 左侧抽屉：文件夹 / 相册 两个页签 */
+.ltabs{display:flex;gap:4px;background:var(--accent-soft);padding:3px;border-radius:9px}
+.ltab{flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
+.ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.album-new{display:flex;gap:6px}
+.album-new input{flex:1;min-width:0;font-size:12px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
+.album-new input:focus{border-color:var(--accent)}
+.album-new button{flex:none;font-size:12px;padding:6px 10px}
+.arow{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;cursor:pointer;user-select:none}
+.arow:hover{background:var(--accent-soft)}
+.arow.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.arow .acover{width:30px;height:30px;flex:none;border-radius:6px;object-fit:cover;background:var(--accent-soft)}
+.arow .acover.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
+.arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
+.arow .adel{flex:none;border:none;background:transparent;color:var(--sub);font-size:13px;cursor:pointer;padding:0 2px;opacity:0}
+.arow:hover .adel{opacity:1}
+.arow .adel:hover{color:var(--danger)}
+.tkids{margin-left:11px;padding-left:5px;border-left:1px solid var(--border);display:none}
+.tkids.open{display:block}
+/* 大图右侧拍摄参数 */
+.exifbox{display:grid;grid-template-columns:40px 1fr;gap:5px 9px;font-size:11px;line-height:1.6;margin-top:2px;min-height:120px}
+/* 评分并入信息区第一行：exif 行容器用 display:contents 铺在同一网格里 */
+.exifrows{display:contents}
+/* 星星保持 16px，只在 11px 文字行里按中线对齐，不缩小字号 */
+/* “★”字形左缘比数字墨迹内缩约 1px，整体左移 1px 让两者视觉齐平 */
+.exifv .starpick{display:flex;align-items:center;min-height:17.6px;line-height:1;margin-left:-1px}
+.exifv .starpick span{font-size:16px;line-height:1}
+.exifk{color:var(--sub)}
+.exifv{color:var(--fg);overflow-wrap:anywhere;word-break:normal}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.panel-head h2{font-size:17px;font-weight:650}
+.set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
+.set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
+.set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.set-line input[type=text]{flex:1;min-width:0}
+.set-line output{min-width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+.switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch .slider{position:absolute;inset:0;background:#9ca3af;border-radius:99px;transition:.18s;cursor:pointer}
+.switch .slider:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.18s}
+.switch input:checked+.slider{background:var(--accent)}
+.switch input:checked+.slider:before{transform:translateX(18px)}
+.panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw}
+</style>
+</head>
+<body>
+<header class="app-header" id="head">
+  <div class="title-row">
+    <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
+    <div class="actions">
+      <input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…">
+      <button id="btnFilter">筛选</button>
+      <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
+      <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
+      <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
+      <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
+    </div>
+  </div>
+  <div class="filters" id="filters">
+    <div class="fitem"><span class="fk">评分</span>
+    <button type="button" class="ratebtn" id="fRatingBtn" title="按星级筛选（可多选）" aria-haspopup="true" aria-expanded="false"><span id="fRatingText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="pop ratepop" id="fRatingPop">
+      <label class="rate-opt"><input type="checkbox" data-rate="5" checked><span class="rate-stars" data-stars="5"></span></label>
+      <label class="rate-opt"><input type="checkbox" data-rate="4" checked><span class="rate-stars" data-stars="4"></span></label>
+      <label class="rate-opt"><input type="checkbox" data-rate="3" checked><span class="rate-stars" data-stars="3"></span></label>
+      <label class="rate-opt"><input type="checkbox" data-rate="2" checked><span class="rate-stars" data-stars="2"></span></label>
+      <label class="rate-opt"><input type="checkbox" data-rate="1" checked><span class="rate-stars" data-stars="1"></span></label>
+      <label class="rate-opt"><input type="checkbox" data-rate="0" checked><span class="rate-none">未评分</span></label>
+      <div class="rate-foot"><button type="button" class="rate-link" id="rateAll">全选</button><button type="button" class="rate-link" id="rateNone">清空</button></div>
+    </div>
+    </div>
+    <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" hidden><option value="">全部</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
+    <div class="fitem"><span class="fk">格式</span><span class="selwrap"><select id="fExt" hidden><option value="">全部</option></select><button type="button" class="selbtn" id="fExtBtn" aria-haspopup="true" aria-expanded="false"><span id="fExtText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fExtPop"></div></span></div>
+    <div class="fitem"><span class="fk">备注</span><span class="selwrap"><select id="fNote" hidden><option value="">全部</option><option value="yes">有备注</option><option value="no">无备注</option></select><button type="button" class="selbtn" id="fNoteBtn" aria-haspopup="true" aria-expanded="false"><span id="fNoteText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fNotePop"></div></span></div>
+    <label class="fitem toggle" id="fNoTagWrap" title="只看没有任何标签的图"><span class="fk">无标签</span><input type="checkbox" id="fNoTag"><span class="fdot" aria-hidden="true"></span></label>
+    <button id="fReset" class="freset">重置筛选</button>
+  </div>
+  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><input type="text" id="batchTag" placeholder="批量标签名，回车确认"><button id="batchAdd" class="primary">打标</button><button id="batchAlbum">加入相册</button><button id="batchHide">隐藏 / 取消隐藏</button><span class="bgrow"></span><span class="bend"><button id="batchDel" class="danger">删除所选到回收站</button><button id="batchClear">清空选择</button></span></div>
+  <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
+  <div class="date-float" id="dateFloat"><span></span></div>
+</header>
+
+<div class="libwarn" id="libWarn"><b>图库未连接</b><span id="libWarnPath"></span><button id="btnLibRetry">重新检测</button></div>
+
+<div class="bar">
+  <span id="count"></span>
+  <button class="chip on" id="folderChip" style="display:none"></button>
+  <button class="chip on" id="albumChip" style="display:none"></button>
+</div>
+<main class="wall waterfall cozy" id="grid"></main>
+<nav class="yearrail" id="yearRail"></nav>
+
+<div class="pop" id="layoutPop">
+  <div class="grp"><label>布局</label>
+    <button class="opt on" id="popGrid" title="网格：等大等宽方格，图片居中裁切"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>网格</button>
+    <button class="opt" id="popWaterfall" title="瀑布流：按原比例，列高参差"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="10" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg>瀑布流</button>
+    <button class="opt" id="popJustified" title="自适应：每行等高、按比例铺满整宽"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="11" height="7" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/><rect x="3" y="13" width="5" height="7" rx="1.5"/><rect x="10" y="13" width="11" height="7" rx="1.5"/></svg>自适应</button>
+    <button class="opt" id="popList" title="列表：一行一张，带名称与参数"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="5" height="5" rx="1.2"/><path d="M10.5 6.5H21M10.5 9H18"/><rect x="3" y="14" width="5" height="5" rx="1.2"/><path d="M10.5 15.5H21M10.5 18H18"/></svg>列表</button>
+  </div>
+  <div class="grp"><label>密度</label>
+    <button class="opt on" id="popCozy">宽敞</button>
+    <button class="opt" id="popCompact">紧凑</button>
+  </div>
+  <div class="grp"><label>日期（仅瀑布流）</label>
+    <button class="opt" id="popInline">内联</button>
+    <button class="opt on" id="popDynamic">动态</button>
+  </div>
+  <div class="grp"><label>缩放</label>
+    <div class="zoom2"><button id="popZoomOut">−</button><input type="range" id="popZoom" min="100" max="360" step="10" value="180"><button id="popZoomIn">+</button><output id="popSizeVal">180px</output></div>
+  </div>
+</div>
+
+<div class="pop" id="sortPop">
+  <div class="grp">
+    <button class="opt" id="sortAsc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>升序</button>
+    <button class="opt on" id="sortDesc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg>降序</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp"><label>排序依据</label>
+    <button class="opt on" data-sk="shot">拍摄时间</button>
+    <button class="opt" data-sk="added">导入时间</button>
+    <button class="opt" data-sk="mtime">修改时间</button>
+    <button class="opt" data-sk="name">名称</button>
+    <button class="opt" data-sk="ext">类型</button>
+    <button class="opt" data-sk="size">文件大小</button>
+    <button class="opt" data-sk="dim">尺寸</button>
+    <button class="opt" data-sk="rating">评分</button>
+  </div>
+</div>
+
+<div class="pop" id="infoPop">
+  <div class="grp"><label>缩略图下方显示</label>
+    <label class="chk"><input type="checkbox" id="infoName" checked>名称</label>
+    <label class="chk"><input type="checkbox" id="infoExt">类型</label>
+    <label class="chk"><input type="checkbox" id="infoSize" checked>文件大小</label>
+    <label class="chk"><input type="checkbox" id="infoDim">尺寸</label>
+  </div>
+</div>
+
+<div class="pop fixed" id="albumPop">
+  <div class="grp"><label id="albumPopTitle">加入相册</label><div class="albumlist" id="albumPopList"></div></div>
+  <div class="grp"><label>或新建一个</label>
+    <div class="album-new"><input type="text" id="albumPopNew" placeholder="如 2024 京都行"><button id="albumPopCreate" class="primary">新建并加入</button></div>
+  </div>
+</div>
+
+
+<div id="lb">
+ <div class="lbtop">
+  <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
+  <span class="sp"></span>
+  <button class="tbtn" id="btnZoom" title="1:1 原图（1）" aria-label="1:1 原图"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 21 21M8.5 11h5M11 8.5v5"/></svg></button>
+  <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
+  <button class="tbtn" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
+  <button class="tbtn" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button>
+  <button class="tbtn" id="btnHide" title="隐藏此图" aria-label="隐藏此图"><svg class="ic-eyeoff" viewBox="0 0 24 24"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="tbtn danger" id="btnDel" title="删除（送入回收站）" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
+ </div>
+ <div class="lbbody">
+  <div class="lbmain" id="lbmain">
+   <img id="big" src="">
+   <video id="bigvid" playsinline controls preload="metadata"></video>
+   <div id="mpvbox"><div id="mpvview"></div><div id="mpvbar">
+    <button class="mbtn" title="后退 5 秒" aria-label="后退 5 秒" onclick="mpvCmd('seek',{seconds:-5})"><svg viewBox="0 0 24 24"><path d="M11.5 12 18 7v10zM5 12l6.5-5v10z"/></svg></button>
+    <button class="mbtn play" id="mpvplay" title="播放/暂停（空格）" aria-label="播放/暂停" onclick="mpvPlayToggle()"><svg class="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="ic-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
+    <button class="mbtn" title="前进 5 秒" aria-label="前进 5 秒" onclick="mpvCmd('seek',{seconds:5})"><svg viewBox="0 0 24 24"><path d="M12.5 12 6 7v10zM19 12l-6.5-5v10z"/></svg></button>
+    <span class="mtime" id="mpvcur">00:00</span>
+    <input id="mpvseek" type="range" min="0" max="100" value="0" step="0.01" aria-label="播放进度">
+    <span class="mtime" id="mpvdur">00:00</span>
+    <div class="volwrap" id="volwrap">
+     <input id="mpvvolbar" type="range" min="0" max="100" step="1" value="100" aria-label="音量">
+     <button class="mbtn" id="mpvvol" title="静音/取消静音（滚轮也可调）" aria-label="静音" onclick="mpvVolToggle()"><svg class="ic-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="ic-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3 2.4-2.4-1.2-1.2-2.4 2.4-2.4-2.4-1.2 1.2 2.4 2.4-2.4 2.4 1.2 1.2 2.4-2.4 2.4 2.4 1.2-1.2z"/></svg></button>
+    </div>
+    <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
+    <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
+   </div></div>
+   <button class="lbarrow l" onclick="nav(-1)" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+   <button class="lbarrow r" onclick="nav(1)" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <aside class="side">
+   <h3>标签</h3><div class="taglist" id="taglist"></div>
+   <div class="tagfield">
+    <input type="text" id="tagInput" placeholder="输入标签，回车添加">
+    <div class="tagquick" id="tagQuick"></div>
+   </div>
+   <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
+   <h3>相册</h3><div class="taglist" id="alblist"></div>
+   <button class="close" id="btnAddAlbum">加入相册…</button>
+   <h3>信息</h3>
+   <div class="exifbox" id="exifbox">
+     <div class="exifk">评分</div><div class="exifv"><div class="starpick" id="starpick"></div></div>
+     <div class="exifrows" id="exifRows"></div>
+   </div>
+  </aside>
+ </div>
+ <div class="filmwrap" id="filmwrap">
+  <div class="filmgrip" id="filmgrip" title="上下拖动调整预览条高度"></div>
+  <button class="filmnav l" id="filmPrev" title="向左滚动预览条" aria-label="向左滚动预览条"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+  <button class="filmnav r" id="filmNext" title="向右滚动预览条" aria-label="向右滚动预览条"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="lbfilm" id="film"></div>
+ </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="maskL" id="maskL"></div>
+<aside class="panelL" id="panelL">
+  <div class="panel-head"><h2>浏览</h2></div>
+  <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button></div>
+  <div id="tabFolder" style="display:flex;flex-direction:column;gap:10px">
+    <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
+    <div class="tree" id="tree"></div>
+  </div>
+  <div id="tabAlbum" style="display:none;flex-direction:column;gap:10px">
+    <div class="album-new"><input type="text" id="newAlbumName" placeholder="新相册名，如 2024 京都"><button id="btnNewAlbum" class="primary">新建</button></div>
+    <div class="treehint" id="albumHint">相册是自己归的组：一次旅行、一场婚礼。点相册只看里面的图，再点一次取消。</div>
+    <div class="albumlist" id="albumList"></div>
+  </div>
+</aside>
+<aside class="panel" id="panel">
+  <div class="panel-head"><h2>设置</h2><button id="btnCloseSettings">关闭</button></div>
+  <div class="set-item">
+    <span class="title">同步与标签数据</span>
+    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start">
+      <button id="btnSync">同步 Billfish</button>
+      <button id="btnLrSync">同步 Lightroom</button>
+      <button id="btnExport">导出标签</button>
+      <button id="btnImport">导入标签</button>
+    </div>
+    <div class="desc">同步在两侧只新增标签、不删除已有标签；Lightroom 通过同名 .xmp 侧车交换元数据。标签导入导出使用 JSON 文件。</div>
+    <div class="syncbox" id="syncbox"></div>
+    <div class="syncbox" id="lrbbox"></div>
+    <input type="file" id="fileImport" accept=".json" style="display:none">
+  </div>
+  <div class="set-item">
+    <span class="title">缩略图大小</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setSizeVal">180px</b></span><button id="btnOpenLayout">调整…</button></div>
+    <div class="desc">只在「布局」面板里一处调整，主界面不再挂第二个滑杆。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">删除前二次确认</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
+    <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">更多动效</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除覆盖动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
+    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位。关闭则回到静止的蓝灰色边框，删除直接消失（不做动画）。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">显示隐藏图片</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">临时查看已隐藏的图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
+    <div class="desc">带「<b id="hiddenTagName">隐藏</b>」标签的图片默认不显示，不会删除原片。这里是唯一入口：打开后它们会重新出现并带「隐藏」标记，关闭即恢复隐藏；大图里点「隐藏此图」或批量栏可一键打标/取消。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">图库位置</span>
+    <div class="set-line"><select id="setLibSelect" style="flex:1;min-width:0"></select><button id="btnLibSwitch">切换</button></div>
+    <div class="set-line" style="margin-top:8px"><input type="text" id="setLibPath" placeholder="D:\照片\整理库"><button id="btnLibAdd">添加并切换</button></div>
+    <div class="desc" id="libDesc">读取中…</div>
+  </div>
+  <div class="set-item">
+    <span class="title">缩略图缓存</span>
+    <div class="set-line"><span id="thumbStatText" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
+    <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">界面主题</span>
+    <div class="set-line"><select id="setTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+  </div>
+  <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
+</aside>
+
+<div id="toast"></div>
+<script>
+/* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
+   这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
+const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
+const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
+let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
+let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
+/* 界面侧缓存纪元：磁盘上的缩略图修好了、但服务端版本号没变时，改这一行就能让 WebView
+   丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
+const CACHE_EPOCH='20261205a';
+function thumbUrl(id){return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
+function imageUrl(id){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
+/* GIF 悬停播放：先用服务端的小动图（快），随后前端换成原图播完整动画 */
+function gifThumbUrl(id){return '/gifthumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
+/* 大图预览：RAW 走内嵌 JPEG（几十毫秒），HEIC 走转码缓存，其它格式就是原图。
+   服务端会落盘缓存，所以第二次打开基本是磁盘直读。 */
+const PREVIEW_VER='2';
+function previewUrl(id){return '/preview/'+id+'?v='+PREVIEW_VER+'&e='+CACHE_EPOCH}
+/* 这些格式“打开要等”，其余（jpg/png/gif/webp）浏览器本来就能秒开 */
+const SLOW_EXT=new Set(['arw','cr2','cr3','nef','dng','orf','raf','rw2','pef','srw','heic','heif']);
+/* 视频：卡片显示时长，大图内直接播；浏览器解不了的编码（HEVC/MTS/AVI…）后台转成 H.264 再播 */
+const VIDEO_EXT=new Set(['mp4','mov','m4v','avi','mkv','webm','mts','m2ts','ts','wmv','flv','hevc','3gp','mpg','mpeg']);
+const isVideo=x=>!!(x&&(x.video||VIDEO_EXT.has(String(x.ext||'').toLowerCase())));
+function fmtDur(s){s=Math.max(0,Math.round(+s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),q=s%60;
+ return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(q).padStart(2,'0')}
+/* 只有浏览器原生能解的编码才直接给原文件，其余走转码预览 */
+function directVideoSrc(x){
+ const ext=String(x.ext||'').toLowerCase(),vc=String(x.vc||'');
+ if(!['mp4','m4v','mov','webm'].includes(ext))return '';
+ if(vc&&!/^(h264|avc|vp9|vp8)/i.test(vc))return '';
+ return '/video/'+x.id;
+}
+/* 视频仍由 mpv 独立进程解码（HEVC/HDR/4K 不卡），但画面嵌在主窗口的原生面板里。
+   前端负责算出黑色占位区的屏幕位置，服务端让 WinForms 面板跟过去。 */
+let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
+let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false;
+let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
+let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
+function mpvFill(){const s=$('mpvseek');if(!s)return;
+ const max=Math.max(0.1,parseFloat(s.max)||100),v=Math.max(0,(parseFloat(s.value)||0));
+ s.style.setProperty('--fill',Math.min(100,v/max*100).toFixed(2)+'%')}
+/* 进度条平滑：mpvpos 每 500ms 才回来一次，直接写 value 就是每半秒"蹦一格"。
+   这里按上一次的时间戳外推，用 rAF 每帧写一次，拖动/暂停时各自冻结。 */
+let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0};
+function seekTick(){
+ seekA.raf=0;
+ const box=$('mpvbox');
+ if(!mpvCurrent||!box||box.style.display==='none'){seekA.on=false;return}
+ const s=$('mpvseek');
+ if(s&&!mpvDragging){
+  let v=seekA.paused?seekA.t:seekA.t+(performance.now()-seekA.at)/1000;
+  const d=seekA.dur||0;
+  if(d>0&&v>d)v=d;
+  if(v<0)v=0;
+  s.value=v.toFixed(2);
+  mpvFill();
+  const sec=Math.floor(v);
+  if(sec!==seekA.sec){seekA.sec=sec;const c=$('mpvcur');if(c)c.textContent=fmtDur(sec)}
+ }
+ if(seekA.on)seekA.raf=requestAnimationFrame(seekTick);
+}
+function startSeekAnim(){
+ if(seekA.on){if(!seekA.raf)seekA.raf=requestAnimationFrame(seekTick);return}
+ seekA.on=true;seekA.sec=-1;seekA.raf=requestAnimationFrame(seekTick);
+}
+function stopSeekAnim(){seekA.on=false;if(seekA.raf){cancelAnimationFrame(seekA.raf);seekA.raf=0}}
+function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
+ clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
+ seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
+ try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
+ const b=$('mpvbox'),bar=$('mpvbar');if(b)b.style.display='none';if(bar)bar.classList.remove('paused','muted');
+ mpvPauseUI=false;mpvPauseAt=0;
+ const s=$('mpvseek');if(s){s.value=0;s.max=100;s.style.setProperty('--fill','0%')}
+ const c=$('mpvcur'),d=$('mpvdur');
+ if(c)c.textContent='00:00';if(d)d.textContent='00:00';
+ mpvMuted=false;mpvLastVol=100;mpvCurrent=null;mpvDead=false;
+ try{fetch('/api/mpvclose',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}}
+function mpvCmd(c,extra){try{fetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(Object.assign({cmd:c},extra||{}))}).catch(()=>{})}catch(e){}}
+/* 音量：滑块就在控制栏里（网页自绘），悬停/拖动/滚轮都走网页这一层；
+   原生 WinForms 浮层已不再使用（见 volPopup）。 */
+function mpvVolUI(){
+ const bar=$('mpvbar');if(bar)bar.classList.toggle('muted',mpvMuted);
+ const btn=$('mpvvol');
+ if(btn){btn.title=(mpvMuted?'取消静音':'静音')+'（拖动滑块或滚轮调节，当前 '+(mpvMuted?0:mpvLastVol)+'%）';
+  btn.setAttribute('aria-label',mpvMuted?'取消静音':'静音')}
+ const r=$('mpvvolbar');
+ if(r){const v=mpvMuted?0:mpvLastVol;
+  if(String(r.value)!==String(v))r.value=v;
+  r.style.setProperty('--fill',v+'%')}
+}
+function mpvSetVolume(v){
+ v=Math.max(0,Math.min(100,Math.round(v)));
+ /* 只记非零值：拖到 0 静音后，点喇叭要能回到静音前的音量，不能被 0 覆盖成 1% */
+ if(v>0)mpvLastVol=v;
+ mpvMuted=(v===0);           /* 拖到 0 就是静音，图标要跟着变 */
+ mpvCmd('volume',{value:v});
+ mpvVolUI();
+}
+function mpvVolToggle(){
+ /* 点一下 = 静音 / 取消静音：立刻切图标，不等轮询回填 */
+ if(mpvMuted){mpvCmd('volume',{value:Math.max(1,mpvLastVol||100)});mpvMuted=false}
+ else{mpvCmd('volume',{value:0});mpvMuted=true}
+ mpvVolUI();
+ volPopup(true);      /* 浮层正显示时，数字也要立刻变成 0 / 恢复值 */
+}
+/* 原来的原生音量浮层：控制栏和视频区是两个区域，控制栏在 mpv 面板下方、网页能收事件，
+   所以直接自绘滑块就够了，这里保留空实现只为兼容旧的调用点。 */
+function volPopup(show){}
+/* 原生浮层拖动后轮询音量，同步前端图标/记住的值（鼠标事件不经过网页）。 */
+let volNativeTimer=null;
+function startVolNativePoll(){
+ if(volNativeTimer)return;
+ volNativeTimer=setInterval(()=>{
+  if(!mpvCurrent||mpvDead){return}
+  fetch('/api/volnative').then(r=>r.json()).then(j=>{
+   if(j&&j.volume!==null&&j.volume!==undefined){
+    const v=Math.max(0,Math.min(100,Number(j.volume)||0));
+    mpvLastVol=v>0?v:mpvLastVol;
+    mpvMuted=(v===0);
+    mpvVolUI();
+   }
+  }).catch(()=>{});
+ },250);
+}
+function bindVolSlider(){
+ const wrap=$('volwrap'),btn=$('mpvvol'),rng=$('mpvvolbar');
+ if(!wrap||wrap.dataset.bound)return;
+ /* 滑块在控制栏里，是普通网页元素：拖动、滚轮、点喇叭静音三条路都走同一套 mpvSetVolume。
+    拖到 0 自动切静音图标，往上拖回来自动解除（mpvSetVolume 里处理）。 */
+ function nudge(d){mpvSetVolume((mpvMuted?0:mpvLastVol)+d)}
+ wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  nudge(e.deltaY<0?5:-5);
+ },{passive:false});
+ if(rng){
+  /* 拖动中每帧发一条 volume 命令，本地 HTTP 开销可忽略；不节流才会有"跟手"的感觉 */
+  const onMove=e=>mpvSetVolume(+e.target.value);
+  rng.addEventListener('input',onMove);
+  rng.addEventListener('change',onMove);
+  rng.addEventListener('mousedown',e=>e.stopPropagation());  /* 别让拖动顺带触发灯箱的平移 */
+ }
+ wrap.dataset.bound='1';
+ mpvVolUI();
+ startVolNativePoll();
+}
+/* 播放键：mpv 掉线时点一下就重开，不用退出大图再进来。
+   点下立刻翻转图标（乐观更新），不等 500ms 轮询回填，消除点击延迟感。 */
+function mpvPlayToggle(){
+ if(mpvDead&&mpvCurrent){mpvDead=false;mpvOpen(mpvCurrent,mpvCurrentTok);return}
+ const bar=$('mpvbar'),s=$('mpvseek');
+ mpvPauseUI=!mpvPauseUI;mpvPauseAt=Date.now();
+ /* 暂停瞬间按当前显示值冻结，恢复瞬间从这个值继续外推——不要让进度条倒回上一次轮询 */
+ if(s)seekA.t=Math.max(0,parseFloat(s.value)||0);
+ seekA.at=performance.now();seekA.paused=mpvPauseUI;
+ if(bar)bar.classList.toggle('paused',mpvPauseUI);
+ mpvCmd('pause');
+}
+function mpvRect(){
+ const b=$('mpvbox'),view=$('mpvview');
+ if(!b||!view||b.style.display==='none')return Promise.resolve();
+ const r=view.getBoundingClientRect();
+ try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height,vw:window.innerWidth,vh:window.innerHeight})}).catch(()=>{})}
+ catch(e){return Promise.resolve()}
+}
+function mpvFit(x){
+ const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox');if(!b)return;
+ const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
+ const barH=$('mpvbar')?$('mpvbar').getBoundingClientRect().height:50;
+ /* 控制栏在 mpvbox 内部、占掉真实高度：视频区必须先扣掉它再算比例，
+    否则 mpvview 被压矮、mpv 按原比例缩放后左右出现黑边 */
+ const imm=$('lb').classList.contains('immersive');
+ const availW=Math.max(320,main.width-(imm?0:120)),availH=Math.max(180,main.height-(imm?0:32)-barH);
+ const s=Math.min(availW/vw,availH/vh);
+ const barPx=Math.round(barH),vhPx=Math.max(1,Math.round(vh*s));
+ /* 宽高按视频比例互锁，别各自 floor：独立取整会把 16:9 搓成 1.77x，
+    mpv keepaspect 就在右缘补一条黑边。 */
+ const vwPx=Math.max(1,Math.round(vhPx*vw/vh));
+ b.style.width=vwPx+'px';b.style.height=(vhPx+barPx)+'px';
+}
+function mpvPoll(){
+ const my=mpvSeq,tk=lbSeq;
+ fetch('/api/mpvpos').then(r=>r.json()).then(j=>{
+  /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
+  if(my!==mpvSeq||tk!==lbSeq)return;
+  if(!j||!j.running){
+   /* mpv 意外退出（播完/崩溃/被关）：别让控制栏停在 00:00 装作能播 */
+   if(!mpvDead){mpvDead=true;mpvPauseUI=true;mpvPauseAt=0;
+    const bar=$('mpvbar');if(bar)bar.classList.add('paused');
+    const st=$('lbstat');if(st)st.textContent='播放已结束 · 点播放键重播';}
+   return;
+  }
+  mpvDead=false;
+  const s=$('mpvseek'),dur=$('mpvdur'),bar=$('mpvbar');
+  /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内先别覆盖（seekabs 还没生效） */
+  seekA.dur=Math.max(0.1,Number(j.duration)||0);
+  if(s)s.max=String(seekA.dur);
+  if(performance.now()>=seekA.hold){
+   seekA.t=Math.max(0,Number(j.time)||0);
+   seekA.at=performance.now();
+   if(Date.now()-mpvPauseAt>400)seekA.paused=!!j.paused;
+  }
+  if(dur)dur.textContent=fmtDur(Number(j.duration)||0);
+  /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
+  if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
+ }).catch(()=>{})
+}
+async function mpvOpen(x,tok){
+ const my=++mpvSeq;
+ volPopup(false);   /* 切视频先收起原生音量浮层，别留在旧位置 */
+ mpvCurrent=x;mpvCurrentTok=tok;mpvDead=false;mpvPauseUI=false;mpvPauseAt=0;
+ const cEl=$('mpvcur'),dEl=$('mpvdur'),sEl=$('mpvseek');
+ if(cEl)cEl.textContent='00:00';if(dEl)dEl.textContent='00:00';
+ if(sEl){sEl.value=0;sEl.max=100;sEl.style.setProperty('--fill','0%')}
+ seekA.t=0;seekA.dur=0;seekA.paused=true;seekA.sec=-1;seekA.hold=0;
+ /* 切视频必须串行 mpvopen：两个请求同时飞时，旧请求晚到会让 mpv 播上一部，
+    页面却高亮这一部——正是"选择和视屏对不上 / 时长 00:00"的来源。 */
+ const run=async()=>{
+  clearInterval(mpvSyncTimer);mpvSyncTimer=null;
+  clearInterval(mpvPollTimer);mpvPollTimer=null;
+  await mpvRect();                       /* 面板必须先到位，mpv 才能挂到正确位置 */
+  if(tok!==lbSeq||my!==mpvSeq)return;   /* 排队期间已被新视频取代：别发请求 */
+  const r=await fetch('/api/mpvopen',{method:'POST',headers:{'Content-Type':'application/json'},
+   /* 静音是 volume=0 实现的：新 mpv 进程默认 volume=100，不带过去就会
+      "UI 还显示静音、下一个视频却有声"。把当前音量随 open 请求一起下发。 */
+   body:JSON.stringify({id:x.id,name:x.name,seq:my,volume:mpvMuted?0:mpvLastVol})});
+  if(tok!==lbSeq||my!==mpvSeq)return;
+  const j=await r.json();
+  if(tok!==lbSeq||my!==mpvSeq)return;
+  if(!j.ok){const msg=j.error||'mpv 启动失败';$('lbstat').textContent='mpv 启动失败';toast(msg);mpvClose();return}
+  $('lbstat').textContent='视频播放中 · 空格暂停';
+  clearInterval(mpvSyncTimer);mpvSyncTimer=setInterval(mpvRect,400);
+  const seekEl=$('mpvseek');
+  if(seekEl&&!seekEl.dataset.bound){
+   /* 拖动过程只更新本地显示，松手才发一次 seekabs：
+      旧写法每个 input 都 seek，命令排队 + 轮询抢回，表现为拖了没反应 */
+   seekEl.addEventListener('pointerdown',()=>{mpvDragging=true});
+   seekEl.addEventListener('input',e=>{
+     mpvDragging=true;mpvFill();
+     const cur=$('mpvcur');if(cur)cur.textContent=fmtDur(parseFloat(e.target.value)||0);
+   });
+   const commit=e=>{
+     if(!mpvDragging)return;
+     mpvDragging=false;
+     const v=parseFloat(e.target.value)||0;
+     /* 松手后先按新位置冻结 650ms，等 seekabs 真生效，别被旧轮询数据拽回去 */
+     seekA.t=v;seekA.at=performance.now();seekA.paused=true;seekA.sec=-1;
+     seekA.hold=performance.now()+650;
+     mpvCmd('seekabs',{seconds:v});
+   };
+   seekEl.addEventListener('change',commit);
+   seekEl.addEventListener('pointerup',commit);
+   seekEl.addEventListener('blur',()=>{mpvDragging=false});
+   seekEl.dataset.bound='1';
+  }
+  mpvFill();
+  startSeekAnim();
+  bindVolSlider();mpvVolUI();   /* 音量滑块首次开视频时绑定并同步显示 */
+  clearInterval(mpvPollTimer);mpvPollTimer=setInterval(mpvPoll,500);mpvPoll();
+ };
+ mpvOpenChain=mpvOpenChain.catch(()=>{}).then(run).catch(e=>{
+  if(tok===lbSeq&&my===mpvSeq){$('lbstat').textContent='mpv 启动失败';mpvClose()}
+ });
+ return mpvOpenChain;
+}
+/* 窗口缩放时视频区必须跟着变：mpvFit 算出的 mpvbox 是固定 px，
+   resize 只调 mpvRect 的话面板会一直停在打开视频时的尺寸/位置
+   （窗口拉小后控制栏被裁掉、视频盖住右侧列表）。先按新窗口重算，再同步面板。 */
+/* 拖动窗口必须每帧同步：50ms 防抖会让原生 mpv 面板停在旧位置，而网页
+   控制栏跟着 flex 居中实时移动，于是拖的过程中视频与控制栏裂开（用户截图
+   实测错位 43px + 15px 灰缝）。rAF 每帧最多一次，set_rect 内部有去重。 */
+let mpvRzPending=false;
+window.addEventListener('resize',()=>{
+  if(mpvRzPending)return;
+  mpvRzPending=true;
+  requestAnimationFrame(()=>{
+    mpvRzPending=false;
+    const b=$('mpvbox');
+    if(mpvCurrent&&b&&b.style.display!=='none')mpvFit(mpvCurrent);
+    mpvRect();
+  });
+});
+let folderFilter='',TREE=null,TREE_SCOPE='',treeOpen=new Set(['']);
+let albums=[],albumMap={},albumFilter=0,albumTarget={mode:'batch'};   /* 相册：手动归组，跟标签两条线 */
+let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
+const $=id=>document.getElementById(id);
+const SETTINGS_KEY='photowall.settings.v1';
+const VIEW_KEY='photowall.view.v1';
+const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true};
+const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
+  sortKey:'shot',sortDesc:true,
+  info:{name:true,ext:false,size:true,dim:false}};
+function loadSettings(){try{return Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'))}catch(e){return Object.assign({},DEFAULTS)}}
+function loadView(){try{return Object.assign({},VIEW_DEFAULTS,JSON.parse(localStorage.getItem(VIEW_KEY)||'{}'))}catch(e){return Object.assign({},VIEW_DEFAULTS)}}
+let settings=loadSettings(),view=loadView();
+async function initSettings(){
+ /* 合并顺序：默认 → 本地 → 服务端。服务端没有的键（如 moreMotion，后端白名单不存）
+    必须保留本地值，否则每次启动都会被默认值顶掉 */
+ try{const r=await fetch('/api/settings');if(r.ok){const j=await r.json();settings=Object.assign({},DEFAULTS,settings,j);applySettings()}}catch(e){}
+}
+function saveSettings(){
+ try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(e){}
+ fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)}).catch(()=>{});
+}
+function saveView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify(view))}catch(e){}}
+function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
+function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
+function applySettings(){
+ const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
+ document.documentElement.style.setProperty('--col-w',s+'px');
+ if(settings.theme==='system')document.documentElement.removeAttribute('data-theme');
+ else document.documentElement.setAttribute('data-theme',settings.theme);
+ $('setTheme').value=settings.theme;
+ $('popZoom').value=s;
+ $('popSizeVal').textContent=s+'px';$('setSizeVal').textContent=s+'px';
+ $('setConfirmDelete').checked=!!settings.confirmDelete;
+ $('setShowHidden').checked=!!settings.showHidden;
+ $('setMoreMotion').checked=!!settings.moreMotion;
+ /* 样式全挂在 .more-motion 下：关掉后选中只剩静止蓝灰边框、删除也不再播动画 */
+ document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
+ $('hiddenTagName').textContent=hiddenName()||'隐藏';
+ settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
+ applyPin();applyTreeVisibility();
+}
+function applyView(){
+ const g=$('grid');
+ g.className='wall '+view.layout+' '+view.density+(view.dateMode==='dynamic'?' dynamic':' inline');
+ ['grid','waterfall','justified','list'].forEach(k=>{
+  const id={'grid':'popGrid','waterfall':'popWaterfall','justified':'popJustified','list':'popList'}[k];
+  if($(id))$(id).classList.toggle('on',view.layout===k);
+ });
+ $('popCozy').classList.toggle('on',view.density==='cozy');
+ $('popCompact').classList.toggle('on',view.density==='compact');
+ $('popInline').classList.toggle('on',view.dateMode==='inline');
+ $('popDynamic').classList.toggle('on',view.dateMode==='dynamic');
+ $('dateFloat').classList.toggle('show',view.dateMode==='dynamic'&&view.layout==='waterfall');
+ syncSortUI();syncInfoUI();
+ $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
+}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
+function confirmDelete(msg){return !settings.confirmDelete||confirm(msg)}
+/* 设置抽屉自己有滚动条；打开时锁住整页滚动，否则右边会出现两条滚动条 */
+/* 经典滚动条占 10px，覆盖式占 0；打开设置/大图时锁滚动会撤销它，先量好补回去 */
+function syncScrollbarWidth(){
+ if(document.documentElement.classList.contains('setopen')||document.documentElement.classList.contains('lbopen'))return;
+ /* html 的 clientWidth/offsetWidth 在 scrollbar-gutter:stable 下各浏览器口径不一：
+    有的把预留槽算进内容宽，有的不算。用 position:fixed;right:0 的探针量视口可用宽，
+    它总是对齐到「扣掉滚动条槽之后」的右缘，与 innerWidth 之差就是实际槽宽。 */
+ let probe=document.getElementById('__sbwProbe');
+ if(!probe){probe=document.createElement('div');probe.id='__sbwProbe';
+  probe.style.cssText='position:fixed;right:0;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden';
+  document.body.appendChild(probe)}
+ let sw=Math.max(0,Math.round(window.innerWidth-probe.getBoundingClientRect().right));
+ /* WebView2 里 fixed 元素的 right:0 仍按含槽视口算，探针量到 0；
+    改量卡片网格实际右缘与窗口右缘的差里多出的那 10px，用 html 的 rect 宽兜底。 */
+ const deW=document.documentElement.getBoundingClientRect().width;
+ const fromHtml=Math.max(0,Math.round(window.innerWidth-deW));
+ if(sw<=0&&fromHtml>0)sw=fromHtml;
+ document.documentElement.style.setProperty('--sbw',sw+'px');
+}
+syncScrollbarWidth();window.addEventListener('resize',syncScrollbarWidth);
+function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');refreshThumbStat()}
+function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops()}
+
+/* ---------- 分组 ---------- */
+function groupOf(x){
+ if(scope==='photos'){
+  const parts=x.path.split(/[\\/]/);
+  let i=parts.indexOf('01_拍摄照片');
+  if(i<0)i=parts.indexOf('02_拍摄视频');
+  if(i<0)i=parts.indexOf('04_其他视频');
+  const y=parts[i+1]||'',m=parts[i+2]||'';
+  if(/^\d{4}$/.test(y)){const mo=/^\d{4}-(\d{1,2})$/.test(m)?('年'+(+m.slice(5))+'月'):'年';return{key:y+(m||''),label:y+mo,year:y,sort:y+(m?m.slice(4):'00')}}
+  return{key:'zz_unknown',label:'未标日期',year:'',sort:'0000'};
+ }
+ return{key:'c_'+x.cat,label:x.cat.split('/').pop(),year:'',sort:x.cat};
+}
+function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}function gapPx(){return view.density==='compact'?6:view.density==='cozy'?18:16}
+function colsNow(){const g=$('grid');const w=g.clientWidth||1200;const cw=colW(),gp=gapPx();return Math.max(1,Math.floor((w+gp)/(cw+gp)))}
+/* ---------- 布局：一整面墙绝对排布 ----------
+   以前每个月份各开一个 CSS columns 容器，稀疏月份（只有一两张）会在同一行里
+   留下整片空白。现在改成一张连续的画布：按真实宽高算好每张图的位置，谁短就往
+   谁那儿放，月份标签只占一个格子位，不再横跨整行截断。 */
+let POS=[],WALLH=0,GPOS=[],rendered=new Map();
+const LABH=26;                 /* 内联日期标签的格子高 */
+
+/* 比例：宽/高。没量过的先按 4:3 排，量完再重排 */
+function ratioOf(x){
+ const w=+x.w,h=+x.h;
+ return (w>0&&h>0)?(w/h):(4/3);
+}
+/* 缩略图下方信息行占多高（0 = 不显示） */
+function infoFields(){return view.info||{name:true,size:true}}
+function infoOn(){const f=infoFields();return !!(f.name||f.ext||f.size||f.dim)}
+function capH(){const f=infoFields();const lines=(f.name?1:0)+((f.ext||f.size||f.dim)?1:0);return lines?lines*14+7:0}
+function minCol(a){let m=0;for(let i=1;i<a.length;i++)if(a[i]<a[m])m=i;return m}
+function buildGroups(){
+ if(view.sortKey!=='shot'){groups=shown.length?[{key:'all',label:'',year:'',sort:'',items:shown}]:[];return}
+ const map=new Map();
+ shown.forEach(x=>{const k=groupOf(x);if(!map.has(k.key))map.set(k.key,Object.assign({},k,{items:[]}));map.get(k.key).items.push(x)});
+ groups=[...map.values()];
+ if(scope==='photos')groups.sort((a,b)=>view.sortDesc?b.sort.localeCompare(a.sort):a.sort.localeCompare(b.sort));
+ else groups.sort((a,b)=>view.sortDesc?b.label.localeCompare(a.label,'zh'):a.label.localeCompare(b.label,'zh'));
+}
+function computeLayout(){
+ POS=[];GPOS=[];
+ if(!shown.length){WALLH=0;dropListHead();$('grid').style.height='0px';return}
+ const gp=gapPx(),wrapW=Math.max(200,$('grid').clientWidth||1200);
+ if(view.layout==='list')layoutList(wrapW);
+ else if(view.layout==='justified'){dropListHead();layoutJustified(wrapW,gp)}
+ else {dropListHead();layoutMasonry(wrapW,gp)}
+}
+/* 瀑布流 / 网格：列排布，谁短往谁那儿放 */
+function layoutMasonry(wrapW,gp){
+ const target=colW(),square=view.layout==='grid',ch=capH();
+ const cols=Math.max(1,Math.floor((wrapW+gp)/(target+gp)));
+ /* 列宽按可用宽精确均分（含小数），最后一列右缘正好落在网格右缘。
+    之前用 Math.floor 再取整，末列右侧会留下几像素空档，看起来右边比左边宽。 */
+ const cw=(wrapW-gp*(cols-1))/cols;
+ const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
+ const colH=new Array(cols).fill(0);
+ groups.forEach(grp=>{
+  const rowY=Math.min(...colH);
+  if(grp.label)GPOS.push({label:grp.label,count:grp.items.length,year:grp.year||'',y:rowY});
+  /* 不再往网格里插分组标签：标签会占一个格子位，把该列首图整体压下，造成首行参差 */
+  grp.items.forEach(x=>{
+   const c=minCol(colH);
+   const ih=square?cw:Math.max(40,Math.round(cw/ratioOf(x)));
+   POS.push({key:x.id,x:xs[c],y:colH[c],w:cw,h:ih+ch,iH:ih,item:x,year:grp.year||'',label:grp.label,count:grp.items.length});
+   colH[c]+=ih+ch+gp;
+  });
+ });
+ WALLH=Math.max(0,Math.max(...colH)-gp);
+ $('grid').style.height=WALLH+'px';
+}
+/* 自适应：每行等高、按原比例分宽，正好铺满一整行 */
+const JMINW=64;              /* 自适应布局里一张图的最小宽度：再窄就成了"照片切片" */
+function layoutJustified(wrapW,gp){
+ const target=colW(),ch=capH();
+ const cnt={};shown.forEach(x=>{const k=groupOf(x).key;cnt[k]=(cnt[k]||0)+1});
+ let y=0,i=0,lastGroup=null;
+ while(i<shown.length){
+  const row=[],rs=[];let sum=0;
+  while(i<shown.length){
+   const r=Math.min(8,Math.max(0.22,ratioOf(shown[i])));  /* 极端长条别把行高算飞 */
+   const nh=(wrapW-row.length*gp)/(sum+r);
+   row.push(shown[i]);rs.push(r);sum+=r;i++;
+   if(nh<=target*0.94)break;
+  }
+ let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
+ const isLast=i>=shown.length;
+ if(isLast&&h>target*1.7)h=target*1.7;   /* 末行不强行拉高 */
+ /* 末行只剩一张时，按原比例铺满整宽会把一张"宽截图/宽视频"放大成整墙横幅
+    （用户截图："为什么下面这个视频显示的大大的"）。给它一个宽度上限，
+    高度随之缩，右边留白，宁可参差也不要一张巨图。 */
+ const LASTMAX=Math.max(480,target*2.5);
+ if(isLast&&row.length===1&&rs[0]*h>LASTMAX)h=LASTMAX/rs[0];
+ h=Math.max(72,h);
+ /* 两条硬约束（用户三次反馈"右缘漏出一条图"的真因就在这里）：
+    ① 任何一张都不许窄于 JMINW：按比例算出来只有几十像素的竖长图，会被压成一条"照片切片"，
+       看着就像窗口右侧漏出半张图，而且它跟着内容一起滚，越看越像 bug；
+    ② 整行右缘必须精确落在 wrapW 上：用累积边界取整，别逐张 round 再累加（会多 1~4px 外溢）。 */
+ const avail=wrapW-(row.length-1)*gp;
+ const minw=Math.min(JMINW,Math.floor(avail/row.length));
+ let fw=h?rs.map(r=>r*h):[];
+ const fixedP=new Array(row.length).fill(false);
+ for(let pass=0;pass<4;pass++){          /* 被 minw 钉住的先定下来，剩下的按剩余宽度重分 */
+  let fixW=0,freeS=0;
+  rs.forEach((r,j)=>{if(fixedP[j])fixW+=minw;else freeS+=r});
+  const hh=(avail-fixW)/Math.max(0.001,freeS);
+  let changed=false;
+  rs.forEach((r,j)=>{if(!fixedP[j]&&r*hh<minw){fixedP[j]=true;changed=true}});
+  fw=rs.map((r,j)=>fixedP[j]?minw:Math.max(minw,r*hh));
+  if(!changed)break;
+ }
+ const totF=fw.reduce((a,b)=>a+b,0);
+ const full=totF>=avail-1;                 /* 末行没铺满就保持右缘参差，不要硬拉一张到边上 */
+ const hRow=Math.max(40,Math.round(h));
+ let cum=0,x=0;
+ row.forEach((it,j)=>{
+  cum+=fw[j]+(j<row.length-1?gp:0);
+  const edge=(full&&j===row.length-1)?Math.round(wrapW):Math.round(cum);
+  const w=Math.max(1,edge-x);
+  const g0=groupOf(it);
+  if(g0.key!==lastGroup){GPOS.push({label:g0.label,count:cnt[g0.key]||0,year:g0.year||'',y:y});lastGroup=g0.key}
+  POS.push({key:it.id,x:x,y:y,w:w,h:hRow+ch,iH:hRow,item:it,year:g0.year||'',label:g0.label,count:cnt[g0.key]||0});
+  x=edge+gp;
+ });
+ y+=hRow+ch+gp;
+ }
+ WALLH=Math.max(0,y-gp);
+ $('grid').style.height=WALLH+'px';
+}
+/* 列表：一行一张，缩略图 + 名称 + 参数 + 日期 */
+const LH=30;                 /* 列表吸顶表头占的高度，行坐标整体下移这么多 */
+function ensureListHead(){
+ const g=$('grid');
+ let h=$('listHead');
+ if(!h){
+  h=document.createElement('div');h.id='listHead';
+  h.innerHTML='<span class="lh-ph"></span><span class="lh-name">名称 / 信息</span><span class="lh-date">日期</span>';
+ }
+ h.style.top=headH()+'px';
+ h.classList.add('on');
+ if(g.firstChild!==h)g.insertBefore(h,g.firstChild);
+}
+function dropListHead(){const h=$('listHead');if(h)h.classList.remove('on')}
+function layoutList(wrapW){
+ const rowH=56,gpL=2;      /* 列表不看“密度”，靠斑马纹分行 */
+ ensureListHead();
+ let lastGroup=null;
+ shown.forEach((x,i)=>{
+  const y=LH+i*(rowH+gpL);
+  const g0=groupOf(x);
+  if(g0.key!==lastGroup){GPOS.push({label:g0.label,count:0,year:g0.year||'',y:y});lastGroup=g0.key}
+  POS.push({key:x.id,x:0,y:y,w:wrapW,h:rowH,item:x,list:true,i:i});
+ });
+ WALLH=Math.max(0,LH+shown.length*(rowH+gpL)-gpL);
+ $('grid').style.height=WALLH+'px';
+}
+let lastShownKey='';
+function shownKey(){return shown.length+'|'+(shown[0]?shown[0].id:'')+'|'+(shown[shown.length-1]?shown[shown.length-1].id:'')}
+/* 换缩放/改窗口大小时，把用户正在看的那张留在原位，别让滚动条乱跳 */
+function anchorNow(){
+ const hh=headH();
+ for(const [id,el] of rendered){
+  const r=el.getBoundingClientRect();
+  if(r.top>=hh-2&&r.top<window.innerHeight)return{id:id,dy:Math.round(r.top-hh)};
+ }
+ return null;
+}
+function restoreAnchor(a){
+ if(!a)return;
+ const p=POS.find(q=>q.key===a.id);
+ if(!p)return;
+ window.scrollTo(0,Math.max(0,gridTopDoc()+p.y-headH()-a.dy));
+}
+/* ---------- 排序 ---------- */
+function shotKey(x){
+ const m=String(x.rel||x.path||'').match(/(\d{4})[-_/](\d{1,2})/);
+ return m?(m[1]+'-'+('0'+m[2]).slice(-2)):'0000-00';
+}
+function sortVal(x){
+ switch(view.sortKey){
+  case 'name':return String(x.name||'');
+  case 'ext':return String(x.ext||'').toLowerCase();
+  case 'size':return +x.mb||0;
+  case 'dim':return (+x.w||0)*(+x.h||0);
+  case 'rating':return +x.rating||0;
+  case 'mtime':return +x.mt||0;
+  case 'added':return +x.ct||0;
+  default:return shotKey(x);
+ }
+}
+function sortShown(){
+ const dir=view.sortDesc?-1:1;
+ shown.sort((a,b)=>{
+  const va=sortVal(a),vb=sortVal(b);
+  let c=(typeof va==='number'&&typeof vb==='number')?va-vb:String(va).localeCompare(String(vb),'zh',{numeric:true});
+  if(!c)c=String(a.name||'').localeCompare(String(b.name||''),'zh',{numeric:true});
+  return c*dir;
+ });
+}
+/* 顶栏说明跟着当前筛选走：张数、所在目录/相册/标签、当前图库 */
+function updateScopeInfo(){
+ const el=$('scopeInfo');if(!el)return;
+ const kw=$('q').value.trim();
+ const a=albumFilter&&albums.find(x=>x.id===albumFilter);
+ const where=folderFilter?folderFilter.split('/').pop()
+   :(a?a.name:(tagFilter?tagFilter:(kw?'搜索“'+kw+'”':'全部文件夹')));
+ el.textContent=shown.length+' 张 · '+where+(LIBINFO.name?' · '+LIBINFO.name:'')+' · 标签存本地 tags.db';
+}
+/* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
+   之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
+function scopeStateKey(){
+ const q=($('q')?.value||'').trim();
+ const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
+ return [folderFilter,albumFilter,tagFilter,cat,q,$('fSize').value,$('fExt').value,$('fNote').value,$('fNoTag').checked,rates].join('|');
+}
+let lastScopeKey=null;
+/* render({soft:true})：删除后用的轻量版本 —— 不拆墙重建，只重算布局并把已有卡片挪到新位置。
+   这样只有「被删图之后」的卡片上移让位，前面的卡片位置一动不动；重建整墙会连前面的图
+   一起重新挂载（图还要重新解码），看着就是整片闪一下。 */
+function render(opt){
+ const soft=!!(opt&&opt.soft);
+ /* 界面跳转/筛选变化：清掉旧选择，避免“选了 2 张却显示 4 张” */
+ const sk=scopeStateKey();
+ if(lastScopeKey!==null&&sk!==lastScopeKey&&selected.size){selected.clear();updateBatch()}
+ lastScopeKey=sk;
+ refreshTagChips();
+ const anchor=soft?null:anchorNow(), prevKey=lastShownKey;
+ const q=$('q').value.toLowerCase();
+ shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&(!tagFilter||(x.tags||[]).includes(tagFilter))&&passFilter(x)&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
+ sortShown();
+ updateScopeInfo();
+ const hid=DATA.filter(isHidden).length;
+ $('count').textContent='显示 '+shown.length+' / '+DATA.length+' 张'+(hid?' · 已隐藏 '+hid+' 张':''); const fc=$('folderChip');
+ if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
+ const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
+ if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
+ const g=$('grid');
+ if(!shown.length){
+  groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
+  clearWall();
+  document.body.style.paddingRight='calc(16px - var(--sbw,0px))';
+  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':'没有匹配的图片')))+'</div>';
+  buildYearRail();syncFloat();return;
+ }
+ if(!soft)clearWall();
+ buildGroups();
+ buildYearRail();          /* 先定年份条占位（会用掉右侧 64px），再算列宽，否则最后一列压到年份条上 */
+ computeLayout();
+ paint(!soft,soft);
+ if(soft){lastShownKey=shownKey();syncFloat();return}
+ const same=prevKey===shownKey();
+ lastShownKey=shownKey();
+ if(same)restoreAnchor(anchor); else window.scrollTo(0,0);   /* 换了筛选就回顶部，只换排版才留在原位 */
+ syncFloat();
+}
+function clearWall(){
+ const g=$('grid');
+ rendered.forEach(el=>el.remove());
+ rendered.clear();
+ g.querySelectorAll('.card,.daylab').forEach(el=>el.remove());
+ if(g.querySelector('.empty'))g.innerHTML='';
+}
+function labelEl(p){
+ const d=document.createElement('div');
+ d.className='daylab';
+ d.innerHTML='<b>'+esc(p.label)+'</b>'+(p.count?'<span>'+p.count+' 张</span>':'');
+ return d;
+}
+/* morph=true：布局重算后把「已经挂在墙上」的卡片挪到新坐标（配合 .more-motion 的
+   top/left 过渡 = 平滑上移），而不是拆掉重建。删除后只有被删图之后的卡片坐标会变，
+   前面的卡片坐标没变，赋同样的值不会触发过渡，所以它们完全不动。 */
+function placeCard(el,p){
+ el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.width=p.w+'px';
+ /* 条纹相位跟着卡片在墙上的坐标走：相邻两张卡的条纹在接缝处能接上，
+    不会各画各的像两块断开的警示带（取模 17 = 一个条纹 tile） */
+ el.style.setProperty('--sx',((p.x%17)+17)%17+'px');
+ el.style.setProperty('--sy',((p.y%17)+17)%17+'px');
+ if(p.lbl){if(el.style.height)el.style.height=''}
+ else el.style.height=p.h+'px';
+}
+function paint(force,morph){
+ if(!POS.length)return;
+ const g=$('grid');
+ if(force)clearWall();
+ const vh=window.innerHeight;
+ const gt=gridTopDoc(), top=window.scrollY-headH()-800-gt, bot=window.scrollY+vh+1000-gt;
+ const keep=new Set();
+ for(let i=0;i<POS.length;i++){
+  const p=POS[i];
+  if(p.y+p.h<top||p.y>bot)continue;
+  keep.add(p.key);
+  if(rendered.has(p.key)){
+   if(morph)placeCard(rendered.get(p.key),p);
+   continue;
+  }
+  const el=p.lbl?labelEl(p):card(p.item,p);
+  el.style.position='absolute';
+  placeCard(el,p);
+  g.appendChild(el);
+  rendered.set(p.key,el);
+ }
+ for(const [k,el] of [...rendered]){
+  if(!keep.has(k)){el.remove();rendered.delete(k)}
+ }
+}
+/* WebView2 被遮挡/最小化再切回来时，图块的纹理可能没重建，看着就是一片灰；
+   这里只对「确实还没落地」的图补一次请求，每张最多一次，补不到就标成待重建 */
+function reloadStalled(){
+ const ims=[...document.querySelectorAll('.card img')].filter(i=>!i.naturalWidth&&!i.dataset.kick);
+ ims.forEach(i=>{
+  const c=i.closest('.card');if(!c||!c.dataset.id)return;
+  i.dataset.kick='1';
+  i.src=thumbUrl(c.dataset.id)+'&k='+Date.now();
+ });
+ return ims.length;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(reloadStalled,150)});
+/* 只把受影响的卡片改一下，避免整面墙重排 */function patchCard(x){
+ const el=rendered.get(x.id);
+ if(!el)return;
+ el.classList.toggle('sel',selected.has(x.id));
+ const pk=el.querySelector('.pick');if(pk)pk.textContent=selected.has(x.id)?'✓':'';
+}
+function fmtDate(x){
+ const t=+x.ct||+x.mt;if(!t)return '';
+ const d=new Date(t*1000);
+ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
+function card(x,p){
+ const list=!!(p&&p.list);
+ const d=document.createElement('div');
+ d.className='card'+(list?' list':'')+(selected.has(x.id)?' sel':'')+(isHidden(x)?' is-hidden':'');
+ d.dataset.id=x.id;
+ d.onclick=()=>openLb(x.id);
+ const ph=document.createElement('div');ph.className='ph';
+ const pick=document.createElement('button');pick.className='pick';pick.textContent=selected.has(x.id)?'✓':'';
+ pick.onclick=e=>{e.stopPropagation();
+  if(selected.has(x.id)){selected.delete(x.id);d.classList.remove('sel');pick.textContent=''}
+  else{selected.add(x.id);d.classList.add('sel');pick.textContent='✓'}
+  updateBatch();   /* 只改这一张，不再重排整面墙 */
+ };
+ ph.appendChild(pick);
+ const img=document.createElement('img');
+ /* 不做浏览器原生懒加载：卡片本来就是虚拟滚动按需创建，
+    WebView2 里 loading=lazy 偶发「滚过去半天不加载、点一下才出现」，这里一律直接取 */
+ img.alt='';img.decoding='async';img.src=thumbUrl(x.id);
+ img.onload=()=>d.classList.add('has-img');
+ img.onerror=()=>{
+  if(img.dataset.gif)return;          /* 悬停播动图取原图失败：保持静态缩略图，别标“待重建” */
+  /* 缓存里若是旧版/半截 JPEG，浏览器会一直当坏图：换一个 URL 再试一次 */
+  if(d.classList.contains('has-img'))return;
+  if(!img.dataset.retry){img.dataset.retry='1';img.src=thumbUrl(x.id)+'&r='+Date.now();return}
+  d.classList.add('no-img');
+ };
+ ph.appendChild(img);
+ /* GIF 缩略图是静态首帧，鼠标悬停才播：先上服务端的小动图（立刻能动），
+   同时在后台取原图，到位后替换——原图是全部帧，不会再只播开头几帧就循环。
+   原图按 id 强缓存（max-age 604800），同一张第二次悬停直接命中缓存 */
+ if(/^gif$/i.test(x.ext||'')){
+  d.classList.add('is-gif');
+  let live=false;
+  d.addEventListener('mouseenter',()=>{
+   if(live)return;live=true;
+   img.dataset.gif='1';img.src=gifThumbUrl(x.id);
+   const full=new Image();
+   full.onload=()=>{if(live&&img.dataset.gif)img.src=imageUrl(x.id)};
+   full.src=imageUrl(x.id);
+  });
+  d.addEventListener('mouseleave',()=>{
+   if(!live)return;live=false;
+   delete img.dataset.gif;img.src=thumbUrl(x.id);
+  });
+ }
+ if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
+ if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
+ if(x.rating)ph.insertAdjacentHTML('beforeend','<span class="badge-stars">'+'★'.repeat(x.rating)+'</span>');
+ const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
+ ph.insertAdjacentHTML('beforeend','<div class="ov"><span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'+tags+'</div>');
+ d.appendChild(ph);
+ /* 缩略图下方信息行：名称一行，类型/大小/尺寸合成一行（对齐 Billfish） */
+ if(infoOn()||list){
+  const f=infoFields();
+  const cap=document.createElement('div');cap.className='cap';
+  let inner='';
+  if(f.name||list)inner+='<span class="cn" title="'+esc(x.path)+'">'+esc(x.name)+'</span>';
+  const meta=[];
+  if(f.ext&&x.ext)meta.push(x.ext);
+  if(f.size&&x.mb)meta.push(x.mb+' MB');
+  if(f.dim&&x.w&&x.h)meta.push(x.w+'×'+x.h);
+  if(meta.length)inner+='<span class="cm">'+meta.join(' · ')+'</span>';
+  cap.innerHTML=inner;
+  d.appendChild(cap);
+  d.classList.add('has-cap');
+ }
+ if(list){
+  const dt=document.createElement('span');dt.className='ldate';dt.textContent=fmtDate(x);
+  d.appendChild(dt);
+ }
+ return d;
+}
+/* ---------- 年份条 + 浮动日期 ---------- */
+function buildYearRail(){
+ const rail=$('yearRail');
+ const years=[...new Set(groups.map(g=>g.year).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+ rail.innerHTML='';
+ years.forEach(y=>{const s=document.createElement('span');s.className='y';s.textContent=y;s.dataset.year=y;
+  s.onclick=()=>{
+   const hit=GPOS.find(g=>g.year===y);if(!hit)return;
+   let top=Math.max(0,gridTopDoc()+hit.y-headH()-14);
+   /* 上一年的长图可能一直探到表头下面，往下挪几次直到日期真的变成这一年 */
+   for(let i=0;i<8;i++){
+    window.scrollTo(0,top);
+    const t=topmostGroup();
+    if(!t||t.year===y)break;
+    top+=Math.min(600,Math.max(90,t.h));
+   }
+   syncFloat();paint(false);
+  };
+  rail.appendChild(s)});
+ rail.classList.toggle('show',scope==='photos'&&years.length>0);
+ /* 右侧边和左栏到网格的边统一成 16px；滚动条槽位由 --sbw 扣掉，
+    年份栏改为浮在留白上，不再额外撑开 38px */
+ document.body.style.paddingRight='calc(16px - var(--sbw,0px))';
+}
+function headH(){return $('head').offsetHeight}
+let rafPending=false;
+function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();paint(false)})}
+function gridTopDoc(){return $('grid').getBoundingClientRect().top+window.scrollY}
+function topmostGroup(){
+ const y0=headH()+4-gridTopDoc()+window.scrollY, y1=y0+window.innerHeight;
+ let best=null;
+ for(const p of POS){
+  if(p.lbl||p.y+p.h<=y0||p.y>=y1)continue;
+  if(!best||p.y<best.y)best=p;
+ }
+ return best;
+}
+function syncFloat(){
+ document.documentElement.style.setProperty('--head-h',(headH()+34)+'px');
+ if(!groups.length)return;
+ /* 连续墙上没有「整行」的概念了：取表头下方最靠上那张图所属的月份 */
+ const y0=window.scrollY+headH()+4, y1=y0+window.innerHeight;
+ /* 日期取「表头下方最靠上那张图」所属的月份：连续墙上多个月共用一行，
+    这才是用户眼里看到的东西 */
+ const best=topmostGroup();
+ let curLabel=best?best.label:(GPOS.length?GPOS[0].label:'');
+ let curYear=best?best.year:'';
+ let curCount=best?best.count:0;
+ const f=$('dateFloat');
+ if(f.firstChild)f.firstChild.textContent=curLabel+(curCount?' · '+curCount+' 张':'');
+ /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
+ const canShow=!!curLabel&&view.dateMode==='dynamic'&&view.layout==='waterfall';
+ f.classList.toggle('show',canShow);
+ document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===curYear));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+let rzTimer=null;
+window.addEventListener('resize',()=>{clearTimeout(rzTimer);rzTimer=setTimeout(()=>render(),160)});
+/* 纵向滚动条出现/消失会让 #grid 可用宽度变 10px（首屏图少时没有滚动条，图一多就出来），
+   布局若还按旧宽度算，最右一列就会压到滚动条上并伸出窗口。宽度一变就补一次重排。
+   只改高度不改宽度，不会自己触发自己 */
+let gridW0=0,gridRoT=0;
+new ResizeObserver(()=>{
+ const g=$('grid');if(!g)return;
+ /* 大图打开时 html 锁了滚动条，宽度会临时 +10px；这会儿重排会导致关闭后网格再跳一次 */
+ if(document.documentElement.classList.contains('lbopen'))return;
+ const w=g.clientWidth;
+ if(!w||Math.abs(w-gridW0)<1)return;
+ gridW0=w;
+ clearTimeout(gridRoT);
+ gridRoT=setTimeout(()=>{if(shown.length){computeLayout();paint(true)}},120);
+}).observe($('grid'));
+
+/* 自定义筛选下拉：隐藏的 select 继续存值，按钮/弹层只管交互 */
+function buildSelPop(id){
+ const sel=$(id),pop=$(id+'Pop'),text=$(id+'Text');
+ if(!sel||!pop||!text)return;
+ text.textContent=(sel.options[sel.selectedIndex]||{}).textContent||'全部';
+ const btn=$(id+'Btn');if(btn)btn.classList.toggle('on',!!sel.value);
+ pop.replaceChildren();
+ [...sel.options].forEach(o=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;b.textContent=o.textContent;
+  b.onclick=e=>{e.stopPropagation();sel.value=o.value;buildSelPop(id);closeAllPops();render()};
+  pop.appendChild(b);
+ });
+ syncFilterState();
+}
+function syncSelLabels(){['fSize','fExt','fNote'].forEach(buildSelPop)}
+/* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
+function filterActive(){
+ const el=id=>document.getElementById(id);
+ const rn=document.querySelectorAll('#fRatingPop [data-rate]:checked').length;
+ return !!(el('fSize')&&el('fSize').value)||!!(el('fExt')&&el('fExt').value)||
+        !!(el('fNote')&&el('fNote').value)||!!(el('fNoTag')&&el('fNoTag').checked)||rn<6;
+}
+function syncFilterState(){
+ const r=$('fReset');if(r)r.classList.toggle('show',filterActive());
+ const rb=$('fRatingBtn');if(rb)rb.classList.toggle('on',RATE_SEL.size<6);
+}
+function buildExts(){const exts=[...new Set(DATA.map(x=>x.ext))].sort();const s=$('fExt');const v=s.value;s.innerHTML='<option value="">全部</option>'+exts.map(e=>'<option value="'+e+'">'+e+'</option>').join('');s.value=v;syncSelLabels()}
+/* 顶部文件夹条已移除：文件夹筛选统一走左侧目录树（树根＝全部），
+   两处并存只会让同一件事有两个入口。保留这个空函数，免得改动所有调用点。 */
+function buildChips(){
+ if(!$('catChips'))return;
+ const cats=[...new Set(DATA.map(x=>String(x.cat||'')))].filter(Boolean).sort();
+ const tops=[...new Set(cats.map(c=>c.split('/')[0]))].sort();
+ const cc=$('catChips');cc.innerHTML='';
+ const countOf=p=>DATA.filter(x=>!p||x.cat===p||String(x.cat||'').startsWith(p+'/')).length;
+ const mk=(text,val,on,cls,title,cnt,fn)=>{
+  const b=document.createElement('div');
+  b.className='chip folder'+(on?' on':'')+(cls?' '+cls:'');
+  b.title=title;
+  b.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+   +'<span>'+esc(text)+'</span><span class="cnt">'+cnt+'</span>';
+  b.onclick=fn;cc.appendChild(b);
+ };
+ const pick=v=>{cat=v;tagFilter='';buildChips();render()};
+ mk('全部文件夹','',!cat,'','显示所有文件夹',DATA.length,()=>pick(''));
+ tops.forEach(t=>mk(t,t,cat===t,'',t+'（整个目录）',countOf(t),()=>pick(cat===t?'':t)));
+ if(cat){
+  const top=cat.split('/')[0];
+  cats.filter(c=>c.startsWith(top+'/')).forEach(c=>{
+   const sub=c.slice(top.length+1);
+   mk(sub,c,cat===c,'sub',c,countOf(c),()=>pick(cat===c?top:c));
+  });
+ }
+}
+function mkChip(parent,text,val,on,fn,cls){const b=document.createElement('div');b.className='chip'+(cls?' '+cls:'')+(on?' on':'');b.textContent=text;b.onclick=()=>fn(val);parent.appendChild(b)}
+function refreshTagChips(){
+ const tagCount={};DATA.forEach(x=>(x.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+ const tc=$('tagChips');tc.innerHTML='';
+ mkChip(tc,'全部标签','',!tagFilter,v=>{tagFilter='';refreshTagChips();render()});
+ Object.keys(tagCount).sort((a,b)=>tagCount[b]-tagCount[a]).forEach(t=>{
+  if(!settings.showHidden&&t===hiddenName())return;
+  const b=document.createElement('div');b.className='chip tagchip'+(t===hiddenName()?' hidden-chip':'')+(tagFilter===t?' on':'');b.textContent=t+' ('+tagCount[t]+')';
+  b.onclick=()=>{tagFilter=tagFilter===t?'':t;refreshTagChips();render()};tc.appendChild(b);
+ });
+}
+async function load(){
+ const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+ DATA=await r0.json();
+ try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
+ cat='';tagFilter='';folderFilter='';albumFilter=0;TREE=null;treeOpen=new Set(['']);selected.clear();
+ await loadAlbums();
+ updateBatch();buildChips();buildExts();renderAlbums();render();
+ updateScopeInfo();
+ if(!$('panelL').classList.contains('show'))applyPin();
+ openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
+}
+/* 删除后轻量刷新：重拉文件列表并重建树计数，但保留当前目录/标签/相册筛选与树的展开状态。
+   不能调 load()——它会把 folderFilter/tagFilter/treeOpen 全部清空，看着像跳回全部。 */
+async function refreshAfterDelete(){
+ try{
+  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+  DATA=await r0.json();
+  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
+  const ids=new Set(DATA.map(x=>x.id));
+  [...selected].forEach(id=>{if(!ids.has(id))selected.delete(id)});
+  TREE=null;                       /* 强制重取 /api/tree，让目录张数跟着减 */
+  const t=await loadTree();if(t)renderTree(t);
+  /* 也走轻量重排：此时布局已定，服务端回来的列表与本地一致，重建整墙只会让前面的图白闪一次 */
+  buildChips();buildExts();renderAlbums();render({soft:true});updateScopeInfo();
+ }catch(e){console.error('refreshAfterDelete',e)}
+}
+/* ---------- 图库切换（本机盘 / 移动硬盘） ---------- */
+function applyLib(){
+ const on=!!LIBINFO.online;
+ const warn=$('libWarn');
+ if(warn){warn.classList.toggle('show',!on);$('libWarnPath').textContent=on?'':(LIBINFO.path||'')}
+ const sel=$('setLibSelect');
+ if(sel)sel.innerHTML=(LIBINFO.items||[]).map((it,i)=>'<option value="'+i+'"'+(it.current?' selected':'')+'>'+esc(it.name)+(it.online?'':' · 离线')+'</option>').join('');
+ const d=$('libDesc');
+ if(d)d.innerHTML='当前 <b>'+esc(LIBINFO.path||'—')+'</b><br>'+(on?('在线 · '+LIBINFO.files+' 张图片'):'未连接：移动硬盘没插，或目录被改名');
+}
+async function loadLib(){
+ try{const r=await fetch('/api/lib');if(r.ok){LIBINFO=await r.json();applyLib()}}catch(e){}
+}
+async function postLib(body){
+ try{
+  const r=await fetch('/api/lib',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!j.ok){toast('操作失败：'+(j.error||'未知错误'));return}
+  LIBINFO=j;applyLib();
+  await load();refreshThumbStat();
+  toast(j.online?('已切换图库：'+j.name+'（'+j.files+' 张）'):('图库未连接：'+j.path));
+ }catch(e){toast('操作失败：'+e.message)}
+}
+/* ---------- 文件夹树 ---------- */
+/* 锁定在左侧：抽屉不再浮在图片上，而是占住一列（body 左内边距 314px），
+   吸顶顶栏从抽屉右侧开始，图片区整体右移，不会再有"抽屉盖住图"的问题。 */
+function applyPin(){
+ const on=!!settings.pinTree;
+ const pl=$('panelL');if(!pl)return;
+ document.body.classList.toggle('pinleft',on);
+ pl.classList.toggle('pinned',on);
+ if(on){pl.classList.add('show');$('maskL').classList.remove('show')}
+}
+/* 左上角「库」= 文件夹栏开关：整栏收起/展开，中间不留窄条。
+   状态只在本次会话里，不写进设置文件——省得为此重打 exe。 */
+let treeCollapsed=false;
+function applyTreeVisibility(){
+ const on=!!treeCollapsed;
+ document.body.classList.toggle('notree',on);
+ const b=$('btnBrand');
+ if(b){b.classList.toggle('off',on);
+  b.title=on?'显示文件夹栏':'隐藏文件夹栏';
+  b.setAttribute('aria-label',b.title)}
+}
+function toggleTreeVisibility(){treeCollapsed=!treeCollapsed;applyTreeVisibility()}
+function togglePin(){
+ settings.pinTree=!settings.pinTree;
+ saveSettings();
+ applyPin();
+ if(settings.pinTree){openTree()}
+ else{$('panelL').classList.add('show');$('maskL').classList.add('show')}
+}
+function openTree(){
+ const p=settings.pinTree;
+ $('panelL').classList.add('show');
+ if(!p)$('maskL').classList.add('show');
+ loadTree().then(t=>renderTree(t));
+ renderAlbums();
+}
+function closeTree(){
+ if(settings.pinTree){settings.pinTree=false;saveSettings()}
+ $('panelL').classList.remove('show');$('maskL').classList.remove('show');
+ applyPin();
+}
+function setLeftTab(which){
+ const isAlb=which==='album';
+ $('tabBtnFolder').classList.toggle('on',!isAlb);
+ $('tabBtnAlbum').classList.toggle('on',isAlb);
+ $('tabFolder').style.display=isAlb?'none':'flex';
+ $('tabAlbum').style.display=isAlb?'flex':'none';
+ if(isAlb)renderAlbums();
+}
+async function loadTree(){
+ if(TREE&&TREE_SCOPE===scope)return TREE;
+ const r=await fetch('/api/tree?scope='+scope);
+ TREE=await r.json();TREE_SCOPE=scope;return TREE;
+}
+function renderTree(root){
+ if(folderFilter){                     /* 先把筛选路径的展开链补进状态，再建树 */
+  let p='';
+  folderFilter.split('/').forEach(part=>{p=p?p+'/'+part:part;treeOpen.add(p)});
+ }
+ const box=$('tree');box.innerHTML='';box.appendChild(treeEl(root,true));
+ syncTreeSel();   /* 建完树立刻标出当前选中的目录（点节点后也要跟着变） */
+ const cc=root.children.reduce((a,c)=>a+c.count,0);
+ $('treeHint').textContent=root.name+' · '+cc+' 张　点目录只看这里面的图，再点一次取消。';
+}
+function treeEl(n,isRoot){
+ const wrap=document.createElement('div');
+ const row=document.createElement('div');
+ row.className='tnode'+(folderFilter===n.path&&!isRoot?' on':'');
+ row.dataset.path=n.path;
+ const tw=document.createElement('span');tw.className='tw';
+ tw.textContent=n.children.length?'›':'';
+ const nm=document.createElement('span');nm.className='tn';nm.textContent=n.name;
+ const cnt=document.createElement('span');cnt.className='cnt';cnt.textContent=n.count;
+ row.append(tw,nm,cnt);
+ const kids=document.createElement('div');kids.className='tkids';
+ n.children.forEach(c=>kids.appendChild(treeEl(c,false)));
+ if(isRoot||treeOpen.has(n.path)){row.classList.add('open');kids.classList.add('open');treeOpen.add(n.path)}
+ row.onclick=e=>{
+  e.stopPropagation();
+  if(treeOpen.has(n.path)){treeOpen.delete(n.path);row.classList.remove('open');kids.classList.remove('open')}
+  else{treeOpen.add(n.path);row.classList.add('open');kids.classList.add('open')}
+  setFolder(n.path,isRoot);
+ };
+ wrap.append(row,kids);
+ return wrap;
+}
+function setFolder(path,isRoot){
+ folderFilter=isRoot?'':path;
+ render();syncTreeSel();
+ if(!isRoot&&!settings.pinTree)closeTree();   /* 锁定在左侧时不要点一下就收走 */
+}
+function syncTreeSel(){
+ if(!TREE||TREE_SCOPE!==scope)return;
+ document.querySelectorAll('#tree .tnode').forEach(el=>{
+  const on=folderFilter?el.dataset.path===folderFilter:!el.dataset.path;  /* 没选目录时高亮库根节点 */
+  el.classList.toggle('on',on);
+ });
+}
+/* ---------- 相册（集合） ---------- */
+async function loadAlbums(){
+ try{
+  const r=await fetch('/api/albums');const j=await r.json();
+  albums=j.albums||[];albumMap=j.map||{};
+  if(albumFilter&&!albums.some(a=>a.id===albumFilter))albumFilter=0;
+ }catch(e){albums=[];albumMap={}}
+}
+async function postAlbum(body){
+ try{
+  const r=await fetch('/api/album',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!j.ok){toast('相册操作失败：'+(j.error||'未知错误'));return null}
+  await loadAlbums();
+  return j;
+ }catch(e){toast('相册操作失败：'+e.message);return null}
+}
+function renderAlbums(){
+ const box=$('albumList');box.innerHTML='';
+ if(!albums.length){
+  box.innerHTML='<div class="treehint" style="padding:6px 3px">还没有相册。上面输入名字新建一个，选中图片后用批量条的「加入相册」放进去。</div>';
+  $('albumHint').textContent='相册是自己归的组：一次旅行、一场婚礼。';
+  return;
+ }
+ const tot=DATA.filter(x=>albumMap[x.id]).length;
+ $('albumHint').textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消。';
+ albums.forEach(a=>{
+  const row=document.createElement('div');
+  row.className='arow'+(albumFilter===a.id?' on':'');
+  if(a.cover&&a.cover_ok){
+   const im=document.createElement('img');im.className='acover';im.src=thumbUrl(a.cover);
+   row.appendChild(im);
+  }else{
+   const ph=document.createElement('div');ph.className='acover ph';ph.textContent='📚';row.appendChild(ph);
+  }
+  const nm=document.createElement('span');nm.className='an';nm.textContent=a.name;
+  const ct=document.createElement('span');ct.className='ac';ct.textContent=a.count;
+  const del=document.createElement('button');del.className='adel';del.textContent='✕';del.title='删除相册（不删图片）';
+  del.onclick=async e=>{
+   e.stopPropagation();
+   if(!confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。'))return;
+   if(await postAlbum({action:'delete',id:a.id})){
+    if(albumFilter===a.id)albumFilter=0;
+    renderAlbums();render();toast('已删除相册：'+a.name);
+   }
+  };
+  row.append(nm,ct,del);
+  row.onclick=()=>{albumFilter=albumFilter===a.id?0:a.id;renderAlbums();render();if(albumFilter)closeTree()};
+  box.appendChild(row);
+ });
+}
+function openAlbumPicker(mode){
+ albumTarget={mode:mode};
+ $('albumPopTitle').textContent=mode==='batch'?('把所选 '+selected.size+' 张加入相册'):'把这张加入相册';
+ const box=$('albumPopList');box.innerHTML='';
+ if(!albums.length){
+  box.innerHTML='<div class="treehint">还没有相册，在下面新建一个。</div>';
+ }else{
+  albums.forEach(a=>{
+   const row=document.createElement('div');row.className='arow';
+   row.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+a.count+'</span>';
+   row.onclick=()=>addToAlbum(a.id);
+   box.appendChild(row);
+  });
+  if(albumFilter){
+   const cur=albums.find(a=>a.id===albumFilter);
+   if(cur){
+    const rm=document.createElement('div');rm.className='arow';rm.style.marginTop='4px';
+    rm.innerHTML='<div class="acover ph">－</div><span class="an">移出「'+esc(cur.name)+'」</span>';
+    rm.onclick=()=>removeFromAlbum(cur.id);
+    box.appendChild(rm);
+   }
+  }
+ }
+ $('albumPop').classList.add('show');
+ $('albumPopNew').value='';$('albumPopNew').focus();
+}
+function albumPickPaths(){
+ if(albumTarget.mode==='batch')return [...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
+ const x=shown[cur];return x?[x.path]:[];
+}
+async function addToAlbum(aid){
+ const paths=albumPickPaths();
+ if(!paths.length){toast('先选中图片');return}
+ const j=await postAlbum({action:'add',id:aid,paths:paths});
+ if(!j)return;
+ const a=albums.find(x=>x.id===aid);
+ toast('已加入相册「'+(a?a.name:'')+'」'+paths.length+' 张');
+ $('albumPop').classList.remove('show');
+ renderAlbums();render();
+ if($('lb').classList.contains('show'))drawAlbums();
+}
+async function removeFromAlbum(aid){
+ const paths=albumPickPaths();
+ if(!paths.length)return;
+ const j=await postAlbum({action:'remove',id:aid,paths:paths});
+ if(!j)return;
+ toast('已移出相册 '+paths.length+' 张');
+ $('albumPop').classList.remove('show');
+ renderAlbums();render();
+ if($('lb').classList.contains('show'))drawAlbums();
+}
+function drawAlbums(){
+ const x=shown[cur],el=$('alblist');if(!el||!x)return;
+ const ids=albumMap[x.id]||[];
+ el.innerHTML='';
+ if(!ids.length){el.innerHTML='<span style="color:var(--sub);font-size:11px">还没有加入相册</span>';return}
+ ids.forEach(id=>{
+  const a=albums.find(y=>y.id===id);if(!a)return;
+  const b=document.createElement('span');b.className='tagx';b.textContent=a.name+' ×';
+  b.onclick=async()=>{await postAlbum({action:'remove',id:id,paths:[x.path]});drawAlbums();renderAlbums();render()};
+  el.appendChild(b);
+ });
+}
+/* 星级筛选：0=未评分，1..5=对应星级；默认全选，即不过滤。
+   多选是「或」关系：勾了 5★ 和未评分，就只显示这两类。 */
+const RATE_SEL=new Set([0,1,2,3,4,5]);
+const RATE_LABEL={0:'未评分',1:'1★',2:'2★',3:'3★',4:'4★',5:'5★'};
+document.querySelectorAll('#fRatingPop .rate-stars').forEach(el=>{
+ let h='';for(let i=0;i<+el.dataset.stars;i++)h+=starSVG(true);
+ el.innerHTML=h;
+});
+function syncRateUI(){
+ const boxes=[...document.querySelectorAll('#fRatingPop [data-rate]')];
+ boxes.forEach(b=>{b.checked=RATE_SEL.has(+b.dataset.rate)});
+ const label=RATE_SEL.size===6?'全部':(RATE_SEL.size===0?'无':
+   [5,4,3,2,1,0].filter(r=>RATE_SEL.has(r)).map(r=>RATE_LABEL[r]).join('、'));
+ $('fRatingText').textContent=label;
+ $('fRatingBtn').title=RATE_SEL.size===6?'按星级筛选（可多选，当前全部）':'按星级筛选（当前：'+label+'）';
+ syncFilterState();
+}
+function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
+function passFilter(x){
+ if(!settings.showHidden&&isHidden(x))return false;
+ if(RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
+ const sv=$('fSize').value;
+ if(sv==='sm'&&!(x.mb<1))return false;
+ if(sv==='md'&&!(x.mb>=1&&x.mb<=5))return false;
+ if(sv==='lg'&&!(x.mb>5&&x.mb<=20))return false;
+ if(sv==='xl'&&!(x.mb>20))return false;
+ const ev=$('fExt').value;if(ev&&x.ext!==ev)return false;
+ const nv=$('fNote').value;
+ if(nv==='yes'&&!x.note)return false;
+ if(nv==='no'&&x.note)return false;
+ if($('fNoTag').checked&&(x.tags||[]).length)return false;
+ return true;
+}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function updateBatch(){const b=$('batch'),n=selected.size;b.classList.toggle('show',n>0);b.setAttribute('aria-hidden',n>0?'false':'true');
+ $('batchCount').textContent='已选 '+n+' 张';
+ /* 左栏常驻时，条带要在「内容区」里居中，否则左端会伸到树栏底下被整块盖住（「已」字被吃掉） */
+ const pl=document.querySelector('.panelL'),pr=pl?pl.getBoundingClientRect():null;
+ b.style.setProperty('--ox',(pr&&pr.left<1&&pr.right>0?Math.round(pr.right):0)+'px');
+ const w=document.querySelector('.wall');if(w)w.classList.toggle('batch-open',n>0)}
+function byId(id){return DATA.find(x=>x.id===id)}
+let lbSeq=0,lbTimer=0;
+const prefetched=new Set();
+/* 预取左右各几张的预览：翻下一张时就不用等。EXIF 也一起热身，侧栏切图时才能同步出内容 */
+function prefetchAround(i){
+ for(const k of [1,-1,2,-2,3,-3]){
+  const y=shown[i+k];if(!y)continue;
+  exifWarm(y.id);
+  if(!SLOW_EXT.has(String(y.ext||'').toLowerCase()))continue;
+  const u=previewUrl(y.id);
+  if(prefetched.has(u))continue;
+  if(prefetched.size>240)prefetched.clear();
+  prefetched.add(u);
+  const g=new Image();g.src=u;
+ }
+}
+/* 浏览器解不了的视频编码：让服务端后台转 H.264，就绪后再把 <video> 换源，
+   轮询期间顶栏给个提示，不要让用户对着黑屏干等 */
+async function ensureVideoPreview(x,vid,tok){
+ const lb=$('lb');
+ if(tok!==lbSeq)return;
+ $('lbstat').textContent='预览转换中…';lb.classList.add('loading');
+ for(let i=0;i<240;i++){
+  if(tok!==lbSeq)return;
+  let j=null;
+  try{const r=await fetch('/api/videostat/'+x.id);if(r.ok)j=await r.json()}catch(e){}
+  if(!j){await new Promise(r=>setTimeout(r,900));continue}
+  if(tok!==lbSeq)return;
+  if(j.status==='ready'){
+   $('lbstat').textContent='';
+   vid.src='/videopreview/'+x.id+'?t='+Date.now();
+   try{vid.load();await vid.play()}catch(e){}
+   lb.classList.remove('loading');
+   return;
+  }
+  if(j.status==='failed'){
+   $('lbstat').textContent='';lb.classList.remove('loading');toast('这个视频的预览转换失败');
+   return;
+  }
+  await new Promise(r=>setTimeout(r,900));
+ }
+ if(tok===lbSeq){$('lbstat').textContent='';lb.classList.remove('loading')}
+}
+function openLb(id){
+ const prev=shown[cur],tok=++lbSeq;
+ cur=Math.max(0,shown.findIndex(x=>x.id===id));const x=shown[cur];if(!x)return;
+ const isVid=isVideo(x);
+ /* 视频→视频别先 mpvClose：close/open 并发时旧的 close 可能把新画面一起杀掉。
+    helper 的 mpvopen 自己会替换上一部；只有切到图片才真正关闭。 */
+ if(prev&&isVideo(prev)&&!isVid)mpvClose();
+ if(lbZoom)setZoom(false);            /* 翻到下一张回适应窗口，别把上一张的 1:1 滚位带过去 */
+ const lb=$('lb'),im=$('big'),vid=$('bigvid');
+ lb.classList.remove('bad','loading');
+ clearTimeout(lbTimer);
+ im.onload=null;im.onerror=null;
+ vid.onplaying=null;vid.onloadeddata=null;vid.onerror=null;
+ try{vid.pause()}catch(e){}
+ $('btnZoom').style.display=isVid?'none':'';
+ if(isVid){
+  /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
+  im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
+  $('mpvbox').style.display='flex';
+  $('lbstat').textContent='正在打开视频…';
+ }else{
+  mpvClose();
+  try{vid.pause()}catch(e){}
+  vid.removeAttribute('src');vid.style.display='none';im.style.display='';
+  im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');fitBig()};
+  im.onerror=()=>{
+   if(tok!==lbSeq)return;
+   clearTimeout(lbTimer);
+   if(!im.naturalWidth){im.onerror=null;im.src=thumbUrl(x.id)}   /* 预览取不到就退回缩略图 */
+  };
+  /* 慢格式先上预览（RAW 内嵌 JPEG/已缓存 HEIC），快格式直接原图；都不再等全尺寸解码 */
+  im.src=SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id);
+  /* 只有真的慢（700ms 还没出画面）才提示，正常情况不再闪“正在解码” */
+  lbTimer=setTimeout(()=>{if(tok===lbSeq&&!(im.complete&&im.naturalWidth))lb.classList.add('loading')},700);
+ }
+ prefetchAround(cur);
+ $('lbname').textContent=x.name;
+ $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB'+(isVid&&x.dur?' · '+fmtDur(x.dur):'');
+ $('noteInput').value=x.note||'';$('tagInput').value='';
+ /* 按钮是图标：状态只切 class/title，别往按钮里写文字（会把 SVG 顶掉，变成两行字） */
+ $('btnHide').classList.toggle('hid',isHidden(x));
+ $('btnHide').title=isHidden(x)?'取消隐藏':'隐藏此图';
+ $('btnHide').setAttribute('aria-label',isHidden(x)?'取消隐藏':'隐藏此图');drawTags();drawStars();drawAlbums();drawExif(x);
+ document.documentElement.classList.add('lbopen');
+ lb.classList.add('show');   /* 先显示再铺胶片：display:none 时量不到尺寸，scrollLeft 会失效 */
+ drawFilm();
+ /* 缓存命中的图 onload 可能早于 display，这里再量一次（不溢出时 fitBig 自己会跳过） */
+ if(!isVid)fitBig();
+ /* 大图层显示后才能量到播放区尺寸；先把面板摆好，再让 mpv 挂上去 */
+ if(isVid){mpvFit(x);mpvOpen(x,tok)}
+}
+/* 底部胶片条：只铺当前前后 40 张，翻页时增量换高亮，不每次重建 */
+let filmLo=-1,filmHi=-1;
+function drawFilm(force){
+ const el=$('film'),n=shown.length;
+ if(!el||!n){if(el)el.replaceChildren();return}
+ const lo=Math.max(0,cur-40),hi=Math.min(n,cur+40);
+ const edgeL=filmLo>0&&cur-filmLo<10, edgeR=filmHi<n&&filmHi-cur<10;
+ /* 重建前先记下选中格在视口里的横向偏移：重建后把它拉回同一屏幕位置，
+    这样翻页到窗口边缘、胶片条内容换了一批时，条也不会整根滑走 */
+ const prevOn=el.querySelector('.fitem.on');
+ const prevEdge=prevOn?prevOn.getBoundingClientRect().left-el.getBoundingClientRect().left:null;
+ const rebuild=!!(force||filmLo<0||edgeL||edgeR);
+ if(rebuild){
+  const f=document.createDocumentFragment();
+  for(let i=lo;i<hi;i++){
+   const y=shown[i];
+   const it=document.createElement('div');
+   it.className='fitem'+(i===cur?' on':'');
+   it.dataset.i=i;it.title=y.name;
+   /* 胶片条按原图宽高比决定格子宽度，竖图不再被裁成横条 */
+   it.style.setProperty('--ar', ratioOf(y).toFixed(3));
+   const im=document.createElement('img');
+   im.src=thumbUrl(y.id);im.alt='';im.loading='eager';
+   it.appendChild(im);
+   if(isVideo(y)&&y.dur)it.insertAdjacentHTML('beforeend','<span class="fd">'+fmtDur(y.dur)+'</span>');
+   it.onclick=()=>openLb(y.id);
+   f.appendChild(it);
+  }
+  el.replaceChildren(f);filmLo=lo;filmHi=hi;
+ }else{
+  el.querySelectorAll('.fitem.on').forEach(e=>e.classList.remove('on'));
+  const t=el.querySelector('.fitem[data-i="'+cur+'"]');if(t)t.classList.add('on');
+ }
+/* 胶片条的滚动规则（用户要求：切图时只让选框移动，条不要整根滑走）：
+   ① 首次打开/内容换批：选中格能保持原屏幕位置就保持，否则一次性居中；
+   ② 之后翻页：只要选中格还完整在可视区里就完全不动条；
+   ③ 真的被挤出边界了，才用最小距离把它贴回可视区（留 10px 余量）。
+   放在 rAF 里做：灯箱刚从 display:none 显示出来那一帧 clientWidth 还是 0，当场算会算成 0。 */
+const wantCur=cur;
+requestAnimationFrame(()=>{
+ if(cur!==wantCur)return;
+ const film=$('film');if(!film)return;
+ const on=film.querySelector('.fitem.on');if(!on)return;
+ const er=film.getBoundingClientRect(), tr=on.getBoundingClientRect(), pad=10;
+ if(!er.width)return;
+ const max=film.scrollWidth-film.clientWidth, cl=v=>Math.max(0,Math.min(v,max));
+ const fully=tr.left>=er.left+pad&&tr.right<=er.right-pad;
+ if(rebuild){
+  const keep=prevEdge!=null&&prevEdge>=pad&&prevEdge+tr.width<=er.width-pad;
+  if(keep) film.scrollLeft=cl(film.scrollLeft+(tr.left-er.left)-prevEdge);
+  else film.scrollLeft=cl(film.scrollLeft+tr.left-(er.left+(er.width-tr.width)/2));
+ }else if(!fully){
+  const er2=film.getBoundingClientRect(), tr2=on.getBoundingClientRect();
+  if(tr2.left<er2.left+pad) film.scrollLeft=cl(film.scrollLeft-(er2.left+pad-tr2.left));
+  else film.scrollLeft=cl(film.scrollLeft+(tr2.right-(er2.right-pad)));
+ }
+ updateFilmArrows();
+});
+}
+/* 胶片条两端箭头：只在对应方向还有图片可滚时出现 */
+function updateFilmArrows(){
+ const el=$('film'),l=$('filmPrev'),r=$('filmNext');
+ if(!el||!l||!r)return;
+ const max=el.scrollWidth-el.clientWidth;
+ l.classList.toggle('hide',el.scrollLeft<=2);
+ r.classList.toggle('hide',el.scrollLeft>=max-2);
+}
+/* 胶片条不显示滚动条：鼠标压在上面滚轮上下滚 → 横向移动（deltaY 优先，触控板横向 deltaX 直接用） */
+(function(){
+ const el=$('film');if(!el)return;
+ el.addEventListener('wheel',e=>{
+  const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  if(!d)return;
+  const before=el.scrollLeft;
+  el.scrollLeft=before+d;
+  if(el.scrollLeft!==before)e.preventDefault();
+ },{passive:false});
+ el.addEventListener('scroll',updateFilmArrows,{passive:true});
+ const go=dir=>el.scrollBy({left:dir*Math.max(240,el.clientWidth*0.8),behavior:'smooth'});
+ const l=$('filmPrev'),r=$('filmNext');
+ if(l)l.onclick=()=>go(-1);
+ if(r)r.onclick=()=>go(1);
+})();
+/* 顶边拖动改胶片条高度：只动预览区，右侧信息栏不跟着缩 */
+(function(){
+ const grip=$('filmgrip'),el=$('film');if(!grip||!el)return;
+ grip.addEventListener('mousedown',e=>{
+  e.preventDefault();
+  const y0=e.clientY,h0=el.getBoundingClientRect().height;
+  const move=ev=>{const h=Math.max(56,Math.min(240,h0+y0-ev.clientY));
+    el.style.setProperty('--film-h',h+'px');updateFilmArrows()};
+  const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);
+    document.body.style.userSelect='';document.body.style.cursor=''};
+  document.body.style.userSelect='none';document.body.style.cursor='ns-resize';
+  document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+ });
+})();
+function drawTags(){const x=shown[cur];const el=$('taglist');el.innerHTML='';(x.tags||[]).forEach(t=>{
+ const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
+ if(!(x.tags||[]).length)el.innerHTML='<span style="color:var(--sub);font-size:11px">还没有标签</span>';
+}
+function drawStars(){const x=shown[cur];const el=$('starpick');el.innerHTML='';for(let i=1;i<=5;i++){const on=i<=(x.rating||0);const s=document.createElement('span');s.innerHTML=starSVG(on);s.title=i+' 星';s.onclick=()=>saveMeta(x,{rating:i});el.appendChild(s)}}
+let exifSeq=0;
+/* 拍摄参数：按 id 缓存渲染结果 + 后台排队预取相邻几张。
+   切图时命中缓存就同步落 DOM（一次重排），不再先写"读取…"再填内容——那两次高度变化正是侧栏闪的原因。 */
+const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
+function exifHtml(d){
+ const rows=[];
+ const add=(k,v)=>{if(v!=='' && v!=null)rows.push('<div class="exifk">'+k+'</div><div class="exifv">'+esc(v)+'</div>')};
+ add('尺寸',d.w&&d.h?d.w+' × '+d.h:'');
+ if(d.video){add('时长',d.dur?fmtDur(d.dur):'');add('编码',d.vc)}
+ add('拍摄',d.shot);
+ add('相机',d.camera);
+ add('镜头',d.lens);
+ const exp=[];if(d.aperture)exp.push(d.aperture);if(d.shutter)exp.push(d.shutter);if(d.iso)exp.push('ISO '+d.iso);if(d.focal)exp.push(d.focal);
+ add('曝光',exp.join(' · '));
+ add('格式',d.ext+(d.raw?' · RAW':''));
+ add('大小',d.mb+' MB');
+ add('位置',String(d.path||'').replace(/^.*?01_拍摄照片/,'01_拍摄照片').replace(/^.*?02_拍摄视频/,'02_拍摄视频').replace(/^.*?04_其他视频/,'04_其他视频').replace(/^.*?03_网络素材/,'03_网络素材').replace(/[\\/]/g,' / '));
+ return rows.join('')||'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
+}
+/* 串行排队，别和预览解码抢 IO（RAW 读尺寸要走 LibRaw） */
+function pumpExif(){
+ if(exifBusy||!exifQ.length)return;
+ exifBusy=true;
+ const id=exifQ.shift();exifPending.add(id);
+ fetch('/api/exif/'+id).then(r=>r.ok?r.json():Promise.reject()).then(d=>EXIF_CACHE.set(id,exifHtml(d)))
+  .catch(()=>{}).finally(()=>{exifPending.delete(id);exifBusy=false;setTimeout(pumpExif,40)});
+}
+function exifWarm(id){
+ if(!id||EXIF_CACHE.has(id)||exifPending.has(id)||exifQ.includes(id))return;
+ exifQ.push(id);pumpExif();
+}
+async function drawExif(x){
+ const seq=++exifSeq,box=$('exifRows');
+ const hit=EXIF_CACHE.get(x.id);
+ if(hit){box.innerHTML=hit;return}
+ try{
+  const r=await fetch('/api/exif/'+x.id);
+  if(!r.ok)throw 0;
+  const d=await r.json();
+  const html=exifHtml(d);
+  EXIF_CACHE.set(x.id,html);
+  if(seq!==exifSeq)return;
+  box.innerHTML=html;
+ }catch(e){
+  if(seq===exifSeq){const html='<div class="exifk">信息</div><div class="exifv">读取失败</div>';EXIF_CACHE.set(x.id,html);box.innerHTML=html}
+ }
+}
+async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,tags:x.tags||[],rating:x.rating||0,note:x.note||''},patch);
+ const r=await fetch('/api/tag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+ if(!j.ok){toast('保存失败：'+(j.error||'未知错误'));return}
+ const id=x.id;Object.assign(x,body);
+ if(silent)return;
+ buildChips();render();
+ if($('lb').classList.contains('show')){const idx=shown.findIndex(y=>y.id===id);if(idx>=0)openLb(id);else closeLb()}
+}
+function setTags(x,tags){saveMeta(x,{tags})}
+/* 常用标签胶囊：按全库使用次数排序，聚焦输入框即弹出；点胶囊直接给当前图打标 */
+let tagQuickMore=false;
+function renderTagQuick(){
+ const el=$('tagQuick');if(!el)return;
+ const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
+ const all=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
+ const list=tagQuickMore?all.slice(0,40):all.slice(0,10);
+ const x=shown[cur],applied=new Set((x&&x.tags)||[]),f=document.createDocumentFragment();
+ list.forEach(t=>{
+  const b=document.createElement('button');b.type='button';
+  b.className='tq'+(applied.has(t)?' applied':'');b.textContent=t;b.title='添加标签：'+t;
+  b.onmousedown=e=>e.preventDefault();   /* 不让输入框失焦，面板保持展开 */
+  b.onclick=async()=>{
+   const y=shown[cur];if(!y||applied.has(t))return;
+   await saveMeta(y,{tags:[...new Set([...(y.tags||[]),t])]},true);  /* 保存是异步的，等它把 tags 写回内存再刷新标签栏 */
+   if(!(y.tags||[]).includes(t))return;                              /* 保存失败就不动 UI */
+   drawTags();buildChips();render();applied.add(t);b.classList.add('applied');
+  };
+  f.appendChild(b);
+ });
+ if(all.length>10){
+  const m=document.createElement('button');m.type='button';m.className='tq more';
+  m.textContent=tagQuickMore?'收起':'···';m.title=tagQuickMore?'收起常用标签':'展开更多常用标签';
+  m.onmousedown=e=>e.preventDefault();m.onclick=()=>{tagQuickMore=!tagQuickMore;renderTagQuick()};
+  f.appendChild(m);
+ }
+ el.replaceChildren(f);
+}
+function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show')}
+function hideTagQuick(){$('tagQuick').classList.remove('show')}
+$('tagInput').onfocus=showTagQuick;
+$('tagInput').onblur=hideTagQuick;
+$('tagInput').onkeydown=e=>{
+ if(e.key==='Escape'){hideTagQuick();e.target.blur();return}
+ if(e.key==='Enter'){const v=e.target.value.trim();if(!v)return;const x=shown[cur];saveMeta(x,{tags:[...new Set([...(x.tags||[]),v])]});e.target.value=''}
+};
+$('noteInput').onblur=()=>{const x=shown[cur];if(x&&x.note!==$('noteInput').value)saveMeta(x,{note:$('noteInput').value})};
+function nav(d){if(!shown.length)return;openLb(shown[(cur+d+shown.length)%shown.length].id)}
+/* ---------- 画面适配：比窗口长/宽的图，铺满窄的那条边 ----------
+   长图（比窗口更竖）：按宽度铺满，上下滚动看完整；
+   超宽图（比窗口更横）：按高度铺满，左右拖动看完整；
+   小图不放大，保持 1:1 居中。这样不会出现"整张缩进画面里、字小到看不清"。
+   缩放系数 s = min(1, cover)：cover = max(cw/iw, ch/ih) 就是"铺满窄边"。 */
+function fitBig(){
+ const m=$('lbmain'),im=$('big');
+ if(!m||!im)return;
+ m.classList.remove('overflowing');
+ if(lbZoom||!im.naturalWidth||im.style.display==='none')return;
+ const cs=getComputedStyle(m);
+ const padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);
+ const padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+ const cw=m.clientWidth-padX, ch=m.clientHeight-padY;
+ const iw=im.naturalWidth, ih=im.naturalHeight;
+ if(cw<24||ch<24||!iw||!ih)return;
+ const s=Math.min(1,Math.max(cw/iw,ch/ih));
+ let w=Math.max(1,Math.round(iw*s)), h=Math.max(1,Math.round(ih*s));
+ /* 取整别越界：铺满的那条边允许差 1px，不然会凭空冒出一条滚动条 */
+ if(w>cw&&w-cw<2)w=cw;
+ if(h>ch&&h-ch<2)h=ch;
+ im.style.width=w+'px';im.style.height=h+'px';
+ im.style.maxWidth='none';im.style.maxHeight='none';
+ const over=(w>cw+1||h>ch+1);
+ if(over)m.classList.add('overflowing');
+ im.style.cursor=over?'grab':'zoom-in';
+ /* 溢出时水平居中、垂直从顶部开始（长图要先看开头） */
+ m.scrollLeft=Math.max(0,(m.scrollWidth-m.clientWidth)/2);
+ m.scrollTop=0;
+}
+let fitBigTimer=0;
+function fitBigSoon(){clearTimeout(fitBigTimer);fitBigTimer=setTimeout(fitBig,80)}
+window.addEventListener('resize',fitBigSoon);
+
+/* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
+let lbZoom=false,zoomDrag=false,zoomPending=null,panSt=null;
+function applyZoomAnchor(a){
+ const m=$('lbmain');
+ m.scrollLeft=Math.max(0,Math.min(a.px-a.cx,m.scrollWidth-m.clientWidth));
+ m.scrollTop =Math.max(0,Math.min(a.py-a.cy,m.scrollHeight-m.clientHeight));
+}
+function setZoom(on,ev){
+ const m=$('lbmain'),im=$('big'),x=shown[cur],b=$('btnZoom');
+ if(on===lbZoom)return;
+ if(on&&isVideo(x))return;            /* 视频用原生控件看，没有 1:1 像素平移 */
+ let a=null;
+ /* 以点击到的那个像素为锚：放大后它仍停在光标下面，不会跳到图片左上角 */
+ if(on&&ev&&im.naturalWidth>0){
+  const r=im.getBoundingClientRect(),mr=m.getBoundingClientRect();
+  const s=r.width/im.naturalWidth;
+  if(s>0)a={px:(ev.clientX-r.left)/s,py:(ev.clientY-r.top)/s,cx:ev.clientX-mr.left,cy:ev.clientY-mr.top};
+ }
+ lbZoom=on;zoomPending=null;
+ m.classList.toggle('zoom',on);
+ b.classList.toggle('on',on);
+ /* 按钮是图标，不再改文字；状态靠 .on + title 说明 */
+ b.title=on?'回到适应窗口（1）':'1:1 原图（1）';
+ b.setAttribute('aria-label',on?'适应窗口':'1:1 原图');
+ m.scrollLeft=0;m.scrollTop=0;
+ if(!on){fitBig();return}
+ /* 进 1:1 前清掉 fitBig 写的 inline 尺寸，否则会盖住 .zoom #big 的 width:auto */
+ im.style.width='';im.style.height='';im.style.maxWidth='';im.style.maxHeight='';
+ if(a)applyZoomAnchor(a);
+ /* RAW 的大图是内嵌 JPEG（约1600）先秒开，1:1 看细节会糊：换成真解码的 2600 缓存，
+    落地后再按原锚点定位（读者眼睛还停在刚才那颗像素上） */
+ if(x&&SLOW_EXT.has(String(x.ext||'').toLowerCase())&&!/^\/image\//.test(im.getAttribute('src')||'')){
+  zoomPending=a||{px:0,py:0,cx:0,cy:0};
+  im.src=imageUrl(x.id);
+ }
+}
+$('big').addEventListener('load',()=>{
+ if(lbZoom&&zoomPending){applyZoomAnchor(zoomPending);zoomPending=null}
+ else fitBig();     /* 换图/窗口变化后按新比例重新铺满窄边 */
+});
+$('lbmain').addEventListener('click',e=>{
+ if(e.target!==$('big'))return;
+ if(!lbZoom){
+  if(zoomDrag){zoomDrag=false;return}    /* 刚拖过长图：这次算平移，不进 1:1 */
+  setZoom(true,e);return;
+ }
+ if(zoomDrag){zoomDrag=false;return}     /* 刚拖过：算平移，不算点击退回 */
+ setZoom(false);
+});
+$('lbmain').addEventListener('mousedown',e=>{
+ if(e.button!==0||e.target!==$('big'))return;
+ /* 1:1 时可以拖；适应窗口但图比画面大（长图/超宽图）时也可以拖 */
+ if(!lbZoom&&!$('lbmain').classList.contains('overflowing'))return;
+ zoomDrag=false;
+ panSt={x:e.clientX,y:e.clientY,sl:$('lbmain').scrollLeft,st:$('lbmain').scrollTop};
+ $('lbmain').classList.add('pan');
+ e.preventDefault();                     /* 拦住图片原生拖拽（拖出一个半透明影子） */
+});
+window.addEventListener('mousemove',e=>{
+ if(!panSt)return;
+ const dx=e.clientX-panSt.x,dy=e.clientY-panSt.y,m=$('lbmain');
+ if(Math.abs(dx)+Math.abs(dy)>3)zoomDrag=true;
+ m.scrollLeft=panSt.sl-dx;m.scrollTop=panSt.st-dy;
+});
+window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan')}});
+$('btnZoom').onclick=()=>setZoom(!lbZoom);
+$('btnImmersive').onclick=()=>setImmersive(!immersive);
+$('btnScreenFull').onclick=()=>toggleScreenFull();
+$('btnBackLb').onclick=()=>closeLb();
+function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
+ mpvClose();
+ const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
+ l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnZoom').style.display='';
+ if(scrFull){
+  scrFull=false;$('btnScreenFull').classList.remove('on');
+  try{fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'}).catch(()=>{})}catch(e){}
+  if(document.fullscreenElement){try{document.exitFullscreen().catch(()=>{})}catch(e){}}
+ }
+ if(immersive)setImmersive(false);
+ l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen')}
+let immersive=false,scrFull=false,immBeforeScr=false;
+function refitVideo(){const x=shown[cur];if(x&&isVideo(x)){mpvFit(x);mpvRect()}}
+/* 沉浸模式：仍在软件窗口里，只是把顶栏/信息栏/胶片条收起来，画面撑满整个窗口。
+   （旧版只加了个 full 类，却没重算视频尺寸，用户看到的就是"点了全屏什么也没变"） */
+function setImmersive(on){
+ immersive=!!on;
+ $('lb').classList.toggle('immersive',immersive);
+ $('btnImmersive').classList.toggle('on',immersive);
+ requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
+}
+function toggleImmersive(){setImmersive(!immersive)}
+/* 屏幕全屏：交给桌面程序把窗口变成无边框、铺满显示器；浏览器里退回 HTML5 全屏 */
+async function toggleScreenFull(force){
+ const want=(typeof force==='boolean')?force:!scrFull;
+ if(want){
+  immBeforeScr=immersive;
+  setImmersive(true);
+  /* 浏览器里没有原生窗口可操作，直接用 HTML5 全屏（必须在点击的同一拍调用，
+     中间夹 await 会丢掉用户激活，请求会被拒） */
+  if(!window.pywebview){
+   try{await document.documentElement.requestFullscreen()}catch(e){toast('当前环境不允许屏幕全屏')}
+   scrFull=true;
+   $('btnScreenFull').classList.add('on');
+   toast('屏幕全屏：再点一次或按 Esc 退出');
+   setTimeout(()=>{refitVideo();fitBig()},360);
+   return;
+  }
+  let native=false;
+  try{
+   const r=await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})});
+   const j=await r.json();native=!!(j&&j.native&&j.on);
+  }catch(e){}
+  if(!native){try{await document.documentElement.requestFullscreen()}catch(e){}}
+  scrFull=true;
+  $('btnScreenFull').classList.add('on');
+  toast('屏幕全屏：再点一次或按 Esc 退出');
+ }else{
+  try{await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})})}catch(e){}
+  if(document.fullscreenElement){try{await document.exitFullscreen()}catch(e){}}
+  scrFull=false;
+  $('btnScreenFull').classList.remove('on');
+  setImmersive(immBeforeScr);
+ }
+ setTimeout(()=>{refitVideo();fitBig()},360);
+}
+function toggleFull(){toggleScreenFull()}
+$('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon()};
+/* 点照片外的空白处关闭大图：只在“按下”和“松开”都落在空白处时才关，
+   避免拖选备注文字、拖图片时松手在外面被误关 */
+let lbDownBlank=false;
+const lbBlank=t=>t===$('lb')||t.classList.contains('lbbody')||t.classList.contains('lbmain');
+$('lb').addEventListener('mousedown',e=>{
+ lbDownBlank=lbBlank(e.target);
+});
+$('lb').addEventListener('click',e=>{
+ const blank=lbBlank(e.target);
+ if(!blank||!lbDownBlank)return;
+ if($('lb').classList.contains('show'))closeLb();
+});
+/* 删除动画播放器：给要删的卡片挂 .deleting（条纹伸开吃掉图片 → 露出「已删除」→ 整卡淡出），
+   等动画跑完才真正剔除数据 + 重排。多选时按 45ms 依次错开（最多错开 8 张），
+   否则十几张同时闪一下，看不出删了哪几张。卡片已滚出 DOM 就直接跳过。 */
+let delBusy=false;
+function playbackDelete(ids){
+ /* 没开“更多动效”就不播：直接走正常删除（立即消失 + 后续卡片瞬移让位） */
+ if(!settings.moreMotion)return Promise.resolve();
+ const cards=[];
+ ids.forEach(id=>{const c=document.querySelector('.card[data-id="'+id+'"]');if(c)cards.push(c)});
+ if(!cards.length)return Promise.resolve();
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ if(reduce){cards.forEach(c=>c.classList.add('deleting'));return new Promise(r=>setTimeout(r,60))}
+ cards.forEach((c,i)=>{c.style.setProperty('--dd',(Math.min(i,8)*45)+'ms');c.classList.add('deleting')});
+ /* 760ms 是卡片动画长度，加上最多 8 档错开；再多留 40ms 给最后一帧 */
+ return new Promise(r=>setTimeout(r,800+Math.min(cards.length,9)*45));
+}
+async function delCurrent(){const x=shown[cur];if(!x)return;
+ if(delBusy)return;
+ if(!confirmDelete('确定把这张图送入回收站吗？\n\n'+x.name+'\n\n不是永久删除，可从回收站还原。'))return;
+ delBusy=true;
+ try{
+  const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:x.path})});
+  const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
+  /* 先关灯箱露出网格，再让那张卡自己演一遍删除，最后才剔除数据重排 */
+  closeLb();
+  await playbackDelete([x.id]);
+  toast('已送入回收站：'+x.name);DATA=DATA.filter(y=>y.id!==x.id);
+  render({soft:true});   /* 轻量：只让后面的图挪位，前面的不动，不等 /api/files 回来 */
+  refreshAfterDelete();
+ }finally{delBusy=false}
+}
+function toggleHide(x){const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return null}
+ const was=isHidden(x);const tags=(x.tags||[]).filter(t=>t!==h);if(!was)tags.push(h);saveMeta(x,{tags});return was;
+}
+$('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x);if(was===null)return;toast(was?'已取消隐藏':'已隐藏，可在设置或顶部开关中查看')};
+document.onkeydown=e=>{
+ if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ if(e.key==='Escape'){closeAllPops()}
+ if(!$('lb').classList.contains('show'))return;
+ /* 阻止默认：否则方向键除了切图，还会让浏览器自己去滚横向的胶片条轮廓（条会整根滑走） */
+ const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'');
+ if(e.key==='ArrowRight'){if(!typing)e.preventDefault();nav(1)}
+ if(e.key==='ArrowLeft'){if(!typing)e.preventDefault();nav(-1)}
+ if(e.key===' '&&isVideo(shown[cur])&&!/^(INPUT|TEXTAREA|BUTTON)$/.test(e.target.tagName)){
+  e.preventDefault();mpvPlayToggle();return;
+ }
+ if(e.key==='1'){if(!isVideo(shown[cur]))setZoom(!lbZoom);return}
+ if(e.key==='Escape'){
+  if(scrFull){toggleScreenFull(false);return}
+  if(immersive){setImmersive(false);return}
+  if(lbZoom){setZoom(false)}else{closeLb()}
+ }
+ if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
+};
+$('q').oninput=render;
+['fSize','fExt','fNote'].forEach(id=>{
+ $(id).onchange=()=>{syncSelLabels();render()};
+ $(id+'Btn').onclick=e=>{e.stopPropagation();buildSelPop(id);togglePop(id+'Pop',id+'Btn')};
+});
+$('fNoTag').onchange=()=>{syncFilterState();render()};
+$('fRatingBtn').onclick=e=>{e.stopPropagation();togglePop('fRatingPop','fRatingBtn')};
+document.querySelectorAll('#fRatingPop [data-rate]').forEach(b=>{
+ b.onchange=()=>{const r=+b.dataset.rate;if(b.checked)RATE_SEL.add(r);else RATE_SEL.delete(r);syncRateUI();render()};
+});
+$('rateAll').onclick=e=>{e.stopPropagation();setRates([0,1,2,3,4,5])};
+$('rateNone').onclick=e=>{e.stopPropagation();setRates([])};
+syncRateUI();
+$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fSize').value='';$('fExt').value='';$('fNote').value='';$('fNoTag').checked=false;syncSelLabels();syncFilterState();render()};
+$('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
+$('batchAdd').onclick=async()=>{const v=$('batchTag').value.trim();if(!v||!selected.size)return;
+ for(const id of selected){const x=byId(id);if(x&&!(x.tags||[]).includes(v))await saveMeta(x,{tags:[...(x.tags||[]),v]},true)}
+ $('batchTag').value='';render()};
+$('batchTag').onkeydown=e=>{if(e.key==='Enter')$('batchAdd').click()};
+$('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
+$('batchAlbum').onclick=()=>{if(!selected.size){toast('先选中图片');return}openAlbumPicker('batch')};
+$('btnAddAlbum').onclick=()=>{if(!shown[cur])return;openAlbumPicker('one')};
+$('albumPopCreate').onclick=async()=>{
+ const name=$('albumPopNew').value.trim();
+ if(!name){toast('先填相册名');return}
+ const paths=albumPickPaths();
+ const j=await postAlbum({action:'create',name:name,paths:paths});
+ if(!j)return;
+ toast('已新建相册「'+name+'」并加入 '+paths.length+' 张');
+ $('albumPop').classList.remove('show');
+ renderAlbums();render();
+ if($('lb').classList.contains('show'))drawAlbums();
+};
+$('albumPopNew').onkeydown=e=>{if(e.key==='Enter')$('albumPopCreate').click()};
+$('btnNewAlbum').onclick=async()=>{
+ const name=$('newAlbumName').value.trim();
+ if(!name){toast('先填相册名');return}
+ const j=await postAlbum({action:'create',name:name,paths:(scope&&selected.size)?[...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path):[]});
+ if(!j)return;
+ $('newAlbumName').value='';
+ renderAlbums();toast('已新建相册：'+name);
+};
+$('newAlbumName').onkeydown=e=>{if(e.key==='Enter')$('btnNewAlbum').click()};
+$('tabBtnFolder').onclick=()=>setLeftTab('folder');
+$('tabBtnAlbum').onclick=()=>setLeftTab('album');
+$('batchHide').onclick=async()=>{
+ const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return}
+ const ids=[...selected].filter(id=>byId(id));if(!ids.length)return;
+ const shouldHide=ids.some(id=>!isHidden(byId(id)));
+ for(const id of ids){const x=byId(id);const tags=(x.tags||[]).filter(t=>t!==h);if(shouldHide)tags.push(h);await saveMeta(x,{tags},true)}
+ toast((shouldHide?'已隐藏 ':'已取消隐藏 ')+ids.length+' 张');render();
+};
+$('batchDel').onclick=async()=>{
+ if(!selected.size||delBusy)return;
+ if(!confirmDelete('确定把这 '+selected.size+' 张图送入回收站吗？\n\n不是永久删除，可从回收站还原。'))return;
+ delBusy=true;
+ try{
+  const paths=[...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
+  const r=await fetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths})});
+  const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
+  // 后端 deleted 是成功路径数组（旧版曾返回数字，用 Array.isArray 兜底防止抛异常阻断刷新）
+  const okPaths=Array.isArray(j.deleted)?j.deleted:(j.paths||[]);
+  const fails=j.failed||[], doneN=okPaths.length, okSet=new Set(okPaths);
+  if(fails.length){
+    const why=fails[0][1]||'未知原因';
+    toast('已删除 '+doneN+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
+  }else toast('已删除 '+doneN+' 张到回收站');
+  /* 真删掉的那些先演一遍删除动画（条纹伸开吞图 → 已删除 → 淡出），
+     等它跑完再剔数据重排，否则卡片会在动画中途被 render 直接抹掉、看不到过程 */
+  const doneIds=[...selected].filter(id=>{const x=byId(id);return x&&okSet.has(x.path)});
+  await playbackDelete(doneIds);
+  // 只从选择里移除真删掉的，失败的保留选中，方便看清是哪张、重试
+  doneIds.forEach(id=>selected.delete(id));
+  if(okPaths.length)DATA=DATA.filter(y=>!okSet.has(y.path));
+  updateBatch();
+  /* 轻量重排：只让「被删图之后」的卡片挪位，前面的卡片坐标本来就不变、也就不会动。
+     不能等 refreshAfterDelete——它要先拉 7k 条 /api/files 再拉树，实测 1~2 秒 */
+  render({soft:true});
+  refreshAfterDelete();
+ }finally{delBusy=false}
+};
+$('btnDel').onclick=delCurrent;
+$('btnExport').onclick=async()=>{const r=await fetch('/api/export');const j=await r.json();
+ const b=new Blob([JSON.stringify(j,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photo_tags.json';a.click();URL.revokeObjectURL(a.href)};
+$('btnImport').onclick=()=>$('fileImport').click();
+$('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();
+ const r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});const j=await r.json();toast('导入 '+j.imported+' 条标签');load()};
+$('btnSync').onclick=async()=>{
+ const box=$('syncbox');box.classList.add('show');box.innerHTML='正在检查 Billfish 状态并预览同步…';
+ try{
+  const r=await fetch('/api/sync_preview');const j=await r.json();
+  if(!j.ok){box.innerHTML='<b style="color:var(--danger)">无法同步：</b>'+esc(j.error);return}
+  box.innerHTML='<b>同步预览</b> · Billfish 文件 '+j.billfish_files+' · 标签 '+j.billfish_tags+' · 本地标签记录 '+j.own_records+
+   '<br>Billfish → 本工具：<b>'+j.from_billfish+'</b> 条'+(j.samples_from.length?'（'+j.samples_from.map(s=>esc(s[0])+'['+esc(s[1].join(','))+']').join('、')+'）':'')+
+   '<br>本工具 → Billfish：<b>'+j.to_billfish+'</b> 条'+(j.samples_to.length?'（'+j.samples_to.map(s=>esc(s[0])+'['+esc(s[1])+']').join('、')+'）':'')+
+   '<br><span style="color:var(--sub)">同步只会新增标签，不会删除任何一侧已有标签。</span>'+
+   '<br><button class="primary" id="syncGo" style="margin-top:8px">确认同步</button> <button id="syncCancel">取消</button>';
+  $('syncGo').onclick=async()=>{
+   $('syncGo').disabled=true;$('syncGo').textContent='同步中…';
+   const r2=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const j2=await r2.json();
+   if(!j2.ok){box.innerHTML='<b style="color:var(--danger)">同步失败：</b>'+esc(j2.error);return}
+   box.innerHTML='<b style="color:var(--ok)">同步完成</b> · Billfish → 本工具 '+j2.from_billfish+' 条 · 本工具 → Billfish '+j2.to_billfish+' 条';
+   toast('同步完成');load();setTimeout(()=>box.classList.remove('show'),6000);
+  };
+  $('syncCancel').onclick=()=>box.classList.remove('show');
+ }catch(err){box.innerHTML='<b style="color:var(--danger)">请求失败：</b>'+esc(String(err))}
+};
+$('btnLrSync').onclick=async()=>{
+ const box=$('lrbbox');box.classList.add('show');box.innerHTML='正在统计拍摄照片的 XMP 侧车…';
+ try{
+  const r=await fetch('/api/lr_preview');const j=await r.json();
+  if(!j.ok){box.innerHTML='<b style="color:var(--danger)">无法预览：</b>'+esc(j.error);return}
+  box.innerHTML='<b>Lightroom XMP 同步预览</b> · 拍摄照片 '+j.photos+' 张 · 现有侧车 '+j.xmp_existing+' 个'+
+   '<br>照片墙 → XMP：<b>'+j.to_xmp+'</b> 张'+(j.samples_to.length?'（'+j.samples_to.map(s=>esc(s[0])+'['+esc(s[1].join(','))+']').join('、')+'）':'')+
+   '<br>XMP → 照片墙：<b>'+j.from_xmp+'</b> 张'+(j.samples_from.length?'（'+j.samples_from.map(s=>esc(s[0])+'['+esc(s[1].join(','))+']').join('、')+'）':'')+
+   '<br><span style="color:var(--sub)">只写同名 .xmp 侧车，不修改原片；已有侧车先备份到 xmp_backup。同步后需在 Lightroom 选中照片 → 元数据 → 从文件中读取元数据。</span>'+
+   (j.lightroom_running?'<br><b style="color:var(--danger)">Lightroom 正在运行，请先退出再执行同步。</b>':'')+
+   '<br><button class="primary" id="lrGo" style="margin-top:8px"'+(j.lightroom_running?' disabled':'')+'>确认同步</button> <button id="lrCancel">取消</button>';
+  $('lrGo').onclick=async()=>{
+   const btn=$('lrGo');btn.disabled=true;btn.textContent='同步中…';
+   const r2=await fetch('/api/lr_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const j2=await r2.json();
+   if(!j2.ok){box.innerHTML='<b style="color:var(--danger)">同步失败：</b>'+esc(j2.error);return}
+   box.innerHTML='<b style="color:var(--ok)">同步完成</b> · 写入 XMP '+j2.applied_xmp+' 张 · 读回标签 '+j2.applied_db+' 张'+
+    (j2.errors.length?' · 失败 '+j2.errors.length+' 张':'')+
+    '<br><span style="color:var(--sub)">请到 Lightroom 选中这些照片，执行「元数据 → 从文件中读取元数据」。</span>';
+   toast('Lightroom 同步完成');load();setTimeout(()=>box.classList.remove('show'),8000);
+  };
+  $('lrCancel').onclick=()=>box.classList.remove('show');
+ }catch(err){box.innerHTML='<b style="color:var(--danger)">请求失败：</b>'+esc(String(err))}
+};
+/* 布局 / 排序 / 信息 三个弹层 */
+function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
+const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
+ ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop']);
+function placePop(pop,btn){
+ if(!pop.classList.contains('show'))return;
+ const r=btn.getBoundingClientRect();
+ const w=pop.offsetWidth||240,h=pop.offsetHeight||320;
+ const vw=window.innerWidth,vh=window.innerHeight;
+ /* 左栏常驻时要避开它，否则弹层左半截被 panelL 盖住点不到 */
+ const pl=$('panelL');
+ const minLeft=(pl&&document.body.classList.contains('pinleft')&&!document.body.classList.contains('notree'))
+   ? pl.getBoundingClientRect().right+8 : 10;
+ const left=Math.max(minLeft,Math.min(POP_ALIGN_LEFT.has(pop.id)?r.left:r.right-w,vw-w-10));
+ let top=r.bottom+8;
+ if(top+h>vh-10)top=Math.max(10,r.top-h-8);
+ pop.style.left=left+'px';pop.style.top=top+'px';pop.style.right='auto';
+}
+function togglePop(id,btnId,force){
+ const pop=$(id),btn=$(btnId);
+ const open=(typeof force==='boolean')?force:!pop.classList.contains('show');
+ POP_PAIRS.forEach(([p,b])=>{if(p!==id){$(p).classList.remove('show');$(b).classList.remove('on')}});
+ if(open){pop.classList.add('show');btn.classList.add('on');btn.setAttribute('aria-expanded','true');placePop(pop,btn)}
+ else{pop.classList.remove('show');btn.classList.remove('on');btn.setAttribute('aria-expanded','false')}
+}
+function closeAllPops(){POP_PAIRS.forEach(([p,b])=>{$(p).classList.remove('show');$(b).classList.remove('on')})}
+function toggleLayoutPop(force){togglePop('layoutPop','btnLayout',force)}
+$('btnLayout').onclick=e=>{e.stopPropagation();toggleLayoutPop()};
+$('btnSort').onclick=e=>{e.stopPropagation();togglePop('sortPop','btnSort')};
+$('btnInfo').onclick=e=>{e.stopPropagation();togglePop('infoPop','btnInfo')};
+function replacePops(){
+ POP_PAIRS.forEach(([p,b])=>{if($(p).classList.contains('show'))placePop($(p),$(b))});
+}
+window.addEventListener('scroll',replacePops,{passive:true});
+window.addEventListener('resize',replacePops);
+document.addEventListener('click',e=>{
+ const openPair=POP_PAIRS.find(([p])=>$(p).classList.contains('show'));
+ if(!openPair)return;
+ const pop=$(openPair[0]),btn=$(openPair[1]);
+ if(pop.contains(e.target)||btn.contains(e.target))return;
+ closeAllPops();
+ e.stopPropagation();e.preventDefault();   /* 收起弹层的那一下不要顺手打开照片 */
+},true);
+document.addEventListener('click',e=>{
+ const pop=$('albumPop');
+ if(pop&&pop.classList.contains('show')&&!pop.contains(e.target)&&e.target!==$('batchAlbum')&&e.target!==$('btnAddAlbum'))pop.classList.remove('show');
+});
+function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
+$('popGrid').onclick=()=>pickLayout('grid');
+$('popWaterfall').onclick=()=>pickLayout('waterfall');
+$('popJustified').onclick=()=>pickLayout('justified');
+$('popList').onclick=()=>pickLayout('list');
+$('popCozy').onclick=()=>setView({density:'cozy'});
+$('popCompact').onclick=()=>setView({density:'compact'});
+$('popInline').onclick=()=>setView({dateMode:'inline'});
+$('popDynamic').onclick=()=>setView({dateMode:'dynamic'});
+/* 排序 */
+function syncSortUI(){
+ $('sortAsc').classList.toggle('on',!view.sortDesc);
+ $('sortDesc').classList.toggle('on',!!view.sortDesc);
+ document.querySelectorAll('#sortPop [data-sk]').forEach(b=>b.classList.toggle('on',b.dataset.sk===view.sortKey));
+}
+$('sortAsc').onclick=()=>setView({sortDesc:false});
+$('sortDesc').onclick=()=>setView({sortDesc:true});
+document.querySelectorAll('#sortPop [data-sk]').forEach(b=>b.onclick=()=>setView({sortKey:b.dataset.sk}));
+/* 显示信息 */
+function syncInfoUI(){
+ const f=infoFields();
+ $('infoName').checked=!!f.name;$('infoExt').checked=!!f.ext;
+ $('infoSize').checked=!!f.size; $('infoDim').checked=!!f.dim;
+ $('btnInfo').classList.toggle('on',infoOn()||$('infoPop').classList.contains('show'));
+}
+function setInfo(patch){view.info=Object.assign({},infoFields(),patch);saveView();applyView();render()}
+$('infoName').onchange=e=>setInfo({name:e.target.checked});
+$('infoExt').onchange=e=>setInfo({ext:e.target.checked});
+$('infoSize').onchange=e=>setInfo({size:e.target.checked});
+$('infoDim').onchange=e=>setInfo({dim:e.target.checked});
+function setThumb(v){settings.thumbSize=Math.max(100,Math.min(360,+v||180));applySettings();saveSettings();render()}
+$('popZoom').oninput=e=>setThumb(+e.target.value);
+$('popZoomOut').onclick=()=>setThumb((+settings.thumbSize||180)-20);
+$('popZoomIn').onclick=()=>setThumb((+settings.thumbSize||180)+20);
+/* 设置面板 */
+$('btnSettings').onclick=openSettings;
+$('btnCloseSettings').onclick=closeSettings;
+$('mask').onclick=closeSettings;
+$('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
+$('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
+$('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
+$('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
+$('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
+/* 缩略图缓存状态 / 重建 */
+let thumbTimer=null,thumbWasRunning=false;
+async function refreshThumbStat(){
+ try{
+  const r=await fetch('/api/thumbstat');if(!r.ok)return;
+  const j=await r.json();
+  const el=$('thumbStatText');if(!el)return;
+  if(j.running){
+   thumbWasRunning=true;
+   const pct=Math.round((j.done||0)*100/Math.max(1,j.total||1));
+   el.textContent='正在重建 '+j.done+'/'+j.total+'（'+pct+'%）';
+   thumbTimer=setTimeout(refreshThumbStat,1200);
+  }else{
+   el.textContent='已缓存 '+j.cached+' / '+j.files+' 张';
+   if(thumbTimer){clearTimeout(thumbTimer);thumbTimer=null}
+   if(thumbWasRunning){thumbWasRunning=false;toast('缩略图重建完成')}
+  }
+ }catch(e){}
+}
+$('btnRebuildThumbs').onclick=async()=>{
+ try{
+  const r=await fetch('/api/rebuild_thumbs',{method:'POST'});
+  const j=await r.json();
+  if(!j.ok){toast('重建失败');return}
+  toast('已在后台开始重建缩略图');
+  if(thumbTimer){clearTimeout(thumbTimer);thumbTimer=null}
+  refreshThumbStat();
+ }catch(e){toast('重建失败：'+e.message)}
+};
+$('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').value});
+$('btnBrand').onclick=toggleTreeVisibility;
+$('maskL').onclick=closeTree;
+$('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
+$('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
+$('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
+$('btnLibRetry').onclick=()=>postLib({action:'rescan'});
+$('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
+applySettings();
+applyView();
+initSettings().then(()=>render());
+loadLib().then(()=>load());
+/* 首屏 3 秒还没落地的图补一次（个别机器上 WebView2 首批图会卡住不请求） */
+setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
+</script>
+</body>
+</html>

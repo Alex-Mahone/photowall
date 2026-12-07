@@ -1,0 +1,442 @@
+# -*- coding: utf-8 -*-
+"""照片墙桌面程序：内嵌 HTTP 服务 + pywebview 原生窗口。
+双击 exe 即开一个独立软件窗口，不依赖浏览器、不显示地址栏。
+标签数据 tags.db 与缩略图 thumbs 放在 exe 同目录，复制整个程序目录即可迁移。
+"""
+import os
+import sys
+import time
+import socket
+import threading
+import shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FROZEN = getattr(sys, "frozen", False)
+if FROZEN:
+    BASE = os.path.dirname(sys.executable)
+    RES = getattr(sys, "_MEIPASS", BASE)
+else:
+    BASE = HERE
+    RES = HERE
+
+# 允许 .deps 里的 PIL / pillow_heif 在源码运行时被找到
+for p in (os.path.join(HERE, "..", ".deps"), os.path.join(RES, ".deps")):
+    p = os.path.abspath(p)
+    if os.path.isdir(p) and p not in sys.path:
+        sys.path.insert(0, p)
+
+# 数据目录（exe 同目录）；HTML 优先读 exe 旁边的文件，改功能无需重打包
+DATA_DIR = BASE
+HTML_PATH = os.path.join(DATA_DIR, "tag_gallery.html")
+if os.path.exists(HTML_PATH):
+    os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
+else:
+    shutil_copy = None
+    src_html = os.path.join(RES, "tag_gallery.html")
+    if not os.path.exists(src_html):
+        src_html = os.path.join(HERE, "tag_gallery.html")
+    if os.path.exists(src_html):
+        shutil.copy2(src_html, HTML_PATH)
+    os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
+
+import tag_server as core
+
+DB_PATH = os.path.join(DATA_DIR, "tags.db")
+THUMB_DIR = os.path.join(DATA_DIR, "thumbs")
+
+# 覆盖服务端模块级路径（函数都在运行时读取这些全局变量）
+core.DB = DB_PATH
+core.THUMBS = THUMB_DIR
+core.HTML = HTML_PATH
+
+
+def free_port(start=8765, tries=20):
+    for port in range(start, start + tries):
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", port))
+            s.close()
+            return port
+        except OSError:
+            s.close()
+    raise RuntimeError("没有可用端口")
+
+
+def _start_transcode_helper():
+    """在创建 WebView2 窗口之前启动独立转码进程。
+    窗口创建后主进程会被 WebView2 加进禁止创建子进程的 Job，ffmpeg 起不来（rc=5）；
+    转码交给这个独立 exe，通过本机 HTTP 通信。"""
+    import subprocess as _sp
+    exe = os.path.join(BASE, "transcode_helper", "transcode_helper.exe")
+    if not os.path.exists(exe):
+        exe = os.path.join(RES, "transcode_helper", "transcode_helper.exe")
+    if not os.path.exists(exe):
+        return
+    try:
+        # CREATE_BREAKAWAY_FROM_JOB：WebView2 窗口会把主进程放进受限 Job，
+        # 子进程继承后连 ffmpeg/mpv 都起不来（rc=5）；这里让 helper 脱离该 Job。
+        # 某些外层 Job 不允许 breakaway，失败时退回普通启动，至少不阻断软件。
+        base_flags = getattr(_sp, "CREATE_NO_WINDOW", 0)
+        try:
+            _sp.Popen([exe, "8899"],
+                      creationflags=base_flags | getattr(_sp, "CREATE_BREAKAWAY_FROM_JOB", 0),
+                      stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL)
+        except OSError:
+            _sp.Popen([exe, "8899"], creationflags=base_flags,
+                      stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL)
+        # 等它就绪
+        import urllib.request as _u
+        for _ in range(30):
+            try:
+                _u.urlopen("http://127.0.0.1:8899/ping", timeout=1).read()
+                return
+            except Exception:
+                time.sleep(0.2)
+    except Exception:
+        pass
+
+
+class MpvHost:
+    """在照片墙主窗口里放一块 WinForms 面板，mpv 通过 --wid 把画面渲染到这里。
+
+    面板是主窗口的子控件，所以视频不会再弹独立窗口；HTTP 线程只负责算坐标，
+    真正的 WinForms 操作必须 BeginInvoke 回 UI 线程，避免跨线程报错。
+    """
+
+    def __init__(self, form):
+        import clr  # noqa: F401  pywebview 启动后已加载 pythonnet
+        from System import Action
+        from System.Drawing import Color, Point, Size
+        from System.Windows.Forms import Panel
+
+        self._form = form
+        self._action = Action
+        self._point = Point
+        self._size = Size
+        self._panel = Panel()
+        self._panel.BackColor = Color.Black
+        self._panel.Visible = False
+        self._last = None
+        form.Controls.Add(self._panel)
+        self._panel.BringToFront()
+        self.hwnd = int(self._panel.Handle.ToInt64())
+
+    def _ui(self, fn):
+        try:
+            if self._panel.InvokeRequired:
+                self._panel.BeginInvoke(self._action(fn))
+            else:
+                fn()
+        except Exception:
+            pass
+
+    def set_rect(self, x, y, w, h, vw, vh):
+        # 前端给的是 CSS 像素，WinForms 面板要物理像素。宽高必须用同一个缩放比：
+        # 分开用 sx/sy 时，只要视口和 client 区的比例有微小差异，Panel 宽高比就被
+        # 破坏，mpv 按 keepaspect 补黑边（尤其中间那条 1~2px 的竖黑边）。
+        s = self._form.ClientSize.Width / max(1.0, vw)
+        # 原生面板右边缘若正好压在 WebView2 容器边框上，会盖掉那 1px 浅灰边，
+        # 露出 mpv 自己的黑底（用户截图里 x=1023 的纯黑竖线）。整体内缩 1px，
+        # 让容器的 box-shadow 边框露出来。
+        px, py = int(round(x * s)) + 1, int(round(y * s)) + 1
+        pw = max(1, int(round(w * s)) - 2)
+        # 高宽也从同一比例推，别独立 round：各差 1px 就会把 16:9 搓歪，
+        # mpv keepaspect 再在右缘补一条细黑边。
+        ph = max(1, int(round(pw * h / max(1.0, w))))
+
+        def apply():
+            # 只有尺寸/位置真的变了才动面板。每 400ms 无条件重设会持续触发
+            # mpv 的 resize 事件，悬浮控制条刚显示就被它收回去。
+            if self._last != (px, py, pw, ph):
+                self._panel.Location = self._point(px, py)
+                self._panel.Size = self._size(pw, ph)
+                self._last = (px, py, pw, ph)
+            if not self._panel.Visible:
+                self._panel.Visible = True
+                self._panel.BringToFront()
+
+        self._ui(apply)
+
+    def hide(self):
+        self._ui(lambda: setattr(self._panel, "Visible", False))
+
+
+class VolumeOverlay:
+    """悬停音量按钮时浮在视频画面上的原生音量条。
+
+    视频区是 mpv 的 WinForms 面板盖在 WebView2 上，DOM 浮层会被挡住，
+    所以用 WinForms 子控件画在 mpv 面板里（显示可靠）。鼠标事件由网页
+    喇叭区域捕获后通过 /api/volpopup 传进来（原生浮层收不到鼠标，
+    WebView2 的 Chrome 窗口盖在所有 WinForms 子控件之上）。
+    外观用标准子控件拼：白色卡片 + 数字 + 灰轨道 + 蓝填充 + 圆点。
+    """
+
+    W, H = 36, 116
+    BAR_W, BAR_H = 4, 76
+    PAD_TOP = 30
+
+    def __init__(self, form, host, on_volume):
+        import clr  # noqa: F401
+        from System import Action
+        from System.Drawing import Color, Point, Size, ContentAlignment
+        from System.Windows.Forms import Panel, Label
+
+        self._form = form
+        self._host = host
+        self._action = Action
+        self._on_volume = on_volume
+        self._point, self._size = Point, Size
+        self._vol = 100
+        self._last = None
+
+        self._panel = Panel()
+        self._panel.BackColor = Color.FromArgb(255, 255, 255, 255)
+        self._panel.Visible = False
+        self._lbl = Label()
+        self._lbl.Text = "100"
+        self._lbl.ForeColor = Color.FromArgb(255, 26, 26, 26)
+        self._lbl.BackColor = Color.FromArgb(255, 255, 255, 255)
+        self._lbl.TextAlign = ContentAlignment.MiddleCenter
+        try:
+            from System.Drawing import Font, FontStyle
+            self._lbl.Font = Font("Segoe UI", 8.5, FontStyle.Bold)
+        except Exception:
+            pass
+        self._panel.Controls.Add(self._lbl)
+        self._track = Panel()
+        self._track.BackColor = Color.FromArgb(255, 214, 219, 226)
+        self._panel.Controls.Add(self._track)
+        self._fill = Panel()
+        self._fill.BackColor = Color.FromArgb(255, 0, 103, 192)
+        self._panel.Controls.Add(self._fill)
+        # WinForms 里后加的控件在最底层：轨道会把同位置的蓝色填充整个盖住
+        # （截图里"100% 却是一条灰条"）。填充和圆点必须显式提到前面。
+        self._fill.BringToFront()
+        self._lbl.BringToFront()
+        # 浮层挂进 mpv 面板：视频能盖住网页，浮层也就盖在视频上
+        host._panel.Controls.Add(self._panel)
+
+    def _scale(self):
+        try:
+            return self._form.ClientSize.Width / max(1.0, getattr(self, "_vw", self._form.ClientSize.Width))
+        except Exception:
+            return 1.0
+
+    def _ui(self, fn):
+        try:
+            if self._panel.InvokeRequired:
+                self._panel.BeginInvoke(self._action(fn))
+            else:
+                fn()
+        except Exception:
+            pass
+
+    def _round(self, w, h):
+        """圆角卡片：直角白条浮在画面上太生硬，切个 6px 圆角就融进去了。"""
+        try:
+            from System.Drawing.Drawing2D import GraphicsPath
+            from System.Drawing import Region
+            r = max(2, min(6, int(min(w, h) // 2)))
+            path = GraphicsPath()
+            path.AddArc(0, 0, 2 * r, 2 * r, 180, 90)
+            path.AddArc(w - 2 * r, 0, 2 * r, 2 * r, 270, 90)
+            path.AddArc(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0, 90)
+            path.AddArc(0, h - 2 * r, 2 * r, 2 * r, 90, 90)
+            path.CloseFigure()
+            self._panel.Region = Region(path)
+        except Exception:
+            pass
+
+    def _parts(self, s):
+        bx = (self.W - self.BAR_W) // 2
+        fh = max(1, int(round(self.BAR_H * self._vol / 100.0)))
+        try:
+            self._lbl.Text = str(int(self._vol))
+            self._lbl.Location = self._point(0, int(round(4*s)))
+            self._lbl.Size = self._size(int(round(self.W*s)), int(round(16*s)))
+            self._track.Location = self._point(int(round(bx*s)), int(round(self.PAD_TOP*s)))
+            self._track.Size = self._size(max(2,int(round(self.BAR_W*s))), int(round(self.BAR_H*s)))
+            self._fill.Location = self._point(int(round(bx*s)), int(round((self.PAD_TOP+self.BAR_H-fh)*s)))
+            self._fill.Size = self._size(max(2,int(round(self.BAR_W*s))), max(1,int(round(fh*s))))
+        except Exception:
+            pass
+
+    def show(self, x, y, vw, vh, vol, anchor_x, anchor_y):
+        """网页坐标：x,y 视频区左上角，anchor 喇叭中心；volume 当前音量。"""
+        self._vw = vw
+        self._vol = max(0, min(100, int(vol)))
+        s = self._scale()
+        # 相对 mpv 面板的局部坐标
+        px = int(round((anchor_x - x) * s - self.W * s / 2))
+        py = int(round((anchor_y - y - 16 - self.H) * s))
+        pw = max(1, int(round(self.W * s)))
+        ph = max(1, int(round(self.H * s)))
+
+        def apply():
+            try:
+                if self._last != (px, py, pw, ph):
+                    self._panel.Location = self._point(px, py)
+                    self._panel.Size = self._size(pw, ph)
+                    self._round(pw, ph)
+                    self._last = (px, py, pw, ph)
+                self._parts(s)
+                if not self._panel.Visible:
+                    self._panel.Visible = True
+            except Exception:
+                pass
+        self._ui(apply)
+
+    def hide(self):
+        self._ui(lambda: setattr(self._panel, "Visible", False))
+
+    def set_volume(self, vol):
+        self._vol = max(0, min(100, int(vol)))
+        s = self._scale()
+        self._ui(lambda: self._parts(s))
+
+
+
+def make_fullscreen_toggle(form):
+    """屏幕全屏：把主窗口临时改成无边框、铺满当前显示器，返回是否已全屏。
+
+    HTML5 的 requestFullscreen 在 WebView2 里只让网页内容铺满 WebView 控件，
+    外面那圈 Windows 标题栏还在，用户看到的就是"点全屏没反应"。这里直接动
+    原生窗口：先记下边框/位置/最大化状态，退出时原样还原。
+    """
+    from System import Action
+    from System.Windows.Forms import FormBorderStyle, FormWindowState, Screen
+
+    st = {"on": False, "border": None, "bounds": None, "state": None, "top": False}
+
+    def apply(on):
+        try:
+            if on and not st["on"]:
+                st["border"] = form.FormBorderStyle
+                st["state"] = form.WindowState
+                st["bounds"] = form.Bounds
+                st["top"] = bool(form.TopMost)
+                form.WindowState = FormWindowState.Normal     # 先退出最大化再改边框
+                form.FormBorderStyle = FormBorderStyle(0)   # None 是 Python 关键字，用枚举值 0
+                form.Bounds = Screen.FromControl(form).Bounds
+                form.TopMost = True
+                st["on"] = True
+            elif not on and st["on"]:
+                form.TopMost = bool(st["top"])
+                form.WindowState = FormWindowState.Normal
+                form.FormBorderStyle = st["border"]
+                try:
+                    form.Bounds = st["bounds"]
+                except Exception:
+                    pass
+                form.WindowState = st["state"]
+                st["on"] = False
+            return st["on"]
+        except Exception:
+            return st["on"]
+
+    def set_on(on):
+        box = {"v": st["on"]}
+
+        def run():
+            box["v"] = apply(on)
+
+        try:
+            if form.InvokeRequired:
+                form.Invoke(Action(run))
+            else:
+                run()
+        except Exception:
+            pass
+        return box["v"]
+
+    return set_on
+
+
+def main():
+    os.makedirs(THUMB_DIR, exist_ok=True)
+    core.init_db()
+    _start_transcode_helper()
+
+    # 迁移旧数据：若程序目录还没有 tags.db，从源码目录复制一份（保留已打标签）
+    if not os.path.exists(DB_PATH):
+        old = os.path.join(HERE, "tags.db")
+        if os.path.exists(old):
+            shutil.copy2(old, DB_PATH)
+    old_thumbs = os.path.join(HERE, "thumbs")
+    if os.path.isdir(old_thumbs):
+        for fn in os.listdir(old_thumbs):
+            src = os.path.join(old_thumbs, fn)
+            dst = os.path.join(THUMB_DIR, fn)
+            if os.path.isfile(src) and not os.path.exists(dst):
+                shutil.copy2(src, dst)
+
+    port = free_port()
+    from http.server import ThreadingHTTPServer
+    srv = ThreadingHTTPServer(("127.0.0.1", port), core.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    # WebView2 的沙箱进程在部分机器/部分时刻会起不来，表现是窗口一片纯黑或纯白、页面根本不加载。
+    # 页面只来自本机 127.0.0.1，不加载任何外部内容，关掉沙箱不影响安全，能兜住这个白屏。
+    os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--no-sandbox")
+    import webview
+    # 带时间戳参数，强制每次启动都向服务端取最新界面，避免浏览器缓存旧页面
+    url = "http://127.0.0.1:%d/?v=%d" % (port, int(time.time()))
+    window = webview.create_window(
+        "照片墙 · 标签管理",
+        url,
+        width=1400,
+        height=900,
+        min_size=(1000, 650),
+        background_color="#12151b",
+        confirm_close=False,
+    )
+
+    def on_shown():
+        # pywebview 的事件回调不一定在 WinForms UI 线程；控件必须回 UI 线程创建。
+        import clr  # noqa: F401
+        from System import Action
+
+        def build():
+            try:
+                core.MPV_HOST = MpvHost(window.native)
+
+                def on_vol(v):
+                    # 原生浮层拖动：写回 mpv + 通知前端同步喇叭图标/数字
+                    try:
+                        core._helper_json("/mpvcmd", {"cmd": "volume", "value": v})
+                    except Exception:
+                        pass
+                    core.VOL_FROM_NATIVE[0] = (int(v), time.time())
+
+                core.VOLUME_OVERLAY = VolumeOverlay(window.native, core.MPV_HOST, on_vol)
+                core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
+            except Exception:
+                import traceback
+                try:
+                    with open(os.path.join(DATA_DIR, "mpvhost_error.log"), "w", encoding="utf-8") as f:
+                        f.write(traceback.format_exc())
+                except Exception:
+                    pass
+                core.MPV_HOST = None   # 极端情况下退回独立窗口，不影响照片功能
+                core.VOLUME_OVERLAY = None
+
+        try:
+            window.native.Invoke(Action(build))
+        except Exception:
+            build()
+
+    def on_closing():
+        try:
+            srv.shutdown()
+        except Exception:
+            pass
+
+    window.events.shown += on_shown
+    window.events.closing += on_closing
+    # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
+    webview.start(private_mode=False,
+                  storage_path=os.path.join(DATA_DIR, "webview_data"))
+
+
+if __name__ == "__main__":
+    main()

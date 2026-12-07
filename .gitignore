@@ -1,0 +1,46 @@
+# 运行期数据（程序目录内，不进仓库）
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+settings.json
+libs.json
+dims.json
+videometa.json
+thumbs/
+previews/
+rawcache/
+gifthumbs/
+vidcache/
+xmp_backup/
+webview_data/
+
+# 日志
+*.log
+
+# 外部二进制（体积大，用 Release 或自行下载）
+app/mpv/
+app/ffmpeg.exe
+ffmpeg.exe
+mpv/
+
+# 构建产物
+build/
+build_*/
+dist/
+dist_*/
+release/*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.deps/
+*.egg-info/
+
+# 编辑器
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

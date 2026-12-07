@@ -1,0 +1,382 @@
+# -*- coding: utf-8 -*-
+"""独立转码进程：主程序创建 WebView2 窗口后无法再启动子进程（Job 限制），
+所以把 ffmpeg 转码放到这个独立 exe 里，主程序通过本机 HTTP 把任务转发过来。
+"""
+import os
+import sys
+import json
+import glob
+import subprocess
+import threading
+import time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False):
+    BASE = os.path.dirname(sys.executable)
+    RES = getattr(sys, "_MEIPASS", BASE)
+else:
+    BASE = HERE
+    RES = HERE
+
+
+def find_ffmpeg():
+    for d in (BASE, os.path.join(BASE, "_internal"), RES):
+        for p in glob.glob(os.path.join(d, "ffmpeg*.exe")):
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+FF = find_ffmpeg()
+JOBS = {}
+LOCK = threading.Lock()
+
+# mpv 也由这个 helper 启动：主程序创建 WebView2 窗口后不能再创建子进程。
+MPV = {"proc": None, "pipe": None, "src": "", "title": "", "seq": 0}
+MPV_LOCK = threading.RLock()
+RID = [0]
+
+
+def _mpv_log(msg):
+    """mpv 由 helper 拉起，stdout/stderr 默认被主程序丢到 DEVNULL；
+    启动失败时留一份日志，免得只有「running:false」没有原因。"""
+    try:
+        log = os.path.join(os.path.dirname(BASE), "mpv_launch.log")
+        with open(log, "a", encoding="utf-8", errors="replace") as f:
+            f.write(time.strftime("%H:%M:%S ") + str(msg) + "\n")
+    except Exception:
+        pass
+
+
+def _mpv_log_tail(n=25):
+    try:
+        log = os.path.join(os.path.dirname(BASE), "mpv_launch.log")
+        with open(log, "r", encoding="utf-8", errors="replace") as f:
+            return "".join(f.readlines()[-n:])
+    except Exception:
+        return ""
+
+
+def _mpv_send(command, wait=True, timeout=2.0):
+    """通过 mpv 的 JSON IPC 发命令。Windows 上 --input-ipc-server 是命名管道。
+
+    锁必须覆盖「写入 + 等响应」整段：IPC 是单根共享字节流，定时轮询和
+    用户点击各开一个句柄并发读时，会把对方的响应读走，自己一路等到
+    timeout（实测点击卡 92ms，并发时甚至 2s）。整段串行后不会串台。
+    """
+    with MPV_LOCK:
+        pipe = MPV.get("pipe")
+        if not pipe:
+            return None
+        try:
+            f = open(pipe, "r+b", buffering=0)
+        except Exception:
+            return None
+        try:
+            os.set_blocking(f.fileno(), False)
+            RID[0] += 1
+            rid = RID[0]
+            msg = json.dumps({"command": command, "request_id": rid}).encode("utf-8") + b"\n"
+            f.write(msg)
+            f.flush()
+            if not wait:
+                return {"ok": True}
+            buf = b""
+            end = time.monotonic() + timeout
+            while time.monotonic() < end:
+                # 原来的 sleep(0.03) 让每次命令至少多花 30~90ms；mpv 本地
+                # IPC 实测 10ms 就回，改成 2ms 密集轮询，手感即时。
+                try:
+                    chunk = os.read(f.fileno(), 65536)
+                except BlockingIOError:
+                    time.sleep(0.002)
+                    continue
+                except Exception:
+                    break
+                if not chunk:
+                    time.sleep(0.002)
+                    continue
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        j = json.loads(line.decode("utf-8", "ignore"))
+                    except Exception:
+                        continue
+                    if j.get("request_id") == rid:
+                        return j
+            return {"error": "no response"}
+        finally:
+            try:
+                f.close()
+            except Exception:
+                pass
+
+
+def _kill_other_helpers():
+    """启动时清掉除自己外的 helper：Windows 的 SO_REUSEADDR 允许多个进程
+    同时监听 127.0.0.1:8899，每次重启 PhotoWall 都会多留一个监听者。
+
+    后果是命令被随机送到一个没有 mpv 进程的老 helper —— 表现为
+    「暂停无效 / 前进后退错乱 / 进度乱跳」。helper 只服务这一个软件，
+    所以直接按进程名清场最可靠（老版本没有 /shutdown 接口也能清掉）。
+    """
+    if os.name != "nt":
+        return
+    try:
+        me = os.getpid()
+        out = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq transcode_helper.exe", "/FO", "CSV", "/NH"],
+            capture_output=True, timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8", "ignore")
+        for line in out.splitlines():
+            parts = [p.strip(' \t"') for p in line.split('","')]
+            if len(parts) < 2 or not parts[1].isdigit():
+                continue
+            pid = int(parts[1])
+            if pid == me:
+                continue
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)],
+                           capture_output=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        pass
+
+
+def _watch_parent():
+    """PhotoWall 退出后 helper 不该继续占着 8899；父进程变了就自我了断。"""
+    parent = os.getppid()
+    while True:
+        time.sleep(2)
+        if os.getppid() != parent:
+            os._exit(0)
+
+
+def _mpv_stop(proc=None, pipe=None, graceful=True):
+    if graceful and pipe:
+        _mpv_send(["quit"], wait=False)
+        time.sleep(0.3)
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
+def _mpv_open(data):
+    exe = data.get("mpv") or ""
+    src = data.get("src") or ""
+    if not exe or not os.path.isfile(exe):
+        return {"ok": False, "error": "没有找到 mpv.exe"}
+    if not src or not os.path.isfile(src):
+        return {"ok": False, "error": "视频文件不存在"}
+    with MPV_LOCK:
+        _mpv_stop(MPV["proc"], MPV["pipe"])
+        MPV["seq"] += 1
+        pipe = r"\\.\pipe\photowall_mpv_%d_%d" % (os.getpid(), MPV["seq"])
+        title = str(data.get("title") or os.path.basename(src))
+        # 静音状态必须跨视频保持：前端静音用的是 volume=0，新进程默认 100，
+        # 不带 volume 过去就会出现"UI 显示静音、下一个视频却有声"。
+        try:
+            vol = max(0.0, min(100.0, float(data.get("volume", 100))))
+        except Exception:
+            vol = 100.0
+        cmd = [exe, "--no-config", "--force-window=yes", "--keep-open=yes",
+               "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
+               "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
+               # 面板是整数像素，962x541 比例 1.778189 比视频 1.777778 略宽，
+               # mpv 默认 keepaspect=yes 就在右缘补 1px 黑边（用户一直看到的竖线）。
+               # 强制铺满：拉伸仅 0.02%，肉眼不可见，但彻底没有黑边。
+               "--keepaspect=no",
+               "--volume=%g" % vol,
+               "--title=" + title]
+        try:
+            wid = int(data.get("wid") or 0)
+        except Exception:
+            wid = 0
+        if wid > 0:
+            cmd.append("--wid=%d" % wid)   # 嵌入主程序创建的面板，不再弹独立窗口
+        cmd.append(src)
+        _mpv_log("open pid=%s pipe=%s wid=%s cmd=%s" % (os.getpid(), pipe, wid, " ".join(cmd)))
+        try:
+            logf = open(os.path.join(os.path.dirname(BASE), "mpv_launch.log"), "a",
+                        encoding="utf-8", errors="replace")
+            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
+            logf.close()
+        except Exception as e:
+            _mpv_log("Popen failed: %s" % e)
+            return {"ok": False, "error": "启动 mpv 失败：%s" % e}
+        MPV.update({"proc": proc, "pipe": pipe, "src": src, "title": title})
+    for _ in range(40):
+        try:
+            f = open(pipe, "r+b", buffering=0)
+            f.close()
+            break
+        except Exception:
+            time.sleep(0.1)
+    st = _mpv_status()
+    if not st.get("running"):
+        st["log"] = _mpv_log_tail()
+    return st
+
+
+def _mpv_status():
+    with MPV_LOCK:
+        proc = MPV["proc"]
+        running = bool(proc and proc.poll() is None)
+        if not running:
+            MPV.update({"proc": None, "pipe": None, "src": "", "title": ""})
+        return {"ok": True, "running": running, "pid": proc.pid if running else 0,
+                "src": MPV["src"], "title": MPV["title"]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/ping":
+            probe = "n/a"
+            if FF:
+                try:
+                    ce = {"SystemRoot": os.environ.get("SystemRoot", r"C:\Windows"),
+                          "PATH": r"C:\Windows\System32;C:\Windows"}
+                    rr = subprocess.run([FF, "-version"], capture_output=True, timeout=15,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                        env=ce)
+                    probe = "rc=%s out=%s" % (rr.returncode, len(rr.stdout))
+                except Exception as e:
+                    probe = "exc:" + str(e)[:60]
+            self.send_json({"ok": True, "ffmpeg": bool(FF), "probe": probe, "pid": os.getpid(),
+                            "mpv": _mpv_status()["running"],
+                            "env": {k: v for k, v in os.environ.items()
+                                    if any(x in k.upper() for x in
+                                           ("PYTHON", "WEBVIEW", "PATH", "HOME", "LOADER", "MEI"))}})
+            return
+        if self.path == "/mpvstatus":
+            self.send_json(_mpv_status())
+            return
+        if self.path == "/mpvpos":
+            st = _mpv_status()
+            out = {"ok": True, "running": st.get("running", False)}
+            if out["running"]:
+                for prop, key in (("time-pos", "time"), ("duration", "duration"),
+                                  ("pause", "paused")):
+                    j = _mpv_send(["get_property", prop])
+                    if j and j.get("error") == "success":
+                        out[key] = j.get("data")
+            self.send_json(out)
+            return
+        if self.path.startswith("/status/"):
+            key = self.path.split("/")[-1]
+            with LOCK:
+                st = JOBS.get(key, {"status": "idle"})
+            self.send_json(st)
+            return
+        self.send_error(404)
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            data = json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            self.send_error(400)
+            return
+        if self.path == "/mpvopen":
+            self.send_json(_mpv_open(data))
+            return
+        if self.path == "/mpvclose":
+            with MPV_LOCK:
+                proc, pipe = MPV["proc"], MPV["pipe"]
+            _mpv_stop(proc, pipe)
+            with MPV_LOCK:
+                MPV.update({"proc": None, "pipe": None, "src": "", "title": ""})
+            self.send_json({"ok": True})
+            return
+        if self.path == "/shutdown":
+            self.send_json({"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.2), os._exit(0)),
+                             daemon=True).start()
+            return
+        if self.path == "/mpvcmd":
+            c = data.get("cmd")
+            if c == "pause":
+                r = _mpv_send(["cycle", "pause"])
+            elif c == "seek":
+                r = _mpv_send(["seek", float(data.get("seconds", 5)), "relative"])
+            elif c == "seekabs":
+                r = _mpv_send(["seek", float(data.get("seconds", 0)), "absolute"])
+            elif c == "volume":
+                r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
+            else:
+                r = None
+            self.send_json({"ok": bool(r and r.get("error") == "success"), "reply": r})
+            return
+        if self.path == "/transcode":
+            key = data["key"]
+            with LOCK:
+                if JOBS.get(key, {}).get("status") in ("preparing", "ready"):
+                    self.send_json(JOBS[key])
+                    return
+                JOBS[key] = {"status": "preparing"}
+            threading.Thread(target=self._job, args=(key, data), daemon=True).start()
+            self.send_json({"status": "preparing"})
+            return
+        self.send_error(404)
+
+    def _job(self, key, data):
+        try:
+            if not FF:
+                raise Exception("没有找到 ffmpeg")
+            src = data["src"]
+            out = data["out"]
+            vf = data.get("vf", "")
+            tmp = out + ".pending.mp4"
+            cmd = [FF, "-hide_banner", "-loglevel", "error", "-y", "-i", src]
+            if vf:
+                cmd += ["-vf", vf]
+            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                    "-pix_fmt", "yuv420p", "-color_primaries", "bt709",
+                    "-color_trc", "bt709", "-colorspace", "bt709",
+                    "-c:a", "aac", "-b:a", "96k"]
+            # setparams 有时只改矩阵，primaries/trc 仍被源片覆盖成 bt2020/HLG，
+            # 浏览器据此做错误色域转换 -> 泛白。用 bitstream filter 强制写成 bt709。
+            cmd += ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
+                    "-f", "mp4", "-movflags", "+faststart", tmp]
+            # 用完整继承环境（和 -version 探测一致）：缺失 UTF-8 环境变量时，
+            # 中文路径传给 ffmpeg 会失败（rc=5）
+            r = subprocess.run(cmd, capture_output=True, timeout=1800,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
+                raise Exception("ffmpeg rc=%s %s" % (
+                    r.returncode, (r.stderr or b"").decode("utf-8", "ignore")[-300:]))
+            os.replace(tmp, out)
+            with LOCK:
+                JOBS[key] = {"status": "ready"}
+        except Exception as e:
+            with LOCK:
+                JOBS[key] = {"status": "failed", "err": str(e)}
+
+    def send_json(self, obj):
+        b = json.dumps(obj).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+
+if __name__ == "__main__":
+    _kill_other_helpers()
+    threading.Thread(target=_watch_parent, daemon=True).start()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8899
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

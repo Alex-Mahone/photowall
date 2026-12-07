@@ -1,0 +1,9 @@
+# 依赖（pip)
+# 运行
+pywebview>=5.0
+pythonnet>=3.0
+Pillow>=10.0
+pillow-heif>=0.16
+bottle>=0.12
+# 打包
+pyinstaller>=6.0

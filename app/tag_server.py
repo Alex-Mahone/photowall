@@ -1,0 +1,2108 @@
+# -*- coding: utf-8 -*-
+"""本地照片墙服务：支持标签/评分/备注，标签存独立 SQLite，不碰 Billfish 数据库。"""
+import os
+import sys
+import traceback
+import io
+import re
+import glob
+import json
+import shutil
+import struct
+import sqlite3
+import hashlib
+import mimetypes
+import subprocess
+import threading
+import time
+import webbrowser
+import ctypes
+from ctypes import wintypes
+from datetime import datetime
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WS = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(WS, ".deps"))
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
+from PIL import Image, ImageOps, ImageDraw, ImageFile
+
+# 有些照片文件传输中断被截断，默认会整张拒收；允许加载已下载的部分，至少能看到画面
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+# 打包后数据/HTML 跟随 exe 所在目录，改 HTML 无需重打包
+BASE_DIR = os.environ.get("PHOTOWALL_DATA_DIR", HERE)
+DB = os.path.join(BASE_DIR, "tags.db")
+SETTINGS = os.path.join(BASE_DIR, "settings.json")
+LIBS_JSON = os.path.join(BASE_DIR, "libs.json")
+XMP_BACKUP = os.path.join(BASE_DIR, "xmp_backup")
+THUMBS = os.path.join(BASE_DIR, "thumbs")
+RAWCACHE = os.path.join(BASE_DIR, "rawcache")
+PREVIEWS = os.path.join(BASE_DIR, "previews")   # 大图“能立刻显示”的预览缓存（长边 2200）
+GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # GIF 动图缩略（限尺寸/限帧数），悬停播放用，可删
+VIDCACHE = os.path.join(BASE_DIR, "vidcache")  # 视频转码预览缓存（H.264 MP4），可删，会按需重建
+VIDMETA = os.path.join(BASE_DIR, "videometa.json")  # 视频时长/编码/分辨率缓存
+DIMS = os.path.join(BASE_DIR, "dims.json")     # 宽高缓存：前端按真实比例排瀑布流，避免先占位再跳
+HTML = os.path.join(BASE_DIR, "tag_gallery.html")
+
+# 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
+THUMB_VER = "2"
+_thumb_state = {"running": False, "done": 0, "total": 0, "failed": 0, "stage": "idle", "t0": 0}
+_thumb_lock = threading.Lock()
+_LAST_ACT = [0.0]        # 最近一次界面请求时间，后台重建时给前台让路
+
+# RAW 真解码（LibRaw）。没装 rawpy 时自动退回“读内嵌预览”模式。
+try:
+    import rawpy
+    RAW_OK = True
+except Exception:
+    rawpy = None
+    RAW_OK = False
+RAW_EXTS = (".arw", ".cr2", ".cr3", ".nef", ".dng", ".raf", ".orf", ".rw2", ".pef", ".srw")
+RAW_FULL_MAX = 2600          # 缓存的大图长边（像素），够全屏看细节
+PREVIEW_MAX = 2200           # 大图预览长边：够 2K 屏看，又不至于解码慢
+PREVIEW_VER = "2"            # 预览规格版本，改了尺寸/质量就 +1
+_prev_sem = threading.Semaphore(2)   # 同时最多 2 张预览生成，快速连翻时不把 CPU 打死
+_raw_sem = threading.Semaphore(2)   # 同时最多 2 个 RAW 解码，避免卡住其他请求
+if not os.path.exists(HTML):
+    HTML = os.path.join(HERE, "tag_gallery.html")
+PORT = 8765
+# 视频切换序号：旧请求晚到时直接丢弃，别让 mpv 播上一部而页面高亮这一部
+MPV_OPEN_SEQ = [0]
+MPV_OPEN_LOCK = threading.Lock()
+
+
+def to_recycle_bin(path):
+    """把文件送入 Windows 回收站，返回 (ok, message)。"""
+    try:
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [
+                ("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT),
+                ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                ("fFlags", ctypes.c_uint16), ("fAnyOperationsAborted", wintypes.BOOL),
+                ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR),
+            ]
+
+        op = SHFILEOPSTRUCTW()
+        op.hwnd = None
+        op.wFunc = 3  # FO_DELETE
+        op.pFrom = os.path.abspath(path) + "\x00\x00"
+        op.pTo = None
+        # FOF_ALLOWUNDO=0x40 进回收站, FOF_NOCONFIRMATION=0x10, FOF_SILENT=0x4
+        op.fFlags = 0x40 | 0x10 | 0x4
+        res = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if res == 0 and not op.fAnyOperationsAborted:
+            return True, ""
+        # 失败原因要看得懂：SHFileOperation 返回的是 Win32 错误码，转成十六进制 + 常见原因
+        reasons = {
+            0x0005: "拒绝访问（文件被占用或磁盘只读）",
+            0x0020: "文件正被其他程序占用",
+            0x004C7: "操作被取消或该磁盘不支持回收站",
+            0x0011: "文件不存在",
+            0x00B7: "文件名不合法",
+            0x00A1: "磁盘空间不足",
+            0x00CC: "磁盘不支持回收站（如网络盘 / 移动盘 / exFAT）",
+        }
+        reason = reasons.get(res, "")
+        return False, "删除失败(0x%X)%s" % (res, "：" + reason if reason else "")
+    except Exception as e:
+        return False, str(e)
+
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".webp", ".bmp", ".tif", ".tiff"} | set(RAW_EXTS)
+VIDEO_EXT = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".mts", ".m2ts", ".ts",
+             ".wmv", ".flv", ".hevc", ".3gp", ".mpg", ".mpeg"}
+MEDIA_EXT = IMAGE_EXT | VIDEO_EXT
+# 「拍摄照片」视图同时收下自己拍的视频（原来只认 01，02 里的视频一台都列不出来）
+PHOTO_TOPS = ("01_拍摄照片", "02_拍摄视频", "04_其他视频")
+
+# ---------- 视频：缩略图取首帧，预览优先原文件，浏览器解不了再转 H.264 ----------
+# ffmpeg 来自 imageio-ffmpeg 的静态包（开发期装在 .deps），打包时把 exe 放进 _internal。
+_FFMPEG = [None]
+_VLOCK = threading.Lock()
+_VTHUMB_LOCK = threading.Lock()
+# 所有 ffmpeg 子进程串行，避免并发启动互相抢资源
+_FFMPEG_LOCK = threading.Lock()
+_VMETA = {}
+_VPREP = {}
+
+
+def ffmpeg_exe():
+    if _FFMPEG[0]:
+        return _FFMPEG[0]
+    try:
+        import imageio_ffmpeg
+        p = imageio_ffmpeg.get_ffmpeg_exe()
+        if p and os.path.isfile(p):
+            _FFMPEG[0] = p
+            return p
+    except Exception:
+        pass
+    # 优先用程序目录下的 ffmpeg.exe（短路径、无版本号）；GUI 进程里带版本号的长路径
+    # 偶发 rc=5，短路径实测正常
+    for d in (BASE_DIR, os.path.dirname(sys.executable)):
+        short = os.path.join(d, "ffmpeg.exe")
+        if os.path.isfile(short):
+            _FFMPEG[0] = short
+            return short
+    roots = [BASE_DIR, os.path.join(BASE_DIR, "_internal"), HERE,
+             os.path.dirname(sys.executable)]
+    try:
+        roots.append(os.path.join(os.path.dirname(sys.executable), "_internal"))
+    except Exception:
+        pass
+    for root in roots:
+        try:
+            for p in glob.glob(os.path.join(root, "ffmpeg*.exe")):
+                if os.path.isfile(p):
+                    _FFMPEG[0] = p
+                    return p
+        except Exception:
+            pass
+    p = shutil.which("ffmpeg") or shutil.which("ffmpeg.exe")
+    if p:
+        _FFMPEG[0] = p
+    return _FFMPEG[0]
+
+
+def _no_window():
+    """从桌面程序起 ffmpeg 时不要闪一个控制台窗口。"""
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+class _STARTUPINFOW(ctypes.Structure):
+    _fields_ = [("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR),
+                ("lpDesktop", wintypes.LPWSTR), ("lpTitle", wintypes.LPWSTR),
+                ("dwX", wintypes.DWORD), ("dwY", wintypes.DWORD),
+                ("dwXSize", wintypes.DWORD), ("dwYSize", wintypes.DWORD),
+                ("dwXCountChars", wintypes.DWORD), ("dwYCountChars", wintypes.DWORD),
+                ("dwFillAttribute", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+                ("wShowWindow", wintypes.WORD), ("cbReserved2", wintypes.WORD),
+                ("lpReserved2", ctypes.c_void_p), ("hStdInput", wintypes.HANDLE),
+                ("hStdOutput", wintypes.HANDLE), ("hStdError", wintypes.HANDLE)]
+
+
+class _PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [("hProcess", wintypes.HANDLE), ("hThread", wintypes.HANDLE),
+                ("dwProcessId", wintypes.DWORD), ("dwThreadId", wintypes.DWORD)]
+
+
+def _win_create_process(argv, timeout_ms=1800000, err_file=None):
+    """用 Windows API 直接起进程，绕开 Python subprocess。
+    桌面程序里 pywebview 起窗口后，subprocess.run 会诡异地返回 rc=5（连 cmd /c exit 0
+    都是），但 CreateProcessW 直接调用正常。stderr 写到 err_file 供调用方读取。"""
+    k32 = ctypes.windll.kernel32
+    si = _STARTUPINFOW()
+    si.cb = ctypes.sizeof(si)
+    pi = _PROCESS_INFORMATION()
+    h_err = None
+    if err_file:
+        h_err = k32.CreateFileW(ctypes.c_wchar_p(err_file), 0x40000000, 1, None,
+                                4, 0x80, None)  # GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS
+    if h_err and h_err != ctypes.c_void_p(-1).value:
+        si.dwFlags |= 0x100  # STARTF_USESTDHANDLES
+        si.hStdOutput = h_err
+        si.hStdError = h_err
+        inherit = True
+    else:
+        h_err = None
+        inherit = False
+    # 用 list2cmdline 保证带空格/中文的参数正确加引号
+    cmdline = subprocess.list2cmdline([str(a) for a in argv])
+    ok = k32.CreateProcessW(None, ctypes.c_wchar_p(cmdline), None, None, inherit,
+                            0x08000000, None, None, ctypes.byref(si), ctypes.byref(pi))
+    if not ok:
+        if h_err:
+            k32.CloseHandle(h_err)
+        raise OSError("CreateProcessW failed: %s" % ctypes.get_last_error())
+    k32.WaitForSingleObject(pi.hProcess, timeout_ms)
+    code = wintypes.DWORD()
+    k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
+    k32.CloseHandle(pi.hThread)
+    k32.CloseHandle(pi.hProcess)
+    if h_err:
+        k32.CloseHandle(h_err)
+    return code.value
+
+
+def load_videometa():
+    global _VMETA
+    try:
+        with open(VIDMETA, encoding="utf-8") as f:
+            _VMETA = json.load(f)
+    except Exception:
+        _VMETA = {}
+
+
+def save_videometa():
+    try:
+        tmp = VIDMETA + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_VMETA, f, ensure_ascii=False)
+        os.replace(tmp, VIDMETA)
+    except Exception:
+        pass
+
+
+def _ffprobe_text(path):
+    """用 ffmpeg -i 探测信息（流信息写在 stderr）。返回 stderr 文本。"""
+    ff = ffmpeg_exe()
+    if not ff:
+        return ""
+    err_file = os.path.join(VIDCACHE or os.path.dirname(VIDMETA), "_probe.log")
+    try:
+        with _FFMPEG_LOCK:
+            _win_create_process([ff, "-hide_banner", "-i", path],
+                                timeout_ms=30000, err_file=err_file)
+        return open(err_file, encoding="utf-8", errors="ignore").read()
+    except Exception:
+        return ""
+    finally:
+        try:
+            if os.path.exists(err_file):
+                os.remove(err_file)
+        except Exception:
+            pass
+
+
+def video_color_info(path):
+    """探测视频色彩标记：HDR(HLG/PQ)、广色域(P3/2020)、full-range。
+    转码必须据此把像素归到标准 bt709 SDR，否则 Chromium 按错误色域显示 -> 泛白/偏色。"""
+    s = _ffprobe_text(path)
+    line = next((l for l in s.splitlines() if "Video:" in l), "")
+    info = {}
+    if "arib-std-b67" in line:
+        info["hdr"] = "hlg"
+    elif "smpte2084" in line or "dolby" in line.lower():
+        info["hdr"] = "pq"
+    if "smpte432" in line:
+        info["prim"] = "smpte432"
+    elif "bt2020" in line:
+        info["prim"] = "bt2020"
+    if "yuvj" in line or "(pc" in line:
+        info["full"] = True
+    return info
+
+
+def _video_color_vf(path):
+    """构造转码用的色彩标记归一：HDR/广色域 -> 标记 bt709 SDR，像素原样不动。
+    HLG 本身兼容 SDR，PotPlayer 也是直接按信号值显示；Chromium 却会按 bt2020/HLG
+    标记做色域转换而不做 tone map，导致泛白偏色。zscale 真转色域会偏暗，实测只改
+    标记最贴近原片观感，故这里仅 setparams（不做像素变换）。"""
+    c = video_color_info(path)
+    if not (c.get("prim") or c.get("hdr") or c.get("full")):
+        return ""
+    return "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
+
+
+def video_meta(path, refresh=False):
+    """用 ffmpeg 探测时长/编码/分辨率；ffmpeg 输出的是 stderr，解析后落盘，一次扫描只用一次。"""
+    key = fid(path)
+    hit = _VMETA.get(key)
+    if hit and not refresh:
+        return hit
+    info = {"dur": 0.0, "w": 0, "h": 0, "vc": "", "ac": ""}
+    if ffmpeg_exe():
+        try:
+            s = _ffprobe_text(path)
+            m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", s)
+            if m:
+                info["dur"] = round(int(m.group(1)) * 3600 + int(m.group(2)) * 60
+                                    + float(m.group(3)), 2)
+            m = re.search(r"Video:\s*([^,\n]+)", s)
+            if m:
+                info["vc"] = m.group(1).strip()
+            m = re.search(r"Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b", s)
+            if m:
+                info["w"], info["h"] = int(m.group(1)), int(m.group(2))
+            info["ac"] = "yes" if re.search(r"Audio:\s", s) else ""
+            # HDR/广色域标记：这类视频浏览器直链会泛白，前端需强制走 bt709 转码
+            vline = next((l for l in s.splitlines() if "Video:" in l), "")
+            if "arib-std-b67" in vline or "smpte2084" in vline or \
+               "bt2020" in vline or "smpte432" in vline:
+                info["hdr"] = True
+        except Exception:
+            pass
+    with _VLOCK:
+        _VMETA[key] = info
+        save_videometa()
+    return info
+
+
+def video_thumb(path):
+    """首帧缩略图：跳到 1 秒左右取一帧（避开开头黑帧），和图片共用 /thumb 通道。"""
+    os.makedirs(THUMBS, exist_ok=True)
+    tp = os.path.join(THUMBS, fid(path) + ".jpg")
+    if os.path.exists(tp):
+        return tp
+    with _VTHUMB_LOCK:
+        if os.path.exists(tp):
+            return tp
+        ff = ffmpeg_exe()
+        tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+        ok = False
+        if ff:
+            m = video_meta(path)
+            seek = min(2.0, max(0.5, m["dur"] / 10)) if m["dur"] else 1.0
+            for args in (["-ss", str(seek), "-i", path], ["-i", path]):
+                try:
+                    with _FFMPEG_LOCK:
+                        rc = _win_create_process(
+                            [ff, "-hide_banner", "-loglevel", "error", *args,
+                             "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg",
+                             "-q:v", "3", "-y", tmp], timeout_ms=90000)
+                    if rc == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                        ok = True
+                        break
+                except Exception:
+                    pass
+        try:
+            if not ok:
+                raise Exception("视频首帧提取失败")
+            os.replace(tmp, tp)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+            im = Image.new("RGB", (560, 315), (38, 42, 50))
+            ImageDraw.Draw(im).text((250, 150), "VIDEO", fill=(180, 190, 210))
+            im.save(tp, "JPEG", quality=70)
+    return tp
+
+
+def purge_video_cache(path):
+    key = fid(path)
+    for p in (os.path.join(VIDCACHE, key + ".mp4"),):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except Exception:
+            pass
+    with _VLOCK:
+        _VMETA.pop(key, None)
+        _VPREP.pop(key, None)
+        save_videometa()
+
+
+import urllib.request as _urlreq
+
+HELPER_PORT = 8899  # 独立 helper 进程；主程序窗口起来后不能再创建子进程，转码和 mpv 都交给它
+MPV_HOST = None     # 桌面窗口创建的内嵌播放面板；None 时退回独立窗口（源码调试用）
+VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭显示）
+WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
+VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
+
+
+def find_mpv():
+    """mpv 放在程序目录的 mpv/ 下；打包后也可能在 _internal/mpv/。"""
+    for d in (BASE_DIR, os.path.join(BASE_DIR, "_internal"), HERE):
+        p = os.path.join(d, "mpv", "mpv.exe")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _helper_json(path, data=None, timeout=8):
+    url = "http://127.0.0.1:%d%s" % (HELPER_PORT, path)
+    try:
+        if data is None:
+            with _urlreq.urlopen(url, timeout=timeout) as r:
+                return json.load(r)
+        body = json.dumps(data).encode("utf-8")
+        req = _urlreq.Request(url, data=body, headers={"Content-Type": "application/json"})
+        with _urlreq.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def mpv_status_payload():
+    r = _helper_json("/mpvstatus", timeout=3)
+    if not isinstance(r, dict) or not r.get("ok"):
+        r = {"ok": False, "running": False, "error": (r or {}).get("error", "helper 不可用")}
+    r["available"] = bool(find_mpv())
+    return r
+
+
+def _helper_transcode(path, key, vf, out):
+    """把转码任务交给独立 helper 进程，等它完成。"""
+    body = json.dumps({"key": key, "src": path, "out": out, "vf": vf}).encode("utf-8")
+    req = _urlreq.Request("http://127.0.0.1:%d/transcode" % HELPER_PORT, data=body,
+                          headers={"Content-Type": "application/json"})
+    _urlreq.urlopen(req, timeout=10).read()
+    for _ in range(1800):  # 最多 30 分钟
+        st = json.load(_urlreq.urlopen("http://127.0.0.1:%d/status/%s" % (HELPER_PORT, key),
+                                       timeout=10))
+        if st.get("status") != "preparing":
+            if st.get("status") != "ready":
+                raise Exception("helper 转码失败: %s" % st.get("err", ""))
+            return
+        time.sleep(1)
+    raise Exception("helper 转码超时")
+
+
+def _build_video_preview(path, key):
+    vp = os.path.join(VIDCACHE, key + ".mp4")
+    tmp = os.path.join(VIDCACHE, "%s.pending.mp4" % key)
+    try:
+        os.makedirs(VIDCACHE, exist_ok=True)
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+        # 色彩先归一到 bt709 SDR（HLG/P3 不处理会被 Chromium 当普通 sRGB 显示 -> 泛白偏色），
+        # 上限提到 1080p，和 PotPlayer 看到的原片观感一致
+        cvf = _video_color_vf(path)
+        vf = cvf + "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2"
+        _helper_transcode(path, key, vf, vp)
+        with _VLOCK:
+            _VPREP[key] = "ready"
+    except Exception as e:
+        with _VLOCK:
+            _VPREP[key] = "failed"
+            _VPREP[key + "_err"] = str(e)
+        try:
+            with open(os.path.join(VIDCACHE, key + ".err"), "w", encoding="utf-8") as f:
+                f.write(traceback.format_exc())
+        except Exception:
+            pass
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+
+
+def video_preview_status(path):
+    """前端轮询这个接口：第一次调用就开始后台转码，好了再给 <video> 换源。"""
+    key = fid(path)
+    vp = os.path.join(VIDCACHE, key + ".mp4")
+    if os.path.exists(vp) and os.path.getsize(vp) > 0:
+        return {"status": "ready"}
+    with _VLOCK:
+        st = _VPREP.get(key)
+        if st in ("preparing", "failed"):
+            out = {"status": st}
+            if st == "failed" and _VPREP.get(key + "_err"):
+                out["err"] = _VPREP[key + "_err"]
+            return out
+        _VPREP[key] = "preparing"
+    threading.Thread(target=_build_video_preview, args=(path, key), daemon=True).start()
+    return {"status": "preparing"}
+
+
+def _bf_running():
+    try:
+        import subprocess
+        r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Billfish.exe"],
+                           capture_output=True, timeout=8)
+        out = (r.stdout or b"").decode("utf-8", "ignore")
+        return "Billfish.exe" in out
+    except Exception:
+        return False
+
+
+# ---------- 宽高缓存：瀑布流要按真实比例一次排到位 ----------
+_dims = {}
+_dims_lock = threading.Lock()
+_dims_busy = [False]
+
+
+def load_dims():
+    global _dims
+    try:
+        with open(DIMS, encoding="utf-8") as f:
+            raw = json.load(f)
+        _dims = {k: (int(v[0]), int(v[1])) for k, v in raw.items()
+                 if isinstance(v, (list, tuple)) and len(v) >= 2}
+    except Exception:
+        _dims = {}
+
+
+def save_dims():
+    try:
+        tmp = DIMS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({k: list(v) for k, v in _dims.items()}, f)
+        os.replace(tmp, DIMS)
+    except Exception:
+        pass
+
+
+def dim_of(path):
+    """读缩略图的像素尺寸即为原图比例（缩略图按比例缩，未裁切）。"""
+    key = fid(path)
+    with _dims_lock:
+        hit = _dims.get(key)
+    if hit:
+        return hit
+    if os.path.splitext(path)[1].lower() in VIDEO_EXT:
+        video_thumb(path)          # 视频也从首帧缩略图量比例，转码后方向已经摆正
+    tp = os.path.join(THUMBS, key + ".jpg")
+    wh = (0, 0)
+    try:
+        with Image.open(tp if os.path.exists(tp) else path) as im:
+            wh = (int(im.size[0]), int(im.size[1]))
+    except Exception:
+        wh = (0, 0)
+    if wh[0] and wh[1]:
+        with _dims_lock:
+            _dims[key] = wh
+    return wh
+
+
+def start_dims_worker():
+    """后台把还没有尺寸记录的图补上，前端先按 4:3 排，补齐后重排一次。"""
+    def run():
+        _dims_busy[0] = True
+        try:
+            files, _ = snapshot()
+            n = 0
+            for p in files:
+                if fid(p) in _dims:
+                    continue
+                dim_of(p)
+                n += 1
+                if n % 300 == 0:
+                    save_dims()
+            if n:
+                save_dims()
+        finally:
+            _dims_busy[0] = False
+    if _dims_busy[0]:
+        return
+    threading.Thread(target=run, daemon=True).start()
+
+
+def init_db():
+    os.makedirs(THUMBS, exist_ok=True)
+    os.makedirs(VIDCACHE, exist_ok=True)
+    load_dims()
+    load_videometa()
+    con = sqlite3.connect(DB)
+    con.execute("""CREATE TABLE IF NOT EXISTS tags (
+        path TEXT PRIMARY KEY,
+        tags TEXT NOT NULL DEFAULT '[]',
+        rating INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        updated TEXT NOT NULL DEFAULT ''
+    )""")
+    # 相册（集合）：手动归组，和标签是两条线——标签是属性，相册是一次事件/一个主题
+    con.execute("""CREATE TABLE IF NOT EXISTS albums (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        cover TEXT NOT NULL DEFAULT '',
+        created TEXT NOT NULL DEFAULT ''
+    )""")
+    con.execute("""CREATE TABLE IF NOT EXISTS album_items (
+        album_id INTEGER NOT NULL,
+        path TEXT NOT NULL,
+        added TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (album_id, path)
+    )""")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_album_items_path ON album_items(path)")
+    con.commit()
+    con.close()
+    # 缩略图由程序自己管：版本失效自动清、缺的在后台补齐
+    ensure_thumb_version()
+    start_thumb_worker()
+    start_dims_worker()
+
+
+def fid(path):
+    return hashlib.sha1(path.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------- 图库配置：支持多个图库（本机盘 / 移动硬盘），库根不再写死 ----------
+DEFAULT_LIB = r"C:\Users\Jeff\Pictures\整理库"
+LIB = DEFAULT_LIB
+_lib_lock = threading.RLock()
+_lib_gen = [0]        # 换库代号：后台任务发现代号变了就退出，交给新任务，避免进度写串
+_libs = {"items": [{"name": "整理库", "path": DEFAULT_LIB}], "current": 0}
+FILES = []
+PATHSET = set()
+IDMAP = {}
+
+
+def _lib_name(path):
+    return os.path.basename(os.path.normpath(path)) or path
+
+
+def load_libs():
+    """读图库清单；没有配置文件时退回默认目录，老用户开箱即用。"""
+    global _libs
+    d = {"items": [], "current": 0}
+    try:
+        if os.path.exists(LIBS_JSON):
+            with open(LIBS_JSON, encoding="utf-8") as f:
+                v = json.load(f)
+            for it in (v.get("items") or []):
+                p = str(it.get("path") or "").strip()
+                if p:
+                    d["items"].append({"name": str(it.get("name") or _lib_name(p)), "path": p})
+            d["current"] = int(v.get("current") or 0)
+    except Exception:
+        pass
+    if not d["items"]:
+        d["items"] = [{"name": _lib_name(DEFAULT_LIB), "path": DEFAULT_LIB}]
+    d["current"] = max(0, min(d["current"], len(d["items"]) - 1))
+    _libs = d
+    return d
+
+
+def save_libs():
+    tmp = LIBS_JSON + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(_libs, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, LIBS_JSON)
+
+
+def lib_payload():
+    cur = _libs["items"][_libs["current"]]
+    online = os.path.isdir(cur["path"])
+    items = []
+    for i, it in enumerate(_libs["items"]):
+        items.append({"name": it["name"], "path": it["path"],
+                      "online": os.path.isdir(it["path"]),
+                      "current": i == _libs["current"]})
+    return {"ok": True, "items": items, "current": _libs["current"],
+            "name": cur["name"], "path": cur["path"],
+            "online": online, "files": len(FILES)}
+
+
+def scan_lib():
+    """重扫当前图库；库离线（移动硬盘没插、目录改名）时索引为空但不算错误。"""
+    with _lib_lock:
+        root = _libs["items"][_libs["current"]]["path"]
+        files = []
+        if os.path.isdir(root):
+            for dp, _, fns in os.walk(root):
+                for fn in fns:
+                    if os.path.splitext(fn)[1].lower() in MEDIA_EXT:
+                        files.append(os.path.join(dp, fn))
+        files.sort()
+        globals()["LIB"] = root
+        globals()["FILES"] = files
+        globals()["PATHSET"] = set(files)
+        globals()["IDMAP"] = {fid(p): p for p in files}
+        _lib_gen[0] += 1
+        return len(files)
+
+
+def remove_from_index(paths):
+    """删除成功后同步内存索引；否则 /api/files 仍从旧 FILES 快照返回已删文件。"""
+    gone = set(paths or [])
+    if not gone:
+        return
+    with _lib_lock:
+        globals()["FILES"] = [p for p in FILES if p not in gone]
+        globals()["PATHSET"] = PATHSET - gone
+        globals()["IDMAP"] = {fid(p): p for p in FILES}
+
+
+def snapshot():
+    """取一致的文件索引快照，扫描与请求并发时不会读到半截列表。"""
+    with _lib_lock:
+        return list(FILES), LIB
+
+
+def set_lib(index=None, path=None):
+    """切换或新增图库并立即重扫（新增已存在的路径视为切换）。"""
+    with _lib_lock:
+        items = _libs["items"]
+        if path:
+            path = os.path.abspath(path)
+            idx = None
+            for i, it in enumerate(items):
+                if os.path.normcase(it["path"]) == os.path.normcase(path):
+                    idx = i
+                    break
+            if idx is None:
+                items.append({"name": _lib_name(path), "path": path})
+                idx = len(items) - 1
+        elif index is not None:
+            idx = max(0, min(int(index), len(items) - 1))
+        else:
+            idx = _libs["current"]
+        _libs["current"] = idx
+    save_libs()
+    n = scan_lib()
+    start_thumb_worker()
+    p = lib_payload()
+    p["scanned"] = n
+    return p
+
+
+load_libs()
+scan_lib()
+
+
+def cat_of(path, root=None):
+    rel = os.path.relpath(path, root or LIB).replace("\\", "/")
+    parts = rel.split("/")
+    top = parts[0]
+    if top == "03_网络素材" and len(parts) > 1:
+        return "网络素材/" + parts[1]
+    if top in ("01_拍摄照片", "02_拍摄视频", "04_其他视频") and len(parts) > 2:
+        return top + "/" + parts[1]
+    return top
+
+
+DEFAULT_SETTINGS = {
+    "thumbSize": 180, "confirmDelete": True, "hiddenTag": "隐藏",
+    "showHidden": False, "theme": "system", "pinTree": False,
+}
+
+
+def get_settings():
+    d = dict(DEFAULT_SETTINGS)
+    try:
+        if os.path.exists(SETTINGS):
+            with open(SETTINGS, encoding="utf-8") as f:
+                v = json.load(f)
+            if isinstance(v, dict):
+                for k in DEFAULT_SETTINGS:
+                    if k in v:
+                        d[k] = v[k]
+    except Exception:
+        pass
+    return d
+
+
+def save_settings(d):
+    v = {}
+    try:
+        v["thumbSize"] = min(360, max(100, int(d.get("thumbSize", 180))))
+    except Exception:
+        v["thumbSize"] = 180
+    v["confirmDelete"] = bool(d.get("confirmDelete", True))
+    v["hiddenTag"] = str(d.get("hiddenTag", "隐藏"))[:40]
+    v["showHidden"] = bool(d.get("showHidden", False))
+    v["theme"] = d.get("theme") if d.get("theme") in ("system", "light", "dark") else "system"
+    v["pinTree"] = bool(d.get("pinTree", False))
+    tmp = SETTINGS + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(v, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, SETTINGS)
+    return v
+
+
+def get_tags():
+    con = sqlite3.connect(DB)
+    d = {}
+    for path, tags, rating, note, updated in con.execute(
+            "select path,tags,rating,note,updated from tags"):
+        try:
+            tl = json.loads(tags) if tags else []
+        except Exception:
+            tl = []
+        d[path] = {"tags": tl, "rating": rating, "note": note, "updated": updated}
+    con.close()
+    return d
+
+
+def album_list():
+    """相册清单 + 每张图所属相册（id 索引，前端一次拿全）。"""
+    con = sqlite3.connect(DB)
+    con.row_factory = sqlite3.Row
+    rows = con.execute("select id,name,note,cover,created from albums order by name").fetchall()
+    cnt = {}
+    cov = {}
+    for aid, p in con.execute("select album_id,path from album_items"):
+        cnt[aid] = cnt.get(aid, 0) + 1
+        cov.setdefault(aid, p)
+    albums = []
+    for r in rows:
+        p = r["cover"] if r["cover"] else cov.get(r["id"], "")
+        albums.append({"id": r["id"], "name": r["name"], "note": r["note"],
+                       "cover": fid(p) if p else "", "cover_ok": bool(p and os.path.exists(p)),
+                       "count": cnt.get(r["id"], 0), "created": r["created"]})
+    imap = {}
+    for aid, p in con.execute("select album_id,path from album_items"):
+        imap.setdefault(fid(p), []).append(aid)
+    con.close()
+    return {"ok": True, "albums": albums, "map": imap}
+
+
+def album_action(d):
+    """create / rename / delete / add / remove / cover 六个动作。"""
+    a = str(d.get("action") or "")
+    ts = datetime.now().isoformat(timespec="seconds")
+    con = sqlite3.connect(DB)
+    try:
+        if a == "create":
+            name = str(d.get("name") or "").strip()[:80]
+            if not name:
+                return {"ok": False, "error": "相册名不能为空"}
+            cur = con.execute("insert into albums(name,note,cover,created) values(?,?,?,?)",
+                              (name, str(d.get("note") or ""), "", ts))
+            aid = cur.lastrowid
+            paths = [p for p in (d.get("paths") or []) if p in PATHSET]
+            con.executemany("insert or ignore into album_items(album_id,path,added) values(?,?,?)",
+                            [(aid, p, ts) for p in paths])
+            if paths:
+                con.execute("update albums set cover=? where id=?", (paths[0], aid))
+            con.commit()
+            return {"ok": True, "id": aid, "added": len(paths)}
+        aid = int(d.get("id") or 0)
+        if not aid:
+            return {"ok": False, "error": "缺少相册 id"}
+        if a == "rename":
+            name = str(d.get("name") or "").strip()[:80]
+            if not name:
+                return {"ok": False, "error": "相册名不能为空"}
+            con.execute("update albums set name=? where id=?", (name, aid))
+            if "note" in d:
+                con.execute("update albums set note=? where id=?", (str(d.get("note") or ""), aid))
+            con.commit()
+            return {"ok": True}
+        if a == "delete":
+            con.execute("delete from album_items where album_id=?", (aid,))
+            con.execute("delete from albums where id=?", (aid,))
+            con.commit()
+            return {"ok": True}
+        if a in ("add", "remove"):
+            paths = [p for p in (d.get("paths") or []) if p in PATHSET]
+            if a == "add":
+                con.executemany("insert or ignore into album_items(album_id,path,added) values(?,?,?)",
+                                [(aid, p, ts) for p in paths])
+                cur = con.execute("select cover from albums where id=?", (aid,)).fetchone()
+                if cur and not cur[0] and paths:
+                    con.execute("update albums set cover=? where id=?", (paths[0], aid))
+            else:
+                con.executemany("delete from album_items where album_id=? and path=?",
+                                [(aid, p) for p in paths])
+                # 封面被移出就换一张，别留空壳
+                cur = con.execute("select cover from albums where id=?", (aid,)).fetchone()
+                if cur and cur[0] in paths:
+                    nxt = con.execute("select path from album_items where album_id=? limit 1", (aid,)).fetchone()
+                    con.execute("update albums set cover=? where id=?", (nxt[0] if nxt else "", aid))
+            con.commit()
+            return {"ok": True, "n": len(paths)}
+        if a == "cover":
+            p = str(d.get("path") or "")
+            if p not in PATHSET:
+                return {"ok": False, "error": "文件不在图库中"}
+            con.execute("update albums set cover=? where id=?", (p, aid))
+            con.commit()
+            return {"ok": True}
+        return {"ok": False, "error": "未知操作"}
+    finally:
+        con.close()
+
+
+def album_purge(paths):
+    """删图时把它从所有相册里摘掉，避免相册里出现空条目。"""
+    if not paths:
+        return
+    try:
+        con = sqlite3.connect(DB)
+        con.executemany("delete from album_items where path=?", [(p,) for p in paths])
+        con.commit()
+        con.close()
+    except Exception:
+        pass
+
+
+def _jpeg_segments(data):
+    """扫描文件里所有 JPEG 段（SOI..EOI），返回 (start, end) 列表。"""
+    out = []
+    i = 0
+    n = len(data)
+    while i < n - 3:
+        i = data.find(b"\xff\xd8\xff", i)
+        if i < 0:
+            break
+        j = data.find(b"\xff\xd9", i)
+        if j < 0:
+            break
+        out.append((i, j + 2))
+        i = j + 2
+    return out
+
+
+def arw_preview_bytes(path):
+    """从索尼 ARW 里抽出内嵌 JPEG 预览（通常 1616x1080），不解析 RAW 本身。
+    少数机型预览用算术编码 JPEG，Pillow 解不了，则退到能解的最大一段（多为 160x120 缩略图）。"""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except Exception:
+        return None
+    segs = _jpeg_segments(data)
+    if not segs:
+        return None
+    # 体积从大到小试，取第一段能被 Pillow 打开的
+    for a, b in sorted(segs, key=lambda s: s[1] - s[0], reverse=True)[:8]:
+        blob = data[a:b]
+        if not blob.startswith(b"\xff\xd8"):
+            continue
+        try:
+            Image.open(io.BytesIO(blob))
+            return blob
+        except Exception:
+            continue
+    return None
+
+
+def arw_preview(path):
+    b = arw_preview_bytes(path)
+    if not b:
+        return None
+    try:
+        im = Image.open(io.BytesIO(b))
+        im.load()
+        im = ImageOps.exif_transpose(im)
+        return im.convert("RGB")
+    except Exception:
+        return None
+
+
+def raw_image(path, half=True):
+    """用 LibRaw(rawpy) 真正解码 RAW。half=True 出半尺寸（约 3000px，0.1 秒级）。
+    注意：rawpy.postprocess 已按 EXIF 方向旋转好输出，不要再转一次。"""
+    if not RAW_OK:
+        return None
+    try:
+        with _raw_sem:
+            with rawpy.imread(path) as r:
+                rgb = r.postprocess(half_size=bool(half), use_camera_wb=True,
+                                    no_auto_bright=False, output_bps=8)
+        return Image.fromarray(rgb)
+    except Exception:
+        return None
+
+
+def raw_image_bytes(path):
+    """大图：全尺寸解码后按长边 2600 落盘缓存，二次打开秒开。"""
+    cache = os.path.join(RAWCACHE, fid(path) + ".jpg")
+    if os.path.exists(cache):
+        try:
+            with open(cache, "rb") as f:
+                return f.read()
+        except Exception:
+            pass
+    im = raw_image(path, half=False)
+    if im is None:
+        return None
+    try:
+        im = ImageOps.contain(im, (RAW_FULL_MAX, RAW_FULL_MAX))
+        os.makedirs(RAWCACHE, exist_ok=True)
+        tmp = "%s.%d.tmp" % (cache, threading.get_ident())
+        im.save(tmp, "JPEG", quality=90)
+        os.replace(tmp, cache)
+    except Exception:
+        pass
+    try:
+        with open(cache, "rb") as f:
+            return f.read()
+    except Exception:
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=90)
+        return buf.getvalue()
+
+
+def is_heif_file(path):
+    """有些 iPhone 导出的 “.JPG” 其实是 HEIC 容器（ftypheic），浏览器和 PIL 都按扩展名放行会直接解不开。
+    读前 12 字节认一下真正的品牌。"""
+    try:
+        with open(path, "rb") as f:
+            h = f.read(12)
+        return (len(h) >= 12 and h[4:8] == b"ftyp"
+                and h[8:12] in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1", b"heim", b"heis"))
+    except Exception:
+        return False
+
+
+def preview_bytes(path):
+    """大图“能立刻显示”的预览。RAW 取内嵌 JPEG（1616×1080，几十毫秒，不做 demosaic），
+    HEIC 转码后缩到长边 2200；两者都落盘缓存，第二次以后直接读文件。
+    普通格式不在这里处理，直接给原图字节（浏览器本来就秒开）。"""
+    ext = os.path.splitext(path)[1].lower()
+    slow = ext in RAW_EXTS or ext in (".heic", ".heif") or is_heif_file(path)
+    if not slow:
+        try:
+            with open(path, "rb") as f:
+                return f.read(), mimetypes.guess_type(path)[0] or "image/jpeg"
+        except Exception:
+            return None
+    cache = os.path.join(PREVIEWS, fid(path) + "_v" + PREVIEW_VER + ".jpg")
+    if os.path.exists(cache):
+        try:
+            with open(cache, "rb") as f:
+                return f.read(), "image/jpeg"      # 命中缓存：2ms
+        except Exception:
+            pass
+    im = None
+    with _prev_sem:
+        if ext in RAW_EXTS:
+            im = arw_preview(path)                 # 内嵌预览，已按 EXIF 摆正
+            if im is None:
+                im = raw_image(path, half=False)   # CR3 等没有标准 JPEG 段时才真解码
+        else:
+            try:
+                im = Image.open(path)
+                im = ImageOps.exif_transpose(im).convert("RGB")
+            except Exception:
+                return None
+    if im is None:
+        return None
+    try:
+        # 只缩不放：Pillow 13 的 ImageOps.contain 会把小图放大，内嵌预览本来就只有 1616 宽
+        if max(im.size) > PREVIEW_MAX:
+            im = im.copy()
+            im.thumbnail((PREVIEW_MAX, PREVIEW_MAX), Image.LANCZOS)
+    except Exception:
+        pass
+    try:
+        os.makedirs(PREVIEWS, exist_ok=True)
+        tmp = "%s.%d.tmp" % (cache, threading.get_ident())
+        im.save(tmp, "JPEG", quality=88)
+        os.replace(tmp, cache)
+    except Exception:
+        pass
+    try:
+        with open(cache, "rb") as f:
+            return f.read(), "image/jpeg"
+    except Exception:
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=88)
+        return buf.getvalue(), "image/jpeg"
+
+
+def make_thumb(path):
+    os.makedirs(THUMBS, exist_ok=True)
+    tp = os.path.join(THUMBS, fid(path) + ".jpg")
+    if os.path.exists(tp):
+        return tp
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT:
+        return video_thumb(path)
+    try:
+        if ext in RAW_EXTS:
+            im = raw_image(path, half=True) or arw_preview(path)
+            if im is None:
+                im = Image.new("RGB", (560, 420), (38, 42, 50))
+                ImageDraw.Draw(im).text((250, 200), "RAW", fill=(180, 190, 210))
+        elif ext == ".gif":
+            im = Image.open(path)
+            im.seek(0)
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        else:
+            im = Image.open(path)
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        im = ImageOps.contain(im, (560, 560))
+        tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+        im.save(tmp, "JPEG", quality=80)
+        os.replace(tmp, tp)
+    except Exception:
+        im = Image.new("RGB", (560, 420), (190, 190, 190))
+        tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+        im.save(tmp, "JPEG", quality=60)
+        os.replace(tmp, tp)
+    return tp
+
+
+def gif_thumb_path(path):
+    os.makedirs(GIFTHUMBS, exist_ok=True)
+    return os.path.join(GIFTHUMBS, fid(path) + ".gif")
+
+
+_gif_build = set()
+_gif_build_lock = threading.Lock()
+
+
+def build_gif_thumb(path, max_side=420, max_frames=60, max_ms=6000):
+    """GIF 的“能播的缩略图”：限长边 + 只取开头几秒（≤60 帧 / ≤6s）、原速播放。
+    原库里 20–30MB 的 GIF 有上千帧（实测 1314 帧 / 55 秒），直接给浏览器会把上千帧
+    全解码进内存（1GB 级）。抽帧会让动画变卡或变速，所以改成“只播开头一段”，
+    循环起来看着就是一段正常动画。
+    注：前端悬停时会在它之后换成原图（完整帧），这里只负责“马上有动画”的首屏。"""
+    dst = gif_thumb_path(path)
+    if os.path.exists(dst):
+        return dst
+    im = Image.open(path)
+    n = int(getattr(im, "n_frames", 1) or 1)
+    frames, durs, acc = [], [], 0
+    for i in range(n):
+        if len(frames) >= max_frames or acc >= max_ms:
+            break
+        try:
+            im.seek(i)
+            fr = im.convert("RGB")
+            fr.thumbnail((max_side, max_side), Image.LANCZOS)
+            d = int(im.info.get("duration", 80) or 80)
+            d = max(20, min(d, 500))
+            frames.append(fr.convert("P", palette=Image.ADAPTIVE, colors=96))
+            durs.append(d)
+            acc += d
+        except Exception:
+            continue
+    if not frames:
+        return None
+    tmp = "%s.%d.tmp" % (dst, threading.get_ident())
+    if len(frames) == 1:
+        frames[0].save(tmp, "GIF")
+    else:
+        frames[0].save(tmp, "GIF", save_all=True, append_images=frames[1:], duration=durs,
+                       loop=0, optimize=True, disposal=2)
+    os.replace(tmp, dst)
+    return dst
+
+
+def gif_thumb_bg(path):
+    """后台生成：第一次悬停先给原图（马上能播），生成好了第二次就换成小的"""
+    with _gif_build_lock:
+        if path in _gif_build:
+            return
+        _gif_build.add(path)
+
+    def run():
+        try:
+            build_gif_thumb(path)
+        except Exception:
+            pass
+        finally:
+            with _gif_build_lock:
+                _gif_build.discard(path)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _thumb_ver_file():
+    return os.path.join(THUMBS, ".ver")
+
+
+def ensure_thumb_version():
+    """缩略图规格版本变化时自动作废旧图，避免新旧混用；用户不需要手动清缓存。"""
+    os.makedirs(THUMBS, exist_ok=True)
+    vp = _thumb_ver_file()
+    old = ""
+    try:
+        with open(vp, "r", encoding="utf-8") as f:
+            old = f.read().strip()
+    except Exception:
+        pass
+    if old == THUMB_VER:
+        return 0
+    has_jpg = any(fn.lower().endswith(".jpg") for fn in os.listdir(THUMBS))
+    if not old and has_jpg:
+        # 老缓存没有版本戳：直接认领，不浪费一次全量重建
+        try:
+            with open(vp, "w", encoding="utf-8") as f:
+                f.write(THUMB_VER)
+        except Exception:
+            pass
+        return 0
+    n = 0
+    for fn in os.listdir(THUMBS):
+        if fn.lower().endswith(".jpg"):
+            try:
+                os.remove(os.path.join(THUMBS, fn))
+                n += 1
+            except Exception:
+                pass
+    try:
+        with open(vp, "w", encoding="utf-8") as f:
+            f.write(THUMB_VER)
+    except Exception:
+        pass
+    if n:
+        print("THUMBS invalidated:", n, flush=True)
+    return n
+
+
+def thumb_stats():
+    cached = 0
+    try:
+        cached = sum(1 for fn in os.listdir(THUMBS) if fn.lower().endswith(".jpg"))
+    except Exception:
+        pass
+    st = dict(_thumb_state)
+    st["cached"] = cached
+    st["files"] = len(FILES)
+    st["ver"] = THUMB_VER
+    if st.get("t0"):
+        st["elapsed"] = round(time.time() - st["t0"], 1)
+    st.pop("t0", None)
+    return st
+
+
+def _thumb_worker(gen):
+    files = list(FILES)
+    _thumb_state.update({"running": True, "gen": gen, "done": 0, "total": len(files),
+                         "failed": 0, "stage": "working", "t0": time.time()})
+    done = 0
+    for p in files:
+        if gen != _lib_gen[0]:
+            return      # 已换库，交给新任务；别把旧库进度写进当前状态
+        tp = os.path.join(THUMBS, fid(p) + ".jpg")
+        if os.path.exists(tp):
+            done += 1
+            _thumb_state["done"] = done
+            continue
+        # 用户正在看/点的时候让路，别抢 CPU
+        while time.time() - _LAST_ACT[0] < 1.2:
+            time.sleep(0.4)
+            if gen != _lib_gen[0]:
+                return
+        try:
+            make_thumb(p)
+        except Exception:
+            _thumb_state["failed"] += 1
+        done += 1
+        _thumb_state["done"] = done
+    with _thumb_lock:
+        if gen == _lib_gen[0]:
+            _thumb_state["running"] = False
+            _thumb_state["stage"] = "done"
+
+
+def start_thumb_worker():
+    gen = _lib_gen[0]
+    with _thumb_lock:
+        if _thumb_state["running"] and _thumb_state.get("gen") == gen:
+            return thumb_stats()
+        _thumb_state["running"] = True
+    threading.Thread(target=_thumb_worker, args=(gen,), daemon=True).start()
+    return thumb_stats()
+
+
+def rebuild_thumbs():
+    """清空当前版本缩略图并后台重建（界面上的「重建缩略图」）。"""
+    os.makedirs(THUMBS, exist_ok=True)
+    for fn in os.listdir(THUMBS):
+        if fn.lower().endswith(".jpg"):
+            try:
+                os.remove(os.path.join(THUMBS, fn))
+            except Exception:
+                pass
+    try:
+        with open(_thumb_ver_file(), "w", encoding="utf-8") as f:
+            f.write(THUMB_VER)
+    except Exception:
+        pass
+    return start_thumb_worker()
+
+
+# ---------- 文件夹树：按库里的真实目录给导航用 ----------
+def build_tree(scope="all"):
+    """返回以库根为根的目录树，count 为该目录下（含子目录）的图片数。"""
+    files, root = snapshot()
+    top_of = {"photos": PHOTO_TOPS, "assets": ("03_网络素材",)}.get(scope)
+    root_node = {"name": os.path.basename(os.path.normpath(root)) or root,
+                 "path": "", "count": 0, "children": []}
+    index = {"": root_node}
+    for p in files:
+        rel = os.path.relpath(p, root)
+        parts = rel.split(os.sep)
+        if top_of and (parts[0] not in top_of or len(parts) < 2):
+            continue
+        cur, parent = "", root_node
+        root_node["count"] += 1
+        for part in parts[:-1]:            # 只建目录层，文件名不进来
+            cur = (cur + "/" + part) if cur else part
+            node = index.get(cur)
+            if node is None:
+                node = {"name": part, "path": cur, "count": 0, "children": []}
+                index[cur] = node
+                parent["children"].append(node)
+            node["count"] += 1
+            parent = node
+
+    def sort_node(n):
+        n["children"].sort(key=lambda c: c["name"])
+        for c in n["children"]:
+            sort_node(c)
+
+    sort_node(root_node)
+    return root_node
+
+
+# ---------- EXIF ----------
+_EXIF_CACHE = {}
+_EXIF_TAGS = {271: "make", 272: "model", 36867: "shot", 306: "shot",
+              33434: "exposure", 33437: "fnumber", 34855: "iso", 34867: "iso",
+              37386: "focal", 42036: "lens"}
+
+
+def _fmt_shot(v):
+    s = str(v or "").strip()
+    if len(s) >= 10 and s[4:5] == ":" and s[7:8] == ":":
+        s = s[:4] + "-" + s[5:7] + "-" + s[8:]
+    return s[:16]
+
+
+def _exif_dict(im):
+    """读主 IFD 与 Exif/GPS 子 IFD —— 曝光、光圈、ISO、焦距都在子 IFD 里。"""
+    d = {}
+    try:
+        e = im.getexif()
+    except Exception:
+        return d
+    for tag, key in _EXIF_TAGS.items():
+        try:
+            v = e.get(tag)
+        except Exception:
+            v = None
+        if v not in (None, ""):
+            d[key] = v
+    for ptr in (0x8769, 0x8825):
+        try:
+            sub = e.get_ifd(ptr)
+        except Exception:
+            sub = None
+        if not sub:
+            continue
+        for tag, key in _EXIF_TAGS.items():
+            if key in d:
+                continue
+            try:
+                v = sub.get(tag)
+            except Exception:
+                v = None
+            if v not in (None, ""):
+                d[key] = v
+    return d
+
+
+def _tiff_exif(path):
+    """直接从 TIFF/RAW 容器读 EXIF：ARW / CR2 / NEF / DNG 本质都是 TIFF 结构。
+    内嵌 JPEG 预览往往被厂商剥掉了 EXIF，所以 RAW 必须走这条路。"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8)
+            if len(head) < 8 or head[:2] not in (b"II", b"MM"):
+                return {}
+            endian = "<" if head[:2] == b"II" else ">"
+            if struct.unpack(endian + "H", head[2:4])[0] != 42:
+                return {}
+            first = struct.unpack(endian + "I", head[4:8])[0]
+
+            def read_value(typ, cnt, val):
+                size = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8}.get(typ, 1)
+                total = size * cnt
+                if total <= 4:
+                    buf = val[:total]
+                else:
+                    f.seek(struct.unpack(endian + "I", val)[0])
+                    buf = f.read(total)
+                if typ == 2:
+                    return buf.split(b"\x00")[0].decode("utf-8", "ignore").strip()
+                if typ == 3:
+                    return struct.unpack(endian + "H", buf[:2])[0]
+                if typ == 4:
+                    return struct.unpack(endian + "I", buf[:4])[0]
+                if typ == 5:
+                    a, b = struct.unpack(endian + "II", buf[:8])
+                    return (a / b) if b else 0
+                return None
+
+            def read_ifd(offset, want):
+                f.seek(offset)
+                raw = f.read(2)
+                if len(raw) < 2:
+                    return {}, {}
+                n = struct.unpack(endian + "H", raw)[0]
+                data = f.read(n * 12)
+                found, ptrs = {}, {}
+                for i in range(n):
+                    e = data[i * 12:(i + 1) * 12]
+                    if len(e) < 12:
+                        break
+                    tag, typ, cnt = struct.unpack(endian + "HHI", e[:8])
+                    val = e[8:12]
+                    if tag in (0x8769, 0x8825):
+                        ptrs[tag] = struct.unpack(endian + "I", val)[0]
+                    elif tag in want:
+                        found[tag] = read_value(typ, cnt, val)
+                return found, ptrs
+
+            out = {}
+            v0, ptrs = read_ifd(first, {271, 272, 306})
+            out.update(v0)
+            if 0x8769 in ptrs:
+                v1, _ = read_ifd(ptrs[0x8769],
+                                 {36867, 33434, 33437, 34855, 34867, 37386, 42036})
+                out.update(v1)
+            return out
+    except Exception:
+        return {}
+
+
+def _tiff_exif_dict(path):
+    d = _tiff_exif(path)
+    if not d:
+        return {}
+    g = {}
+    if 271 in d:
+        g["make"] = d[271]
+    if 272 in d:
+        g["model"] = d[272]
+    if 36867 in d:
+        g["shot"] = d[36867]
+    elif 306 in d:
+        g["shot"] = d[306]
+    for tag, key in ((33434, "exposure"), (33437, "fnumber"), (37386, "focal"),
+                     (42036, "lens")):
+        if tag in d:
+            g[key] = d[tag]
+    for tag in (34855, 34867):
+        if tag in d:
+            g["iso"] = d[tag]
+    return g
+
+
+def _apply_exif(g, info):
+    if not g:
+        return
+    make = str(g.get("make") or "").strip()
+    model = str(g.get("model") or "").strip()
+    if make and model and not model.lower().startswith(make.lower()):
+        info["camera"] = make + " " + model
+    else:
+        info["camera"] = model or make
+    info["shot"] = _fmt_shot(g.get("shot"))
+    info["lens"] = str(g.get("lens") or "").strip()
+    try:
+        v = float(g.get("exposure"))
+        info["shutter"] = ("1/%d s" % int(round(1 / v))) if 0 < v < 1 else ("%g s" % v)
+    except Exception:
+        pass
+    try:
+        v = float(g.get("fnumber"))
+        info["aperture"] = "f/%.1f" % v
+    except Exception:
+        pass
+    iso = g.get("iso")
+    if iso:
+        try:
+            info["iso"] = str(int(float(iso)))
+        except Exception:
+            info["iso"] = str(iso)
+    try:
+        info["focal"] = "%.0f mm" % float(g.get("focal"))
+    except Exception:
+        pass
+
+
+def _fill_exif(im, info):
+    """从已打开的图片（JPEG/TIFF 或内嵌预览）读 EXIF。"""
+    _apply_exif(_exif_dict(im), info)
+
+
+def exif_info(path):
+    """拍摄参数：RAW 走 TIFF IFD（内嵌预览常被剥掉 EXIF），普通图走 PIL，尺寸用 LibRaw。"""
+    key = (path, os.path.getmtime(path))
+    hit = _EXIF_CACHE.get(key)
+    if hit:
+        return hit
+    ext = os.path.splitext(path)[1].lower()
+    info = {"name": os.path.basename(path), "path": path,
+            "ext": ext.lstrip(".").upper(), "raw": ext in RAW_EXTS,
+            "mb": round(os.path.getsize(path) / 1048576, 2),
+            "w": 0, "h": 0, "shot": "", "camera": "", "lens": "",
+            "aperture": "", "shutter": "", "iso": "", "focal": ""}
+    if ext in VIDEO_EXT:
+        m = video_meta(path)
+        tp = os.path.join(THUMBS, fid(path) + ".jpg")
+        try:
+            with Image.open(tp) as im:
+                info["w"], info["h"] = im.size
+        except Exception:
+            info["w"], info["h"] = m["w"], m["h"]
+        info.update({"video": True, "dur": m["dur"], "vc": m["vc"]})
+        if len(_EXIF_CACHE) > 4000:
+            _EXIF_CACHE.clear()
+        _EXIF_CACHE[key] = info
+        return info
+    if ext in RAW_EXTS:
+        g = _tiff_exif_dict(path)
+        if g:
+            _apply_exif(g, info)
+        else:
+            b = arw_preview_bytes(path)      # 非 TIFF 容器（如 CR3）退回内嵌预览
+            if b:
+                try:
+                    _fill_exif(Image.open(io.BytesIO(b)), info)
+                except Exception:
+                    pass
+        if RAW_OK:
+            try:
+                with _raw_sem:
+                    with rawpy.imread(path) as r:
+                        info["w"], info["h"] = int(r.sizes.width), int(r.sizes.height)
+            except Exception:
+                pass
+    else:
+        try:
+            im = Image.open(path)
+            info["w"], info["h"] = im.size
+            _fill_exif(im, info)
+        except Exception:
+            pass
+    if len(_EXIF_CACHE) > 4000:
+        _EXIF_CACHE.clear()
+    _EXIF_CACHE[key] = info
+    return info
+
+
+def image_bytes(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext in RAW_EXTS:
+        b = raw_image_bytes(path)
+        if b:
+            return b, "image/jpeg"
+        b = arw_preview_bytes(path)
+        return (b, "image/jpeg") if b else None
+    if ext == ".heic" or ext == ".heif" or is_heif_file(path):
+        # 走预览通道：转码为 JPEG 并落盘缓存，第二次 2ms（伪装成 .JPG 的 HEIC 也在这里兜住）
+        return preview_bytes(path)      # (bytes, ctype) 或 None
+    with open(path, "rb") as f:
+        return f.read(), mimetypes.guess_type(path)[0] or "application/octet-stream"
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def send_file(self, p, ctype, cache=True):
+        with open(p, "rb") as f:
+            b = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        if cache:
+            # 缩略图内容不会变，长缓存提速
+            self.send_header("Cache-Control", "max-age=86400")
+        else:
+            # 界面文件必须每次取最新，避免程序重启后仍显示旧页面
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def send_range_file(self, p, ctype):
+        """视频必须支持 Range，否则 <video> 拖动进度条会从头缓冲。"""
+        size = os.path.getsize(p)
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range", "")
+        m = re.match(r"bytes=(\d*)-(\d*)", rng)
+        if m:
+            s, e = m.group(1), m.group(2)
+            if s:
+                start = int(s)
+                end = int(e) if e else size - 1
+            elif e:
+                start = max(0, size - int(e))
+            if start >= size or end < start:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            end = min(end, size - 1)
+            status = 206
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        try:
+            with open(p, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass                      # 用户拖进度条/切图会中断旧连接，属正常
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        _LAST_ACT[0] = time.time()
+        path = u.path
+        q = parse_qs(u.query)
+        if path in ("/", "/index.html"):
+            self.send_file(HTML, "text/html; charset=utf-8", cache=False)
+            return
+        if path == "/api/files":
+            scope = q.get("scope", ["assets"])[0]
+            tg = get_tags()
+            files, root = snapshot()
+            items = []
+            miss = [0]
+            for p in files:
+                rel = os.path.relpath(p, root).replace(os.sep, "/")
+                top = rel.split("/")[0]
+                if scope == "assets" and top != "03_网络素材":
+                    continue
+                if scope == "photos" and top not in PHOTO_TOPS:
+                    continue
+                t = tg.get(p, {"tags": [], "rating": 0, "note": ""})
+                fk = fid(p)
+                dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
+                vm = _VMETA.get(fk) or {}
+                if not dw:
+                    miss[0] += 1
+                try:
+                    st = os.stat(p)
+                    mt = int(st.st_mtime)
+                    ct = int(st.st_ctime)     # Windows 上是“创建时间”，用于“导入时间”排序
+                except Exception:
+                    mt = ct = 0
+                items.append({
+                    "id": fk,
+                    "name": os.path.basename(p),
+                    "path": p,
+                    "rel": rel,
+                    "cat": cat_of(p, root),
+                    "ext": os.path.splitext(p)[1].lstrip(".").upper(),
+                    "mb": round(os.path.getsize(p) / 1048576, 2),
+                    "mt": mt, "ct": ct,
+                    "tags": t["tags"],
+                    "rating": t["rating"],
+                    "note": t["note"],
+                    "w": dw, "h": dh,
+                    "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
+                    "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
+                    "hdr": bool(vm.get("hdr")),
+                })
+            if miss[0]:
+                start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
+            self.send_json(items)
+            return
+        if path.startswith("/thumb/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p:
+                self.send_error(404)
+                return
+            self.send_file(make_thumb(p), "image/jpeg")
+            return
+        if path.startswith("/gifthumb/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            tp = gif_thumb_path(p)
+            if os.path.exists(tp):
+                self.send_file(tp, "image/gif")
+                return
+            gif_thumb_bg(p)          # 生成中：这次先给原图（马上能播），下次就换成小动图
+            with open(p, "rb") as f:
+                b = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/gif")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if path.startswith("/preview/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            r = preview_bytes(p)
+            if not r:
+                self.send_error(404)
+                return
+            b, ctype = r
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if path.startswith("/video/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            self.send_range_file(p, mimetypes.guess_type(p)[0] or "video/mp4")
+            return
+        if path.startswith("/videopreview/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            vp = os.path.join(VIDCACHE, fid(p) + ".mp4")
+            if not os.path.exists(vp) or os.path.getsize(vp) == 0:
+                self.send_error(404)
+                return
+            self.send_range_file(vp, "video/mp4")
+            return
+        if path == "/api/mpvstatus":
+            self.send_json(mpv_status_payload())
+            return
+        if path == "/api/mpvpos":
+            self.send_json(_helper_json("/mpvpos", timeout=3))
+            return
+        if path == "/api/volnative":
+            # 原生音量条拖动后的值；前端轮询到就同步喇叭图标，取走即清
+            v, ts = VOL_FROM_NATIVE
+            if v is not None and time.time() - ts < 5:
+                VOL_FROM_NATIVE[0] = None
+                self.send_json({"volume": v})
+            else:
+                self.send_json({"volume": None})
+            return
+        if path.startswith("/api/videostat/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            self.send_json(video_preview_status(p))
+            return
+        if path.startswith("/image/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            r = image_bytes(p)
+            if not r:
+                self.send_error(404)
+                return
+            b, ctype = r
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            # 原图按 id 不会变（id 由路径+大小+mtime 派生），让悬停播 GIF 时走内存/磁盘缓存
+            self.send_header("Cache-Control", "max-age=604800")
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if path == "/api/export":
+            self.send_json(get_tags())
+            return
+        if path.startswith("/api/exif/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            try:
+                self.send_json(exif_info(p))
+            except Exception as e:
+                self.send_json({"error": str(e)})
+            return
+        if path == "/api/tree":
+            scope = q.get("scope", ["all"])[0]
+            self.send_json(build_tree(scope if scope in ("photos", "assets") else "all"))
+            return
+        if path == "/api/thumbstat":
+            self.send_json(thumb_stats())
+            return
+        if path == "/api/dimstat":
+            files, _ = snapshot()
+            have = sum(1 for p in files if fid(p) in _dims)
+            self.send_json({"ok": True, "have": have, "total": len(files),
+                            "busy": _dims_busy[0]})
+            return
+        if path == "/api/sync_preview":
+            try:
+                import sync_billfish as sb
+                self.send_json(sb.sync(DB, dry_run=True))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if path == "/api/lr_preview":
+            try:
+                import lr_xmp_sync as lx
+                self.send_json(lx.sync(DB, backup_dir=XMP_BACKUP, dry_run=True))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if path == "/api/settings":
+            self.send_json(get_settings())
+            return
+        if path == "/api/albums":
+            self.send_json(album_list())
+            return
+        if path == "/api/lib":
+            self.send_json(lib_payload())
+            return
+        if path == "/api/health":
+            self.send_json({"ok": True, "db": DB, "html": HTML, "files": len(FILES),
+                            "raw_decode": RAW_OK, "thumb_ver": THUMB_VER,
+                            "ffmpeg": bool(ffmpeg_exe()),
+                            "videos": sum(1 for p in FILES
+                                          if os.path.splitext(p)[1].lower() in VIDEO_EXT),
+                            "lib": lib_payload(),
+                            "thumb": thumb_stats(), "billfish_running": _bf_running()})
+            return
+        self.send_error(404)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        _LAST_ACT[0] = time.time()
+        n = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(n).decode("utf-8")
+        now = datetime.now().isoformat(timespec="seconds")
+        if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup"):
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            if u.path == "/api/mpvopen":
+                # 前端每次开视频带单调递增 seq；晚到的旧请求直接忽略，
+                # 否则 helper 会被旧请求重新拉起上一部，页面却停在新缩略图。
+                try:
+                    seq = int(d.get("seq") or 0)
+                except Exception:
+                    seq = 0
+                with MPV_OPEN_LOCK:
+                    if seq and seq <= MPV_OPEN_SEQ[0]:
+                        self.send_json({"ok": True, "stale": True})
+                        return
+                    if seq:
+                        MPV_OPEN_SEQ[0] = seq
+                p = IDMAP.get(d.get("id", ""))
+                exe = find_mpv()
+                if not p or not os.path.isfile(p):
+                    self.send_json({"ok": False, "error": "视频文件不存在"})
+                elif not exe:
+                    self.send_json({"ok": False, "error": "没有找到 mpv.exe"})
+                else:
+                    payload = {"src": p, "mpv": exe,
+                               "title": d.get("name") or os.path.basename(p),
+                               "volume": d.get("volume", 100)}
+                    if MPV_HOST is not None:
+                        try:
+                            payload["wid"] = int(MPV_HOST.hwnd)
+                        except Exception:
+                            pass
+                    r = _helper_json("/mpvopen", payload)
+                    if not r.get("ok") and MPV_HOST is not None:
+                        MPV_HOST.hide()
+                    self.send_json(r)
+                return
+            if u.path == "/api/mpvclose":
+                if MPV_HOST is not None:
+                    MPV_HOST.hide()
+                self.send_json(_helper_json("/mpvclose", {}))
+                return
+            if u.path == "/api/mpvrect":
+                if MPV_HOST is not None:
+                    try:
+                        MPV_HOST.set_rect(float(d.get("x", 0)), float(d.get("y", 0)),
+                                          float(d.get("w", 0)), float(d.get("h", 0)),
+                                          float(d.get("vw", 0)), float(d.get("vh", 0)))
+                        self.send_json({"ok": True, "embedded": True})
+                    except Exception as e:
+                        self.send_json({"ok": False, "error": str(e)})
+                else:
+                    self.send_json({"ok": True, "embedded": False})
+                return
+            # 原生音量浮层：前端只在悬停喇叭时通知显示/隐藏并给锚点坐标
+            if u.path == "/api/volpopup":
+                try:
+                    if d.get("show") and VOLUME_OVERLAY is not None:
+                        VOLUME_OVERLAY.show(float(d.get("x", 0)), float(d.get("y", 0)),
+                                            float(d.get("vw", 1)), float(d.get("vh", 1)),
+                                            float(d.get("volume", 100)),
+                                            float(d.get("ax", 0)), float(d.get("ay", 0)))
+                    elif VOLUME_OVERLAY is not None:
+                        VOLUME_OVERLAY.hide()
+                    self.send_json({"ok": True, "native": VOLUME_OVERLAY is not None})
+                except Exception as e:
+                    self.send_json({"ok": False, "error": str(e)})
+                return
+            self.send_json(_helper_json("/mpvcmd", d))
+            return
+        if u.path == "/api/winfullscreen":
+            # 屏幕全屏：由桌面程序把主窗口变成无边框 + 铺满显示器；浏览器里 native=False，
+            # 前端会退回 HTML5 requestFullscreen。
+            try:
+                d = json.loads(body) if body.strip() else {}
+                fn = WIN_FULLSCREEN[0]
+                if fn is None:
+                    self.send_json({"ok": True, "native": False, "on": False})
+                else:
+                    on = bool(fn(bool(d.get("on"))))
+                    self.send_json({"ok": True, "native": True, "on": on})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/rebuild_thumbs":
+            self.send_json({"ok": True, "state": rebuild_thumbs()})
+            return
+        if u.path == "/api/settings":
+            try:
+                self.send_json({"ok": True, "settings": save_settings(json.loads(body))})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/album":
+            try:
+                self.send_json(album_action(json.loads(body)))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/lib":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            try:
+                act = d.get("action") or "switch"
+                if act == "rescan":
+                    n = scan_lib()
+                    start_thumb_worker()
+                    p = lib_payload()
+                    p["scanned"] = n
+                    self.send_json(p)
+                    return
+                self.send_json(set_lib(index=d.get("index"), path=d.get("path")))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/tag":
+            d = json.loads(body)
+            p = d.get("path", "")
+            if p not in PATHSET:
+                self.send_json({"ok": False, "error": "unknown path"})
+                return
+            con = sqlite3.connect(DB)
+            con.execute(
+                "insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
+                "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
+                "note=excluded.note,updated=excluded.updated",
+                (p, json.dumps(d.get("tags", []), ensure_ascii=False),
+                 int(d.get("rating", 0)), d.get("note", ""), now))
+            con.commit()
+            con.close()
+            self.send_json({"ok": True})
+            return
+        if u.path == "/api/delete":
+            d = json.loads(body)
+            p = d.get("path", "")
+            if p not in PATHSET or not os.path.isfile(p):
+                self.send_json({"ok": False, "error": "文件不存在或不在图片库中"})
+                return
+            ok, msg = to_recycle_bin(p)
+            if not ok:
+                self.send_json({"ok": False, "error": msg})
+                return
+            # 清理标签与缩略图缓存
+            try:
+                con = sqlite3.connect(DB)
+                con.execute("delete from tags where path=?", (p,))
+                con.commit()
+                con.close()
+            except Exception:
+                pass
+            tp = os.path.join(THUMBS, fid(p) + ".jpg")
+            if os.path.exists(tp):
+                try:
+                    os.remove(tp)
+                except Exception:
+                    pass
+            purge_video_cache(p)
+            remove_from_index([p])
+            self.send_json({"ok": True, "path": p})
+            return
+        if u.path == "/api/delete_batch":
+            d = json.loads(body)
+            paths = d.get("paths", [])
+            done, failed = [], []
+            for p in paths[:10]:  # 每批最多 10 个，符合小批量原则
+                if p not in PATHSET or not os.path.isfile(p):
+                    failed.append([p, "文件不存在"])
+                    continue
+                ok, msg = to_recycle_bin(p)
+                if not ok:
+                    failed.append([p, msg])
+                    continue
+                done.append(p)
+            if done:
+                con = sqlite3.connect(DB)
+                for p in done:
+                    con.execute("delete from tags where path=?", (p,))
+                    tp = os.path.join(THUMBS, fid(p) + ".jpg")
+                    if os.path.exists(tp):
+                        try:
+                            os.remove(tp)
+                        except Exception:
+                            pass
+                    purge_video_cache(p)
+                con.commit()
+                con.close()
+                album_purge(done)
+            remove_from_index(done)
+            self.send_json({"ok": True, "deleted": done, "count": len(done), "failed": failed})
+            return
+            return
+        if u.path == "/api/sync":
+            try:
+                import sync_billfish as sb
+                self.send_json(sb.sync(DB, dry_run=False))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/lr_sync":
+            try:
+                import lr_xmp_sync as lx
+                if lx.lr_running():
+                    self.send_json({"ok": False,
+                                    "error": "Lightroom 正在运行，请先退出再同步 XMP（避免双方同时写侧车文件）"})
+                    return
+                self.send_json(lx.sync(DB, backup_dir=XMP_BACKUP, dry_run=False))
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/import":
+            d = json.loads(body)
+            con = sqlite3.connect(DB)
+            cnt = 0
+            for p, v in d.items():
+                if p in PATHSET:
+                    con.execute(
+                        "insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
+                        "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
+                        "note=excluded.note,updated=excluded.updated",
+                        (p, json.dumps(v.get("tags", []), ensure_ascii=False),
+                         int(v.get("rating", 0)), v.get("note", ""), now))
+                    cnt += 1
+            con.commit()
+            con.close()
+            self.send_json({"ok": True, "imported": cnt})
+            return
+        self.send_error(404)
+
+
+if __name__ == "__main__":
+    init_db()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    url = "http://127.0.0.1:%d" % PORT
+    print("FILES", len(FILES), flush=True)
+    print("OPEN", url, flush=True)
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        srv.shutdown()
