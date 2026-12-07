@@ -369,11 +369,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #big{flex:0 0 auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:3px;background:var(--card);cursor:zoom-in}
 /* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
 .lbmain.overflowing .lbarrow{display:none}
-#bigvid{display:none;width:100%;height:100%;object-fit:contain;background:#000;border-radius:3px}
-/* 视频画面现在直接在这个 <video> 里播（不在是 mpv 原生面板），
-   所以它和网页同属一个合成面：控制栏、鼠标事件、全屏都跟普通 DOM 一样，不用再对坐标。 */
-#mpvbox video{display:block;width:100%;height:100%;object-fit:contain;background:#000;
-             pointer-events:auto;cursor:pointer}
+#bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
 /* 视频由 mpv 渲染进主窗口的原生子面板；这里只占一块等比例的黑色区域。
    左右留出箭头空间，面板盖在 WebView2 上面，但不会挡住切换按钮。 */
 /* 视频区拆成两段：上面只放画面（mpv 原生面板挂这块），下面控制栏独立一行。
@@ -814,7 +810,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
  <div class="lbbody">
   <div class="lbmain" id="lbmain">
    <img id="big" src="">
-   <div id="mpvwrap"><div id="mpvbox"><video id="bigvid" playsinline preload="metadata"></video><div id="mpvview"></div></div><div id="mpvbarclip"><div id="mpvbar">
+   <video id="bigvid" playsinline controls preload="metadata"></video>
+   <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbarclip"><div id="mpvbar">
     <button class="mbtn" title="后退 5 秒" aria-label="后退 5 秒" onclick="mpvCmd('seek',{seconds:-5})"><svg viewBox="0 0 24 24"><path d="M11.5 12 18 7v10zM5 12l6.5-5v10z"/></svg></button>
     <button class="mbtn play" id="mpvplay" title="播放/暂停（空格）" aria-label="播放/暂停" onclick="mpvPlayToggle()"><svg class="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="ic-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
     <button class="mbtn" title="前进 5 秒" aria-label="前进 5 秒" onclick="mpvCmd('seek',{seconds:5})"><svg viewBox="0 0 24 24"><path d="M12.5 12 6 7v10zM19 12l-6.5-5v10z"/></svg></button>
@@ -990,13 +987,7 @@ function startSeekAnim(){
  seekA.on=true;seekA.sec=-1;seekA.raf=requestAnimationFrame(seekTick);
 }
 function stopSeekAnim(){seekA.on=false;if(seekA.raf){cancelAnimationFrame(seekA.raf);seekA.raf=0}}
-function mpvClose(){
- pageVideo=false;
- const pv=videoEl();
- if(pv){try{pv.pause()}catch(e){}pv.onerror=null;pv.onloadedmetadata=null;pv.onplay=null;
-  pv.onpause=null;pv.onended=null;pv.ontimeupdate=null;
-  pv.removeAttribute('src');try{pv.load()}catch(e){}pv.style.display='none'}
- mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
+function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
@@ -1008,18 +999,7 @@ function mpvClose(){
  if(c)c.textContent='00:00';if(d)d.textContent='00:00';
  mpvMuted=false;mpvLastVol=100;mpvCurrent=null;mpvDead=false;
  try{fetch('/api/mpvclose',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}}
-function mpvCmd(c,extra){
- if(pageVideo){
-  const v=videoEl();if(!v)return;
-  const sec=extra&&extra.seconds!==undefined?Number(extra.seconds):null;
-  if(c==='seek'&&sec!==null){try{v.currentTime=Math.max(0,v.currentTime+sec)}catch(e){}return}
-  if(c==='seekabs'&&sec!==null){try{v.currentTime=Math.max(0,sec)}catch(e){}return}
-  if(c==='pause'){try{v.paused?v.play():v.pause()}catch(e){}return}
-  if(c==='volume'&&extra&&extra.value!==undefined){
-   try{const val=Math.max(0,Math.min(1,Number(extra.value)/100));v.muted=val===0;v.volume=val}catch(e){}return}
-  return;
- }
- try{fetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
+function mpvCmd(c,extra){try{fetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify(Object.assign({cmd:c},extra||{}))}).catch(()=>{})}catch(e){}}
 /* 音量：滑块就在控制栏里（网页自绘），悬停/拖动/滚轮都走网页这一层；
    原生 WinForms 浮层已不再使用（见 volPopup）。 */
@@ -1038,21 +1018,10 @@ function mpvSetVolume(v){
  /* 只记非零值：拖到 0 静音后，点喇叭要能回到静音前的音量，不能被 0 覆盖成 1% */
  if(v>0)mpvLastVol=v;
  mpvMuted=(v===0);           /* 拖到 0 就是静音，图标要跟着变 */
- if(pageVideo){
-  const el=videoEl();
-  if(el){try{el.muted=(v===0);el.volume=Math.max(0,Math.min(1,v/100))}catch(e){}}
-  mpvVolUI();return;
- }
  mpvCmd('volume',{value:v});
  mpvVolUI();
 }
 function mpvVolToggle(){
- if(pageVideo){
-  const el=videoEl();if(!el)return;
-  if(mpvMuted){el.muted=false;el.volume=Math.max(0.01,(mpvLastVol||100)/100);mpvMuted=false}
-  else{el.muted=true;mpvMuted=true}
-  mpvVolUI();volPopup(true);return;
- }
  /* 点一下 = 静音 / 取消静音：立刻切图标，不等轮询回填 */
  if(mpvMuted){mpvCmd('volume',{value:Math.max(1,mpvLastVol||100)});mpvMuted=false}
  else{mpvCmd('volume',{value:0});mpvMuted=true}
@@ -1102,18 +1071,6 @@ function bindVolSlider(){
 /* 播放键：mpv 掉线时点一下就重开，不用退出大图再进来。
    点下立刻翻转图标（乐观更新），不等 500ms 轮询回填，消除点击延迟感。 */
 function mpvPlayToggle(){
- if(pageVideo){
-  const v=videoEl(),bar=$('mpvbar');if(!v)return;
-  const wasPaused=v.paused||v.ended;
-  if(v.ended)try{v.currentTime=0}catch(e){}
-  try{wasPaused?v.play():v.pause()}catch(e){}
-  const willPause=!wasPaused;
-  mpvPauseUI=willPause;mpvPauseAt=Date.now();
-  if(bar)bar.classList.toggle('paused',willPause);
-  seekA.t=v.currentTime;seekA.at=performance.now();seekA.paused=willPause;
-  const st=$('lbstat');if(st&&!willPause)st.textContent='视频播放中 · 空格暂停';
-  return;
- }
  if(mpvDead&&mpvCurrent){mpvDead=false;mpvOpen(mpvCurrent,mpvCurrentTok);return}
  const bar=$('mpvbar'),s=$('mpvseek');
  mpvPauseUI=!mpvPauseUI;mpvPauseAt=Date.now();
@@ -1125,7 +1082,6 @@ function mpvPlayToggle(){
 }
 function mpvRect(){
  const w=$('mpvwrap'),view=$('mpvview');
- if(pageVideo)return Promise.resolve();   /* 没有原生面板要对位置了 */
  if(!w||!view||w.style.display==='none')return Promise.resolve();
  const r=view.getBoundingClientRect();
  try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1152,7 +1108,6 @@ function mpvFit(x){
  b.style.width=vwPx+'px';b.style.height=vhPx+'px';
 }
 function mpvPoll(){
- if(pageVideo)return;          /* 网页内播放：进度由 timeupdate + rAF 直接给，不用轮询 */
  const my=mpvSeq,tk=lbSeq;
  fetch('/api/mpvpos').then(r=>r.json()).then(j=>{
   /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
@@ -2252,89 +2207,6 @@ async function ensureVideoPreview(x,vid,tok){
  }
  if(tok===lbSeq){$('lbstat').textContent='';lb.classList.remove('loading')}
 }
-/* ===== 视频在网页内播放（真合成：画面与界面同一个合成面）=====
-   原来 mpv 用 --wid 渲染进 WinForms 原生面板，和 WebView2 是两个表面按 z 序叠：
-   网页 UI 盖不住画面、鼠标事件被面板吞、坐标靠轮询同步。现在画面进 <video>，
-   控制栏直接操作 video，不再需要原生面板、mpv 进程和光标轮询。 */
-let pageVideo=false;
-function videoEl(){return $('bigvid')}
-function bindSeek(){
- const seekEl=$('mpvseek');
- if(!seekEl||seekEl.dataset.bound)return;
- seekEl.addEventListener('pointerdown',()=>{mpvDragging=true});
- seekEl.addEventListener('input',e=>{
-   mpvDragging=true;mpvFill();
-   const cur=$('mpvcur');if(cur)cur.textContent=fmtDur(parseFloat(e.target.value)||0);
- });
- const commit=e=>{
-   if(!mpvDragging)return;
-   mpvDragging=false;
-   const v=parseFloat(e.target.value)||0;
-   seekA.t=v;seekA.at=performance.now();seekA.paused=true;seekA.sec=-1;
-   seekA.hold=performance.now()+650;
-   if(pageVideo){const el=videoEl();if(el&&isFinite(v))try{el.currentTime=v}catch(err){}}
-   else mpvCmd('seekabs',{seconds:v});
- };
- seekEl.addEventListener('change',commit);
- seekEl.addEventListener('pointerup',commit);
- seekEl.addEventListener('blur',()=>{mpvDragging=false});
- seekEl.dataset.bound='1';
-}
-function syncVolFromVideo(){
- const v=videoEl();if(!v)return;
- const vol=Math.round((v.volume||0)*100);
- if(!v.muted&&vol>0)mpvLastVol=vol;
- mpvMuted=!!v.muted||vol===0;
- mpvVolUI();
-}
-async function openVideoInPage(x,tok){
- const v=videoEl(),bar=$('mpvbar'),st=$('lbstat');
- if(!v)return;
- pageVideo=true;
- mpvCurrent=x;mpvCurrentTok=tok;mpvDead=false;   /* 沉浸/全屏的自动收栏逻辑靠它判断"正在放视频" */
- v.onerror=null;v.onloadedmetadata=null;v.onplay=null;v.onpause=null;v.onended=null;v.ontimeupdate=null;
- try{v.pause()}catch(e){}
- v.removeAttribute('src');
- seekA.t=0;seekA.dur=0;seekA.paused=true;seekA.sec=-1;seekA.hold=0;
- const cEl=$('mpvcur'),dEl=$('mpvdur'),sEl=$('mpvseek');
- if(cEl)cEl.textContent='00:00';if(dEl)dEl.textContent='00:00';
- if(sEl){sEl.value=0;sEl.max=100;sEl.style.setProperty('--fill','0%')}
- if(bar)bar.classList.remove('paused');
- mpvPauseUI=false;
- v.style.display='';
- v.volume=(mpvMuted?0:mpvLastVol)/100;
- v.onloadedmetadata=()=>{
-  if(tok!==lbSeq||!pageVideo)return;
-  seekA.dur=Math.max(0.1,Number(v.duration)||0);
-  if(sEl)sEl.max=String(seekA.dur);
-  if(dEl)dEl.textContent=fmtDur(seekA.dur);
-  mpvFit(x);
- };
- v.onplay=()=>{if(bar)bar.classList.remove('paused');mpvPauseUI=false;seekA.paused=false;seekA.at=performance.now()};
- v.onpause=()=>{
-  /* 播完也会 pause：这时给个重播提示，别让控制栏停在 00:00 装作在播 */
-  if(bar)bar.classList.add('paused');mpvPauseUI=true;
- };
- v.onended=()=>{if(st&&tok===lbSeq)st.textContent='播放已结束 · 点播放键重播'};
- v.ontimeupdate=()=>{
-  if(tok!==lbSeq||!pageVideo)return;
-  if(mpvDragging||performance.now()<seekA.hold)return;
-  seekA.t=v.currentTime;seekA.at=performance.now();seekA.paused=v.paused;
- };
- /* 先试原片：浏览器能解就不用等转码，画质也是原样；解不了再由 error 兜到 1080p 缓存 */
- v.onerror=()=>{
-  if(tok!==lbSeq||!pageVideo)return;
-  v.onerror=null;
-  ensureVideoPreview(x,v,tok);
- };
- if(st)st.textContent='视频播放中 · 空格暂停';
- v.onclick=()=>mpvPlayToggle();          /* 点画面就能暂停/继续——原生面板时这一下是被吞掉的 */
- bindSeek();bindVolSlider();mpvVolUI();
- v.src='/video/'+x.id;
- try{v.load()}catch(e){}
- try{const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
- startSeekAnim();
-}
 function openLb(id){
  const prev=shown[cur],tok=++lbSeq;
  cur=Math.max(0,shown.findIndex(x=>x.id===id));const x=shown[cur];if(!x)return;
@@ -2352,9 +2224,8 @@ function openLb(id){
  /* 视频没有"适应/1:1"，但沉浸和全屏照样要用：只藏前面两档和分隔线 */
  $('btnFit').style.display=isVid?'none':'';$('btnRaw').style.display=isVid?'none':'';
  if(isVid){
-  /* 视频：同一个合成面里播——<video> 就在 #mpvbox 里，控制栏是普通 DOM */
-  im.style.display='none';
-  $('mpvview').style.display='none';
+  /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
+  im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
   $('mpvwrap').style.display='flex';
   ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
@@ -2386,8 +2257,8 @@ function openLb(id){
  drawFilm();
  /* 缓存命中的图 onload 可能早于 display，这里再量一次（不溢出时 fitBig 自己会跳过） */
  if(!isVid)fitBig();
- /* 视频画面在网页里播（#mpvbox 里的 <video>），不再交给原生 mpv 面板 */
- if(isVid){mpvFit(x);openVideoInPage(x,tok)}
+ /* 大图层显示后才能量到播放区尺寸；先把面板摆好，再让 mpv 挂上去 */
+ if(isVid){mpvFit(x);mpvOpen(x,tok)}
 }
 /* 底部胶片条：只铺当前前后 40 张，翻页时增量换高亮，不每次重建 */
 let filmLo=-1,filmHi=-1;
@@ -2735,7 +2606,6 @@ function ctlShow(){
 }
 function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0}
 function ctlPollStart(){
- if(pageVideo)return;   /* 画面在网页里，mousemove 正常到达，不用再问后端光标 */
  if(ctlPoll)return;
  ctlX=null;ctlY=null;
  ctlPoll=setInterval(()=>{
