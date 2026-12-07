@@ -800,12 +800,12 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
  <div class="lbtop">
   <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
-  <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）">适应</button><button id="btnFill" class="on" title="铺满窗口：长图按窄边铺满，超出部分滚动看（9）">铺满</button><button id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）">1:1</button></div>
-  <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
+  <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button id="btnFit" class="on" title="适应窗口：整张图缩放到窗口里，完整可见（0）">适应</button><button id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）">1:1</button></div>
   <button class="tbtn" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
   <button class="tbtn" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button>
   <button class="tbtn" id="btnHide" title="隐藏此图" aria-label="隐藏此图"><svg class="ic-eyeoff" viewBox="0 0 24 24"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="tbtn danger" id="btnDel" title="删除（送入回收站）" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
+  <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
  </div>
  <div class="lbbody">
   <div class="lbmain" id="lbmain">
@@ -2458,10 +2458,8 @@ $('tagInput').onkeydown=e=>{
 $('noteInput').onblur=()=>{const x=shown[cur];if(x&&x.note!==$('noteInput').value)saveMeta(x,{note:$('noteInput').value})};
 function nav(d){if(!shown.length)return;openLb(shown[(cur+d+shown.length)%shown.length].id)}
 /* ---------- 画面适配 ----------
-   「适应」：整张缩放到窗口里，完整可见（长图会变小，适合一眼看全）；
-   「铺满」：按窄边铺满窗口，长图上下滚、超宽图左右拖，1:1 以上不再放大；
-   「1:1」：原像素，可拖动。默认仍是「铺满」，长图看字的习惯不变。 */
-let lbFitMode='fill';         /* 'fit' 适应 | 'fill' 铺满 */
+   「适应」：整张缩放到窗口里、完整可见（小图允许放大到窗口大小）；
+   「1:1」：原像素，可拖动。默认「适应」。 */
 function fitBig(){
  const m=$('lbmain'),im=$('big');
  if(!m||!im)return;
@@ -2473,9 +2471,8 @@ function fitBig(){
  const cw=m.clientWidth-padX, ch=m.clientHeight-padY;
  const iw=im.naturalWidth, ih=im.naturalHeight;
  if(cw<24||ch<24||!iw||!ih)return;
- /* 适应窗口＝等比缩小到装得下（小图允许放大到窗口大小，就是"和窗口一样大"）；
-    铺满＝按窄边铺满，但不把小图放大，避免糊 */
- const s=(lbFitMode==='fit')?Math.min(cw/iw,ch/ih):Math.min(1,Math.max(cw/iw,ch/ih));
+ /* 等比缩到装得下：大图缩到正好铺满窗口的短边，小图保持原大小不放大（放大只会糊） */
+ const s=Math.min(1,Math.min(cw/iw,ch/ih));
  let w=Math.max(1,Math.round(iw*s)), h=Math.max(1,Math.round(ih*s));
  /* 取整别越界：铺满的那条边允许差 1px，不然会凭空冒出一条滚动条 */
  if(w>cw&&w-cw<2)w=cw;
@@ -2555,18 +2552,14 @@ window.addEventListener('mousemove',e=>{
  m.scrollLeft=panSt.sl-dx;m.scrollTop=panSt.st-dy;
 });
 window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan')}});
-$('btnFit').onclick=()=>setFitMode('fit');
-$('btnFill').onclick=()=>setFitMode('fill');
+$('btnFit').onclick=()=>setFitMode();
 $('btnRaw').onclick=()=>setZoom(true);
 function syncViewBtns(){
- const plain=!lbZoom;
- $('btnFit').classList.toggle('on',plain&&lbFitMode==='fit');
- $('btnFill').classList.toggle('on',plain&&lbFitMode==='fill');
+ $('btnFit').classList.toggle('on',!lbZoom);
  $('btnRaw').classList.toggle('on',!!lbZoom);
 }
-function setFitMode(mode){
+function setFitMode(){
  if(lbZoom)setZoom(false);      /* 从 1:1 回来时先把原像素状态清掉 */
- lbFitMode=mode;
  syncViewBtns();
  fitBig();
 }
@@ -2741,8 +2734,7 @@ document.onkeydown=e=>{
   e.preventDefault();mpvPlayToggle();return;
  }
  if(e.key==='1'){if(!isVideo(shown[cur]))setZoom(!lbZoom);return}
- if(e.key==='0'){if(!isVideo(shown[cur]))setFitMode('fit');return}
- if(e.key==='9'){if(!isVideo(shown[cur]))setFitMode('fill');return}
+ if(e.key==='0'){if(!isVideo(shown[cur]))setFitMode();return}
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
