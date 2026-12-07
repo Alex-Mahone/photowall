@@ -31,6 +31,9 @@ dist/
 dist_*/
 release/*.zip
 
+# 回归脚本输出（截图与结果 json）
+tools/runs/
+
 # Python
 __pycache__/
 *.py[cod]
