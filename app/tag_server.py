@@ -1884,6 +1884,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        # 只认本程序页面发来的 JSON 请求。浏览器里别处开的网页想打本机 127.0.0.1 的接口，
+        # 受同源策略限制只能发"简单请求"（表单/纯文本），Content-Type 一定不是 application/json，
+        # 这里直接拒掉；带 Origin 的再核一次来源，双保险。
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            self.send_error(403)
+            return
+        origin = self.headers.get("Origin")
+        if origin:
+            host = self.headers.get("Host") or ""
+            port = self.server.server_port
+            if origin not in ("http://" + host,
+                              "http://127.0.0.1:%d" % port,
+                              "http://localhost:%d" % port):
+                self.send_error(403)
+                return
         _LAST_ACT[0] = time.time()
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n).decode("utf-8")

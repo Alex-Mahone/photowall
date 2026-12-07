@@ -62,10 +62,42 @@ def free_port(start=8765, tries=20):
     raise RuntimeError("没有可用端口")
 
 
+_HELPER_PROC = None
+
+
+def _stop_transcode_helper():
+    """退出时先请 helper 自己退（它会顺带收掉 mpv），再兜底杀进程。
+
+    只靠 helper 那边的「父进程没了就自杀」是 2 秒轮询，这段时间 8899 还占着、
+    mpv 还挂着；显式收一次，关窗到彻底退出之间就没有空档。
+    """
+    global _HELPER_PROC
+    try:
+        import urllib.request as _u
+        _u.urlopen("http://127.0.0.1:8899/shutdown", timeout=2).read()
+    except Exception:
+        pass
+    p = _HELPER_PROC
+    if p is not None:
+        try:
+            p.wait(timeout=2)
+        except Exception:
+            try:
+                p.terminate()
+                p.wait(timeout=2)
+            except Exception:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+    _HELPER_PROC = None
+
+
 def _start_transcode_helper():
     """在创建 WebView2 窗口之前启动独立转码进程。
     窗口创建后主进程会被 WebView2 加进禁止创建子进程的 Job，ffmpeg 起不来（rc=5）；
     转码交给这个独立 exe，通过本机 HTTP 通信。"""
+    global _HELPER_PROC
     import subprocess as _sp
     exe = os.path.join(BASE, "transcode_helper", "transcode_helper.exe")
     if not os.path.exists(exe):
@@ -78,11 +110,11 @@ def _start_transcode_helper():
         # 某些外层 Job 不允许 breakaway，失败时退回普通启动，至少不阻断软件。
         base_flags = getattr(_sp, "CREATE_NO_WINDOW", 0)
         try:
-            _sp.Popen([exe, "8899"],
+            _HELPER_PROC = _sp.Popen([exe, "8899"],
                       creationflags=base_flags | getattr(_sp, "CREATE_BREAKAWAY_FROM_JOB", 0),
                       stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL)
         except OSError:
-            _sp.Popen([exe, "8899"], creationflags=base_flags,
+            _HELPER_PROC = _sp.Popen([exe, "8899"], creationflags=base_flags,
                       stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, stdin=_sp.DEVNULL)
         # 等它就绪
         import urllib.request as _u
@@ -430,6 +462,9 @@ def main():
             srv.shutdown()
         except Exception:
             pass
+        # 收掉 helper（连带 mpv）：否则关窗后它还要等 2 秒轮询才发现父进程没了，
+        # 那段时间 8899 和视频文件都被占着（打包/更新文件时就会撞上"文件被占用"）。
+        _stop_transcode_helper()
 
     window.events.shown += on_shown
     window.events.closing += on_closing

@@ -2918,7 +2918,7 @@ async function refreshThumbStat(){
 }
 $('btnRebuildThumbs').onclick=async()=>{
  try{
-  const r=await fetch('/api/rebuild_thumbs',{method:'POST'});
+  const r=await fetch('/api/rebuild_thumbs',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   const j=await r.json();
   if(!j.ok){toast('重建失败');return}
   toast('已在后台开始重建缩略图');

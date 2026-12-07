@@ -14,7 +14,7 @@ sys.path.insert(0, APP)
 _deps = os.path.join(REPO, ".deps")
 if os.path.isdir(_deps):
     sys.path.insert(0, _deps)
-sys.path.insert(0, os.path.join(ROOT, "gallery")); sys.path.insert(0, os.path.join(ROOT, ".deps"))
+sys.path.insert(0, os.path.join(APP, "gallery")); sys.path.insert(0, _deps)
 import tag_server as core
 from playwright.sync_api import sync_playwright
 
