@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 1, 0),
-    prodvers=(1, 0, 1, 0),
+    filevers=(1, 0, 2, 0),
+    prodvers=(1, 0, 2, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -15,11 +15,11 @@ VSVersionInfo(
         u'080404b0',
         [StringStruct(u'CompanyName', u'PhotoWall'),
          StringStruct(u'FileDescription', u'照片墙 · 标签管理'),
-         StringStruct(u'FileVersion', u'1.0.1'),
+         StringStruct(u'FileVersion', u'1.0.2'),
          StringStruct(u'InternalName', u'PhotoWall'),
          StringStruct(u'OriginalFilename', u'PhotoWall.exe'),
          StringStruct(u'ProductName', u'PhotoWall'),
-         StringStruct(u'ProductVersion', u'1.0.1')])
+         StringStruct(u'ProductVersion', u'1.0.2')])
     ]),
     VarFileInfo([VarStruct(u'Translation', [2052, 1200])])
   ]

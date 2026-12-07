@@ -93,6 +93,65 @@ def _stop_transcode_helper():
     _HELPER_PROC = None
 
 
+class DragHost:
+    """把照片墙的卡片"拖到程序外"交给 Windows 原生拖放。
+
+    网页自己做不了这件事：页面只能给出缩略图的 URL，资源管理器/微信只会当成网址。
+    这里给出的是真实存在的文件路径（tag_server 已复制/硬链接好的临时副本），
+    目标拿到的是标准 CF_HDROP，所以微信、QQ、PS 这些都能直接收。
+
+    两个硬条件：必须在 UI 线程调；必须在鼠标左键还按着的时候调（OLE 靠这个抓鼠标），
+    所以前端一检测到"按住并移动了几像素"就发请求，不等松手。
+    """
+
+    def __init__(self, form):
+        self._form = form
+
+    def drag(self, paths):
+        def log(msg):
+            # 拖出是纯交互的东西，出问题只能靠这一行线索定位（最多留 64KB）
+            try:
+                p = os.path.join(DATA_DIR, "drag_debug.log")
+                if os.path.exists(p) and os.path.getsize(p) > 65536:
+                    os.remove(p)
+                with open(p, "a", encoding="utf-8") as f:
+                    f.write("%s %s\n" % (time.strftime("%H:%M:%S"), msg))
+            except Exception:
+                pass
+
+        def run():
+            try:
+                import clr  # noqa: F401
+                clr.AddReference("System.Windows.Forms")
+                from System.Windows.Forms import DataObject, DataFormats, DragDropEffects
+                from System import Array, String, Int32, BitConverter
+                from System.IO import MemoryStream
+
+                data = DataObject()
+                data.SetData(DataFormats.FileDrop, Array[String]([str(p) for p in paths]))
+                # Preferred DropEffect = COPY：告诉目标"我这是复制"。
+                # 只是偏好，目标可以不遵守；真正的保证在于我们给的是临时副本。
+                buf = MemoryStream()
+                b = BitConverter.GetBytes(Int32(1))   # DROPEFFECT_COPY
+                buf.Write(b, 0, len(b))
+                buf.Position = 0
+                data.SetData("Preferred DropEffect", buf)
+                log("start n=%d" % len(paths))
+                eff = self._form.DoDragDrop(data, DragDropEffects.Copy)
+                log("end effect=%s" % eff)
+            except Exception as e:
+                log("error %r" % (e,))
+
+        try:
+            from System import Action as _Action
+            if self._form.InvokeRequired:
+                self._form.BeginInvoke(_Action(run))
+            else:
+                run()
+        except Exception:
+            pass
+
+
 def _start_transcode_helper():
     """在创建 WebView2 窗口之前启动独立转码进程。
     窗口创建后主进程会被 WebView2 加进禁止创建子进程的 Job，ffmpeg 起不来（rc=5）；
@@ -388,6 +447,10 @@ def main():
     os.makedirs(THUMB_DIR, exist_ok=True)
     core.init_db()
     _start_transcode_helper()
+    try:
+        core.drag_tmp_cleanup()   # 清上次异常退出留下的拖出副本
+    except Exception:
+        pass
 
     # 迁移旧数据：若程序目录还没有 tags.db，从源码目录复制一份（保留已打标签）
     if not os.path.exists(DB_PATH):
@@ -442,6 +505,7 @@ def main():
 
                 core.VOLUME_OVERLAY = VolumeOverlay(window.native, core.MPV_HOST, on_vol)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
+                core.DRAG_HOST = DragHost(window.native)
             except Exception:
                 import traceback
                 try:
@@ -465,6 +529,11 @@ def main():
         # 收掉 helper（连带 mpv）：否则关窗后它还要等 2 秒轮询才发现父进程没了，
         # 那段时间 8899 和视频文件都被占着（打包/更新文件时就会撞上"文件被占用"）。
         _stop_transcode_helper()
+        # 拖出用的临时副本：退出全清（程序崩了也不怕，下次启动清旧的）
+        try:
+            core.drag_tmp_cleanup(all_of_it=True)
+        except Exception:
+            pass
 
     window.events.shown += on_shown
     window.events.closing += on_closing

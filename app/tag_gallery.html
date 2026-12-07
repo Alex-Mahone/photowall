@@ -1606,12 +1606,44 @@ function fmtDate(x){
  const d=new Date(t*1000);
  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 }
+/* ---------- 拖出到程序外（资源管理器 / 微信 / PS） ----------
+   网页本身拿不出"文件"，只能给出缩略图 URL，目标会当成网址。所以真正的活儿是：
+   后端把原图做成临时副本 → 窗口发起 Windows 原生拖放 → 目标拿到货真价实的文件。
+   时机卡得很死：必须在鼠标还按着的时候让系统接管，否则 OLE 拖不起来。
+   因此一过 6 像素就发请求，不等松手、也不等后端返回。 */
+const DRAG={armed:false,firedAt:0,x:0,y:0,ids:null};
+function dragIdsFor(x){
+ const ids=(selected.has(x.id)&&selected.size)?[...selected]:[x.id];
+ return ids.slice(0,50);
+}
+function dragOut(ids){
+ fetch('/api/dragout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})})
+  .then(r=>r.json()).then(j=>{if(!j.ok&&j.error)toast(j.error)})
+  .catch(()=>toast('拖出失败'));
+}
+document.addEventListener('pointermove',e=>{
+ if(!DRAG.armed)return;
+ if(Math.abs(e.clientX-DRAG.x)<6&&Math.abs(e.clientY-DRAG.y)<6)return;
+ DRAG.armed=false;DRAG.firedAt=Date.now();
+ dragOut(DRAG.ids);
+},true);
+document.addEventListener('pointerup',()=>{DRAG.armed=false},true);
+document.addEventListener('pointercancel',()=>{DRAG.armed=false},true);
 function card(x,p){
  const list=!!(p&&p.list);
  const d=document.createElement('div');
  d.className='card'+(list?' list':'')+(selected.has(x.id)?' sel':'')+(isHidden(x)?' is-hidden':'');
  d.dataset.id=x.id;
- d.onclick=()=>openLb(x.id);
+ d.onclick=()=>{
+  if(Date.now()-DRAG.firedAt<700)return;   /* 刚拖过一张，别顺手把灯箱也打开 */
+  openLb(x.id);
+ };
+ /* 按住就记下起点和这次要拖的批（选中里就整批拖，没选中就拖这一张） */
+ d.onpointerdown=e=>{
+  if(e.button!==0)return;
+  if(e.target.closest&&e.target.closest('button,a,input,textarea'))return;
+  DRAG.armed=true;DRAG.x=e.clientX;DRAG.y=e.clientY;DRAG.ids=dragIdsFor(x);
+ };
  const ph=document.createElement('div');ph.className='ph';
  const pick=document.createElement('button');pick.className='pick';pick.textContent=selected.has(x.id)?'✓':'';
  pick.onclick=e=>{e.stopPropagation();
@@ -1623,6 +1655,7 @@ function card(x,p){
  const img=document.createElement('img');
  /* 不做浏览器原生懒加载：卡片本来就是虚拟滚动按需创建，
     WebView2 里 loading=lazy 偶发「滚过去半天不加载、点一下才出现」，这里一律直接取 */
+ img.draggable=false;   /* 拖出由外层卡片接管，别让浏览器自己拖个图片 URL */
  img.alt='';img.decoding='async';img.src=thumbUrl(x.id);
  img.onload=()=>d.classList.add('has-img');
  img.onerror=()=>{

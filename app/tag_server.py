@@ -13,6 +13,7 @@ import sqlite3
 import hashlib
 import mimetypes
 import subprocess
+import tempfile
 import threading
 import time
 import webbrowser
@@ -26,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
@@ -399,6 +400,75 @@ MPV_HOST = None     # 桌面窗口创建的内嵌播放面板；None 时退回�
 VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭显示）
 WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
 VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
+
+# ---------- 拖出到程序外（资源管理器 / 微信 / PS） ----------
+DRAG_HOST = None      # 桌面窗口注入的原生拖放宿主；None（源码调试）时前端提示不支持
+DRAG_TMP = os.path.join(tempfile.gettempdir(), "PhotoWall", "dragout")
+DRAG_MAX = 50         # 一次最多拖多少个，防手上误拖整屏
+DRAG_PRECOPY = 32 * 1024 * 1024   # 这个尺寸以下一定真复制；更大的优先硬链接（同盘秒成）
+
+
+def _drag_session_dir():
+    d = os.path.join(DRAG_TMP, "%d-%d" % (os.getpid(), int(time.time() * 1000)))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _unique_name(folder, name):
+    base, ext = os.path.splitext(name)
+    cand = name
+    i = 2
+    while os.path.exists(os.path.join(folder, cand)):
+        cand = "%s (%d)%s" % (base, i, ext)
+        i += 1
+    return cand
+
+
+def drag_tmp_cleanup(all_of_it=False):
+    """清掉拖出留下的临时副本：启动时只清 1 天前的（可能还有别的实例在用），退出时全清。"""
+    if not os.path.isdir(DRAG_TMP):
+        return
+    if all_of_it:
+        shutil.rmtree(DRAG_TMP, ignore_errors=True)
+        return
+    now = time.time()
+    try:
+        for name in os.listdir(DRAG_TMP):
+            p = os.path.join(DRAG_TMP, name)
+            try:
+                if now - os.path.getmtime(p) > 86400:
+                    shutil.rmtree(p, ignore_errors=True)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _drag_copy(src, folder):
+    """做一份"拖出去用"的文件，源文件全程只读、不动。
+
+    小文件（≤32MB）一律真复制，目标就算原地改写也只改到副本；
+    大文件（多为视频）先试硬链接——同盘瞬间完成，拖出去不用等；
+    跨盘硬链接失败才退回复制。
+    """
+    name = _unique_name(folder, os.path.basename(src))
+    dst = os.path.join(folder, name)
+    try:
+        big = os.path.getsize(src) > DRAG_PRECOPY
+    except OSError:
+        return None
+    if big:
+        try:
+            os.link(src, dst)
+            return dst
+        except OSError:
+            pass
+    try:
+        shutil.copy2(src, dst)
+        return dst
+    except OSError:
+        return None
+
 
 
 def find_mpv():
@@ -2132,6 +2202,48 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
             con.close()
             self.send_json({"ok": True, "imported": cnt})
+            return
+        if u.path == "/api/dragout":
+            # 把卡片拖到资源管理器/微信/PS：先把文件做成副本，再交给原生拖放。
+            # 给目标的永远不是图库里的真实路径——同盘拖放资源管理器默认是"移动"，
+            # 给了真路径就等于把照片搬走（tags.db 里那行会指向空）。
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            ids = d.get("ids") or []
+            if not isinstance(ids, list) or not ids:
+                self.send_json({"ok": False, "error": "没有选中文件"})
+                return
+            if len(ids) > DRAG_MAX:
+                self.send_json({"ok": False, "error": "一次最多拖 %d 个" % DRAG_MAX})
+                return
+            if DRAG_HOST is None:
+                self.send_json({"ok": False, "error": "当前窗口不支持拖出"})
+                return
+            folder = _drag_session_dir()
+            out, failed, busy = [], 0, 0
+            for i in ids[:DRAG_MAX]:
+                p = IDMAP.get(i)
+                if not p or p not in PATHSET or not os.path.isfile(p):
+                    failed += 1
+                    continue
+                dst = _drag_copy(p, folder)
+                if not dst:
+                    # 复制失败几乎都是文件正被别的程序独占（比如 mpv 正在放这段视频）
+                    busy += 1
+                    continue
+                out.append(dst)
+            if not out:
+                self.send_json({"ok": False,
+                                "error": "文件被其他程序占用，先关掉再拖" if busy else "文件不在了"})
+                return
+            try:
+                DRAG_HOST.drag(out)
+            except Exception as e:
+                self.send_json({"ok": False, "error": "拖出失败：%s" % e})
+                return
+            self.send_json({"ok": True, "count": len(out), "failed": failed, "busy": busy})
             return
         self.send_error(404)
 
