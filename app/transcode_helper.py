@@ -190,7 +190,10 @@ def _mpv_open(data):
             vol = max(0.0, min(100.0, float(data.get("volume", 100))))
         except Exception:
             vol = 100.0
-        cmd = [exe, "--no-config", "--force-window=yes", "--keep-open=yes",
+        # 自带配置目录（uosc 皮肤、键位白名单都在里面）：
+        # 用 --config-dir 而不是 --no-config，既不读用户全局配置，又能加载随程序走的皮肤
+        cfg_dir = os.path.join(os.path.dirname(exe), "portable_config")
+        cmd = [exe, "--config-dir=" + cfg_dir, "--force-window=yes", "--keep-open=yes",
                "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
                "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
                # 面板是整数像素，962x541 比例 1.778189 比视频 1.777778 略宽，

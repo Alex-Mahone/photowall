@@ -956,6 +956,9 @@ function directVideoSrc(x){
 /* 视频仍由 mpv 独立进程解码（HEVC/HDR/4K 不卡），但画面嵌在主窗口的原生面板里。
    前端负责算出黑色占位区的屏幕位置，服务端让 WinForms 面板跟过去。 */
 let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
+/* 视频控件交给 mpv 里的 uosc 皮肤（画在画面内部，随光标靠近淡入淡出），
+   网页这条横栏在视频时收起；改回 false 就恢复原来那条网页横栏，不改别的代码。 */
+const USE_UOSC=true;
 let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false;
 let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
 let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
@@ -1091,7 +1094,7 @@ function mpvRect(){
 function mpvFit(x){
  const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox'),w=$('mpvwrap');if(!b||!w)return;
  const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
- const barH=($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50;
+ const barH=USE_UOSC?0:(($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50);
  /* 控制栏已经搬到 mpvbox 外面、单独占一行：这里只需为它留出高度，
     宽度由 mpvwrap 决定（铺满主区），画面按自己的比例在中间居中。 */
  const imm=$('lb').classList.contains('immersive');
@@ -2227,6 +2230,7 @@ function openLb(id){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
   $('mpvwrap').style.display='flex';
+  $('mpvbarclip').style.display=USE_UOSC?'none':'';
   ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
  }else{
