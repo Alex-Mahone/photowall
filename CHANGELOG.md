@@ -1,5 +1,15 @@
 # 更新日志
 
+## v1.2.0 — 开发中（2026-12-09 起）
+
+### 工程结构
+- **视频承载层抽象为可切换接口**：新增 `IVideoSurface`（`Name / IsAvailable / HasTarget / Ensure / Release / RenderTarget / PresentFrame / PaintIdle`），把"视频往哪张交换链上屏"从 `RenderLoop` 里剥离出来。
+- 三个实现位：`HwndSurface`（=`CreateSwapChainForHwnd`，默认，与 v1.1.0 行为完全一致）、`CompositionSwapChainSurface`（`CreateSwapChainForComposition`）、`DCompSurfaceSurface`（`IDCompositionSurface`）。后两个当前是桩，`IsAvailable=false`，等换到能建组合交换链的机器后填。
+- 选择方式：命令行 `--surface=forhwnd|compsc|dcompsurface`，或环境变量 `PW_SURFACE`；默认 `forhwnd`。
+- 上屏逻辑收敛到 `PresentToSwapChain()`；主循环按 `surface.Ensure / Release / RenderTarget / PresentFrame` 分派，空闲态走 `PaintIdle`。
+- `/diag` 新增 `surf` 字段，返回当前承载实现名，切换实现方便确认。
+- 版本号统一到 1.2.0：`tag_server.py` 的 `VERSION`、`version_info.txt`、外壳 `AssemblyVersion / FileVersion`；窗口标题显示 v1.2.0。
+
 ## v1.1.0 — 2026-12-08
 
 ### 修复（最大化 / 最小化 / 任务栏恢复）

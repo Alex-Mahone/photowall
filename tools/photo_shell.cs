@@ -28,13 +28,13 @@ using System.Threading;
 using Microsoft.Web.WebView2.Core;
 
 // 版本资源：csc 会据此生成 exe 的「属性 → 详细信息」，图标用 /win32icon 单独给。
-// 数字跟 app/tag_server.py 的 VERSION 走（1.1.0），改版本时两处一起改。
+// 数字跟 app/tag_server.py 的 VERSION 走（1.2.0），改版本时两处一起改。
 [assembly: System.Reflection.AssemblyTitle("照片墙 · 标签管理")]
 [assembly: System.Reflection.AssemblyProduct("PhotoWall")]
 [assembly: System.Reflection.AssemblyCompany("PhotoWall")]
 [assembly: System.Reflection.AssemblyDescription("PhotoWall 照片墙（libmpv + D3D11 自建交换链 + WebView2 合成外壳）")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 
 static class Shell
 {
