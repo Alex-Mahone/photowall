@@ -34,8 +34,11 @@ BUSINESS = [
 DATA_NAMES = {
     "tags.db", "settings.json", "dims.json", "libs.json", "videometa.json",
     "thumbs", "previews", "rawcache", "gifthumbs", "vidcache",
-    "webview_data", "mpv", "_local", ".shell_token",
+    "webview_data", "_local", ".shell_token",
 }
+# mpv 本体（app\mpv：mpv.exe + dll + mpv\fonts.conf）必须进包，
+# 但它的运行期配置与缓存不许跟着走
+MPV_DATA = {"portable_config", "cache", "cache2", "watch_later"}
 
 
 def version():
@@ -127,6 +130,11 @@ def main():
         for n in dirnames + filenames:
             if n in DATA_NAMES:
                 bad.append(os.path.relpath(os.path.join(dirpath, n), out))
+    mpvdir = os.path.join(out, "mpv")
+    if os.path.isdir(mpvdir):
+        for n in sorted(MPV_DATA):
+            if os.path.exists(os.path.join(mpvdir, n)):
+                bad.append(os.path.join("mpv", n))
     if bad:
         raise SystemExit("包里混进了运行数据，已中止:\n  " + "\n  ".join(bad[:20]))
 
