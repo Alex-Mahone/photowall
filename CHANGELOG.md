@@ -2,6 +2,15 @@
 
 ## v1.2.0 — 开发中（2026-12-09 起）
 
+### 最大化 / 最小化动画（自绘快照层）
+- **动画改成"演一张图"**：点击最大化/最小化时先 `CopyFromScreen` 抓当前整窗像素，盖一个置顶分层窗口（`WS_EX_LAYERED|TOPMOST|NOACTIVATE`），每帧用 DIB→DIB `StretchBlt` + `GdiFlush` + `UpdateLayeredWindow` 把这张图拉伸到插值矩形、整帧原子提交；真实窗口在动画末一步到位。不再逐帧搬 W/P 两窗（那条路必然出现黑块/半屏/白屏：W 是 flip-model 交换链，GDI 画不上；P 是 NOREDIRECTION 的 DComp 窗，不参加 DWM 过渡）。
+- **动画期间把 W/P 压到 z 序最底**，快照每帧钉回 topmost 最前；不 hide 是因为隐藏会让交换链、任务栏按钮状态都变，恢复时反而多一次白屏。
+- **落地不用 1×1 抖动换面**（会逼 WebView2 重建组合面、白屏 ~300ms），改为 `ReattachWebVisual()`：换一棵新 visual 重挂 `RootVisualTarget` 并 commit，页面直接按新尺寸出帧。
+- **快照压到页面真正出帧再硬切**（+600ms）：快照是旧布局拉伸版、页面是新布局，交叉淡化会叠出网格重影，硬切只是"变清晰"。
+- 加了 `IsIconic` 提前返回 + `RectSane()` 双保险：窗口在最小化态（`-32000,-32000 160×28`）时点最大化，旧代码会把这个几何写进 `rcNormalPosition`，之后一还原窗口只剩 160×28。
+- 兜底 watchdog：动画 1.5s 没落地就强制放回窗口，避免隐藏态卡死。
+- 实测：最大化 190ms/6–9 帧、最小化 200ms、还原 220–280ms；连续抓帧逐帧核对，全程无露底、无接缝。
+
 ### 工程结构
 - **视频承载层抽象为可切换接口**：新增 `IVideoSurface`（`Name / IsAvailable / HasTarget / Ensure / Release / RenderTarget / PresentFrame / PaintIdle`），把"视频往哪张交换链上屏"从 `RenderLoop` 里剥离出来。
 - 三个实现位：`HwndSurface`（=`CreateSwapChainForHwnd`，默认，与 v1.1.0 行为完全一致）、`CompositionSwapChainSurface`（`CreateSwapChainForComposition`）、`DCompSurfaceSurface`（`IDCompositionSurface`）。后两个当前是桩，`IsAvailable=false`，等换到能建组合交换链的机器后填。

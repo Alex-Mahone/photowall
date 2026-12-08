@@ -1002,6 +1002,7 @@ static class Shell
     {
         if (hwndSnap != IntPtr.Zero) ShowWindow(hwndSnap, 0);
         snapOffAt = 0;
+        snapFadeT0 = 0;
         snapAnimating = false;
         ReleaseSnapSrc();
     }
@@ -1090,6 +1091,8 @@ static class Shell
     static bool animOn = false, animMax = false, minAnim = false, snapAnimating = false;
     static RECT animFrom, animTo, animRestore;
     static int animT0 = 0, animDur = 190, transitionsOffUntil = 0;
+    static int snapFadeT0 = 0;                 // 非 0 = 快照正在淡出
+    static RECT snapCur; static int snapCurW = 0, snapCurH = 0;   // 最后一帧快照的位置尺寸
 
     static void SetTransitionsDisabled(bool off)
     {
@@ -1230,12 +1233,45 @@ static class Shell
             var size = new SIZE { cx = w, cy = h };
             var src = new POINT { x = 0, y = 0 };
             var bf = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 0 };
+            // 每帧把快照重新钉到 topmost 最前：落地时 ShowWindow(hwndW) 会把主窗提到前面，
+            // 主窗若本身是 topmost（用户别的程序置顶过）就会盖住快照，露出没画完的页面。
+            SetWindowPos(hwndSnap, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             bool ok = UpdateLayeredWindow(hwndSnap, screenDc, ref dst, ref size, snapDibDc, ref src, 0, ref bf, 2 /*ULW_ALPHA*/);
             ReleaseDC(IntPtr.Zero, screenDc);
             Alog("frame {0},{1} {2}x{3} sb={4} ulw={5} err={6} vis={7}", x, y, w, h, sb, ok, Marshal.GetLastWin32Error(), IsWindowVisible(hwndSnap));
             if (!IsWindowVisible(hwndSnap)) ShowWindow(hwndSnap, 4 /*SW_SHOWNOACTIVATE*/);
         }
         catch (Exception ex) { Console.WriteLine("snapframe err {0}", ex.Message); }
+        snapCur = new RECT { left = x, top = y, right = x + w, bottom = y + h };
+        snapCurW = w; snapCurH = h;
+    }
+
+    /* 落地后不能硬撤快照：页面按新尺寸出帧要 400~700ms（7000 张照片墙的重排 +
+       WebView2 换组合面），硬切就是"整屏白一下再回来"，用户看到的就是露底。
+       改成把快照留在最后一帧、160ms 内渐隐，页面在下面已经画好，视觉上是"落地后变清晰"。 */
+    static void ShowSnapAlpha(int alpha)
+    {
+        if (snapDibDc == IntPtr.Zero || snapCurW <= 0) return;
+        IntPtr screenDc = GetDC(IntPtr.Zero);
+        var dst = new POINT { x = snapCur.left, y = snapCur.top };
+        var size = new SIZE { cx = snapCurW, cy = snapCurH };
+        var src = new POINT { x = 0, y = 0 };
+        var bf = new BLENDFUNCTION
+        {
+            BlendOp = 0, BlendFlags = 0,
+            SourceConstantAlpha = (byte)Math.Max(0, Math.Min(255, alpha)), AlphaFormat = 0
+        };
+        SetWindowPos(hwndSnap, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        UpdateLayeredWindow(hwndSnap, screenDc, ref dst, ref size, snapDibDc, ref src, 0, ref bf, 2 /*ULW_ALPHA*/);
+        ReleaseDC(IntPtr.Zero, screenDc);
+    }
+
+    static void TickSnapFade()
+    {
+        if (snapFadeT0 == 0) return;
+        int el = unchecked(Environment.TickCount - snapFadeT0);
+        if (el >= 160) { snapFadeT0 = 0; SnapHide(); return; }
+        ShowSnapAlpha(255 - (int)(255.0 * el / 160.0));
     }
 
     // 还原矩形得是个正常窗口：窗口在最小化态（GetWindowRect 是 -32000,160×28）时
@@ -1298,6 +1334,13 @@ static class Shell
         animDur = 190;
         SetTransitionsDisabled(true);   // 落地那一下别再叠一段 DWM 过渡
         transitionsOffUntil = 0;
+        /* 动画期间不能只靠"盖一张图"：主窗/页面窗如果还在正常 z 序上，DWM 会把它们
+           自己的（还没按新尺寸出帧的）内容一起合成，跟快照叠出接缝就是露底。
+           这里把它们压到 z 序最底（同时摘掉可能存在的 topmost），快照每帧钉在最前，
+           屏幕上就只剩快照 —— 不 hide 是因为隐藏会让交换链和任务栏按钮状态都变，
+           恢复时反而多一次白屏。 */
+        SetWindowPos(hwndW, (IntPtr)(1) /*HWND_BOTTOM*/, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        if (hwndP != IntPtr.Zero) SetWindowPos(hwndP, (IntPtr)(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         ShowSnapFrame(wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top);
     }
 
@@ -1323,6 +1366,8 @@ static class Shell
         animDur = 200;
         SetTransitionsDisabled(true);
         transitionsOffUntil = 0;
+        SetWindowPos(hwndW, (IntPtr)(1) /*HWND_BOTTOM*/, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        if (hwndP != IntPtr.Zero) SetWindowPos(hwndP, (IntPtr)(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         ShowSnapFrame(wr.left, wr.top, sw, sh);
     }
 
@@ -1351,10 +1396,12 @@ static class Shell
         minAnim = false;
         if (wasMin)
         {
+            /* 顺序很重要：W 已经藏着，先最小化再撤快照。反过来的话撤快照那一下会露出
+               还没最小化的空窗（实测一眼可见）。 */
+            ShowWindow(hwndW, 6 /*SW_MINIMIZE*/);   // 过渡已关，这一步不再播系统动画
             snapAnimating = false;
             if (hwndSnap != IntPtr.Zero) ShowWindow(hwndSnap, 0 /*SW_HIDE*/);
             if (hwndP != IntPtr.Zero && !pHidden) { ShowWindow(hwndP, 0 /*SW_HIDE*/); pHidden = true; }
-            ShowWindow(hwndW, 6 /*SW_MINIMIZE*/);   // 过渡已关，这一步不再播系统动画
             transitionsOffUntil = Environment.TickCount + 250;
             return;
         }
@@ -1366,14 +1413,21 @@ static class Shell
         wp.ptMaxPosition.x = -1; wp.ptMaxPosition.y = -1;
         if (RectSane(animRestore)) SetWindowPlacement(hwndW, ref wp);
         else ShowWindow(hwndW, animMax ? 3 /*SW_MAXIMIZE*/ : 9 /*SW_RESTORE*/);
+        ShowWindow(hwndW, 8 /*SW_SHOWNA*/);
+        // 动画期间把它压到了最底，落地后提回最前（不设 topmost，恢复原来的普通层级）
+        SetWindowPos(hwndW, IntPtr.Zero /*HWND_TOP*/, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        /* 这里不主动 Release 交换链：视频在播时 mpv 正渲染到我们给的纹理上，
+           重建整条链会让它拿到的纹理失效（黑屏/丢帧）。尺寸变化由 WM_SIZE → ResizeBuffers 处理。 */
         RECT cr; GetClientRect(hwndW, out cr);
         cw = cr.right; ch = cr.bottom;
         lastSyncW = -1;                          // 逼 SyncOverlay 重新摆页面窗与 Bounds
         SyncOverlay();                           // 这里会按新尺寸排页面（阻塞 200~300ms，快照还盖着）
         if (hwndP != IntPtr.Zero) { ShowWindow(hwndP, 8 /*SW_SHOWNA*/); pHidden = false; }
-        HardRepaintWeb(animMax ? "max-end" : "restore-end");
-        // 快照不急着撤：全屏这张图先顶着，等页面按新尺寸出帧再撤（观感同系统"落地后变清晰"）
-        snapOffAt = Environment.TickCount + 220;
+        /* 1×1 抖动那条老路（HardRepaintWeb）会逼 WebView2 重建整张组合面，实测白屏 300ms；
+           换成换一棵 visual 重挂 RootVisualTarget，页面直接按新尺寸出帧。 */
+        Alog("finish reattach={0}", ReattachWebVisual());
+        // 等页面按新尺寸出帧（实测 480ms 内画满），到点硬切
+        snapOffAt = Environment.TickCount + 600;
         transitionsOffUntil = Environment.TickCount + 250;
     }
 
@@ -2548,6 +2602,16 @@ static class Shell
             PumpMessages();
             PumpDrag();
             TickMaxAnim();
+            /* 兜底：动画期间主窗是隐藏的，万一 TickMaxAnim 没走到 Finish（异常/消息循环卡住），
+               窗口会一直看不见。超过 1.5s 还没落地就强制把它放出来。 */
+            if (animOn && unchecked(Environment.TickCount - animT0) > 1500)
+            {
+                animOn = false; minAnim = false;
+                if (hwndW != IntPtr.Zero) ShowWindow(hwndW, 8 /*SW_SHOWNA*/);
+                if (hwndP != IntPtr.Zero && pHidden) { ShowWindow(hwndP, 8); pHidden = false; }
+                SnapHide();
+                SetTransitionsDisabled(false);
+            }
             if (animShowPAt != 0 && unchecked(Environment.TickCount - animShowPAt) >= 0)
             {
                 animShowPAt = 0;
@@ -2564,9 +2628,14 @@ static class Shell
             }
             if (snapOffAt != 0 && unchecked(Environment.TickCount - snapOffAt) >= 0)
             {
+                /* 硬切而不是渐隐：快照是"旧布局被拉伸"，页面是"新布局"，两层内容位置对不上，
+                   交叉淡化时网格线会叠出重影，比直接切脏得多。等页面出帧再切，视觉上就是"变清晰"。 */
                 SnapHide();
-                HardRepaintWeb("snap-off");
             }
+            // 快照在演或在等页面出帧的整段时间里，每帧把它钉回 topmost 最前：
+            // 主窗一旦被显示（或本身是 topmost），就会把快照盖住，露出没画完的页面。
+            if (hwndSnap != IntPtr.Zero && snapAnimating)
+                SetWindowPos(hwndSnap, (IntPtr)(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
             if (transitionsOffUntil != 0 && unchecked(Environment.TickCount - transitionsOffUntil) >= 0)
             {
                 transitionsOffUntil = 0;
