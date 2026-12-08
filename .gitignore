@@ -51,6 +51,9 @@ desktop.ini
 # 运行环境（构建产物，绝不入库）
 _run/
 
-# 调试截图（含私人画面）
-docs/probe-*.png
+# 本地私有素材（取证截图、私人画面、临时文件，永不入库）
+_local/
 
+# 探针截图默认不进仓库：docs 下只允许纯技术示意图
+docs/probe-*.png
+!docs/probe-composition.png
