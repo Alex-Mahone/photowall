@@ -9,7 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
@@ -18,20 +18,20 @@
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-    --selbg:#49535f; --selbg2:#3c4551; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+    --selbg:#49535f; --selbg2:#3c4551; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
 }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --selbg:#49535f; --selbg2:#3c4551; --selframe:8px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#49535f; --selbg2:#3c4551; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -167,8 +167,22 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch .bgrow{display:none}
 .batch .bend{display:inline-flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--border)}
 .batch input[type=text]{padding:3px 7px;font-size:12px;width:152px;background:var(--card)}
+/* 批量标签输入框聚焦时上浮常用标签选单（交互与大图侧栏一致，但给所有选中项打标） */
+.batch .btagfield{position:relative;display:inline-flex;flex:0 0 auto}
+/* 宽度跟内容走：胶囊排完就收，右边不再留一截空白；JS 每 5 个包一行，最多 5 个/行 */
+.batch .tagquick{top:auto;bottom:calc(100% + 9px);left:0;right:auto;width:max-content;min-width:0;max-width:min(82vw,680px);
+  z-index:50;flex-direction:column;align-items:flex-start;flex-wrap:nowrap}
+.batch .tagquick .tqrow{display:flex;align-items:center;gap:5px;flex:0 0 auto;width:max-content}
 .batch button:not(.primary){white-space:nowrap;padding:3px 8px;font-size:12px;gap:4px;background:var(--card)}
-.batch #batchAdd{padding:3px 10px;font-size:12px;white-space:nowrap}
+/* 批量栏标签胶囊：与大图侧栏 .tq 同一观感——可见边框 + 强调色浅底。
+   必须写在 .batch button:not(.primary) 之后并提高权重，否则会被那条的白底覆盖成「边框没了」。 */
+.batch .tagquick .tq{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);padding:5px 11px;font-size:12px;border-radius:7px}
+.batch .tagquick .tq:hover{background:var(--accent);color:#fff}
+.batch .tagquick .tq.applied{opacity:.5}
+.batch .tagquick .tq.more{background:transparent;border-color:var(--border);color:var(--sub)}
+.batch .tagquick .tq.more:hover{background:var(--card);color:var(--fg)}
+.batch #batchAdd{display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;font-size:12px;white-space:nowrap;line-height:1}
+.batch #batchAdd svg{display:block;width:14px;height:14px}
 .batch #batchDel{border-color:var(--danger);color:var(--danger);background:transparent}
 .batch #batchDel:hover{background:rgba(220,38,38,.07)}
 .batch #batchClear{border:0;background:transparent;color:var(--sub);padding:3px 4px}
@@ -207,7 +221,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .card.no-img .ph::before{content:"预览待重建";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub);background:var(--bg);z-index:1}
 /* 悬停放大只给未选中的卡片：选中卡已经“内缩”，再放大两者会打架 */
 .card:not(.sel):hover img{transform:scale(1.025)}
-/* 选中：图片四边等宽内缩 8px，露出的这一圈是「边框」。
+/* 选中：图片四边等宽内缩 4px，露出的这一圈是「边框」。
    默认（未开“更多动效”）：静止的蓝灰单色 —— 就是个不动的边框；
    开启“更多动效”：换成黄黑警示斜条纹并缓慢流动（见下方 .more-motion 规则）。
    内缩用固定量（--selframe）而不是 scale，四个方向永远等宽；底纹画在 ::before 上铺满整框，
@@ -223,7 +237,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* ---- 更多动效（设置里可关）----
    ① 选中：黄黑警示条纹 + 缓慢流动；② 删除：条纹伸开吞图 + 整卡淡出；
    ③ 删除后其余卡片平滑上移（只有开启时才有位移动画，关闭就是瞬移）。 */
-/* 条纹要满足两件事，否则会出现「断层」（尤其在 8px 的窄边框里一眼就看见）：
+/* 条纹要满足两件事，否则会出现「断层」（尤其在 4px 的窄边框里一眼就看见）：
    ① background-size 必须是条纹周期的整数倍。12px 周期、-45°，在 x/y 上的投影都是
       12×√2≈16.97px，取 17px —— tile 边界和图案相位对齐，平铺/分块重绘都不会裂；
       若留 auto（=元素尺寸），位移一开就与 repeat 补位的图案错开，左边那条正好落在
@@ -253,7 +267,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   will-change:transform;
   animation:selStripe .5s linear infinite}
 /* 图片从四边向中心收拢：clip-path 在图片自身盒上收，边缘始终贴着条纹推进。
-   不在这里重写 top/left/width/height —— 选中卡那套 8px 内缩由 .card.sel 提供，
+   不在这里重写 top/left/width/height —— 选中卡那套 4px 内缩由 .card.sel 提供，
    未选中的卡（灯箱里删当前图）就保持铺满直接收，条纹随图片消失而露出。 */
 .more-motion .card.deleting img{z-index:1;
   animation:delImg 460ms cubic-bezier(.55,0,.6,.2) var(--dd,0ms) both}
@@ -267,14 +281,22 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 删除后只让「后面的图」上移让位：卡片位置是用 inline left/top 排的，
    给位移动画就能平滑滑动；前面那些的 top 本来就不变，所以完全不动 */
 .more-motion .card,.more-motion .daylab{transition:top .3s cubic-bezier(.2,.75,.3,1),left .3s cubic-bezier(.2,.75,.3,1),width .3s,height .3s}
+/* 窗口尺寸变化时的原地重排：这一次不要任何位移动画，直接落到最终坐标。
+   否则卡片会从旧位置"滑"到新位置，看起来就是最大化之后图片抖一下。 */
+html.rz-nofx .card,html.rz-nofx .daylab,
+html.rz-nofx .card img{transition:none!important}
 .card.is-hidden img{opacity:.4}
-/* 选择圈：深色描边 + 阴影保证浅色图片上也看得清；未选中是空心圆（无加号），选中才显示白勾 */
-.card .pick{position:absolute;top:7px;left:7px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.72);color:#333;border:2px solid rgba(0,0,0,.62);font-size:12px;line-height:18px;text-align:center;cursor:pointer;z-index:3;padding:0;opacity:0;transform:scale(.9);transition:.14s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+/* 选择框：20px 圆角矩形 + 直角尖勾，和 #btnLbPick 同一套语言；未选中空心、选中蓝底白勾 */
+.card .pick{position:absolute;top:7px;left:7px;width:20px;height:20px;box-sizing:border-box;border-radius:6px;background:rgba(255,255,255,.6);color:#444;border:1px solid rgba(0,0,0,.38);display:grid;place-items:center;cursor:pointer;z-index:3;padding:0;opacity:0;transform:scale(.9);transition:.14s;box-shadow:0 1px 3px rgba(0,0,0,.16)}
 .card:hover .pick,.card.sel .pick{opacity:1;transform:none}
 .card.sel .pick{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* 更多动效开启：选中卡是黄黑条纹，勾选框同步改成黄底黑勾呼应；关掉自动回蓝底白勾 */
+.more-motion .card.sel .pick{background:var(--warn1);color:var(--warn2);border-color:var(--warn1)}
+.card .pick svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:butt;stroke-linejoin:miter}
+.card .pick svg path{opacity:0}
+.card.sel .pick svg path{opacity:1}
 .card .badge-hidden{position:absolute;top:7px;right:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}
-.card .badge-stars{position:absolute;bottom:7px;right:8px;color:#ffc53d;font-size:10px;letter-spacing:.5px;z-index:3;text-shadow:0 1px 3px rgba(0,0,0,.5);line-height:1.4}
-.card .badge-vid{position:absolute;bottom:7px;left:7px;z-index:3;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.card .badge-vid{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
 .card .ov{position:absolute;inset:auto 0 0 0;padding:26px 9px 8px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:1.45}
 .card:hover .ov{opacity:1}
@@ -355,6 +377,21 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .zoomseg button svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;
       stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tbtn.danger{color:var(--danger)}
+/* 大图里直接勾选当前图：勾选框图标，选中态显示对勾（复用 .tbtn.on 的底色） */
+/* 大图勾选框：叠在画面左上角（用户标注位置），沿用卡片 .pick 的观感；卡片是大图态共用同一份 selected */
+#btnLbPick{position:absolute;top:12px;left:12px;z-index:12;width:20px;height:20px;box-sizing:border-box;
+  border-radius:6px;background:rgba(255,255,255,.6);color:#444;border:1px solid rgba(0,0,0,.38);
+  display:grid;place-items:center;padding:0;cursor:pointer;
+  opacity:0;transform:scale(.9);pointer-events:none;
+  box-shadow:0 1px 3px rgba(0,0,0,.16);transition:opacity .14s,transform .14s,background .14s,color .14s}
+.lbmain:hover #btnLbPick,#btnLbPick:focus-visible{opacity:.9;transform:none;pointer-events:auto}
+#btnLbPick:hover{opacity:1;background:rgba(255,255,255,.86)}
+#btnLbPick.on{opacity:1;transform:none;pointer-events:auto;background:var(--accent);color:#fff;border-color:var(--accent)}
+.more-motion #btnLbPick.on{background:var(--warn1);color:var(--warn2);border-color:var(--warn1)}
+#btnLbPick svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:butt;stroke-linejoin:miter}
+#btnLbPick svg rect{display:none}
+#btnLbPick svg path{opacity:0}
+#btnLbPick.on svg path{opacity:1}
 #btnHide .ic-eye{display:none}
 #btnHide.hid .ic-eye{display:block}
 #btnHide.hid .ic-eyeoff{display:none}
@@ -366,6 +403,9 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    尺寸由 fitBig() 按图片原始比例算，不用 object-fit 硬撑。 */
 .lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:var(--bg);
         overflow:auto;overscroll-behavior:contain;align-items:safe center;justify-content:safe center}
+/* 视频模式：去掉 16px 内边距，播放区铺满整个预览区左右两边（图片仍保留内边距）；
+   flex-start 让它贴顶，底边正好停在控制栏上沿。 */
+.lbmain.vidmode{padding:0;overflow:hidden;align-items:flex-start}
 #big{flex:0 0 auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:3px;background:var(--card);cursor:zoom-in}
 /* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
 .lbmain.overflowing .lbarrow{display:none}
@@ -376,14 +416,17 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    原来控制栏塞在 mpvbox 里，竖屏视频画面只有 360px 宽时，控制栏最小宽度约 520px
    撑不开，overflow:visible 就溢出到画面外一截（截图里白条挂到灰底上）。
    拆开后两段宽度互不牵连：画面按自身比例居中，控制栏铺满主区宽度。 */
-#mpvwrap{display:none;flex-direction:column;align-items:center;flex:0 0 auto;
-        max-width:100%;min-width:0;pointer-events:none}
+#mpvwrap{display:none;flex-direction:column;align-items:center;justify-content:center;
+        flex:0 0 auto;max-width:100%;min-width:0;pointer-events:none}
 #mpvbox{position:relative;flex:0 0 auto;background:#000;border-radius:3px;
         box-shadow:0 0 0 1px var(--border),0 6px 22px rgba(0,0,0,.16);pointer-events:none;
         display:flex;flex-direction:column;overflow:visible;min-width:0}
 /* 原 mpv Panel 与容器边缘差 1px 时，黑色底色会露出一条竖线（用户反复反馈的
    "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
-#mpvview{flex:1;min-height:0;background:var(--border)}
+/* pointer-events 单独打开：mpvwrap 整体是透明的洞（让原生视频窗透上来），
+   但画面本身必须能接住点击 —— 否则点击穿过洞落到 .lbmain 上，
+   被"点空白处关闭大图"的逻辑判成空白，点一下画面就把灯箱关了。 */
+#mpvview{flex:1;min-height:0;background:var(--border);pointer-events:auto;cursor:pointer}
 /* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
 /* 控制栏贴底贴边：视频画面永远按自己的比例居中，宽度和画面不可能对齐
    （竖屏视频只有 360px 宽时尤其明显），所以不再假装跟画面同宽，
@@ -498,6 +541,10 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .starpick svg{width:16px;height:16px;display:block}
 .starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
 .starpick svg.on path{fill:#f59e0b;stroke:none}
+/* 评分悬停预览：鼠标移到第 N 颗时，不管当前打了几星，前 N 颗一律灰实心跟随；
+   点击打分后才固定为黄色（.on）。.pv 写在 .on 之后，预览色覆盖已打分的黄色，
+   移开清掉 .pv 就恢复真实评分——保证打过分后悬停效果照样变化。 */
+.starpick svg.pv path{fill:#b7bec9;stroke:none}
 .side textarea{width:100%;height:62px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:7px;font-size:12px;resize:vertical;margin-top:6px}
 /* 底部胶片条 */
 /* 底线胶片条：不显示滚动条，鼠标滚轮上下滚就横向走。
@@ -530,28 +577,31 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .lbfilm .fitem:hover{opacity:1}
 .lbfilm .fitem .fd{position:absolute;left:4px;bottom:3px;font-size:9px;line-height:1.5;color:#fff;
   background:rgba(0,0,0,.55);border-radius:3px;padding:0 4px;font-variant-numeric:tabular-nums}
-/* 全屏/沉浸：只留图 */
-#lb.immersive .lbtop,#lb.immersive .side,#lb.immersive .filmwrap{display:none}
+/* 全屏/沉浸：只留图。勾选框挂在 .lbmain 里，不会被上面的 .lbtop 规则带走，得单独藏掉。 */
+#lb.immersive .lbtop,#lb.immersive .side,#lb.immersive .filmwrap,#lb.immersive #btnLbPick{display:none}
+/* 注意：这里的黑色底其实被 shell_inject.css 的 `background:transparent!important` 覆盖掉了。
+   灯箱层必须透明，D3D 视频窗才能从"洞"里透上来；视觉上的黑来自视频纹理本身。 */
 #lb.immersive .lbmain{padding:0;background:#000}
 #lb.immersive #big{border-radius:0}
 /* 沉浸/屏幕全屏下画面四周全是黑底，白色控制栏会像贴上去的一块面板。
    改成半透明深色：按钮白色、轨道半透明白，连到画面边缘不再有亮色断层。 */
 #lb.immersive #mpvbox{box-shadow:none;border-radius:0}
 #lb.immersive #mpvview{background:#000}
-#lb.immersive #mpvbar{background:rgba(14,14,16,.82);border-top:1px solid rgba(255,255,255,.13);
-  color:#f2f2f2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-/* 全屏（沉浸 / 屏幕全屏）时控制栏默认收起：鼠标一动才从底部滑出，静止 3 秒自动缩回，
+/* 沉浸态控制栏：跟大图窗口一样用白底（--card），不再用半透明黑 */
+#lb.immersive #mpvbar{background:var(--card);border-top:1px solid var(--border);
+  color:var(--fg);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* 全屏（沉浸 / 屏幕全屏）时控制栏默认收起：鼠标一动才从底部滑出，静止 1.8 秒自动缩回，
    和主流播放器一致。收起后画面下缘不留白条，整个屏都是画面。 */
 #lb.immersive #mpvbar{transform:translateY(101%);opacity:0;pointer-events:none;
   transition:transform .24s ease-out,opacity .24s ease-out}
 #lb.immersive.ctlshow #mpvbar{transform:translateY(0);opacity:1;pointer-events:auto}
-#lb.immersive #mpvbar .mbtn{color:#dedee2}
-#lb.immersive #mpvbar .mbtn:hover{background:rgba(255,255,255,.16);color:#fff}
-#lb.immersive #mpvbar .mtime{color:#c9c9cf}
+#lb.immersive #mpvbar .mbtn{color:var(--fg)}
+#lb.immersive #mpvbar .mbtn:hover{background:var(--accent-soft);color:var(--accent)}
+#lb.immersive #mpvbar .mtime{color:var(--sub)}
 #lb.immersive #mpvseek{background:linear-gradient(to right,
-  var(--accent) 0,var(--accent) var(--fill,0%),rgba(255,255,255,.3) var(--fill,0%),rgba(255,255,255,.3) 100%)}
-#lb.immersive #mpvseek::-webkit-slider-thumb{background:#fff;border-color:var(--accent)}
-#lb.immersive #mpvseek::-moz-range-thumb{background:#fff;border-color:var(--accent)}
+  var(--accent) 0,var(--accent) var(--fill,0%),var(--border) var(--fill,0%),var(--border) 100%)}
+#lb.immersive #mpvseek::-webkit-slider-thumb{background:var(--card);border-color:var(--accent)}
+#lb.immersive #mpvseek::-moz-range-thumb{background:var(--card);border-color:var(--accent)}
 
 /* 布局弹层 */
 .pop{display:none;position:fixed;top:58px;right:26px;width:286px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:14px;z-index:60}
@@ -694,6 +744,22 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw}
+/* 删除确认：只留「取消 / 确定删除N张」两个按钮，浮在删除按钮正上方。
+   位置由 confirmDelete 量 #batchDel 后写进 --dcx/--dcy；没有批量栏时回退到屏幕底部中间。
+   遮罩保留但全透明：仍能点空白处取消、Esc 取消，只是不再挡住背后的图片。 */
+.dlgmask{position:fixed;inset:0;z-index:210;display:none;background:transparent}
+.dlgmask.show{display:block}
+.dlgbox{position:absolute;left:var(--dcx,50%);bottom:var(--dcy,76px);transform:translateX(-50%);
+  display:flex;gap:7px;align-items:center;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;
+  padding:6px 8px;background:var(--card);border:1px solid var(--border);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.dlgicon,.dlgbody{display:none}   /* 文案全收进确认按钮，横条里不再摆图标和长句 */
+.dlgtitle,.dlgmsg{display:none}
+.dlgact{display:flex;gap:8px;justify-content:flex-end;margin-top:0;flex:0 0 auto}
+.dlgact button{border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer;font-family:inherit}
+.dlgact .dcno{border:1px solid var(--border);background:var(--card);color:var(--sub)}
+.dlgact .dcno:hover{background:var(--accent-soft)}
+.dlgact .dcyes{border:1px solid var(--danger);background:var(--danger);color:#fff}
+.dlgact .dcyes:hover{filter:brightness(1.06)}
 </style>
 </head>
 <body>
@@ -728,7 +794,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
     <label class="fitem toggle" id="fNoTagWrap" title="只看没有任何标签的图"><span class="fk">无标签</span><input type="checkbox" id="fNoTag"><span class="fdot" aria-hidden="true"></span></label>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><input type="text" id="batchTag" placeholder="批量标签名，回车确认"><button id="batchAdd" class="primary">打标</button><button id="batchAlbum">加入相册</button><button id="batchHide">隐藏 / 取消隐藏</button><span class="bgrow"></span><span class="bend"><button id="batchDel" class="danger">删除所选到回收站</button><button id="batchClear">清空选择</button></span></div>
+  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，回车确认"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum">加入相册</button><button id="batchHide">隐藏 / 取消隐藏</button><span class="bgrow"></span><span class="bend"><button id="batchDel" class="danger">删除所选</button><button id="batchClear">清空选择</button></span></div>
   <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
@@ -809,6 +875,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
  </div>
  <div class="lbbody">
   <div class="lbmain" id="lbmain">
+   <button id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
    <img id="big" src="">
    <video id="bigvid" playsinline controls preload="metadata"></video>
    <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbarclip"><div id="mpvbar">
@@ -819,8 +886,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
     <input id="mpvseek" type="range" min="0" max="100" value="0" step="0.01" aria-label="播放进度">
     <span class="mtime" id="mpvdur">00:00</span>
     <div class="volwrap" id="volwrap">
-     <input id="mpvvolbar" type="range" min="0" max="100" step="1" value="100" aria-label="音量">
      <button class="mbtn" id="mpvvol" title="静音/取消静音（滚轮也可调）" aria-label="静音" onclick="mpvVolToggle()"><svg class="ic-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="ic-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3 2.4-2.4-1.2-1.2-2.4 2.4-2.4-2.4-1.2 1.2 2.4 2.4-2.4 2.4 1.2 1.2 2.4-2.4 2.4 2.4 1.2-1.2z"/></svg></button>
+     <input id="mpvvolbar" type="range" min="0" max="100" step="1" value="100" aria-label="音量">
     </div>
     <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
     <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
@@ -921,6 +988,14 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 </aside>
 
 <div id="toast"></div>
+<!-- 删除二次确认：自绘弹出框，替掉浏览器原生 confirm（原生样式与界面不一致、且不可定制） -->
+<div id="delConfirm" class="dlgmask" aria-hidden="true">
+ <div class="dlgbox" role="alertdialog" aria-labelledby="dcTitle">
+  <div class="dlgicon"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></div>
+  <div class="dlgbody"><div class="dlgtitle" id="dcTitle">确认删除</div><div class="dlgmsg" id="dcMsg"></div></div>
+  <div class="dlgact"><button id="dcCancel" class="dcno">取消</button><button id="dcOk" class="dcyes">删除到回收站</button></div>
+ </div>
+</div>
 <script>
 /* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
    这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
@@ -956,9 +1031,10 @@ function directVideoSrc(x){
 /* 视频仍由 mpv 独立进程解码（HEVC/HDR/4K 不卡），但画面嵌在主窗口的原生面板里。
    前端负责算出黑色占位区的屏幕位置，服务端让 WinForms 面板跟过去。 */
 let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
-/* 视频控件交给 mpv 里的 uosc 皮肤（画在画面内部，随光标靠近淡入淡出），
-   网页这条横栏在视频时收起；改回 false 就恢复原来那条网页横栏，不改别的代码。 */
-const USE_UOSC=true;
+/* 视频控件原本想交给 mpv 的 uosc 皮肤，但这套外壳里 mpv 是 in-process 渲染到 D3D 纹理，
+   没有自己的窗口，鼠标事件全被网页层吃掉 —— uosc 的 proximity 永远认为光标不在画面上，
+   进度条/按钮一直不出现（实测：控制栏 display:none，画面上什么都没有）。
+   所以固定用网页这条横栏：播放/暂停、进度、音量、全屏都在，和界面风格也统一。 */
 let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false;
 let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
 let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
@@ -995,6 +1071,13 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
+ /* 控制栏和视频态标记一起收掉：原来只藏了画面容器，横栏还挂在预览区底部，
+    切到图片后底部仍压着一条播放条，看着像"视频没关"。 */
+ const mclip=$('mpvbarclip');if(mclip)mclip.style.display='none';
+ const mmain=$('lbmain');if(mmain)mmain.classList.remove('vidmode');
+ /* 状态文字也要撤：切到图片后顶栏还挂着"视频播放中·空格暂停"，
+    看着像视频没关（用户截图里就抓到这个）。 */
+ const mstat=$('lbstat');if(mstat)mstat.textContent='';
  ctlLeave();                       /* 关视频就停掉光标轮询，横栏恢复常显 */
  mpvPauseUI=false;mpvPauseAt=0;
  const s=$('mpvseek');if(s){s.value=0;s.max=100;s.style.setProperty('--fill','0%')}
@@ -1087,28 +1170,36 @@ function mpvRect(){
  const w=$('mpvwrap'),view=$('mpvview');
  if(!w||!view||w.style.display==='none')return Promise.resolve();
  const r=view.getBoundingClientRect();
+ /* 一律取整：getBoundingClientRect 会给出 0.5 这样的小数（flex 居中时高度是奇数），
+    原样传给外壳会让视频面板和页面占位差半像素，下边/右边露出 1px 黑线。 */
+ const rx=Math.round(r.left),ry=Math.round(r.top);
+ const rw=Math.max(1,Math.round(r.width)),rh=Math.max(1,Math.round(r.height));
  try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height,vw:window.innerWidth,vh:window.innerHeight})}).catch(()=>{})}
+  body:JSON.stringify({x:rx,y:ry,w:rw,h:rh,vw:window.innerWidth,vh:window.innerHeight})}).catch(()=>{})}
  catch(e){return Promise.resolve()}
 }
 function mpvFit(x){
  const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox'),w=$('mpvwrap');if(!b||!w)return;
  const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
- const barH=USE_UOSC?0:(($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50);
+ const barH=($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50;
  /* 控制栏已经搬到 mpvbox 外面、单独占一行：这里只需为它留出高度，
     宽度由 mpvwrap 决定（铺满主区），画面按自己的比例在中间居中。 */
  const imm=$('lb').classList.contains('immersive');
- const availW=Math.max(180,main.width-(imm?0:120)),availH=Math.max(180,main.height-(imm?0:32)-barH);
- const s=Math.min(availW/vw,availH/vh);
- const vhPx=Math.max(1,Math.round(vh*s));
- /* 宽高按视频比例互锁，别各自 floor：独立取整会把 16:9 搓成 1.77x，
-    mpv keepaspect 就在右缘补一条黑边。 */
- const vwPx=Math.max(1,Math.round(vhPx*vw/vh));
- /* 控制栏是绝对定位贴在容器底部，不吃布局流；这里用 margin 把画面的居中
-    范围往上让出它的高度，否则画面底边会被横栏压住。 */
- w.style.width=Math.round(availW)+'px';
- w.style.marginBottom=Math.round(barH)+'px';
- b.style.width=vwPx+'px';b.style.height=vhPx+'px';
+ /* 沉浸 = contain（Letterbox）：画面按视频比例缩到最大，放不下的那条边留黑。
+    窗口比视频更方（1.556 vs 1.778）时留上下黑边，比视频更扁时留左右黑边 —— 绝不裁画面。
+    控制栏是浮在画面上的绝对定位层，所以沉浸时不扣它的高度。 */
+ /* 视频要铺满预览区左右两边（用户要求），所以不扣 lbmain 的 16px 内边距：
+    宽度直接取整个 main，高度只让出底部悬浮控制栏那 50px。
+    沉浸态本来就 0 边距，只让出控制栏。 */
+ const availW=Math.max(180,Math.round(main.width));
+ const availH=Math.max(180,Math.round(main.height)-(imm?0:Math.round(barH)));
+ /* 整块预览区都交给 mpv 画（vw/vh 就是这块），画面按比例在中间居中、
+    多出来的上下（或左右）黑边由 mpv 自己填黑 —— 页面这一层绝对不能涂黑，
+    否则会盖住底层视频窗，整块变成纯黑（已实测踩过）。 */
+ w.style.width=availW+'px';
+ w.style.height=availH+'px';
+ w.style.marginBottom='0';
+ b.style.width=availW+'px';b.style.height=availH+'px';
 }
 function mpvPoll(){
  const my=mpvSeq,tk=lbSeq;
@@ -1124,27 +1215,35 @@ function mpvPoll(){
   }
   mpvDead=false;
   const s=$('mpvseek'),dur=$('mpvdur'),bar=$('mpvbar');
-  /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内先别覆盖（seekabs 还没生效） */
-  seekA.dur=Math.max(0.1,Number(j.duration)||0);
-  if(s)s.max=String(seekA.dur);
+  /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内、或切视频后 1.2s 内先别覆盖
+     （seekabs 还没生效 / 新片还没真正起播），否则 duration 和 time 会来回跳。 */
   if(performance.now()>=seekA.hold){
+   seekA.dur=Math.max(0.1,Number(j.duration)||0);
+   if(s)s.max=String(seekA.dur);
    seekA.t=Math.max(0,Number(j.time)||0);
    seekA.at=performance.now();
    if(Date.now()-mpvPauseAt>400)seekA.paused=!!j.paused;
+   if(dur)dur.textContent=fmtDur(seekA.dur);
   }
-  if(dur)dur.textContent=fmtDur(Number(j.duration)||0);
   /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
   if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
  }).catch(()=>{})
 }
 async function mpvOpen(x,tok){
  const my=++mpvSeq;
+ /* 切视频必须「立刻」停掉旧轮询：视频→视频时 openLb 不调 mpvClose，旧 500ms 定时器
+    会一直跑到下面串行 run() 才被清。这期间它捕获到的已是新 mpvSeq，守卫失效，
+    拿切换过渡态的 duration/time 写回进度条——正是「切视频进度条乱跳」。 */
+ clearInterval(mpvSyncTimer);mpvSyncTimer=null;
+ clearInterval(mpvPollTimer);mpvPollTimer=null;
  volPopup(false);   /* 切视频先收起原生音量浮层，别留在旧位置 */
  mpvCurrent=x;mpvCurrentTok=tok;mpvDead=false;mpvPauseUI=false;mpvPauseAt=0;
  const cEl=$('mpvcur'),dEl=$('mpvdur'),sEl=$('mpvseek');
  if(cEl)cEl.textContent='00:00';if(dEl)dEl.textContent='00:00';
  if(sEl){sEl.value=0;sEl.max=100;sEl.style.setProperty('--fill','0%')}
- seekA.t=0;seekA.dur=0;seekA.paused=true;seekA.sec=-1;seekA.hold=0;
+ /* hold 到「新片真正开始播放」：切换后第一次 poll 可能拿到新文件的 0:00 或
+    旧片残留的 time，先冻结 1.2s 让 seek 动画保持 0，别让进度条来回跳。 */
+ seekA.t=0;seekA.dur=0;seekA.paused=true;seekA.sec=-1;seekA.hold=performance.now()+1200;
  /* 切视频必须串行 mpvopen：两个请求同时飞时，旧请求晚到会让 mpv 播上一部，
     页面却高亮这一部——正是"选择和视屏对不上 / 时长 00:00"的来源。 */
  const run=async()=>{
@@ -1222,19 +1321,48 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
   info:{name:true,ext:false,size:true,dim:false}};
+/* 本地/服务端存过来的 view 都要过一遍白名单：脏值拼进 className 会让布局看着"随机" */
+function normalizeView(v){
+ const d=Object.assign({},VIEW_DEFAULTS,{info:Object.assign({},VIEW_DEFAULTS.info)});
+ if(!v||typeof v!=='object')return d;
+ const pick=(k,ok)=>{if(ok.indexOf(v[k])>=0)d[k]=v[k]};
+ pick('layout',['grid','waterfall','justified','list']);
+ pick('density',['cozy','compact']);
+ pick('dateMode',['dynamic','inline']);
+ pick('sortKey',['shot','name','ext','size','dim','rating','mtime','added']);
+ if(typeof v.sortDesc==='boolean')d.sortDesc=v.sortDesc;
+ if(v.info&&typeof v.info==='object')for(const k of Object.keys(d.info))d.info[k]=!!v.info[k];
+ return d;
+}
 function loadSettings(){try{return Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'))}catch(e){return Object.assign({},DEFAULTS)}}
-function loadView(){try{return Object.assign({},VIEW_DEFAULTS,JSON.parse(localStorage.getItem(VIEW_KEY)||'{}'))}catch(e){return Object.assign({},VIEW_DEFAULTS)}}
+function loadView(){try{return normalizeView(JSON.parse(localStorage.getItem(VIEW_KEY)||'{}'))}catch(e){return normalizeView(null)}}
 let settings=loadSettings(),view=loadView();
 async function initSettings(){
- /* 合并顺序：默认 → 本地 → 服务端。服务端没有的键（如 moreMotion，后端白名单不存）
-    必须保留本地值，否则每次启动都会被默认值顶掉 */
- try{const r=await fetch('/api/settings');if(r.ok){const j=await r.json();settings=Object.assign({},DEFAULTS,settings,j);applySettings()}}catch(e){}
+ /* 合并顺序：默认 → 本地 → 服务端。布局/密度/日期/排序以服务端 settings.json 为准：
+    WebView2 的 localStorage 会在退出时被快速回收，偶发丢掉最后一次切换；而服务端
+    文件与 user data 目录无关，能保证"打开时就是上次关闭前的布局"。
+    服务端没有的键（如 moreMotion，后端白名单不存）必须保留本地值。 */
+ try{const r=await fetch('/api/settings');if(r.ok){const j=await r.json();
+  const sv=j&&j.view;if(j)delete j.view;
+  settings=Object.assign({},DEFAULTS,settings,j||{});
+  if(sv){view=normalizeView(Object.assign({},view,sv));saveView();applyView()}
+  applySettings();
+ }}catch(e){}
 }
 function saveSettings(){
  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(e){}
- fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)}).catch(()=>{});
+ fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
 }
-function saveView(){try{localStorage.setItem(VIEW_KEY,JSON.stringify(view))}catch(e){}}
+function saveView(){
+ try{localStorage.setItem(VIEW_KEY,JSON.stringify(view))}catch(e){}
+ fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
+}
+/* 关窗那一瞬 setView 的 POST 可能还在飞：pagehide 补一次 keepalive，
+   外壳随即关掉 WebView2，也能把最后一次布局切到 settings.json。 */
+window.addEventListener('pagehide',()=>{
+ try{fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(Object.assign({},settings,{view:view})),keepalive:true}).catch(()=>{})}catch(e){}
+});
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
 function applySettings(){
@@ -1270,7 +1398,37 @@ function applyView(){
  $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
 }
 function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
-function confirmDelete(msg){return !settings.confirmDelete||confirm(msg)}
+/* 删除二次确认：自绘弹框，返回 Promise<boolean>。设置里关掉确认就直接放行。
+   原来的 window.confirm 样式跟界面不搭、在 WebView2 里还会被外壳窗口挡住焦点，改用页面内弹层。 */
+let dcResolve=null;
+function confirmDelete(msg,n){
+ if(!settings.confirmDelete)return Promise.resolve(true);
+ return new Promise(resolve=>{
+  dcResolve=resolve;
+  $('dcMsg').textContent=String(msg||'').replace(/\n+/g,' · ');   /* 隐藏但保留给读屏/调试 */
+  $('dcOk').textContent=n>0?('确定删除'+n+'张'):'确定删除';
+  const m=$('delConfirm');
+  /* 贴到「删除所选」按钮正上方：量按钮中心 X 和上边缘，写进 CSS 变量。
+     灯箱里删单张时批量栏没显示，退回屏幕底部中间。 */
+  const btn=$('batchDel');
+  if(btn&&btn.offsetParent){
+   const r=btn.getBoundingClientRect();
+   m.style.setProperty('--dcx',(r.left+r.width/2)+'px');
+   m.style.setProperty('--dcy',(innerHeight-r.top+16)+'px');
+  }else{
+   m.style.setProperty('--dcx','50%');m.style.setProperty('--dcy','76px');
+  }
+  m.classList.add('show');m.setAttribute('aria-hidden','false');
+  setTimeout(()=>$('dcOk').focus(),0);   /* 默认落确认键，回车即可 */
+ });
+}
+function closeDelConfirm(yes){
+ const m=$('delConfirm');m.classList.remove('show');m.setAttribute('aria-hidden','true');
+ const r=dcResolve;dcResolve=null;if(r)r(!!yes);
+}
+$('dcOk').onclick=()=>closeDelConfirm(true);
+$('dcCancel').onclick=()=>closeDelConfirm(false);
+$('delConfirm').onclick=e=>{if(e.target===$('delConfirm'))closeDelConfirm(false)};  /* 点遮罩取消 */
 /* 设置抽屉自己有滚动条；打开时锁住整页滚动，否则右边会出现两条滚动条 */
 /* 经典滚动条占 10px，覆盖式占 0；打开设置/大图时锁滚动会撤销它，先量好补回去 */
 function syncScrollbarWidth(){
@@ -1615,7 +1773,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout
  const el=rendered.get(x.id);
  if(!el)return;
  el.classList.toggle('sel',selected.has(x.id));
- const pk=el.querySelector('.pick');if(pk)pk.textContent=selected.has(x.id)?'✓':'';
 }
 function fmtDate(x){
  const t=+x.ct||+x.mt;if(!t)return '';
@@ -1661,10 +1818,11 @@ function card(x,p){
   DRAG.armed=true;DRAG.x=e.clientX;DRAG.y=e.clientY;DRAG.ids=dragIdsFor(x);
  };
  const ph=document.createElement('div');ph.className='ph';
- const pick=document.createElement('button');pick.className='pick';pick.textContent=selected.has(x.id)?'✓':'';
+ const pick=document.createElement('button');pick.className='pick';
+ pick.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.2l4.5 5L19 6.8"/></svg>';
  pick.onclick=e=>{e.stopPropagation();
-  if(selected.has(x.id)){selected.delete(x.id);d.classList.remove('sel');pick.textContent=''}
-  else{selected.add(x.id);d.classList.add('sel');pick.textContent='✓'}
+  if(selected.has(x.id)){selected.delete(x.id);d.classList.remove('sel')}
+  else{selected.add(x.id);d.classList.add('sel')}
   updateBatch();   /* 只改这一张，不再重排整面墙 */
  };
  ph.appendChild(pick);
@@ -1702,7 +1860,7 @@ function card(x,p){
  }
  if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
  if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
- if(x.rating)ph.insertAdjacentHTML('beforeend','<span class="badge-stars">'+'★'.repeat(x.rating)+'</span>');
+ /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
  const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
  ph.insertAdjacentHTML('beforeend','<div class="ov"><span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'+tags+'</div>');
  d.appendChild(ph);
@@ -1783,8 +1941,42 @@ function syncFloat(){
  document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===curYear));
 }
 window.addEventListener('scroll',onScroll,{passive:true});
-let rzTimer=null;
-window.addEventListener('resize',()=>{clearTimeout(rzTimer);rzTimer=setTimeout(()=>render(),160)});
+let rzTimer=null,wallRzDirty=false,rzRelayoutAt=0,relayoutBusy=false;
+/* 窗口尺寸变化只是列宽变了，没必要把整面墙拆了重建：
+   ① render() 会 clearWall()，所有卡片重新挂载 + 图片重新解码 —— 慢，而且肉眼是一整片闪；
+   ② 就算重建，卡片 top/left 上还挂着 .18s 过渡，新坐标一赋就"滑"过去 —— 用户说的
+      "最大化之后图片还会抖动一次" 就是这两件事叠加：先重建一次，再被 120ms 的
+      ResizeObserver 重排一次，每次都在做坐标过渡动画。
+   现在改成「原地重算坐标」：卡片不重建、图片不重新解码，并且这一次重排期间临时关掉
+   过渡（html.rz-nofx），一步到位落在最终位置，不动画。 */
+function relayoutForResize(){
+ if(document.documentElement.classList.contains('lbopen')){wallRzDirty=true;return}
+ if(!shown.length)return;
+ const anchor=anchorNow();
+ const root=document.documentElement;
+ root.classList.add('rz-nofx');
+ relayoutBusy=true;
+ try{
+  buildGroups();
+  buildYearRail();
+  computeLayout();
+  paint(false,true);
+  restoreAnchor(anchor);
+  syncFloat();
+ }finally{relayoutBusy=false}
+ void root.offsetHeight;              /* 先让新坐标落地，再恢复过渡，否则第一帧就开始滑 */
+ requestAnimationFrame(()=>root.classList.remove('rz-nofx'));
+ rzRelayoutAt=Date.now();
+}
+/* 屏幕全屏/沉浸时窗口尺寸会连着变好几次，而大图层把整面墙盖住了：
+   这会儿重排既看不见也白费，只记脏标记，关闭大图后再补。
+   注意标记要在事件里立刻打：ResizeObserver 的 120ms 比这里的 160ms 早，
+   晚打的话它会先按新宽度排一次，160ms 后再排一次 —— 就是那"抖一下"。 */
+window.addEventListener('resize',()=>{
+ rzRelayoutAt=Date.now();
+ clearTimeout(rzTimer);
+ rzTimer=setTimeout(relayoutForResize,160);
+});
 /* 纵向滚动条出现/消失会让 #grid 可用宽度变 10px（首屏图少时没有滚动条，图一多就出来），
    布局若还按旧宽度算，最右一列就会压到滚动条上并伸出窗口。宽度一变就补一次重排。
    只改高度不改宽度，不会自己触发自己 */
@@ -1797,7 +1989,15 @@ new ResizeObserver(()=>{
  if(!w||Math.abs(w-gridW0)<1)return;
  gridW0=w;
  clearTimeout(gridRoT);
- gridRoT=setTimeout(()=>{if(shown.length){computeLayout();paint(true)}},120);
+ /* 刚因为窗口 resize 原地重排过，就别再补这一刀：两次重排前后脚跑，坐标算两遍、
+   过渡动画起两次，就是"抖一下"。真正需要它的场景只有"纵向滚动条出现/消失"。
+   注意重排本身会把 #grid 宽度改掉、反过来又触发这个 observer，所以定时器里也要再判一次。 */
+ if(relayoutBusy||Date.now()-rzRelayoutAt<600)return;
+ /* 这一刀也不能 paint(true)：clearWall + 重建卡片同样会闪，改成原地挪 */
+ gridRoT=setTimeout(()=>{
+  if(relayoutBusy||Date.now()-rzRelayoutAt<600)return;
+  if(shown.length){const a=anchorNow();computeLayout();paint(false,true);restoreAnchor(a)}
+ },120);
 }).observe($('grid'));
 
 /* 自定义筛选下拉：隐藏的 select 继续存值，按钮/弹层只管交互 */
@@ -2053,7 +2253,7 @@ function renderAlbums(){
   const del=document.createElement('button');del.className='adel';del.textContent='✕';del.title='删除相册（不删图片）';
   del.onclick=async e=>{
    e.stopPropagation();
-   if(!confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。'))return;
+   if(!await confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。',0))return;
    if(await postAlbum({action:'delete',id:a.id})){
     if(albumFilter===a.id)albumFilter=0;
     renderAlbums();render();toast('已删除相册：'+a.name);
@@ -2230,7 +2430,7 @@ function openLb(id){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
   $('mpvwrap').style.display='flex';
-  $('mpvbarclip').style.display=USE_UOSC?'none':'';
+  $('mpvbarclip').style.display='';
   ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
  }else{
@@ -2255,13 +2455,18 @@ function openLb(id){
  /* 按钮是图标：状态只切 class/title，别往按钮里写文字（会把 SVG 顶掉，变成两行字） */
  $('btnHide').classList.toggle('hid',isHidden(x));
  $('btnHide').title=isHidden(x)?'取消隐藏':'隐藏此图';
- $('btnHide').setAttribute('aria-label',isHidden(x)?'取消隐藏':'隐藏此图');drawTags();drawStars();drawAlbums();drawExif(x);
+ $('btnHide').setAttribute('aria-label',isHidden(x)?'取消隐藏':'隐藏此图');
+ /* 大图里直接勾选：顶栏勾选框与卡片选中态是同一份 selected，切图时同步高亮 */
+ $('btnLbPick').classList.toggle('on',selected.has(x.id));
+ $('btnLbPick').title=selected.has(x.id)?'取消选中':'选中此图（可批量操作）';
+ drawTags();drawStars();drawAlbums();drawExif(x);
  document.documentElement.classList.add('lbopen');
  lb.classList.add('show');   /* 先显示再铺胶片：display:none 时量不到尺寸，scrollLeft 会失效 */
  drawFilm();
  /* 缓存命中的图 onload 可能早于 display，这里再量一次（不溢出时 fitBig 自己会跳过） */
  if(!isVid)fitBig();
  /* 大图层显示后才能量到播放区尺寸；先把面板摆好，再让 mpv 挂上去 */
+ $('lbmain').classList.toggle('vidmode',!!isVid);
  if(isVid){mpvFit(x);mpvOpen(x,tok)}
 }
 /* 底部胶片条：只铺当前前后 40 张，翻页时增量换高亮，不每次重建 */
@@ -2365,7 +2570,29 @@ function drawTags(){const x=shown[cur];const el=$('taglist');el.innerHTML='';(x.
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
  if(!(x.tags||[]).length)el.innerHTML='<span style="color:var(--sub);font-size:11px">还没有标签</span>';
 }
-function drawStars(){const x=shown[cur];const el=$('starpick');el.innerHTML='';for(let i=1;i<=5;i++){const on=i<=(x.rating||0);const s=document.createElement('span');s.innerHTML=starSVG(on);s.title=i+' 星';s.onclick=()=>saveMeta(x,{rating:i});el.appendChild(s)}}
+function drawStars(){
+ const x=shown[cur],el=$('starpick');if(!el)return;
+ el.innerHTML='';
+ const rating=x.rating||0;
+ for(let i=1;i<=5;i++){
+  const s=document.createElement('span');s.dataset.i=i;s.innerHTML=starSVG(i<=rating);s.title=i+' 星';
+  s.onclick=()=>{if(x.rating!==i)saveMeta(x,{rating:i})};
+  el.appendChild(s);
+ }
+ /* 悬停预览：移到第 N 颗，前 N 颗灰实心跟随；移开恢复实际评分。
+    只在容器上挂一次（每次 drawStars 都会重建 span，但容器本身不变，用 dataset 标记避免重复绑定）。 */
+ if(!el.dataset.hoverBound){
+  el.addEventListener('mousemove',e=>{
+   const sp=e.target.closest&&e.target.closest('span[data-i]');
+   const n=sp?+sp.dataset.i:0;   /* 移到星星外/空隙也清预览，不留上一次的灰 */
+   [...el.children].forEach((c,i)=>{const svg=c.querySelector('svg');if(svg)svg.classList.toggle('pv',i<n)});
+  });
+  el.addEventListener('mouseleave',()=>{
+   [...el.children].forEach(c=>{const svg=c.querySelector('svg');if(svg)svg.classList.remove('pv')});
+  });
+  el.dataset.hoverBound='1';
+ }
+}
 let exifSeq=0;
 /* 拍摄参数：按 id 缓存渲染结果 + 后台排队预取相邻几张。
    切图时命中缓存就同步落 DOM（一次重排），不再先写"读取…"再填内容——那两次高度变化正是侧栏闪的原因。 */
@@ -2454,6 +2681,48 @@ function renderTagQuick(){
 }
 function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show')}
 function hideTagQuick(){$('tagQuick').classList.remove('show')}
+/* 批量栏常用标签：与大图侧栏同一套常用词排序，但点一下给「所有选中项」打标。 */
+let batchTagQuickMore=false;
+function applyBatchTag(t){
+ if(!selected.size)return;
+ /* 已全部带这个标签就跳过；部分带就给缺的补上 */
+ const targets=[...selected].map(id=>byId(id)).filter(x=>x&&!(x.tags||[]).includes(t));
+ if(!targets.length)return;
+ (async()=>{for(const x of targets)await saveMeta(x,{tags:[...(x.tags||[]),t]},true);buildChips();render()})();
+}
+function renderBatchTagQuick(){
+ const el=$('batchTagQuick');if(!el)return;
+ const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
+ const all=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
+ const list=batchTagQuickMore?all.slice(0,40):all.slice(0,10);
+ const ids=[...selected],f=document.createDocumentFragment();
+ /* 统计常用标签在选中项里已有的比例，全都有就置灰 */
+ const selItems=ids.map(id=>byId(id)).filter(Boolean);
+ const mk=t=>{
+  const b=document.createElement('button');b.type='button';
+  const have=selItems.length&&selItems.every(x=>(x.tags||[]).includes(t));
+  b.className='tq'+(have?' applied':'');b.textContent=t;
+  b.title=have?'所选都已带此标签':'给所选的 '+selItems.length+' 张加标签：'+t;
+  b.onmousedown=e=>e.preventDefault();   /* 别让输入框失焦，浮层保持展开 */
+  b.onclick=()=>applyBatchTag(t);
+  return b;
+ };
+ /* 每 5 个包一层：固定「一行最多 5 个」，同时每行仍按内容收宽，右边不留空白 */
+ for(let i=0;i<list.length;i+=5){
+  const row=document.createElement('div');row.className='tqrow';
+  list.slice(i,i+5).forEach(t=>row.appendChild(mk(t)));
+  f.appendChild(row);
+ }
+ if(all.length>10){
+  const m=document.createElement('button');m.type='button';m.className='tq more';
+  m.textContent=batchTagQuickMore?'收起':'···';m.title=batchTagQuickMore?'收起常用标签':'展开更多常用标签';
+  m.onmousedown=e=>e.preventDefault();m.onclick=()=>{batchTagQuickMore=!batchTagQuickMore;renderBatchTagQuick()};
+  const row=document.createElement('div');row.className='tqrow';row.appendChild(m);f.appendChild(row);
+ }
+ el.replaceChildren(f);
+}
+function showBatchTagQuick(){if(!selected.size)return;renderBatchTagQuick();$('batchTagQuick').classList.add('show')}
+function hideBatchTagQuick(){$('batchTagQuick').classList.remove('show')}
 $('tagInput').onfocus=showTagQuick;
 $('tagInput').onblur=hideTagQuick;
 $('tagInput').onkeydown=e=>{
@@ -2493,7 +2762,10 @@ function fitBig(){
 }
 let fitBigTimer=0;
 function fitBigSoon(){clearTimeout(fitBigTimer);fitBigTimer=setTimeout(fitBig,80)}
-window.addEventListener('resize',fitBigSoon);
+/* 窗口尺寸一变就立刻按最终尺寸重算大图。原来这里是 80ms 防抖、toggleScreenFull
+   里 360ms 再补一次：全屏时先按"沉浸后、还没铺满"的中间尺寸缩一遍，再跳到全屏尺寸，
+   看起来就是"全屏还抖一下"。resize 事件到达时窗口已经是最终尺寸，一次就够。 */
+window.addEventListener('resize',()=>{clearTimeout(fitBigTimer);requestAnimationFrame(fitBig)});
 
 /* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
 let lbZoom=false,zoomDrag=false,zoomPending=null,panSt=null;
@@ -2581,6 +2853,13 @@ $('exifRows').addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('.copybtn');if(!b)return;
  const pv=b.parentElement&&b.parentElement.querySelector('.pv');if(pv)copyPathText(pv.textContent);
 });
+/* 大图里勾选当前图：跟卡片左上角勾选框共用 selected 集合，只改这一张不重排整面墙 */
+$('btnLbPick').onclick=()=>{const x=shown[cur];if(!x)return;
+ if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
+ patchCard(x);updateBatch();
+ const on=selected.has(x.id);$('btnLbPick').classList.toggle('on',on);
+ $('btnLbPick').title=on?'取消选中':'选中此图（可批量操作）';
+};
 $('btnImmersive').onclick=()=>setImmersive(!immersive);
 $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
@@ -2594,20 +2873,26 @@ function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const 
   if(document.fullscreenElement){try{document.exitFullscreen().catch(()=>{})}catch(e){}}
  }
  if(immersive)setImmersive(false);
- l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen')}
+ l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen');
+ /* 大图期间窗口变过尺寸：墙没重排，关掉后补一次轻量布局（卡片内容不动） */
+ if(wallRzDirty){wallRzDirty=false;setTimeout(()=>render({soft:true}),0)}
+}
 let immersive=false,scrFull=false,immBeforeScr=false;
 function refitVideo(){const x=shown[cur];if(x&&isVideo(x)){mpvFit(x);mpvRect()}}
 /* —— 全屏下的控制栏自动显隐 ——
    沉浸 / 屏幕全屏都靠 #lb.immersive 这一个类，所以只认它。
-   鼠标一动横栏从底部滑出，静止 3 秒自动缩回；视频关掉或退出全屏立刻恢复常显。
+   鼠标一动横栏从底部滑出，静止 1.8 秒自动缩回；视频关掉或退出全屏立刻恢复常显。
    关键点：全屏时鼠标大部分时间压在 mpv 的原生子面板上，WebView2 收不到 mousemove，
    所以除监听 DOM 的 mousemove，还要向后端轮询全局光标（/api/cursor）判断"动没动"。 */
-let ctlTimer=0,ctlPoll=0,ctlX=null,ctlY=null;
+let ctlTimer=0,ctlPoll=0,ctlX=null,ctlY=null,ctlOkSince=0;
 function ctlShow(){
  if(!immersive||!mpvCurrent)return;
  $('lb').classList.add('ctlshow');
- clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,3000);
+ clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
 }
+/* 全屏控制栏静止多久自动收起。原来 3000ms，用户反馈"太久"（盯着画面等它让开），
+   收到 1800ms：比一次"看一眼进度再松手"略长，又不会挡着画面不动。 */
+const CTL_HIDE_MS=1800;
 function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0}
 function ctlPollStart(){
  if(ctlPoll)return;
@@ -2616,11 +2901,19 @@ function ctlPollStart(){
   if(!immersive||!mpvCurrent){ctlPollStop();return}
   fetch('/api/cursor').then(r=>r.json()).then(j=>{
    if(typeof j.x!=='number')return;
+   /* 只有"光标在窗口内 + 本程序在前台"才算用户在看画面。
+      不满足时只是不再刷新计时器 —— 原来这里直接 ctlHide()，鼠标一滑出窗口
+      进度条就瞬间消失；现在让它按正常的 1.8s 自己收起。 */
+   if(j.inside===false||j.fg===false){ctlOkSince=0;ctlX=null;ctlY=null;return}
+   /* 刚进窗口的头 300ms 只记位置不动手：窗口被鼠标划过、或悬停激活的一瞬间
+      也是 fg=true + inside=true，不能让它触发"划出又缩回去"的闪动。 */
+   if(!ctlOkSince){ctlOkSince=performance.now();ctlX=j.x;ctlY=j.y;return}
+   if(performance.now()-ctlOkSince<300)return
    if(ctlX===null){ctlX=j.x;ctlY=j.y;return}
    if(Math.abs(j.x-ctlX)>2||Math.abs(j.y-ctlY)>2)ctlShow();
    ctlX=j.x;ctlY=j.y;
   }).catch(()=>{});
- },160);
+ },280);   /* 160ms 时每秒 6 次 /api/cursor（后端还要再转一次 8899），280ms 足够跟手 */
 }
 function ctlPollStop(){if(ctlPoll){clearInterval(ctlPoll);ctlPoll=0}}
 /* 进全屏 / 切到视频时：先把横栏收起来，3 秒后再确认一次，避免刚进来就一直挂着 */
@@ -2628,7 +2921,7 @@ function ctlEnterVideo(){
  if(!immersive)return;
  $('lb').classList.remove('ctlshow');
  ctlPollStart();
- clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,3000);
+ clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
 }
 function ctlLeave(){ctlPollStop();ctlHide()}
 document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true});
@@ -2636,28 +2929,31 @@ document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{
  if(b)b.addEventListener('pointerdown',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true})})();
 /* 沉浸模式：仍在软件窗口里，只是把顶栏/信息栏/胶片条收起来，画面撑满整个窗口。
    （旧版只加了个 full 类，却没重算视频尺寸，用户看到的就是"点了全屏什么也没变"） */
-function setImmersive(on){
+function setImmersive(on,deferFit){
  immersive=!!on;
  $('lb').classList.toggle('immersive',immersive);
  $('btnImmersive').classList.toggle('on',immersive);
  if(immersive){if(mpvCurrent)ctlEnterVideo()}else{ctlLeave()}
+ /* 屏幕全屏紧跟着就会改窗口尺寸：先按旧尺寸缩放一次、180ms 后再按新尺寸来一次，
+    大图会被重采样两遍（就是那一下卡顿）。交给 resize + 末尾兜底那一遍就够了。 */
+ if(deferFit)return;
  requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
 }
 function toggleImmersive(){setImmersive(!immersive)}
 /* 屏幕全屏：交给桌面程序把窗口变成无边框、铺满显示器；浏览器里退回 HTML5 全屏 */
 async function toggleScreenFull(force){
  const want=(typeof force==='boolean')?force:!scrFull;
+ /* 有外壳（WebView2）时窗口全屏交给外壳做：/api/winfullscreen → /shell/fullscreen；
+    纯浏览器打开才用 HTML5 全屏（后者必须在点击的同一拍调用，夹 await 会丢用户激活） */
+ const hasShell=!!(window.chrome&&window.chrome.webview);
  if(want){
   immBeforeScr=immersive;
-  setImmersive(true);
-  /* 浏览器里没有原生窗口可操作，直接用 HTML5 全屏（必须在点击的同一拍调用，
-     中间夹 await 会丢掉用户激活，请求会被拒） */
-  if(!window.pywebview){
+  setImmersive(true,true);
+  if(!hasShell){
    try{await document.documentElement.requestFullscreen()}catch(e){toast('当前环境不允许屏幕全屏')}
    scrFull=true;
    $('btnScreenFull').classList.add('on');
    toast('屏幕全屏：再点一次或按 Esc 退出');
-   setTimeout(()=>{refitVideo();fitBig()},360);
    return;
   }
   let native=false;
@@ -2665,18 +2961,17 @@ async function toggleScreenFull(force){
    const r=await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})});
    const j=await r.json();native=!!(j&&j.native&&j.on);
   }catch(e){}
-  if(!native){try{await document.documentElement.requestFullscreen()}catch(e){}}
+  if(!native){toast('屏幕全屏不可用：外壳没有响应')}
   scrFull=true;
   $('btnScreenFull').classList.add('on');
-  toast('屏幕全屏：再点一次或按 Esc 退出');
+  if(native)toast('屏幕全屏：再点一次或按 Esc 退出');
  }else{
   try{await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})})}catch(e){}
   if(document.fullscreenElement){try{await document.exitFullscreen()}catch(e){}}
   scrFull=false;
   $('btnScreenFull').classList.remove('on');
-  setImmersive(immBeforeScr);
+  setImmersive(immBeforeScr,true);
  }
- setTimeout(()=>{refitVideo();fitBig()},360);
 }
 function toggleFull(){toggleScreenFull()}
 $('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon()};
@@ -2692,6 +2987,15 @@ $('lb').addEventListener('click',e=>{
  if(!blank||!lbDownBlank)return;
  if($('lb').classList.contains('show'))closeLb();
 });
+/* 点视频画面 = 暂停/播放（和空格同一个动作）。
+   必须在这里拦一道：#mpvwrap 是透明的洞，点到画面元素后事件会继续冒泡，
+   之前就被 #lb 的"点空白处关闭"逻辑吃掉，表现为"点一下画面视频就关了"。 */
+(function(){
+ const v=$('mpvview');
+ if(!v)return;
+ v.addEventListener('mousedown',e=>e.stopPropagation());
+ v.addEventListener('click',e=>{e.stopPropagation();if(mpvCurrent)mpvPlayToggle()});
+})();
 /* 删除动画播放器：给要删的卡片挂 .deleting（条纹伸开吃掉图片 → 露出「已删除」→ 整卡淡出），
    等动画跑完才真正剔除数据 + 重排。多选时按 45ms 依次错开（最多错开 8 张），
    否则十几张同时闪一下，看不出删了哪几张。卡片已滚出 DOM 就直接跳过。 */
@@ -2710,17 +3014,21 @@ function playbackDelete(ids){
 }
 async function delCurrent(){const x=shown[cur];if(!x)return;
  if(delBusy)return;
- if(!confirmDelete('确定把这张图送入回收站吗？\n\n'+x.name+'\n\n不是永久删除，可从回收站还原。'))return;
+ if(!await confirmDelete('删除这张图？\n\n'+x.name,1))return;
  delBusy=true;
  try{
   const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:x.path})});
   const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
-  /* 先关灯箱露出网格，再让那张卡自己演一遍删除，最后才剔除数据重排 */
-  closeLb();
-  await playbackDelete([x.id]);
-  toast('已送入回收站：'+x.name);DATA=DATA.filter(y=>y.id!==x.id);
-  render({soft:true});   /* 轻量：只让后面的图挪位，前面的不动，不等 /api/files 回来 */
+  toast('已送入回收站：'+x.name);
+  DATA=DATA.filter(y=>y.id!==x.id);
+  selected.delete(x.id);
+  /* 大图页删除：不退回预览页、也不播那张卡的删除动画，原地删掉并直接显示下一张。
+     轻量重排只让后面的图挪位，不等 /api/files 回来；删光了才关灯箱。 */
+  render({soft:true});
+  updateBatch();
   refreshAfterDelete();
+  if(!shown.length){closeLb();return}
+  openLb(shown[Math.min(cur,shown.length-1)].id);
  }finally{delBusy=false}
 }
 function toggleHide(x){const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return null}
@@ -2728,6 +3036,12 @@ function toggleHide(x){const h=hiddenName();if(!h){toast('请先在设置里填�
 }
 $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x);if(was===null)return;toast(was?'已取消隐藏':'已隐藏，可在设置或顶部开关中查看')};
 document.onkeydown=e=>{
+ /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
+ if($('delConfirm').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeDelConfirm(false)}
+  else if(e.key==='Enter'){e.preventDefault();closeDelConfirm(true)}
+  return;
+ }
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
  if(e.key==='Escape'){closeAllPops()}
  if(!$('lb').classList.contains('show'))return;
@@ -2765,7 +3079,12 @@ $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterStat
 $('batchAdd').onclick=async()=>{const v=$('batchTag').value.trim();if(!v||!selected.size)return;
  for(const id of selected){const x=byId(id);if(x&&!(x.tags||[]).includes(v))await saveMeta(x,{tags:[...(x.tags||[]),v]},true)}
  $('batchTag').value='';render()};
-$('batchTag').onkeydown=e=>{if(e.key==='Enter')$('batchAdd').click()};
+$('batchTag').onfocus=showBatchTagQuick;
+$('batchTag').onblur=()=>setTimeout(hideBatchTagQuick,120);  /* 延迟收起，让胶囊 onclick 先执行 */
+$('batchTag').onkeydown=e=>{
+ if(e.key==='Escape'){hideBatchTagQuick();e.target.blur();return}
+ if(e.key==='Enter')$('batchAdd').click();
+};
 $('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
 $('batchAlbum').onclick=()=>{if(!selected.size){toast('先选中图片');return}openAlbumPicker('batch')};
 $('btnAddAlbum').onclick=()=>{if(!shown[cur])return;openAlbumPicker('one')};
@@ -2801,7 +3120,7 @@ $('batchHide').onclick=async()=>{
 };
 $('batchDel').onclick=async()=>{
  if(!selected.size||delBusy)return;
- if(!confirmDelete('确定把这 '+selected.size+' 张图送入回收站吗？\n\n不是永久删除，可从回收站还原。'))return;
+ if(!await confirmDelete('删除所选图片？',selected.size))return;
  delBusy=true;
  try{
   const paths=[...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);

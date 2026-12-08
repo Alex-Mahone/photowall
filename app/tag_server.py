@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
@@ -494,14 +494,25 @@ def _idle_seconds():
         return 0.0
 
 
+def _helper_headers():
+    """v1.1 外壳给 /shell/* 加了 token；没有外壳（旧 helper）时返回空头，无副作用。"""
+    try:
+        with open(os.path.join(HERE, ".shell_token"), "r", encoding="ascii") as f:
+            return {"X-PW-Token": f.read().strip()}
+    except Exception:
+        return {}
+
+
 def _helper_json(path, data=None, timeout=8):
     url = "http://127.0.0.1:%d%s" % (HELPER_PORT, path)
     try:
         if data is None:
-            with _urlreq.urlopen(url, timeout=timeout) as r:
+            with _urlreq.urlopen(_urlreq.Request(url, headers=_helper_headers()), timeout=timeout) as r:
                 return json.load(r)
         body = json.dumps(data).encode("utf-8")
-        req = _urlreq.Request(url, data=body, headers={"Content-Type": "application/json"})
+        headers = _helper_headers()
+        headers["Content-Type"] = "application/json"
+        req = _urlreq.Request(url, data=body, headers=headers)
         with _urlreq.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except Exception as e:
@@ -848,19 +859,51 @@ DEFAULT_SETTINGS = {
     "showHidden": False, "theme": "system", "pinTree": False,
 }
 
+# 视图状态（布局/密度/日期/排序/信息列）以前只写在 WebView2 的 localStorage 里。
+# 外壳退出时 WebView2 进程树被快速回收，偶发写盘丢最后一次切换，于是"每次打开
+# 都像随机换了一种布局"。现在同步落 settings.json，与 user data 目录解耦；服务端
+# 只认白名单值，坏数据退回默认，不会再因为脏值拼出未知 class 看起来乱套。
+DEFAULT_VIEW = {
+    "layout": "waterfall", "density": "cozy", "dateMode": "dynamic",
+    "sortKey": "shot", "sortDesc": True,
+    "info": {"name": True, "ext": False, "size": True, "dim": False},
+}
+VIEW_LAYOUTS = ("grid", "waterfall", "justified", "list")
+VIEW_DENSITIES = ("cozy", "compact")
+VIEW_DATE_MODES = ("dynamic", "inline")
+VIEW_SORT_KEYS = ("shot", "name", "ext", "size", "dim", "rating", "mtime", "added")
+
+
+def normalize_view(src):
+    d = dict(DEFAULT_VIEW)
+    if not isinstance(src, dict):
+        return d
+    for key, allowed in (("layout", VIEW_LAYOUTS), ("density", VIEW_DENSITIES),
+                         ("dateMode", VIEW_DATE_MODES), ("sortKey", VIEW_SORT_KEYS)):
+        val = src.get(key)
+        d[key] = val if val in allowed else DEFAULT_VIEW[key]
+    d["sortDesc"] = bool(src.get("sortDesc", DEFAULT_VIEW["sortDesc"]))
+    inf = src.get("info") if isinstance(src.get("info"), dict) else {}
+    d["info"] = {k: bool(inf.get(k, DEFAULT_VIEW["info"][k])) for k in DEFAULT_VIEW["info"]}
+    return d
+
 
 def get_settings():
     d = dict(DEFAULT_SETTINGS)
+    raw = {}
     try:
         if os.path.exists(SETTINGS):
             with open(SETTINGS, encoding="utf-8") as f:
-                v = json.load(f)
-            if isinstance(v, dict):
+                raw = json.load(f)
+            if isinstance(raw, dict):
                 for k in DEFAULT_SETTINGS:
-                    if k in v:
-                        d[k] = v[k]
+                    if k in raw:
+                        d[k] = raw[k]
     except Exception:
         pass
+    # 没有 view 键 = 还没从新前端写过，别用默认值盖掉老客户端的 localStorage。
+    if isinstance(raw, dict) and isinstance(raw.get("view"), dict):
+        d["view"] = normalize_view(raw["view"])
     return d
 
 
@@ -875,6 +918,17 @@ def save_settings(d):
     v["showHidden"] = bool(d.get("showHidden", False))
     v["theme"] = d.get("theme") if d.get("theme") in ("system", "light", "dark") else "system"
     v["pinTree"] = bool(d.get("pinTree", False))
+    if "view" in d:
+        v["view"] = normalize_view(d["view"])
+    else:
+        # 老客户端只提交 settings 时保留已有布局，不要静默打回瀑布流。
+        try:
+            with open(SETTINGS, encoding="utf-8") as f:
+                old = json.load(f)
+            if isinstance(old, dict) and isinstance(old.get("view"), dict):
+                v["view"] = normalize_view(old["view"])
+        except Exception:
+            pass
     tmp = SETTINGS + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(v, f, ensure_ascii=False, indent=2)
@@ -1853,9 +1907,24 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cursor":
             # 全屏播放时鼠标多半停在 mpv 的原生面板上，WebView2 收不到 mousemove，
             # 只能由后端回报全局光标位置，前端据此判断"鼠标动了"再让控制栏升起。
+            # 但全局光标在窗口外、或本程序不在前台时，这个"动了"不该算数 ——
+            # 否则鼠标在别的窗口上划一下，进度条也会跟着冒出来。
+            # inside/fg 由外壳用主窗矩形和前台句柄算，拿不到就默认 True（退回旧行为）。
             pt = wintypes.POINT()
             ok = bool(ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)))
+            inside = True
+            fg = True
+            try:
+                r = _helper_json("/shell/cursor", {}, timeout=1) or {}
+                if r.get("ok"):
+                    inside = bool(r.get("inside", True))
+                    fg = bool(r.get("fg", True))
+                    pt.x = int(r.get("x", pt.x))
+                    pt.y = int(r.get("y", pt.y))
+            except Exception:
+                pass
             self.send_json({"ok": ok, "x": pt.x, "y": pt.y,
+                            "inside": inside, "fg": fg,
                             "idle": round(_idle_seconds(), 2)})
             return
         if path == "/api/volnative":
@@ -2046,16 +2115,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(_helper_json("/mpvcmd", d))
             return
         if u.path == "/api/winfullscreen":
-            # 屏幕全屏：由桌面程序把主窗口变成无边框 + 铺满显示器；浏览器里 native=False，
-            # 前端会退回 HTML5 requestFullscreen。
+            # 屏幕全屏：交给外壳把主窗口切成无边框 + 铺满显示器（/shell/fullscreen）。
+            # 没有外壳（纯浏览器打开页面）时 native=False，前端退回 HTML5 requestFullscreen。
             try:
                 d = json.loads(body) if body.strip() else {}
+                want = bool(d.get("on"))
                 fn = WIN_FULLSCREEN[0]
-                if fn is None:
-                    self.send_json({"ok": True, "native": False, "on": False})
+                if fn is not None:
+                    self.send_json({"ok": True, "native": True, "on": bool(fn(want))})
                 else:
-                    on = bool(fn(bool(d.get("on"))))
-                    self.send_json({"ok": True, "native": True, "on": on})
+                    r = _helper_json("/shell/fullscreen", {"on": 1 if want else 0}, timeout=6) or {}
+                    ok = bool(r.get("ok"))
+                    self.send_json({"ok": ok, "native": ok, "on": want if ok else False})
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
             return

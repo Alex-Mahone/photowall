@@ -57,3 +57,16 @@ _local/
 # 探针截图默认不进仓库：docs 下只允许纯技术示意图
 docs/probe-*.png
 !docs/probe-composition.png
+
+# 一次性 D3D / 桌面探针：只留本地，git add -A 也不会误收
+tools/MfProbe.cs
+tools/dcomp_probe*.cs
+tools/desk.cs
+tools/l2_overlay_probe.cs
+tools/pwclick.cs
+tools/swapchain_probe*.cs
+tools/vdesk.cs
+tools/wincap.cs
+
+# 外壳一次性鉴权 token（运行时生成）
+.shell_token

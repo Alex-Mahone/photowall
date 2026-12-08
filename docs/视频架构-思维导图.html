@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PhotoWall 视频架构 · 思维导图</title>
+<style>
+  /* ============ 基础 ============ */
+  :root{ --mono:'Cascadia Mono',Consolas,'SFMono-Regular',monospace; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--canvas);color:var(--ink);overflow:hidden;
+    font:16px/1.7 "Noto Sans SC","Microsoft YaHei UI","PingFang SC",-apple-system,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    /* --- 默认：编辑/杂志 --- */
+    --paper:#fff; --canvas:#fff;
+    --ink:#111417; --ink2:#3c434b; --ink3:#6a727b; --ink4:#9aa1a9;
+    --node-bg:transparent; --node-bd:transparent; --node-r:6px; --node-pad:5px 9px;
+    --node-fs:13.8px; --node-fw:400; --node-sh:none; --hover-bg:#f3f4f5;
+    --root-bg:transparent; --root-fg:#0f1215; --root-fs:20px; --root-r:0;
+    --root-pad:4px 8px; --root-fw:700; --root-font:"Songti SC","SimSun",Georgia,serif;
+    --l1-bg:transparent; --l1-bd:transparent; --l1-bar:#111417; --l1-fs:15px; --l1-fw:700;
+    --conn:#d5d8db; --conn-w:1;
+    --dot:#c4c9ce; --sub-ln:#e8eaea;
+    --hair:#e6e8ea;
+  }
+
+  /* --- 图纸 --- */
+  body[data-theme="blueprint"]{
+    --canvas:#f4f6f7;
+    --ink:#22282e; --ink2:#39424a; --ink3:#5f6b75; --ink4:#8b949c;
+    --node-bg:#fff; --node-bd:#cfd8df; --node-r:2px; --node-pad:6px 10px;
+    --node-fs:12.4px; --node-fw:400; --node-sh:none; --hover-bg:#fff;
+    --root-bg:#2b3742; --root-fg:#fff; --root-fs:14.5px; --root-r:2px;
+    --root-pad:11px 14px; --root-fw:600; --root-font:inherit;
+    --l1-bg:#fff; --l1-bd:#cfd8df; --l1-bar:#93a3b0; --l1-fs:13px; --l1-fw:600;
+    --conn:#aeb9c2; --conn-w:1;
+    --dot:#8fa0ad; --sub-ln:#e4e9ed; --hair:#dbe2e8;
+  }
+
+  /* --- 纸卡 --- */
+  body[data-theme="card"]{
+    --canvas:#fbfaf8;
+    --ink:#2a2521; --ink2:#4a423b; --ink3:#6f6a63; --ink4:#a09890;
+    --node-bg:#fff; --node-bd:#ece7e1; --node-r:12px; --node-pad:8px 13px;
+    --node-fs:13.3px; --node-fw:400;
+    --node-sh:0 1px 2px rgba(74,56,38,.05),0 2px 10px rgba(74,56,38,.035);
+    --hover-bg:#fff;
+    --root-bg:#241f1c; --root-fg:#fbf7f2; --root-fs:15px; --root-r:12px;
+    --root-pad:13px 18px; --root-fw:600; --root-font:inherit;
+    --l1-bg:#fff; --l1-bd:#ece7e1; --l1-bar:transparent; --l1-fs:14px; --l1-fw:600;
+    --conn:#ded7cd; --conn-w:1;
+    --dot:#c9c1b7; --sub-ln:#efe9e2; --hair:#ece6df;
+  }
+
+  /* ============ 顶栏 ============ */
+  header.top{
+    position:relative;z-index:20;height:56px;display:flex;align-items:center;justify-content:space-between;
+    gap:16px;padding:0 24px;background:var(--paper);border-bottom:1px solid var(--hair);
+  }
+  .ttl{display:flex;align-items:center;gap:12px;min-width:0}
+  .ttl b{display:flex;align-items:center;gap:9px;font-size:13.4px;font-weight:600;letter-spacing:.01em;white-space:nowrap;color:var(--ink)}
+  .ttl b::before{content:'';width:8px;height:8px;background:var(--ink);border-radius:50%}
+  .ttl span{font-size:12px;color:var(--ink4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tools{display:flex;align-items:center;gap:6px}
+
+  .seg{display:flex;align-items:center;gap:1px}
+  .seg button{
+    border:0;background:transparent;color:var(--ink3);font-size:12.4px;padding:5px 9px;
+    border-radius:5px;cursor:pointer;transition:.15s;font-family:inherit;
+  }
+  .seg button:hover{background:rgba(0,0,0,.05);color:var(--ink)}
+  .seg button.on{background:rgba(0,0,0,.07);color:var(--ink);font-weight:600}
+  .seg.split{margin-right:10px;padding-right:12px;border-right:1px solid var(--hair)}
+
+  .zoom{display:flex;align-items:center;gap:1px;margin-left:6px;padding-left:12px;border-left:1px solid var(--hair)}
+  .zoom button{border:0;background:transparent;width:23px;height:23px;border-radius:5px;cursor:pointer;color:var(--ink3);font-size:13px;line-height:1;transition:.15s}
+  .zoom button:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+  .zoom i{font:500 11.4px/1 var(--mono);color:var(--ink4);width:38px;text-align:center;font-style:normal;font-variant-numeric:tabular-nums}
+  @media (max-width:1040px){ .ttl span{display:none} }
+
+  /* ============ 画布 ============ */
+  .viewport{
+    position:relative;height:calc(100vh - 56px);overflow:auto;padding:40px 72px 60px;
+    display:flex;flex-direction:column;background:var(--canvas);
+  }
+  body[data-theme="editorial"] .viewport{ background:#fff }
+  body[data-theme="card"] .viewport{
+    background:radial-gradient(circle at 1px 1px,#f1ece5 1px,transparent 0) 0 0/26px 26px,#fbfaf8;
+  }
+  body[data-theme="blueprint"] .viewport{
+    background:
+      linear-gradient(rgba(43,58,72,.05) 1px,transparent 1px) 0 0/100% 26px,
+      linear-gradient(90deg,rgba(43,58,72,.05) 1px,transparent 1px) 0 0/26px 100%,
+      #f4f6f7;
+  }
+  .plane{position:relative;display:inline-block;min-width:100%;transform-origin:0 0;margin:auto 0}
+  svg.links{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+  ul.tree,ul.kids{list-style:none;margin:0;padding:0}
+  .tree>li{display:flex;align-items:center;gap:34px}
+  li{display:flex;align-items:center;gap:34px}
+  .kids{display:flex;flex-direction:column;gap:5px}
+  li.closed>.kids{display:none}
+
+  /* ============ 节点 ============ */
+  .node{
+    position:relative;z-index:2;display:inline-flex;align-items:center;gap:8px;
+    padding:var(--node-pad);background:var(--node-bg);border:1px solid var(--node-bd);
+    border-radius:var(--node-r);cursor:pointer;white-space:nowrap;
+    box-shadow:var(--node-sh);transition:background .15s,border-color .15s;
+  }
+  .node:hover{background:var(--hover-bg);border-color:rgba(0,0,0,.12)}
+  body[data-theme="blueprint"] .node:hover{border-color:#9db0bd}
+  body[data-theme="card"] .node:hover{border-color:#ddd5cb;box-shadow:0 2px 4px rgba(74,56,38,.07),0 4px 14px rgba(74,56,38,.05)}
+
+  .node .lbl{font-size:var(--node-fs);font-weight:var(--node-fw);line-height:1.5;color:var(--ink);letter-spacing:.002em}
+  .node .sub{
+    font-size:10.5px;color:var(--ink4);font-family:var(--mono);letter-spacing:.01em;
+    padding-left:8px;margin-left:2px;border-left:1px solid var(--sub-ln);font-variant-numeric:tabular-nums;
+  }
+  .node .kd{width:5px;height:5px;border-radius:50%;flex:none;display:none;background:var(--dot)}
+  body[data-theme="blueprint"] .node .kd{border-radius:0}
+
+  /* 根 */
+  .node.k-root{
+    padding:var(--root-pad);background:var(--root-bg);border:0;border-radius:var(--root-r);
+    flex-direction:column;align-items:flex-start;gap:2px;max-width:198px;min-width:176px;white-space:normal;
+  }
+  .node.k-root .lbl{white-space:normal}
+  .node.k-root .sub{
+    border-left:0;padding-left:0;margin-left:0;margin-top:2px;line-height:1.5;font-size:10.2px;
+  }
+  .node.k-root .tg{position:absolute;top:8px;right:8px}
+  .node.k-root .info{position:absolute;bottom:8px;right:8px}
+  .node.k-root:hover{background:var(--root-bg);border:0;opacity:.92}
+  .node.k-root .lbl{
+    font-family:var(--root-font);font-size:var(--root-fs);font-weight:var(--root-fw);
+    color:var(--root-fg);letter-spacing:.004em;line-height:1.35;
+  }
+  .node.k-root .sub{color:var(--ink4);border-left-color:var(--sub-ln)}
+  body[data-theme="editorial"] .node.k-root{ padding:2px 4px 6px }
+  body[data-theme="editorial"] .node.k-root .lbl{ border-bottom:1px solid var(--ink);padding-bottom:6px }
+  body[data-theme="editorial"] .node.k-root:hover{opacity:.7}
+
+  /* 一级 */
+  .node.k-l1{
+    padding:8px 27px 8px 15px;background:var(--l1-bg);border-color:var(--l1-bd);border-radius:var(--node-r);
+    flex-direction:column;align-items:flex-start;gap:1px;min-width:132px;white-space:normal;max-width:200px;
+  }
+  .node.k-l1 .lbl{font-size:var(--l1-fs);font-weight:var(--l1-fw);color:var(--ink);line-height:1.4}
+  .node.k-l1 .sub{border-left:0;padding-left:0;margin:0;margin-top:1px;font-size:10.2px;line-height:1.5}
+  .node.k-l1 .tg{position:absolute;right:7px;top:7px}
+  .node.k-l1 .info{position:absolute;right:7px;bottom:7px}
+  .node.k-root .tg{display:none}
+  .node.k-l1::before{
+    content:'';position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--l1-bar);
+  }
+  body[data-theme="editorial"] .node.k-l1{ padding:6px 14px 6px 13px }
+  body[data-theme="editorial"] .node.k-l1::before{top:8px;bottom:auto;height:16px}
+  body[data-theme="editorial"] .node.k-l1 .tg{display:none}
+  body[data-theme="blueprint"] .node.k-l1::before{width:3px;top:0;bottom:0;border-radius:0}
+  body[data-theme="card"] .node.k-l1::before{display:none}
+  body[data-theme="card"] .node.k-l1{padding:10px 27px 10px 16px;min-width:132px}
+
+  /* 状态 */
+  .node.k-yes .kd{display:block;background:#1a7f4b}
+  .node.k-no .kd{display:block;background:#b3372a}
+  .node.k-mid .kd{display:block;background:#95650a}
+  .node.k-yes .lbl{color:#1a7f4b}
+  .node.k-no .lbl{color:#b3372a}
+  .node.k-mid .lbl{color:#95650a}
+  body[data-theme="editorial"] .node.k-yes .lbl,
+  body[data-theme="editorial"] .node.k-no .lbl,
+  body[data-theme="editorial"] .node.k-mid .lbl{font-weight:400}
+  body[data-theme="card"] .node.k-yes .lbl,
+  body[data-theme="card"] .node.k-no .lbl,
+  body[data-theme="card"] .node.k-mid .lbl{font-weight:500}
+
+  .node.k-dead{background:transparent;border-style:dashed;border-color:var(--hair)}
+  body[data-theme="editorial"] .node.k-dead,body[data-theme="editorial"] .node.k-src{border-color:transparent}
+  .node.k-dead .lbl{color:var(--ink4);text-decoration:line-through;text-decoration-color:var(--hair)}
+  .node.k-src{background:transparent;border-style:dashed;border-color:var(--hair)}
+  .node.k-src .lbl{color:var(--ink3)}
+
+  /* 徽标 */
+  .badge{font:600 9.2px/1 var(--mono);padding:3px 5px;border-radius:3px;letter-spacing:.08em}
+  .b-pick{background:#eef7f1;color:#1a7f4b;border:1px solid #d3e8db}
+  .b-no{background:#fbefed;color:#b3372a;border:1px solid #efd5cf}
+  .b-mid{background:#fbf4e3;color:#95650a;border:1px solid #eddfbc}
+  body[data-theme="editorial"] .badge{border:0;background:transparent;padding:3px 0 3px 2px}
+  body[data-theme="editorial"] .b-pick{color:#1a7f4b}
+  body[data-theme="editorial"] .b-no{color:#b3372a}
+  body[data-theme="editorial"] .b-mid{color:#95650a}
+
+  /* 展开/详情 */
+  .tg,.info{
+    flex:none;border:1px solid var(--hair);background:transparent;color:var(--ink4);border-radius:4px;
+    font:500 9.4px/1 var(--mono);height:16px;min-width:16px;padding:0 3px;cursor:pointer;
+    opacity:.45;transition:.15s;
+  }
+  .node:hover .tg{opacity:1}
+  .info{opacity:0;font-family:Georgia,serif;font-style:italic;font-weight:600;font-size:10.5px}
+  .node:hover .info{opacity:.75}
+  .tg:hover,.info:hover{color:var(--ink);border-color:rgba(0,0,0,.18)}
+  .k-root .tg,.k-root .info{border-color:rgba(255,255,255,.24);color:rgba(255,255,255,.55)}
+  .k-root .tg:hover,.k-root .info:hover{color:#fff}
+  body[data-theme="editorial"] .k-root .tg,body[data-theme="editorial"] .k-root .info{border-color:var(--hair);color:var(--ink4)}
+  body[data-theme="card"] .k-root .tg,body[data-theme="card"] .k-root .info{border-color:rgba(255,255,255,.22);color:rgba(255,255,255,.6)}
+
+  /* 入场 */
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .kids.anim>li{animation:fadeIn .22s ease both}
+  .kids.anim>li:nth-child(2){animation-delay:.03s}
+  .kids.anim>li:nth-child(3){animation-delay:.06s}
+  .kids.anim>li:nth-child(4){animation-delay:.09s}
+  .kids.anim>li:nth-child(5){animation-delay:.12s}
+
+  /* 图例 */
+  .legend{
+    position:fixed;left:26px;bottom:16px;z-index:15;display:flex;gap:16px;flex-wrap:wrap;
+    font-size:11.4px;color:var(--ink4);pointer-events:none;
+  }
+  .legend i{display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:6px;vertical-align:2px}
+  @media (max-width:760px){.legend{display:none}}
+
+  /* ============ 详情抽屉 ============ */
+  aside.panel{
+    position:fixed;top:0;right:0;bottom:0;width:min(456px,94vw);z-index:40;
+    background:var(--paper);border-left:1px solid var(--hair);
+    transform:translateX(103%);transition:transform .3s cubic-bezier(.22,.61,.36,1);
+    display:flex;flex-direction:column;
+  }
+  aside.panel.on{transform:none}
+  .p-head{padding:26px 28px 17px;border-bottom:1px solid var(--hair);position:relative}
+  .p-kick{font:600 9.6px/1 var(--mono);letter-spacing:.16em;color:var(--ink4)}
+  .p-head h3{margin:11px 30px 0 0;font-size:19px;line-height:1.45;letter-spacing:-.01em;font-weight:600;color:var(--ink)}
+  .p-close{
+    position:absolute;top:20px;right:18px;width:26px;height:26px;border:1px solid var(--hair);
+    background:transparent;border-radius:5px;cursor:pointer;color:var(--ink4);font-size:13px;line-height:1;transition:.15s;
+  }
+  .p-close:hover{color:var(--ink);border-color:rgba(0,0,0,.2)}
+  .p-body{padding:20px 28px 48px;overflow-y:auto;font-size:13.7px;line-height:1.88;color:var(--ink2)}
+  .p-body::-webkit-scrollbar{width:8px}
+  .p-body::-webkit-scrollbar-thumb{background:#e2e7ec;border-radius:8px;border:2px solid #fff}
+  .p-body p{margin:0 0 11px}
+  .p-body p.lead{font-size:14.5px;line-height:1.82;color:var(--ink)}
+  .p-body h4{
+    font-size:11.4px;letter-spacing:.05em;color:var(--ink4);margin:26px 0 10px;font-weight:600;
+    display:flex;align-items:center;gap:10px;
+  }
+  .p-body h4::after{content:'';flex:1;height:1px;background:var(--hair)}
+  .p-body ul{margin:4px 0 12px;padding-left:16px}
+  .p-body li{margin:5px 0}
+  .p-body li::marker{color:#c4ccd4}
+  .p-body b{color:var(--ink);font-weight:600}
+  .p-body code{font-family:var(--mono);font-size:.87em;background:rgba(0,0,0,.045);color:var(--ink);padding:1px 4px;border-radius:3px}
+  .kv{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--sub-ln);font-size:13px}
+  .kv:first-of-type{border-top:1px solid var(--hair)}
+  .kv span{color:var(--ink4);flex:none;width:44px}
+  .kv b{font-weight:600;color:var(--ink)}
+  table.dt{width:100%;border-collapse:collapse;font-size:12.3px;margin:8px 0 16px}
+  table.dt th,table.dt td{padding:7px 8px 7px 0;border-bottom:1px solid var(--sub-ln);text-align:left;vertical-align:top}
+  table.dt th{color:var(--ink4);font-weight:600;font-size:11.1px;letter-spacing:.03em;border-bottom:1px solid var(--hair)}
+  table.dt td:first-child{color:var(--ink)}
+  .g{color:#1a7f4b;font-weight:600}
+  .bd{color:#b3372a;font-weight:600}
+  .m{color:#95650a;font-weight:600}
+  .mono{font-family:var(--mono);font-size:11.8px;font-variant-numeric:tabular-nums}
+  .err{font-family:var(--mono);font-size:11.2px;background:rgba(179,55,42,.08);color:#8e2f22;padding:1px 5px;border-radius:3px;white-space:nowrap}
+  .note{color:var(--ink4);font-size:12.3px;line-height:1.72}
+  .quote{border-left:2px solid var(--hair);padding:1px 0 1px 13px;margin:12px 0;font-size:13.1px;line-height:1.8;color:var(--ink2)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="ttl">
+    <b>PhotoWall · 视频架构</b>
+    <span>思维导图 · 点节点展开，点 i 看全文</span>
+  </div>
+  <div class="tools">
+    <div class="seg split" id="theme">
+      <button data-t="editorial">杂志</button>
+      <button data-t="blueprint">图纸</button>
+      <button data-t="card">纸卡</button>
+    </div>
+    <div class="seg" id="seg">
+      <button data-lv="1">只看根</button>
+      <button data-lv="2">2 层</button>
+      <button data-lv="3">3 层</button>
+      <button data-lv="99">全部</button>
+    </div>
+    <div class="zoom">
+      <button id="zout">−</button><i id="zval">100%</i><button id="zin">+</button>
+    </div>
+  </div>
+</header>
+
+<div class="viewport" id="viewport">
+  <div class="plane" id="plane">
+    <svg class="links" id="links"></svg>
+    <ul class="tree" id="tree"></ul>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:#1f9d63"></i>可行 / 选定</span>
+  <span><i style="background:#d9a216"></i>过渡 / 有代价</span>
+  <span><i style="background:#c0392b"></i>已否决</span>
+  <span><i style="background:#c8cfd7"></i>死路</span>
+</div>
+
+<aside class="panel" id="panel">
+  <div class="p-head">
+    <div class="p-kick" id="pKick">DETAIL</div>
+    <h3 id="pTitle"></h3>
+    <button class="p-close" id="pClose">✕</button>
+  </div>
+  <div class="p-body" id="pBody"></div>
+</aside>
+
+<script>
+(function(){
+  var DATA = {
+    id:'root', k:'root', t:'PhotoWall 视频架构', s:'v1.0.1 → v1.1 · 补记 12/09',
+    d:'<p class="lead">一句话：保留 libmpv 的硬解码能力，把视频画面从「子窗口」改造成「合成树里的一个视觉层」——网页才能真正压在画面上面。</p>'+
+      '<div class="kv"><span>定案</span><b>C · DirectComposition 零拷贝</b></div>'+
+      '<div class="kv"><span>否决</span><b>D 视频进网页 / 换 MF 解码 / D3D9 桥</b></div>'+
+      '<div class="kv"><span>状态</span><b>三步探针未开始，版本仍 v1.0.1</b></div>'+
+      '<h4>怎么用这张图</h4>'+
+      '<p>向右即向下钻：<b>定案 → 为什么非动不可 → 四条路线 → 证据</b>。点节点右侧的圆钮展开／收起，点 <b>i</b> 打开这一节的全部内容。</p>'+
+      '<p class="note">颜色：绿=可行，黄=有代价，红=已否决，灰虚线=死路。</p>',
+    c:[
+      {
+        id:'a1', k:'l1', t:'① 定案', s:'已拍板',
+        d:'<p class="lead">走 C：libmpv 硬解 → 自己的 D3D11 swapchain → Present → DirectComposition 视觉树，WebView2 作为同一棵树里的另一个视觉。</p>'+
+          '<h4>改造边界</h4><ul>'+
+          '<li><code>tag_gallery.html</code> 零改动</li>'+
+          '<li><code>tag_server.py</code> 零改动，图库与数据格式零改动</li>'+
+          '<li><code>desktop_app.py</code> 整体作废 → 换 .NET 外壳</li>'+
+          '<li>播放链路：外部 mpv.exe + 管道 → 进程内 libmpv</li>'+
+          '<li>版本号保持 <b>v1.0.1</b>，不升</li></ul>'+
+          '<h4>三步探针（都过才动外壳）</h4><ul>'+
+          '<li>① swapchain + mpv + 10bit：画面正确、与原生截图比对无偏色</li>'+
+          '<li>② WebView2 挂进同一棵树 + 输入转发</li>'+
+          '<li>③ resize / 全屏 / 多屏 DPI（连续拖边框 10 秒不崩）</li></ul>',
+        c:[
+          { id:'a1a', k:'n', t:'libmpv 硬解', s:'d3d11va',
+            d:'<p>mpv 的库形态，可在自己进程里创建实例并把画面渲染到指定纹理，硬解能力与 mpv.exe 完全一致。</p>'+
+              '<p>实测 1080p HEVC 硬解只占 <b>8.1%</b> 单核 —— 这是整条路线要保住的东西。</p>' },
+          { id:'a1b', k:'n', t:'自建 swapchain', s:'R10G10B10A2',
+            d:'<p>不再让 mpv 直接写窗口，而是我们给一块纹理、自己管理交换链。</p>'+
+              '<p>关键是格式选 <code>R10G10B10A2</code>：全程 10bit，从解码到上屏不掉位深，色带风险消失。'+
+              '这也是 mpv <code>render_d3d11.h</code> 支持的格式之一（另外是 RGBA8 / BGRA8 / RGBA16F，但<b>不支持 sRGB</b>）。</p>' },
+          { id:'a1c', k:'n', t:'DComp 视觉树', s:'与网页同树',
+            d:'<p>视频视觉和 WebView2 视觉挂在同一棵 DirectComposition 树上，由系统合成器统一上屏。</p>'+
+              '<p>这才是「网页盖住视频」成立的前提：两个视觉在同一棵树里，z 序由我们定，而不是两个 HWND 抢层级。</p>' }
+        ]
+      },
+      {
+        id:'a2', k:'l1', t:'② 为什么非动不可', s:'根因',
+        d:'<p class="lead">不是审美问题，是 Windows 窗口合成的基本规则。</p>'+
+          '<p>mpv 用 <code>--wid</code> 渲染进一个真实子 HWND，网页是另一个原生表面。Windows 按 HWND 层级合成，两者之间没有半透明、没有混合，只有叠放顺序。</p>'+
+          '<div class="quote">两个原生表面 → 同一时刻只能有一个显示在上层。mpv 永远盖住网页，网页永远盖不住画面。</div>'+
+          '<p>所以控制栏只能是 mpv 自己画的（OSC / uosc），样式与能力被锁死在视频层内部 —— 这是「再调皮肤」走不到终点的原因。</p>',
+        c:[
+          { id:'a2a', k:'no', t:'原生表面打架', s:'HWND',
+            d:'<p>mpv 子窗口与 WebView2 窗口各是一个 HWND，系统按层级合成。</p>'+
+              '<p>结果：做不出「半透明控制栏浮在画面上」、做不出「画面圆角裁切」、做不出「控件跟随网页动画」——不是代码不会写，是合成方式不允许。</p>' },
+          { id:'a2b', k:'mid', t:'uosc 的天花板', s:'已实测',
+            d:'<p>uosc 5.13.0 在该 mpv 上可加载，<code>--script-opts</code> 生效。</p>'+
+              '<table class="dt"><tr><th>能力</th><th>结果</th></tr>'+
+              '<tr><td>控制栏自动隐藏</td><td class="g">✅</td></tr>'+
+              '<tr><td>淡入淡出动画</td><td class="g">✅</td></tr>'+
+              '<tr><td>上滑动效 / 圆角 / 毛玻璃</td><td class="bd">❌ 越界</td></tr></table>'+
+              '<p class="note">它能改「视频层内部」，改不了「两层之间的关系」。</p>' },
+          { id:'a2c', k:'mid', t:'换播放器也救不了', s:'被否的是解码',
+            d:'<p>被否掉的从来不是播放器，而是解码能力。同一批素材：MF 对 1080p HEVC 是软解 118% 单核，对 4K 4:2:2 10bit 直接放不出来。</p>'+
+              '<p>所以「换个播放器」等价于「放弃硬解」，方向正好相反。</p>' }
+        ]
+      },
+      {
+        id:'a3', k:'l1', t:'③ 四条路线', s:'区别只在像素归谁',
+        d:'<p class="lead">四条路线唯一的差别是一句话：<b>像素最终归谁管</b>。解码器换不换是另一件独立的事 —— 四条里只有 D 换了播放器。</p>'+
+          '<table class="dt"><tr><th>路线</th><th>做法</th><th>判定</th></tr>'+
+          '<tr><td><b>A</b></td><td>子窗口 z 序叠加</td><td class="bd">现状，到顶</td></tr>'+
+          '<tr><td><b>B′</b></td><td>回读进 WPF</td><td class="m">能跑，不该当终点</td></tr>'+
+          '<tr><td><b>C</b></td><td>DComp 零拷贝</td><td class="g">选定</td></tr>'+
+          '<tr><td><b>D</b></td><td>视频进 &lt;video&gt;</td><td class="bd">否决，4:2:2 打不开</td></tr></table>',
+        c:[
+          {
+            id:'r-a', k:'no', t:'A · 子窗口 z 序', s:'现状',
+            d:'<p>mpv 作为子 HWND 渲染，网页在 WebView2 里。mpv 永远盖住网页，控制栏只能 mpv 自己画。</p>'+
+              '<h4>优点也要承认</h4><ul><li>零额外开销</li><li>硬解与格式支持完整</li><li>拖出与窗口行为稳定</li></ul>'+
+              '<p>它不是「错的实现」，只是「到顶了」。uosc 已作为退守方案部署在运行实例上。</p>'
+          },
+          {
+            id:'r-b', k:'mid', t:'B′ · 回读进 WPF', s:'能跑，非终点',
+            d:'<p class="lead">已实测跑通：真画面 + 网页控制栏同窗叠加，29.7fps。是「少花钱先到位」的形态，不是最终形态。</p>'+
+              '<table class="dt"><tr><th>场景</th><th>帧率</th><th>回读/帧</th><th>CPU</th><th>内存</th></tr>'+
+              '<tr><td>1080p HEVC 纯渲染</td><td class="mono">29.7</td><td>—</td><td class="mono">11.9%</td><td class="mono">168MB</td></tr>'+
+              '<tr><td>1080p HEVC +回读+叠网页</td><td class="mono">29.7</td><td class="mono">0.73ms</td><td class="mono">20.0%</td><td class="mono">273MB</td></tr>'+
+              '<tr><td>4K 4:2:2 10bit 同上</td><td class="mono">28.7</td><td class="mono">0.84ms</td><td class="mono">108.9%</td><td class="mono">1167MB</td></tr></table>'+
+              '<h4>三个固有代价</h4>'+
+              '<p><b>① 10bit 掉到 8bit</b> —— WriteableBitmap 只吃 8bit，渐变画面有色带风险。</p>'+
+              '<p><b>② 二次缩放</b> —— 纹理上屏时 WPF 再缩一次，窗口尺寸不等于纹理尺寸时易糊。</p>'+
+              '<p><b>③ 绑死 UI 线程</b> —— 只能 UI 线程写，UI 一卡视频就卡。</p>'+
+              '<div class="quote">一个有价值的规律：回读开销只跟<b>目标显示尺寸</b>有关，与源分辨率无关 —— 4K 源缩进 720p 纹理，回读仍是 0.84ms。4K 那 1.1GB 是 mpv 画质管线的固有成本，不是回读造成的。</div>'
+          },
+          {
+            id:'r-c', k:'yes', t:'C · DComp 零拷贝', s:'选定', badge:{k:'pick',t:'PICK'},
+            d:'<p class="lead">没有「每帧搬运」，视频帧从解码到上屏全程在显存里。</p>'+
+              '<p class="mono">libmpv 硬解 → 自建 swapchain → Present → DComp 视觉树 ← WebView2 视觉</p>'+
+              '<h4>顺带解决三个硬伤</h4>'+
+              '<table class="dt"><tr><th>问题</th><th>在 A / B′</th><th>在 C</th></tr>'+
+              '<tr><td>10bit 链路</td><td class="bd">回读成 8bit，色带</td><td class="g">R10G10B10A2 全程 10bit</td></tr>'+
+              '<tr><td>二次缩放</td><td class="bd">WPF 再缩一次</td><td class="g">合成器按窗口直取</td></tr>'+
+              '<tr><td>流畅度</td><td class="bd">绑 UI 线程</td><td class="g">独立渲染线程</td></tr></table>'+
+              '<h4>要付的账</h4>'+
+              '<table class="dt"><tr><th>难点</th><th>难度</th></tr>'+
+              '<tr><td>失去独占全屏 / overlay / display-sync</td><td class="g">低</td></tr>'+
+              '<tr><td>色彩管理自己负责</td><td class="m">中</td></tr>'+
+              '<tr><td>调试从一层变四层</td><td class="g">低（做诊断浮层）</td></tr>'+
+              '<tr><td>尺寸/DPI 跟窗口走</td><td class="m">中（约 200~300 行）</td></tr>'+
+              '<tr><td><b>WebView2 输入接管</b></td><td class="bd">高 ← 真硬骨头</td></tr></table>'+
+              '<p class="note">色彩管理的验收办法：换 10bit 材质后与 mpv 原生截图做直方图比对，偏色立刻显形。</p>'
+          },
+          {
+            id:'r-d', k:'no', t:'D · 视频进网页', s:'否决',
+            d:'<p class="lead">最省事的一条，但只认规整格式。</p>'+
+              '<h4>优势（真实存在）</h4><p>合成零成本、交互零成本（滚轮惯性 / hover / 光标 / 输入法 / OLE 拖出全现成）、工具链最好（DevTools 可直接断言 <code>video.currentTime</code>）、崩溃隔离（GPU 进程）。</p>'+
+              '<h4>死穴：不是 10bit，是 4:2:2</h4>'+
+              '<table class="dt"><tr><th>维度</th><th>B站 HDR 真彩</th><th>放不出的那个文件</th></tr>'+
+              '<tr><td>位深</td><td>10bit</td><td>10bit</td></tr>'+
+              '<tr><td><b>色度采样</b></td><td class="g">4:2:0</td><td class="bd">4:2:2 ← 死在这</td></tr>'+
+              '<tr><td>Profile</td><td>HEVC Main10</td><td>H.264 High 4:2:2</td></tr>'+
+              '<tr><td>码率</td><td>流媒体级</td><td>285 Mbps Intra</td></tr></table>'+
+              '<p>Edge 的 HEVC 能力声明只到 Main / Main10 / Main Still Picture —— 三个全是 4:2:0。B站能播 10bit HDR，是因为它转码时把一切规整成 4:2:0，永远踩不到 4:2:2。</p>'+
+              '<div class="quote"><b>已修正：</b>早前说「浏览器只能 8bit」是错的。Chromium 在 Windows 能走完整 10bit HDR10 输出；分支①真正的短板是<b>格式覆盖面</b>，不是位深。</div>'
+          },
+          {
+            id:'r-x', k:'dead', t:'死路 · D3D11→D3D9→D3DImage', s:'已否决两次',
+            d:'<p class="lead">看起来只是「一层胶水」，实测两头都堵。</p>'+
+              '<p>D3D9 把共享面排除在 <code>StretchRect</code> 之外，<code>D3DImage</code> 又不收共享面 —— 双向都拒绝，所以「保住 mpv + 留在 WPF 里」这个组合不成立。</p>'+
+              '<p>要么 CPU 过一遍（B′），要么离开 WPF（C）。详见「证据 · 错误码」。</p>'
+          }
+        ]
+      },
+      {
+        id:'a4', k:'l1', t:'④ 证据', s:'数字与错误码',
+        d:'<p class="lead">这份文档真正的价值不是结论，而是每个结论后面挂着的那行数字或错误码。</p>'+
+          '<p>三条判断修正有个共同点：都是「凭印象下结论」。留档是为了避免以后（包括我自己）照着错的继续走。</p>',
+        c:[
+          { id:'e1', k:'n', t:'解码能力对比', s:'15×',
+            d:'<table class="dt"><tr><th>素材</th><th>MF / Chromium</th><th>mpv</th></tr>'+
+              '<tr><td>1080p HEVC 8bit</td><td class="bd">软解 118.8% 单核<br>WS 290MB</td><td class="g">硬解 8.1%<br>WS 201MB</td></tr>'+
+              '<tr><td>4K 4:2:2 10bit<br>285Mbps</td><td class="bd">播不出<br><span class="err">0xC00D109B</span></td><td class="m">软解 85~91%<br>WS 1069MB</td></tr></table>'+
+              '<p class="note">RTX 3060 Ti + UHD 770，24 线程。CPU 为「单核百分比」= 进程 CPU 时间 ÷ 墙钟时间。</p>' },
+          { id:'e2', k:'n', t:'探针数字', s:'0.73ms / 0.84ms',
+            d:'<p>渲染目标 1280×720，6 秒采样：</p>'+
+              '<table class="dt"><tr><th>场景</th><th>帧率</th><th>回读</th><th>CPU</th><th>内存</th></tr>'+
+              '<tr><td>1080p 纯渲染</td><td class="mono">29.7</td><td>—</td><td class="mono">11.9%</td><td class="mono">168MB</td></tr>'+
+              '<tr><td>1080p +网页叠加</td><td class="mono">29.7</td><td class="mono">0.73ms</td><td class="mono">20.0%</td><td class="mono">273MB</td></tr>'+
+              '<tr><td>4K +网页叠加</td><td class="mono">28.7</td><td class="mono">0.84ms</td><td class="mono">108.9%</td><td class="mono">1167MB</td></tr></table>'+
+              '<p class="note">回读耗时 = CopyResource + Map + WritePixels 三段合计。</p>' },
+          { id:'e3', k:'src', t:'错误码清单', s:'5 条死路',
+            d:'<table class="dt"><tr><th>尝试</th><th>结果</th></tr>'+
+              '<tr><td>IDXGIResource::GetSharedHandle</td><td><span class="err">崩溃</span><br><span class="note">同对象 GetUsage 正常返回 0x80004202，证明下标无误，是 API 本身不通</span></td></tr>'+
+              '<tr><td>反方向：D3D9 先建共享纹理 → D3D11 OpenSharedResource</td><td class="g">成功<br><span class="note">mpv 能渲进去，回读有真画面</span></td></tr>'+
+              '<tr><td>D3D9 StretchRect 共享面→普通面</td><td><span class="err">0x8876086C</span><br><span class="note">对照组「普通→普通」返回 0；反向同样失败</span></td></tr>'+
+              '<tr><td>D3DImage.SetBackBuffer(共享面)</td><td><span class="err">静默无效</span><br><span class="note">随后 AddDirtyRect 抛「没有后台缓冲区」</span></td></tr>'+
+              '<tr><td>MF 播 4K 4:2:2 10bit</td><td><span class="err">0xC00D109B</span></td></tr>'+
+              '<tr><td>IDirect3D9Ex::CreateDeviceEx（下标18）</td><td><span class="err">崩溃</span><br><span class="note">改用 CreateDevice（16）正常</span></td></tr></table>' },
+          { id:'e4', k:'n', t:'判断修正 3 处', s:'自我留档',
+            d:'<p><b>一、</b>「MF 也是硬解，性能同档」→ 错。实测差约 15 倍。</p>'+
+              '<p><b>二、</b>「D3D11→D3D9→D3DImage 只是一层胶水」→ 错。API 双向拒绝。</p>'+
+              '<p><b>三、</b>「浏览器只能 8bit」→ 错。Chromium 可 10bit HDR10，短板是格式覆盖面。</p>' },
+          { id:'e5', k:'n', t:'术语小字典', s:'半年后回看',
+            d:'<table class="dt">'+
+              '<tr><td><b>libmpv</b></td><td>mpv 的库形态，可渲染到指定纹理，硬解与 mpv.exe 一致</td></tr>'+
+              '<tr><td><b>DComp</b></td><td>DirectComposition，系统级合成，视觉可叠加，GPU 零拷贝</td></tr>'+
+              '<tr><td><b>swapchain</b></td><td>交换链，一组轮换后备缓冲，Present 后交给合成器</td></tr>'+
+              '<tr><td><b>D3DImage</b></td><td>WPF 里把 D3D9 表面当图像用的老控件，不吃共享面</td></tr>'+
+              '<tr><td><b>4:2:0 / 4:2:2</b></td><td>色度采样比例。4:2:0 消费标准；4:2:2 专业采集，浏览器普遍不支持</td></tr>'+
+              '<tr><td><b>Main10</b></td><td>HEVC 10bit profile，<b>限定 4:2:0</b> —— 这就是「10bit 能播、4:2:2 不能」并存的原因</td></tr>'+
+              '<tr><td><b>WriteableBitmap</b></td><td>WPF 可写位图，只能 UI 线程、只吃 8bit</td></tr></table>' }
+        ]
+      },
+      {
+        id:'a5', k:'l1', t:'⑤ 落地与窗口事件', s:'12/08 → 12/09',
+        d:'<p class="lead">同树方案在 8bit 下本来是通的（探针①②③ 全过）。卡住的是 10bit：composition swapchain 在本机被 DXGI 层直接拒绝，能 10bit 的只剩独立 HWND 那条 —— 而它天生不能和网页同树。</p>'+
+          '<p>所以最终形态是「视频走主窗交换链 + 页面另开一扇窗 + 页面挖洞把视频透出来」。这一段记在这里，是为了让两扇窗那些毛病有据可查，而不是每次都当成新 bug 重查一遍。</p>',
+        c:[
+          { id:'a5a', k:'src', t:'探针①②③', s:'全部通过 · 12/08 05:45',
+            d:'<table class="dt"><tr><th>探针</th><th>结果</th></tr>'+
+              '<tr><td>① 自建交换链 + mpv 10bit</td><td class="g">1080p HEVC 29.7fps / CPU 11.2% / d3d11va</td></tr>'+
+              '<tr><td>② 同树 + 输入转发</td><td class="g">视频与 HTML 同窗叠加成立</td></tr>'+
+              '<tr><td>③ resize / 全屏 / DPI</td><td class="g">固定 FBO + 视觉树缩放，不崩</td></tr></table>'+
+              '<p class="note">② 的三个坑：<code>SetContent</code>=15、<code>AddVisual</code>=16（数错一位就静默调到 RemoveAllVisuals）；<code>referenceVisual</code> 必须显式传 videoVis 并 insertAbove=1，否则网页被压在视频下面；STATIC 窗口类 WM_NCHITTEST 返回透明，鼠标根本进不来。</p>'+
+              '<p class="note">遗留两项：composition controller 没有 SendKeyInput（靠 MoveFocus 拿焦点）；<code>IDCompositionSurface</code> 只收 BGRA8。</p>' },
+          { id:'a5b', k:'src', t:'0x88760873 排查', s:'环境级拒绝',
+            d:'<p>5 个适配器（含 WARP 软件渲染）全部同一个码；禁用 Easy&Light 虚拟显示（确认状态变 Error、适配器 5→4）无效；换 D3D12 命令队列无效；故意传非法参数（宽 0、格式 999）仍是同一个码 —— 调用还没走到参数校验就被 DXGI 层挡掉。</p>'+
+              '<p><b>结论：</b>本机 <code>CreateSwapChainForComposition</code> 不可用，换机未知。10bit 只剩 ForHwnd 一条。</p>' },
+          { id:'a5c', k:'m', t:'为什么最后是两窗', s:'10bit 换掉了同树',
+            d:'<p>要 10bit → 视频必须 <code>CreateSwapChainForHwnd</code>；hwnd 交换链占着窗口的重定向表面，DComp 目标就没法再管同一个窗口 → 页面只能另开一扇 owned 浮窗。</p>'+
+              '<p>页面再用 <code>clip-path: evenodd</code> 在视频矩形上挖洞，把下面交换链的原生画面透上来（12/08 15:25 的记录）。</p>'+
+              '<p>代价：P 窗不随主窗最小化、不参与 DWM 过渡、每帧要手动摆位 —— 12/09 那一串窗口毛病全部从这里长出来。</p>' },
+          { id:'a5d', k:'src', t:'uosc 皮肤：试过又拆掉', s:'12/07 装 → 12/08 移走',
+            d:'<p>最早的退守是让视频进网页 <code>&lt;video&gt;</code>：Chromium 只解 4:2:0，4:2:2 10bit 素材直接 <span class="err">0xC00D109B</span>，网页里起不来。于是 <code>e67e732</code> revert，<code>49cd0c7</code> 改用 mpv + uosc 皮肤（控件画在画面内）—— v1.0.1 的形态。</p>'+
+              '<p>12/07 16:58 装 uosc 5.13.0 到 <code>app\\mpv\\portable_config\\</code>，在 <code>--wid</code> 嵌 WinForms 子面板的形态下确实能画、能响应光标靠近。</p>'+
+              '<p>到 v1.1 就失效了：mpv 是进程内渲染到纹理、没有自己的窗口，鼠标事件全被网页层接收，「光标靠近才淡入」永远不成立；同时网页横栏被 <code>USE_UOSC=true</code> 自己 <code>display:none</code> 藏掉 —— 网页把自己藏了 + mpv 本来不画 = 画面里什么都没有。</p>'+
+              '<p>12/08 13:41 查清更彻底一层：初始化时 <code>SetOpt("config","no")</code>、启动参数没有 <code>--config-dir</code>，<b>uosc 从头到尾没被加载过</b>，整套 portable_config 是死文件（此前说「还是 uosc 的进度条」是拿注释当证据，错的）。13:42 三份目录移到 <code>_local\\removed\\uosc-20261208\\</code>，不销毁。</p>'+
+              '<p><b>结论：皮肤这条路不要了，控件全归网页。</b></p>' },
+          { id:'a5g', k:'m', t:'开洞透出（最终形态）', s:'clip-path evenodd',
+            d:'<p>视频由 mpv 直接画在<b>主窗口的原生交换链</b>上（10bit），页面盖在上层。页面底板 <code>__pwback</code> 用 <code>clip-path: evenodd</code> 在视频矩形上<b>挖洞</b>，让下面的原生画面透上来 —— 看到的「组合」是两层叠出来的，不是一张图。</p>'+
+              '<p>这是最省的做法：mpv 不画控件、不需要同树、不需要合成交换链。代价是洞和视频矩形必须严格同步，12/08 15:25 修的就是两个同步 bug。</p>'+
+              '<p><b>bug 一：</b>每帧挖洞只看 <code>#mpvview</code> 有没有尺寸、不看是不是视频态；视频停播后最后一帧仍留在交换链上 → 切到图片时文件名是 JPG、画面是上一段视频。<br><b>修：</b>只有 <code>lbmain.vidmode</code> 且画面容器可见时才开洞，其它状态强制 <code>clip-path:none</code>。</p>'+
+              '<p><b>bug 二：</b><code>mpvClose()</code> 只藏了画面容器，控制栏、<code>vidmode</code>、状态文字都没收 → 切图后底部还压着一条播放条。<br><b>修：</b>一并收起 <code>#mpvbarclip</code>、移除 <code>vidmode</code>；外壳 <code>/mpvclose</code> 把 <code>vw=vh=0</code>。</p>' },
+          { id:'a5e', k:'bd', t:'12/09 窗口事件', s:'两窗的账',
+            d:'<p><b>最小化残留：</b>系统不会连带隐藏 owned 窗，桌面留着整块页面。</p>'+
+              '<p><b>最大化露底：</b>自绘动画提前把 web.Bounds 定成最终尺寸，落地时「尺寸没变」的判断直接跳过重建 → 页面只贴旧尺寸那块，右侧/下方露出交换链（黑底 + 视频）。</p>'+
+              '<p><b>试过又撤回：</b>SetWindowPlacement 一步落地 + 置顶快照遮罩 —— 遮罩压不住页面层，动画期间还要先把页面藏起来，结果整屏白、恢复后页面不回来，已回退。</p>'+
+              '<p><b>DWM 事实：</b>10ms 连拍 40 帧，窗口是一瞬间到全屏，系统本来就没给这个窗口播内容缩放动画。</p>'+
+              '<p><b>真 bug：</b>pHidden 标志不可靠 —— 系统会连带隐藏 owned 窗，我们不知道，恢复时按标志判断就跳过 ShowWindow，整窗空白。已改成非最小化时无条件放出。</p>' },
+          { id:'a5f', k:'m', t:'v1.2 前置条件', s:'先验 0x88760873',
+            d:'<p>要做一棵树，第一步不是改代码，是在本机再建一次 <code>CreateSwapChainForComposition</code>。</p>'+
+              '<p><b>通</b> → 单窗口 + 一棵 DComp 树（视频 visual + 页面 visual），最小化/最大化/任务栏预览全部自然正确，能顺手删掉约 200 行同步补丁。</p>'+
+              '<p><b>不通</b> → 只能二选一：8bit 同树（控制栏盖视频、但没有 10bit），或 10bit 两窗（现状，窗口要手动同步）。</p>' }
+        ]
+      }
+    ]
+  };
+
+  var NODES = {};
+  var tree = document.getElementById('tree');
+  var plane = document.getElementById('plane');
+  var links = document.getElementById('links');
+  var panel = document.getElementById('panel');
+  var pBody = document.getElementById('pBody');
+  var pTitle = document.getElementById('pTitle');
+  var pKick = document.getElementById('pKick');
+
+  function build(n, depth){
+    NODES[n.id] = n;
+    var li = document.createElement('li');
+    li.dataset.depth = depth;
+    var hasKids = n.c && n.c.length;
+
+    var nd = document.createElement('div');
+    nd.className = 'node k-' + (n.k || 'n');
+    nd.dataset.id = n.id;
+    var h = '<i class="kd"></i><span class="lbl">' + n.t + '</span>';
+    if(n.s) h += '<span class="sub">' + n.s + '</span>';
+    if(n.badge) h += '<span class="badge b-' + n.badge.k + '">' + n.badge.t + '</span>';
+    if(hasKids) h += '<button class="tg" title="展开 / 收起">' + n.c.length + '</button>';
+    if(n.d) h += '<button class="info" title="看全文">i</button>';
+    nd.innerHTML = h;
+    li.appendChild(nd);
+
+    if(hasKids){
+      var ul = document.createElement('ul');
+      ul.className = 'kids';
+      n.c.forEach(function(ch){ ul.appendChild(build(ch, depth + 1)); });
+      li.appendChild(ul);
+    }
+    return li;
+  }
+
+  tree.appendChild(build(DATA, 1));
+
+  function syncToggles(){
+    var lis = tree.querySelectorAll('li');
+    for(var i = 0; i < lis.length; i++){
+      var tg = lis[i].querySelector(':scope > .node > .tg');
+      if(!tg) continue;
+      var kids = lis[i].querySelector(':scope > .kids');
+      tg.textContent = lis[i].classList.contains('closed') ? kids.children.length : '−';
+    }
+  }
+
+  function draw(){
+    var pr = plane.getBoundingClientRect();
+    var z = parseFloat(plane.style.zoom || 1);
+    var W = plane.offsetWidth, H = plane.offsetHeight;
+    links.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    links.setAttribute('width', W);
+    links.setAttribute('height', H);
+
+    var cs = getComputedStyle(document.body);
+    var conn = (cs.getPropertyValue('--conn') || '#d5d8db').trim();
+    var connW = (cs.getPropertyValue('--conn-w') || '1').trim();
+    var theme = document.body.dataset.theme || 'editorial';
+    var elbow = theme === 'blueprint';
+
+    var paths = '';
+    var lis = tree.querySelectorAll('li');
+    for(var i = 0; i < lis.length; i++){
+      var li = lis[i];
+      if(li.classList.contains('closed')) continue;
+      var nodeEl = li.querySelector(':scope > .node');
+      var kids = li.querySelector(':scope > .kids');
+      if(!nodeEl || !kids) continue;
+      var nr = nodeEl.getBoundingClientRect();
+      var x1 = (nr.right - pr.left) / z;
+      var y1 = (nr.top + nr.height / 2 - pr.top) / z;
+      var kind = nodeEl.className;
+      var dash = (kind.indexOf('k-dead') > -1 || kind.indexOf('k-src') > -1) ? ' stroke-dasharray="3 4"' : '';
+
+      for(var j = 0; j < kids.children.length; j++){
+        var kidEl = kids.children[j].querySelector(':scope > .node');
+        if(!kidEl) continue;
+        var kr = kidEl.getBoundingClientRect();
+        var x2 = (kr.left - pr.left) / z;
+        var y2 = (kr.top + kr.height / 2 - pr.top) / z;
+        var dd;
+        if(elbow){
+          var mx = ((x1 + x2) / 2).toFixed(1);
+          dd = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+               ' H' + mx + ' V' + y2.toFixed(1) + ' H' + x2.toFixed(1);
+        } else {
+          var d = Math.max(34, (x2 - x1) * 0.56);
+          dd = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+               ' C' + (x1 + d).toFixed(1) + ' ' + y1.toFixed(1) + ' ' +
+               (x2 - d).toFixed(1) + ' ' + y2.toFixed(1) + ' ' +
+               x2.toFixed(1) + ' ' + y2.toFixed(1);
+        }
+        paths += '<path d="' + dd + '" fill="none" stroke="' + conn + '" stroke-width="' + connW + '"' + dash +
+                 ' stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+    }
+    links.innerHTML = paths;
+  }
+
+  var raf = 0;
+  function schedule(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }
+
+  function openPanel(id){
+    var n = NODES[id];
+    if(!n || !n.d) return;
+    var depthMap = {root:'概览', l1:'L2 · 专题', n:'L3 · 细节'};
+    pKick.textContent = depthMap[n.k] || 'DETAIL';
+    pTitle.textContent = n.t + (n.s ? ' · ' + n.s : '');
+    pBody.innerHTML = n.d;
+    pBody.scrollTop = 0;
+    panel.classList.add('on');
+  }
+  document.getElementById('pClose').addEventListener('click', function(){ panel.classList.remove('on'); });
+
+  function flashAnim(li){
+    var kids = li && li.querySelector(':scope > .kids');
+    if(!kids) return;
+    kids.classList.remove('anim');
+    void kids.offsetWidth;
+    kids.classList.add('anim');
+    setTimeout(function(){ kids.classList.remove('anim'); }, 620);
+  }
+
+  tree.addEventListener('click', function(e){
+    var nd = e.target.closest('.node');
+    if(!nd) return;
+    if(e.target.classList.contains('info')){ openPanel(nd.dataset.id); return; }
+    var li = nd.parentElement;
+    var kids = li.querySelector(':scope > .kids');
+    if(kids){
+      li.classList.toggle('closed');
+      if(!li.classList.contains('closed')) flashAnim(li);
+      syncToggles();
+      schedule();
+    } else {
+      openPanel(nd.dataset.id);
+    }
+  });
+
+  function expandTo(level){
+    var lis = tree.querySelectorAll('li');
+    for(var i = 0; i < lis.length; i++){
+      var d = +lis[i].dataset.depth;
+      var hasKids = !!lis[i].querySelector(':scope > .kids');
+      if(!hasKids) continue;
+      if(d < level) lis[i].classList.remove('closed');
+      else lis[i].classList.add('closed');
+    }
+    syncToggles();
+    schedule();
+  }
+  document.getElementById('seg').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    var bs = this.querySelectorAll('button');
+    for(var i = 0; i < bs.length; i++) bs[i].classList.remove('on');
+    b.classList.add('on');
+    expandTo(+b.dataset.lv);
+  });
+
+  var THEMES = ['editorial', 'blueprint', 'card'];
+  function setTheme(t){
+    if(THEMES.indexOf(t) < 0) t = 'editorial';
+    document.body.dataset.theme = t;
+    var bs = document.querySelectorAll('#theme button');
+    for(var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].dataset.t === t);
+    try{ localStorage.setItem('mm-theme', t); }catch(e){}
+    schedule();
+    setTimeout(schedule, 80);
+  }
+  document.getElementById('theme').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(b) setTheme(b.dataset.t);
+  });
+
+  var zoomLevels = [0.55, 0.7, 0.85, 1, 1.15, 1.35];
+  var zi = 4;
+  function applyZoom(){
+    plane.style.zoom = zoomLevels[zi];
+    document.getElementById('zval').textContent = Math.round(zoomLevels[zi] * 100) + '%';
+    schedule();
+  }
+  document.getElementById('zin').addEventListener('click', function(){ zi = Math.min(zoomLevels.length - 1, zi + 1); applyZoom(); });
+  document.getElementById('zout').addEventListener('click', function(){ zi = Math.max(0, zi - 1); applyZoom(); });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') panel.classList.remove('on');
+  });
+  window.addEventListener('resize', schedule);
+
+  // 初始：展开到 2 层（根 + 四个分支），条带更短；可用 #lv=3 直接展开三层
+  var lvMatch = location.hash.match(/lv=(\d+)/);
+  expandTo(lvMatch ? +lvMatch[1] : 2);
+  var seg2 = document.querySelector('#seg button[data-lv="' + (lvMatch ? lvMatch[1] : '2') + '"]');
+  if(seg2) seg2.classList.add('on');
+  var savedTheme = 'editorial';
+  try{ savedTheme = localStorage.getItem('mm-theme') || (location.hash.indexOf('theme=') > -1 ? location.hash.split('theme=')[1] : '') || 'editorial'; }catch(e){}
+  setTheme(savedTheme);
+  applyZoom();
+  if(location.hash.length > 1){ setTimeout(function(){ openPanel(location.hash.slice(1)); }, 30); }
+  setTimeout(schedule, 60);
+  setTimeout(schedule, 320);
+  window.addEventListener('load', schedule);
+})();
+</script>
+</body>
+</html>

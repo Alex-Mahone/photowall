@@ -1,0 +1,32 @@
+/* 注入 CSS：让视频容器那条链路透到下面的 10bit 视频窗，其余部分照旧由页面自己画。
+   思路（三层）：
+     1) #__pwback  第 99 层：只负责"灯箱外面那圈底色"，视频矩形处开洞（由 js 每帧给 clip-path）
+     2) #lb        第 100 层：灯箱本体，背景让空，里面的顶栏/右栏/按钮照常显示 —— 于是浮层天然压在视频上
+     3) #grid      在洞的下方：灯箱打开时会被完全遮住，用 visibility 隐藏，否则洞里看到的是缩略图而不是视频
+   只改"背景"和层级，"不改布局、不改尺寸、不动元素结构"。 */
+
+/* 平时页面自己铺底色：html 取 --bg。
+   注意别写成无条件 `html,body{background:transparent}` —— 页面里 .card .cap、
+   #grid 这些区域本来就没有背景色，一旦让空就会直接透出外壳主窗的本色
+   （空闲时是黑），浅色主题下就是一块块黑底压在卡片下面。 */
+html { background: var(--bg, #f3f3f3); }
+
+/* 只有灯箱打开（js 给 html 挂 .pw-lb）才整页透明，让视频窗从洞里透上来 */
+html.pw-lb, html.pw-lb body { background: transparent !important; }
+
+/* 灯箱三层底板全部让空，只为开洞 */
+#lb { background: transparent !important; }
+.lbbody { background: transparent !important; }
+.lbmain { background: transparent !important; }
+#mpvbox { background: transparent !important; }
+#mpvview { background: transparent !important; }
+
+/* 全屏/沉浸态下页面本来还会再刷一层纯黑，同样让开 */
+#lb.immersive .lbmain { background: transparent !important; }
+#lb.immersive #mpvview { background: transparent !important; }
+
+/* 补底层用的底板：必须在 #grid 之上、#lb 之下（#lb 是 100），否则要么盖住页面、要么被缩略图挡在洞里 */
+/* 用 inset:0 而不是 100vw，避免纵向滚动条把宽度撑出横向溢出 */
+#__pwback { position: fixed; inset: 0; z-index: 99; pointer-events: none;
+  background: var(--bg, #f3f3f3); display: none; }
+#__pwback.on { display: block; }
