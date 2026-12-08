@@ -47,3 +47,10 @@ venv/
 .idea/
 Thumbs.db
 desktop.ini
+
+# 运行环境（构建产物，绝不入库）
+_run/
+
+# 调试截图（含私人画面）
+docs/probe-*.png
+
