@@ -1170,6 +1170,94 @@ static class Shell
         transitionsOffUntil = Environment.TickCount + 300;
     }
 
+    // ---------------- 视频承载层（v1.2） ----------------
+    /* 视频怎么"上屏"，是这个程序唯一真正换架构的地方。三条实现：
+         forhwnd    独立 HWND 交换链（R10G10B10A2，10bit）—— 当前默认，探针① 实测通
+         compsc     CreateSwapChainForComposition + DComp 视觉树（可 10bit，本机 0x88760873）
+         dcompsfc   IDCompositionSurface（最多 BGRA8，8bit，可单窗）
+       选哪条由 --surface= 或环境变量 PW_SURFACE 决定，默认 forhwnd。
+       现在只有 forhwnd 实做；另两个是桩，接口先立起来，换机后填实现即可，
+       窗口、页面、mpv 那一层都不用再动。 */
+    interface IVideoSurface
+    {
+        string Name { get; }
+        bool IsAvailable { get; }
+        bool HasTarget { get; }
+        void Ensure(int w, int h);
+        void Release();
+        IntPtr RenderTarget(int vw, int vh);
+        bool PresentFrame(IntPtr rt, int x, int y);
+        void PaintIdle();
+    }
+
+    sealed class HwndSurface : IVideoSurface
+    {
+        public string Name { get { return "forhwnd"; } }
+        public bool IsAvailable { get { return true; } }
+        public bool HasTarget { get { return sc != IntPtr.Zero; } }
+        public void Ensure(int w, int h) { RecreateSwapChain(); }
+        public void Release() { DestroySwapChain(); }
+        public IntPtr RenderTarget(int vw, int vh) { EnsureTexture(vw, vh); return texRT; }
+        public bool PresentFrame(IntPtr rt, int x, int y) { return PresentToSwapChain(rt, x, y); }
+        public void PaintIdle() { PaintBackdrop(); }
+    }
+
+    sealed class CompositionSwapChainSurface : IVideoSurface
+    {
+        public string Name { get { return "compsc"; } }
+        /* 本机实测：5 个适配器（含 WARP）全部 0x88760873；禁用 Easy&Light 虚拟显示、
+           换 D3D12 队列、故意传非法参数，错误码都不变 —— DXGI 合成层直接拒绝。
+           换机后先跑 build\tb\test_comp_only.py 复验，通了再在这里实现。 */
+        public bool IsAvailable { get { return false; } }
+        public bool HasTarget { get { return false; } }
+        public void Ensure(int w, int h) { Console.WriteLine("surface compsc: stub, not implemented"); }
+        public void Release() { }
+        public IntPtr RenderTarget(int vw, int vh) { return IntPtr.Zero; }
+        public bool PresentFrame(IntPtr rt, int x, int y) { return false; }
+        public void PaintIdle() { }
+    }
+
+    sealed class DCompSurfaceSurface : IVideoSurface
+    {
+        public string Name { get { return "dcompsfc"; } }
+        // 好处是能单窗（视频与页面同一棵 DComp 树），代价是 IDCompositionSurface 只收 BGRA8。
+        public bool IsAvailable { get { return false; } }
+        public bool HasTarget { get { return false; } }
+        public void Ensure(int w, int h) { Console.WriteLine("surface dcompsfc: stub, not implemented"); }
+        public void Release() { }
+        public IntPtr RenderTarget(int vw, int vh) { return IntPtr.Zero; }
+        public bool PresentFrame(IntPtr rt, int x, int y) { return false; }
+        public void PaintIdle() { }
+    }
+
+    static IVideoSurface surface = new HwndSurface();
+
+    static void SelectSurface(string name)
+    {
+        IVideoSurface pick = surface;
+        switch ((name ?? "").Trim().ToLowerInvariant())
+        {
+            case "compsc":
+            case "composition":
+                pick = new CompositionSwapChainSurface(); break;
+            case "dcompsfc":
+            case "surface":
+                pick = new DCompSurfaceSurface(); break;
+            case "forhwnd":
+            case "":
+                pick = new HwndSurface(); break;
+            default:
+                Console.WriteLine("surface '{0}' 未知，仍用 {1}", name, surface.Name); return;
+        }
+        if (!pick.IsAvailable)
+        {
+            Console.WriteLine("surface '{0}' 本机不可用，仍用 {1}", pick.Name, surface.Name);
+            return;
+        }
+        surface = pick;
+        Console.WriteLine("surface = {0}", surface.Name);
+    }
+
     // ---------------- DXGI ----------------
     /* 只有「真的在放视频」时才给主窗建交换链。
        以前一启动就建好、空闲时拿它刷底色，但页面层（P）整块盖住主窗，系统会把
@@ -1260,6 +1348,22 @@ static class Shell
             Fn<Present_t>(sc, 8)(sc, 1, 0);
         }
         catch (Exception ex) { Console.WriteLine("paint backdrop err {0}", ex.Message); }
+    }
+
+    // 一帧上屏：取后备缓冲 → 把 mpv 渲染出的纹理贴到 (x,y) → 回读（可选）→ Present。
+    static Guid texIid = IID_ID3D11Texture2D;
+    static int presentErr = 0;
+    static bool PresentToSwapChain(IntPtr rt, int x, int y)
+    {
+        if (sc == IntPtr.Zero) return false;
+        IntPtr buf;
+        if (Fn<GetBuffer_t>(sc, 9)(sc, 0, ref texIid, out buf) < 0) return false;
+        var copySub = Fn<CopySub_t>(devCtx, 46);
+        copySub(devCtx, buf, 0, x, y, 0, rt, 0, IntPtr.Zero);
+        if (snapPath != null) { string sp = snapPath; snapPath = null; SaveBackBuffer(buf, cw, ch, sp); }
+        Marshal.Release(buf);
+        if (Fn<Present_t>(sc, 8)(sc, 1, 0) < 0) { presentErr++; return false; }
+        return true;
     }
 
     // ---- 取证：把交换链后备缓冲（10bit）回读成 PNG ----
@@ -1722,12 +1826,12 @@ static class Shell
                     RECT pr = new RECT(), wr = new RECT();
                     if (hwndP != IntPtr.Zero) GetWindowRect(hwndP, out pr);
                     if (hwndW != IntPtr.Zero) GetWindowRect(hwndW, out wr);
-                    return string.Format("{{\"ok\":true,\"cw\":{0},\"ch\":{1},\"web\":\"{2}\",\"webvis\":{3},\"dcomp\":{4},\"devremoved\":{5},\"commitHr\":{6},\"presentErr\":{7},\"frames\":{8},\"fs\":{9},\"zoom\":{10},\"anim\":{11},\"p\":\"{12}x{13}\",\"pxy\":\"{14},{15}\",\"wxy\":\"{16},{17}\",\"w\":\"{18}x{19}\"}}",
+                    return string.Format("{{\"ok\":true,\"cw\":{0},\"ch\":{1},\"web\":\"{2}\",\"webvis\":{3},\"dcomp\":{4},\"devremoved\":{5},\"commitHr\":{6},\"presentErr\":{7},\"frames\":{8},\"fs\":{9},\"zoom\":{10},\"anim\":{11},\"p\":\"{12}x{13}\",\"pxy\":\"{14},{15}\",\"wxy\":\"{16},{17}\",\"w\":\"{18}x{19}\",\"surf\":\"{20}\"}}",
                         cw, ch, wb, webReady ? "true" : "false", dcompG != IntPtr.Zero ? "true" : "false",
                         dr, lastCommitHr, presentErrCount, frameCount, fsOn ? "true" : "false",
                         IsZoomed(hwndW) ? "true" : "false", animOn ? "true" : "false",
                         pr.right - pr.left, pr.bottom - pr.top, pr.left, pr.top, wr.left, wr.top,
-                        wr.right - wr.left, wr.bottom - wr.top);
+                        wr.right - wr.left, wr.bottom - wr.top, surface.Name);
                 }
             // ---- 调试：把页面重新挂到一个全新的 DComp 视觉上 ----
             // 用来验证"白块 = WebView2 的组合面没跟着 resize 换面"，而不是页面真没画。
@@ -2033,6 +2137,13 @@ static class Shell
             else if (argv[i] == "--port" && i + 1 < argv.Length) port = argv[++i];
             else if (argv[i] == "--app" && i + 1 < argv.Length) appDir = argv[++i];
             else if (argv[i] == "--autoclose" && i + 1 < argv.Length) autoClose = double.Parse(argv[++i], System.Globalization.CultureInfo.InvariantCulture);
+            else if (argv[i] == "--surface" && i + 1 < argv.Length) SelectSurface(argv[++i]);
+        }
+        // 环境变量兜底，方便不改启动脚本直接换实现试
+        if (surface.Name == "forhwnd")
+        {
+            string env = Environment.GetEnvironmentVariable("PW_SURFACE");
+            if (!string.IsNullOrEmpty(env)) SelectSurface(env);
         }
         // 不带参数双击也能跑：app 目录默认取 exe 的上一级（部署形态是 <PhotoWall>\shell\x.exe），
         // python 解释器默认读同目录 python_path.txt —— 让"双击 exe"和原来双击 PhotoWall.exe 一样省事。
@@ -2223,9 +2334,7 @@ static class Shell
 
         // ---- 主循环 ----
         var swRender = Stopwatch.StartNew();
-        int frames = 0, presentErr = 0;
-        Guid texIid = IID_ID3D11Texture2D;
-        var copySub = Fn<CopySub_t>(devCtx, 46);
+        int frames = 0;
 
         while (!quit)
         {
@@ -2257,10 +2366,10 @@ static class Shell
                 SetTransitionsDisabled(false);   // 还回去：最小化回缩到任务栏的动画照常
             }
             // 视频开/关时增删主窗交换链（空闲时不要它，原因见 wantSW 注释）
-            if (wantSW && sc == IntPtr.Zero) RecreateSwapChain();
-            else if (!wantSW && sc != IntPtr.Zero)
+            if (wantSW && !surface.HasTarget) surface.Ensure(cw, ch);
+            else if (!wantSW && surface.HasTarget)
             {
-                DestroySwapChain();
+                surface.Release();
                 InvalidateRect(hwndW, IntPtr.Zero, true);   // 回到画刷底色
             }
             // 最小化/最大化动画结束后 WebView2 会再换一次合成面，这里补一次强制重绘，
@@ -2337,24 +2446,16 @@ static class Shell
                 if ((upd & 1) != 0 || texDirty)
                 {
                     texDirty = false;
-                    EnsureTexture(vw, vh);
-                    if (texRT != IntPtr.Zero)
+                    IntPtr rt = surface.RenderTarget(vw, vh);
+                    if (rt != IntPtr.Zero)
                     {
                         int r = mpv_render_context_render(rctx, fboParams);
                         if (r < 0) { Console.WriteLine("render err {0}", r); }
-                        else if (sc != IntPtr.Zero)
+                        else if (surface.PresentFrame(rt, vx, vy))
                         {
-                            IntPtr buf;
-                            if (Fn<GetBuffer_t>(sc, 9)(sc, 0, ref texIid, out buf) >= 0)
-                            {
-                                copySub(devCtx, buf, 0, vx, vy, 0, texRT, 0, IntPtr.Zero);
-                                if (snapPath != null) { string sp = snapPath; snapPath = null; SaveBackBuffer(buf, cw, ch, sp); }
-                                Marshal.Release(buf);
-                                if (Fn<Present_t>(sc, 8)(sc, 1, 0) < 0) presentErr++;
-                                frames++;
-                                presentErrCount = presentErr; frameCount = frames;
-                                rendered = true;
-                            }
+                            frames++;
+                            presentErrCount = presentErr; frameCount = frames;
+                            rendered = true;
                         }
                     }
                 }
