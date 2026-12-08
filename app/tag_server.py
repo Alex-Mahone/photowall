@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.0.1"
+VERSION = "1.3.0"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
@@ -848,19 +848,50 @@ DEFAULT_SETTINGS = {
     "showHidden": False, "theme": "system", "pinTree": False,
 }
 
+# 视图状态（布局/密度/日期/排序/信息列）以前只写在 WebView2 的 localStorage 里，
+# 偶发写盘丢最后一次切换，于是"每次打开都像随机换了一种布局"。现在同步落
+# settings.json，服务端只认白名单值，坏数据退回默认。
+DEFAULT_VIEW = {
+    "layout": "waterfall", "density": "cozy", "dateMode": "dynamic",
+    "sortKey": "shot", "sortDesc": True,
+    "info": {"name": True, "ext": False, "size": True, "dim": False},
+}
+VIEW_LAYOUTS = ("grid", "waterfall", "justified", "list")
+VIEW_DENSITIES = ("cozy", "compact")
+VIEW_DATE_MODES = ("dynamic", "inline")
+VIEW_SORT_KEYS = ("shot", "name", "ext", "size", "dim", "rating", "mtime", "added")
+
+
+def normalize_view(src):
+    d = dict(DEFAULT_VIEW)
+    if not isinstance(src, dict):
+        return d
+    for key, allowed in (("layout", VIEW_LAYOUTS), ("density", VIEW_DENSITIES),
+                         ("dateMode", VIEW_DATE_MODES), ("sortKey", VIEW_SORT_KEYS)):
+        val = src.get(key)
+        d[key] = val if val in allowed else DEFAULT_VIEW[key]
+    d["sortDesc"] = bool(src.get("sortDesc", DEFAULT_VIEW["sortDesc"]))
+    inf = src.get("info") if isinstance(src.get("info"), dict) else {}
+    d["info"] = {k: bool(inf.get(k, DEFAULT_VIEW["info"][k])) for k in DEFAULT_VIEW["info"]}
+    return d
+
 
 def get_settings():
     d = dict(DEFAULT_SETTINGS)
+    raw = {}
     try:
         if os.path.exists(SETTINGS):
             with open(SETTINGS, encoding="utf-8") as f:
-                v = json.load(f)
-            if isinstance(v, dict):
+                raw = json.load(f)
+            if isinstance(raw, dict):
                 for k in DEFAULT_SETTINGS:
-                    if k in v:
-                        d[k] = v[k]
+                    if k in raw:
+                        d[k] = raw[k]
     except Exception:
         pass
+    # 没有 view 键 = 还没从新前端写过，别用默认值盖掉老客户端的 localStorage。
+    if isinstance(raw, dict) and isinstance(raw.get("view"), dict):
+        d["view"] = normalize_view(raw["view"])
     return d
 
 
@@ -875,6 +906,17 @@ def save_settings(d):
     v["showHidden"] = bool(d.get("showHidden", False))
     v["theme"] = d.get("theme") if d.get("theme") in ("system", "light", "dark") else "system"
     v["pinTree"] = bool(d.get("pinTree", False))
+    if "view" in d:
+        v["view"] = normalize_view(d["view"])
+    else:
+        # 老客户端只提交 settings 时保留已有布局，不要静默打回瀑布流。
+        try:
+            with open(SETTINGS, encoding="utf-8") as f:
+                old = json.load(f)
+            if isinstance(old, dict) and isinstance(old.get("view"), dict):
+                v["view"] = normalize_view(old["view"])
+        except Exception:
+            pass
     tmp = SETTINGS + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(v, f, ensure_ascii=False, indent=2)
@@ -1853,9 +1895,23 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cursor":
             # 全屏播放时鼠标多半停在 mpv 的原生面板上，WebView2 收不到 mousemove，
             # 只能由后端回报全局光标位置，前端据此判断"鼠标动了"再让控制栏升起。
+            # inside/fg 由外壳（v1.1 的进程内播放器）算；v1.0.1 路线没有外壳，
+            # 取不到就退回 True（旧行为），前端不会因此误判"鼠标在窗口外"。
             pt = wintypes.POINT()
             ok = bool(ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)))
+            inside = True
+            fg = True
+            try:
+                r = _helper_json("/shell/cursor", {}, timeout=1) or {}
+                if r.get("ok"):
+                    inside = bool(r.get("inside", True))
+                    fg = bool(r.get("fg", True))
+                    pt.x = int(r.get("x", pt.x))
+                    pt.y = int(r.get("y", pt.y))
+            except Exception:
+                pass
             self.send_json({"ok": ok, "x": pt.x, "y": pt.y,
+                            "inside": inside, "fg": fg,
                             "idle": round(_idle_seconds(), 2)})
             return
         if path == "/api/volnative":
