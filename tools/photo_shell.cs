@@ -80,6 +80,17 @@ static class Shell
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int left, top, right, bottom; }
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int x, y; }
     [StructLayout(LayoutKind.Sequential)] struct SIZE { public int cx, cy; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFOHEADER
+    {
+        public uint biSize; public int biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public uint biCompression, biSizeImage;
+        public int biXPelsPerMeter, biYPelsPerMeter;
+        public uint biClrUsed, biClrImportant;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFO { public BITMAPINFOHEADER bmiHeader; public uint bmiColors; }
     // UpdateLayeredWindow 的混合参数（Pack=1，与 Windows 结构体一致）
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
@@ -211,10 +222,15 @@ static class Shell
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO bmi, uint usage, out IntPtr bits, IntPtr hSection, uint offset);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr hdcD, int xD, int yD, int wD, int hD, IntPtr hdcS, int xS, int yS, int wS, int hS, uint rop);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr hdc, int mode);
+    [DllImport("gdi32.dll")] static extern bool SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr pt);
+    [DllImport("gdi32.dll")] static extern bool GdiFlush();
     [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
-    [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr hdcDst, ref POINT pDst, ref SIZE size,
+    [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr hdcDst, ref POINT pDst, ref SIZE size,
         IntPtr hdcSrc, ref POINT pSrc, int crKey, ref BLENDFUNCTION blend, int flags);
     [DllImport("user32.dll")] static extern bool ValidateRect(IntPtr h, IntPtr r);
     // 拖动时把主窗和页面窗放进同一批 DeferWindowPos 里一次提交：
@@ -233,6 +249,8 @@ static class Shell
     // 自绘最大化/还原动画用：自己插值窗口矩形，主窗与页面层同一批 DeferWindowPos 提交，
     // 不再依赖 DWM 的"给主窗播快照"过渡（那套会和页面层各走各的，看着像两个窗口）。
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int idx, uint dpi);
     [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT wp);
@@ -258,12 +276,15 @@ static class Shell
     static IntPtr hwndW, hwndP;
     static int cw, ch;
     static bool pHidden = false;   // 最小化时页面窗被我们收起（它是独立 owned 窗，系统不会替它隐藏）
-    /* 自绘最大化/还原动画开关。
-       代码保留（StartMaxAnim/TickMaxAnim/ApplyAnimRect 那一套），但默认关掉：
-       页面按最终尺寸排版、动画期间靠 P 窗裁切的话，中间态会出现"黑块 → 半屏 → 白屏"，
-       实测逐帧可见（黑底来自主窗交换链、白屏是 WebView2 还没出帧）。
-       关掉后走系统原生最大化/还原：W 播缩放动画，P 随 WM_SIZE 一次到位。 */
-    static readonly bool SELF_ANIM = false;
+    /* 自绘最大化/最小化/还原动画开关。
+       早先那一版是把 W 和 P 每帧 DeferWindowPos 一起搬，中间态会"黑块 → 半屏 → 白屏"：
+       主窗是 flip-model 交换链（GDI 画不上去），页面是 NOREDIRECTION 的 DComp 窗，
+       两条路都不可能在动画中途稳定出内容。
+       现在的做法是"快照层"：动画一开始抓一张整窗像素，盖一个置顶 popup，
+       每帧把这张图 StretchBlt 到插值矩形；真实窗口在动画结束时一步到位。
+       系统自己的最大化/最小化动画缩放的就是一张位图，所以观感同源，
+       而中间态不可能黑/白 —— 演的从来都是抓到的真实像素。 */
+    static readonly bool SELF_ANIM = true;
     static bool quit = false;
     static WndProc_t procKeepAlive;
     static CoreWebView2CompositionController web;
@@ -275,6 +296,16 @@ static class Shell
     // 诊断日志开关：设 PW_DEBUG=1 才输出按键/逐帧 resize/焦点变化等高频信息。
     static readonly bool DEBUG_LOG = Environment.GetEnvironmentVariable("PW_DEBUG") == "1";
     static void Dbg(string fmt, params object[] a) { if (DEBUG_LOG) Console.WriteLine(fmt, a); }
+    static void Alog(string fmt, params object[] a)
+    {
+        if (Environment.GetEnvironmentVariable("PW_ANIMLOG") != "1") return;   // 排障用，默认零开销
+        try
+        {
+            System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pw_anim.log"),
+                DateTime.Now.ToString("HH:mm:ss.fff ") + string.Format(fmt, a) + "\r\n");
+        }
+        catch (Exception) { }
+    }
 
     // /shell/* 只给同目录的启动器调用，用一次性 token 挡住本机其它进程的误触。
     static string shellToken = "";
@@ -499,15 +530,21 @@ static class Shell
                     if (resizePending) { resizePending = false; lastResizeTick = Environment.TickCount; RecreateSwapChain(); }
                     SyncOverlay();
                     return IntPtr.Zero;
-                case 0x0112: // WM_SYSCOMMAND：最大化/还原走自绘动画；最小化仍交给系统（回缩到任务栏那套保留）
+                case 0x0112: // WM_SYSCOMMAND：最大化/还原/最小化全部走自绘动画
                     {
                         int sc = unchecked((int)w.ToInt64()) & 0xFFF0;
-                        if (SELF_ANIM && !dragActive && !resizeActive && !fsOn &&
-                            (sc == 0xF030 /*SC_MAXIMIZE*/ || sc == 0xF120 /*SC_RESTORE*/))
+                        if (SELF_ANIM && !dragActive && !resizeActive && !fsOn)
                         {
-                            bool toMax = sc == 0xF030;
-                            // 状态真的会变才动，避免"已最大化又点最大化"这种空转
-                            if (toMax != IsZoomed(hwndW)) { StartMaxAnim(toMax); return IntPtr.Zero; }
+                            if (sc == 0xF030 /*SC_MAXIMIZE*/ || sc == 0xF120 /*SC_RESTORE*/)
+                            {
+                                bool toMax = sc == 0xF030;
+                                // 状态真的会变才动，避免"已最大化又点最大化"这种空转
+                                if (toMax != IsZoomed(hwndW)) { StartMaxAnim(toMax); return IntPtr.Zero; }
+                            }
+                            else if (sc == 0xF020 /*SC_MINIMIZE*/)
+                            {
+                                if (!IsIconic(hwndW)) { StartMinAnim(); return IntPtr.Zero; }
+                            }
                         }
                         /* 动画交回系统（要动画，就不能再像之前那样把过渡全禁掉）。
                            代价是 DWM 的缩放只作用于主窗 W：动画那几帧页面层 P 还在旧尺寸，
@@ -522,6 +559,10 @@ static class Shell
                     quit = true;
                     return IntPtr.Zero;
             }
+        }
+        else if (h == hwndSnap && m == 0x0014 /*WM_ERASEBKGND*/)
+        {
+            return (IntPtr)1;   // 快照层自己画，别让类画刷先擦一遍（闪白）
         }
         else if (h == hwndSnap && m == 0x000F /*WM_PAINT*/)
         {
@@ -935,6 +976,7 @@ static class Shell
     // 遮罩窗口的 WM_PAINT：把抓到的旧画面按窗口大小拉伸铺满（GDI+ 高质量插值）
     static IntPtr SnapPaint(IntPtr h)
     {
+        if (snapAnimating) { ValidateRect(h, IntPtr.Zero); return IntPtr.Zero; }   // 动画帧由 TickMaxAnim 主动画
         if (snapBmp != null)
         {
             IntPtr dc = GetDC(h);
@@ -960,6 +1002,8 @@ static class Shell
     {
         if (hwndSnap != IntPtr.Zero) ShowWindow(hwndSnap, 0);
         snapOffAt = 0;
+        snapAnimating = false;
+        ReleaseSnapSrc();
     }
 
     // ---------------- 系统动画期间的"页面快照" ----------------
@@ -1033,18 +1077,19 @@ static class Shell
         return IntPtr.Zero;
     }
 
-    // ---------------- 自绘最大化 / 还原动画 ----------------
-    /* 为什么自己做：页面层 P 是主窗 W 的独立 owned 窗，DWM 的过渡只给 W 播"缩放后的快照"，
-       而 P 已经按 WM_SIZE 摆到最终尺寸 —— 屏幕上就是"两个窗口以不同速度各自放大"。把系统
-       过渡关掉能消掉它，但连最大化/最小化动画一起没了，等于拿功能换干净。
-       所以这里自己插值：每帧把 W 和 P 放进同一批 DeferWindowPos，两层永远同一拍。
-       页面只在动画开始时按最终尺寸排一次（web.Bounds 定死），动画期间靠 P 窗裁切，
-       整面照片墙不会每帧重排。
-       落地状态用 SetWindowPlacement：showCmd 给最大化/常规、rcNormalPosition 给还原矩形。
-       不能直接 ShowWindow —— 系统会把"动画结束时的矩形"当成还原位置记下来。 */
-    static bool animOn = false, animMax = false;
+    // ---------------- 自绘最大化 / 最小化 / 还原动画（快照层） ----------------
+    /* 为什么必须用快照层，而不是搬窗口：
+       主窗 W 用 flip-model 交换链（DXGI 直接合成），GDI 画到 W 上完全不可见；
+       页面层 P 是 NOREDIRECTIONBITMAP 的 DComp 窗，DWM 的系统过渡根本不含它。
+       早先那版每帧 DeferWindowPos 搬 W+P，中间态就是"黑块 → 半屏 → 白屏"。
+       所以这里换一条路：动的是图，不是窗 ——
+         抓当前整窗像素 → 盖一个置顶 popup → 每帧 StretchBlt 到插值矩形 →
+         动画结束时真实窗口一步到位、撤快照。
+       系统自己的最大/最小化动画缩放的也是一张位图，观感同源；
+       中间态不可能黑/白，因为演的始终是抓到的真实像素（视频在放也一起动）。 */
+    static bool animOn = false, animMax = false, minAnim = false, snapAnimating = false;
     static RECT animFrom, animTo, animRestore;
-    static int animT0 = 0, animDur = 165, transitionsOffUntil = 0;
+    static int animT0 = 0, animDur = 190, transitionsOffUntil = 0;
 
     static void SetTransitionsDisabled(bool off)
     {
@@ -1070,35 +1115,158 @@ static class Shell
         return t;
     }
 
-    // 主窗和页面窗同一批提交：分两次会有半帧错位，动画时会看到页面层边缘甩在窗口外。
-    static void ApplyAnimRect(int x, int y, int w, int h)
+    // 抓当前整窗像素（= 用户此刻看到的画面，视频就在里面）
+    static void ReleaseSnapSrc() { }   // 源图现在常驻一张 DIB，见 BuildSnapSrc
+
+    static BITMAPINFO MakeBmi(int w, int h)
     {
-        POINT c0; c0.x = 0; c0.y = 0; ClientToScreen(hwndW, ref c0);
-        RECT wr; GetWindowRect(hwndW, out wr);
-        int cdx = c0.x - wr.left, cdy = c0.y - wr.top;
-        int nw = w - ((wr.right - wr.left) - cw), nh = h - ((wr.bottom - wr.top) - ch);
-        bool done = false;
-        IntPtr hd = BeginDeferWindowPos(hwndP != IntPtr.Zero ? 2 : 1);
-        if (hd != IntPtr.Zero)
+        var bmi = new BITMAPINFO();
+        bmi.bmiHeader.biSize = 40;
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h;      // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = 0;  // BI_RGB
+        return bmi;
+    }
+
+    // 把抓到的 24bpp 图放进一张 32bpp DIB。每帧只做 StretchBlt(DIB→DIB)，
+    // 比每帧 GetHbitmap / GDI+ 重采样快一个数量级（实测 25ms/帧 vs 160ms）。
+    static IntPtr snapSrcDib = IntPtr.Zero, snapSrcDibDc = IntPtr.Zero, snapSrcOld = IntPtr.Zero;
+    static int snapSrcDibW = 0, snapSrcDibH = 0;
+
+    static void BuildSnapSrc()
+    {
+        if (snapBmp == null) return;
+        int w = snapBmp.Width, h = snapBmp.Height;
+        if (snapSrcDibDc == IntPtr.Zero || snapSrcDibW != w || snapSrcDibH != h)
         {
-            hd = DeferWindowPos(hd, hwndW, IntPtr.Zero, x, y, w, h,
-                0x0004 /*NOZORDER*/ | 0x0010 /*NOACTIVATE*/);
-            if (hd != IntPtr.Zero && hwndP != IntPtr.Zero && nw > 0 && nh > 0)
-                hd = DeferWindowPos(hd, hwndP, IntPtr.Zero, x + cdx, y + cdy, nw, nh,
-                    0x0004 /*NOZORDER*/ | 0x0010 /*NOACTIVATE*/);
-            if (hd != IntPtr.Zero) done = EndDeferWindowPos(hd);
+            if (snapSrcDibDc != IntPtr.Zero)
+            {
+                if (snapSrcOld != IntPtr.Zero) SelectObject(snapSrcDibDc, snapSrcOld);
+                if (snapSrcDib != IntPtr.Zero) DeleteObject(snapSrcDib);
+                DeleteDC(snapSrcDibDc);
+                snapSrcDib = IntPtr.Zero; snapSrcDibDc = IntPtr.Zero; snapSrcOld = IntPtr.Zero;
+            }
+            var bmi = MakeBmi(w, h);
+            IntPtr bits;
+            IntPtr sdc = GetDC(IntPtr.Zero);
+            snapSrcDib = CreateDIBSection(sdc, ref bmi, 0, out bits, IntPtr.Zero, 0);
+            ReleaseDC(IntPtr.Zero, sdc);
+            if (snapSrcDib == IntPtr.Zero) { Alog("src dib failed"); return; }
+            snapSrcDibDc = CreateCompatibleDC(IntPtr.Zero);
+            snapSrcOld = SelectObject(snapSrcDibDc, snapSrcDib);
+            snapSrcDibW = w; snapSrcDibH = h;
         }
-        if (!done) SetWindowPos(hwndW, IntPtr.Zero, x, y, w, h, 0x0004 | 0x0010);
+        using (var g = System.Drawing.Graphics.FromHdc(snapSrcDibDc))
+            g.DrawImage(snapBmp, 0, 0, w, h);
+        GdiFlush();
+    }
+
+    static bool GrabWindow(out RECT wr)
+    {
+        GetWindowRect(hwndW, out wr);
+        int sw = wr.right - wr.left, sh = wr.bottom - wr.top;
+        if (sw <= 0 || sh <= 0) return false;
+        if (snapBmp != null) { snapBmp.Dispose(); snapBmp = null; }
+        snapBmp = new Bitmap(sw, sh, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(snapBmp))
+            g.CopyFromScreen(wr.left, wr.top, 0, 0, new System.Drawing.Size(sw, sh), CopyPixelOperation.SourceCopy);
+        BuildSnapSrc();
+        return true;
+    }
+
+    // 快照层一帧：分层窗口 + DIB + GDI StretchBlt + UpdateLayeredWindow，整帧原子提交。
+    // 不用 GDI+ DrawImage 到 ARGB 位图：2576×1408 上每帧要 150~190ms（实测 3 帧动画 500ms，
+    // 看着是三步跳）。GDI StretchBlt + 32bpp DIB 在同一尺寸上约 10~20ms，能跑满 60fps。
+    // AlphaFormat=0：GDI 拉伸不写 alpha 通道，必须让 ULW 忽略逐像素 alpha、用常量 alpha。
+    static Bitmap snapLayerBmp = null;      // 兼容旧引用（不再使用）
+    static IntPtr snapDib = IntPtr.Zero, snapDibDc = IntPtr.Zero, snapDibOld = IntPtr.Zero;
+    static int snapDibW = 0, snapDibH = 0;
+
+    static void EnsureSnapDib(int w, int h)
+    {
+        if (snapDibDc != IntPtr.Zero && snapDibW == w && snapDibH == h) return;
+        if (snapDibDc != IntPtr.Zero)
+        {
+            if (snapDibOld != IntPtr.Zero) SelectObject(snapDibDc, snapDibOld);
+            if (snapDib != IntPtr.Zero) DeleteObject(snapDib);
+            DeleteDC(snapDibDc);
+            snapDib = IntPtr.Zero; snapDibDc = IntPtr.Zero; snapDibOld = IntPtr.Zero;
+        }
+        var bmi = MakeBmi(w, h);
+        IntPtr bits;
+        IntPtr sdc = GetDC(IntPtr.Zero);
+        snapDib = CreateDIBSection(sdc, ref bmi, 0, out bits, IntPtr.Zero, 0);
+        ReleaseDC(IntPtr.Zero, sdc);
+        if (snapDib == IntPtr.Zero) { Console.WriteLine("dib create failed"); return; }
+        snapDibDc = CreateCompatibleDC(IntPtr.Zero);
+        snapDibOld = SelectObject(snapDibDc, snapDib);
+        snapDibW = w; snapDibH = h;
+    }
+
+    static void ShowSnapFrame(int x, int y, int w, int h)
+    {
+        if (snapBmp == null) return;
+        w = Math.Max(1, w); h = Math.Max(1, h);
+        if (hwndSnap == IntPtr.Zero)
+        {
+            hwndSnap = CreateWindowExW(0x00000080 | 0x00000008 | 0x08000000 | 0x00080000 /*WS_EX_LAYERED*/,
+                "PhotoWallShellWnd", "snapanim", unchecked((int)0x80000000),
+                0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
+            if (hwndSnap == IntPtr.Zero) return;
+        }
+        snapAnimating = true;
+        EnsureSnapDib(w, h);
+        if (snapDibDc == IntPtr.Zero || snapSrcDibDc == IntPtr.Zero) return;
+        try
+        {
+            SetStretchBltMode(snapDibDc, 4 /*HALFTONE*/);
+            SetBrushOrgEx(snapDibDc, 0, 0, IntPtr.Zero);
+            bool sb = StretchBlt(snapDibDc, 0, 0, w, h, snapSrcDibDc, 0, 0, snapSrcDibW, snapSrcDibH, 0x00CC0020 /*SRCCOPY*/);
+            GdiFlush();   // GDI 是批处理的，不刷的话 ULW 读到的是还没画的 DIB（整窗黑）
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            var dst = new POINT { x = x, y = y };
+            var size = new SIZE { cx = w, cy = h };
+            var src = new POINT { x = 0, y = 0 };
+            var bf = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = 0 };
+            bool ok = UpdateLayeredWindow(hwndSnap, screenDc, ref dst, ref size, snapDibDc, ref src, 0, ref bf, 2 /*ULW_ALPHA*/);
+            ReleaseDC(IntPtr.Zero, screenDc);
+            Alog("frame {0},{1} {2}x{3} sb={4} ulw={5} err={6} vis={7}", x, y, w, h, sb, ok, Marshal.GetLastWin32Error(), IsWindowVisible(hwndSnap));
+            if (!IsWindowVisible(hwndSnap)) ShowWindow(hwndSnap, 4 /*SW_SHOWNOACTIVATE*/);
+        }
+        catch (Exception ex) { Console.WriteLine("snapframe err {0}", ex.Message); }
+    }
+
+    // 还原矩形得是个正常窗口：窗口在最小化态（GetWindowRect 是 -32000,160×28）时
+    // 绝不能拿它当 animRestore —— SetWindowPlacement 会把这个尺寸记成"常规大小"，
+    // 之后一还原窗口就剩 160×28（实测踩过）。
+    static bool RectSane(RECT r)
+    {
+        return (r.right - r.left) >= 320 && (r.bottom - r.top) >= 240 &&
+               r.left > -10000 && r.top > -10000;
     }
 
     static void StartMaxAnim(bool toMax)
     {
+        Alog("StartMaxAnim toMax={0} animOn={1} fsOn={2} p={3} iconic={4}", toMax, animOn, fsOn, hwndP.ToInt64(), IsIconic(hwndW));
         if (animOn || fsOn || hwndP == IntPtr.Zero)
         {
             ShowWindow(hwndW, toMax ? 3 : 9);   // 全屏等特殊状态下退回系统行为
             return;
         }
-        RECT wr; GetWindowRect(hwndW, out wr);
+        if (IsIconic(hwndW))
+        {
+            ShowWindow(hwndW, 9 /*SW_RESTORE*/);   // 最小化态没有可用的几何，先交给系统恢复
+            return;
+        }
+        RECT wr;
+        GetWindowRect(hwndW, out wr);
+        if (!RectSane(wr))
+        {
+            ShowWindow(hwndW, toMax ? 3 : 9);
+            return;
+        }
         if (toMax)
         {
             if (IsZoomed(hwndW)) return;
@@ -1113,24 +1281,49 @@ static class Shell
             animTo = gp.rcNormalPosition;
             animRestore = animTo;
         }
+        if (!GrabWindow(out wr))
+        {
+            ShowWindow(hwndW, toMax ? 3 : 9);
+            return;
+        }
+        /* 不做页面预热：web.Bounds 换到全屏尺寸会在 UI 线程上同步重排 200~300ms
+           （7000 张照片墙实测），放在动画前就是"点了没反应"，放在动画中就是掉帧。
+           改成：动画全程只缩放快照，落地后快照再压 200ms 等页面出帧（见 FinishMaxAnim）。 */
+
         animFrom = wr;
         animMax = toMax;
+        minAnim = false;
         animOn = true;
         animT0 = Environment.TickCount;
-        // 页面按最终尺寸排一次，动画期间由 P 窗裁切（否则每帧一次整墙重排）
-        try
-        {
-            if (web != null && webReady)
-            {
-                int fw = Math.Max(1, animTo.right - animTo.left - ((wr.right - wr.left) - cw));
-                int fh = Math.Max(1, animTo.bottom - animTo.top - ((wr.bottom - wr.top) - ch));
-                web.Bounds = new Rectangle(0, 0, fw, fh);
-                webBoundsStr = fw + "x" + fh;
-            }
-        }
-        catch (Exception ex) { Console.WriteLine("anim bounds err {0}", ex.Message); }
+        animDur = 190;
+        SetTransitionsDisabled(true);   // 落地那一下别再叠一段 DWM 过渡
         transitionsOffUntil = 0;
-        SetTransitionsDisabled(true);   // 末尾落地状态时别再叠一段 DWM 过渡
+        ShowSnapFrame(wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top);
+    }
+
+    // 最小化：快照从当前位置缩向任务栏（观感同系统），真实窗口在动画末尾一步最小化
+    static void StartMinAnim()
+    {
+        if (animOn || fsOn || hwndP == IntPtr.Zero) { ShowWindow(hwndW, 6 /*SW_MINIMIZE*/); return; }
+        if (IsIconic(hwndW)) return;
+        RECT wr;
+        if (!GrabWindow(out wr) || !RectSane(wr)) { ShowWindow(hwndW, 6); return; }
+        int sw = wr.right - wr.left, sh = wr.bottom - wr.top;
+        var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        GetMonitorInfoW(MonitorFromWindow(hwndW, 2), ref mi);
+        int tw = Math.Max(28, sw / 9), th = Math.Max(20, sh / 9);
+        int tx = (wr.left + wr.right) / 2 - tw / 2;
+        int ty = Math.Max(mi.rcMonitor.top, mi.rcMonitor.bottom - th);
+        animFrom = wr;
+        animTo = new RECT { left = tx, top = ty, right = tx + tw, bottom = ty + th };
+        animMax = false;
+        minAnim = true;
+        animOn = true;
+        animT0 = Environment.TickCount;
+        animDur = 200;
+        SetTransitionsDisabled(true);
+        transitionsOffUntil = 0;
+        ShowSnapFrame(wr.left, wr.top, sw, sh);
     }
 
     static void TickMaxAnim()
@@ -1147,27 +1340,41 @@ static class Shell
         int y = animFrom.top + (int)Math.Round((animTo.top - animFrom.top) * e);
         int w = Math.Max(1, fw + (int)Math.Round((tw - fw) * e));
         int h = Math.Max(1, fh + (int)Math.Round((th - fh) * e));
-        ApplyAnimRect(x, y, w, h);
+        ShowSnapFrame(x, y, w, h);
         if (t >= 1) FinishMaxAnim();
     }
 
     static void FinishMaxAnim()
     {
+        bool wasMin = minAnim;
         animOn = false;
+        minAnim = false;
+        if (wasMin)
+        {
+            snapAnimating = false;
+            if (hwndSnap != IntPtr.Zero) ShowWindow(hwndSnap, 0 /*SW_HIDE*/);
+            if (hwndP != IntPtr.Zero && !pHidden) { ShowWindow(hwndP, 0 /*SW_HIDE*/); pHidden = true; }
+            ShowWindow(hwndW, 6 /*SW_MINIMIZE*/);   // 过渡已关，这一步不再播系统动画
+            transitionsOffUntil = Environment.TickCount + 250;
+            return;
+        }
         var wp = new WINDOWPLACEMENT();
         wp.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
         wp.showCmd = animMax ? 3 /*SW_SHOWMAXIMIZED*/ : 1 /*SW_SHOWNORMAL*/;
         wp.rcNormalPosition = animRestore;
         wp.ptMinPosition.x = -1; wp.ptMinPosition.y = -1;
         wp.ptMaxPosition.x = -1; wp.ptMaxPosition.y = -1;
-        SetWindowPlacement(hwndW, ref wp);
+        if (RectSane(animRestore)) SetWindowPlacement(hwndW, ref wp);
+        else ShowWindow(hwndW, animMax ? 3 /*SW_MAXIMIZE*/ : 9 /*SW_RESTORE*/);
         RECT cr; GetClientRect(hwndW, out cr);
         cw = cr.right; ch = cr.bottom;
         lastSyncW = -1;                          // 逼 SyncOverlay 重新摆页面窗与 Bounds
-        SyncOverlay();
+        SyncOverlay();                           // 这里会按新尺寸排页面（阻塞 200~300ms，快照还盖着）
+        if (hwndP != IntPtr.Zero) { ShowWindow(hwndP, 8 /*SW_SHOWNA*/); pHidden = false; }
         HardRepaintWeb(animMax ? "max-end" : "restore-end");
-        // 300ms 内保持过渡关闭，落地那一下别再来一段 DWM 动画；之后还给最小化动画。
-        transitionsOffUntil = Environment.TickCount + 300;
+        // 快照不急着撤：全屏这张图先顶着，等页面按新尺寸出帧再撤（观感同系统"落地后变清晰"）
+        snapOffAt = Environment.TickCount + 220;
+        transitionsOffUntil = Environment.TickCount + 250;
     }
 
     // ---------------- 视频承载层（v1.2） ----------------
