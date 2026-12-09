@@ -322,6 +322,10 @@ class Handler(BaseHTTPRequestHandler):
                 r = _mpv_send(["seek", float(data.get("seconds", 0)), "absolute"])
             elif c == "volume":
                 r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
+            elif c == "uosc":
+                # 沉浸/全屏唤出进度条：由 scripts\pw_progress.lua 画在视频帧上，
+                # 2.6 秒后它自己清掉，不需要成对的隐藏命令
+                r = _mpv_send(["script-message", "pw-progress"])
             else:
                 r = None
             self.send_json({"ok": bool(r and r.get("error") == "success"), "reply": r})
