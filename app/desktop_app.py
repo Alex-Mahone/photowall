@@ -673,13 +673,12 @@ class ProgressOverlay:
         self._btnVol.ForeColor = Color.FromArgb(255, 240, 240, 240)
         win.Controls.Add(self._btnVol)
 
-        # 模式按钮：左「四角框」= 窗口满屏（沉浸）开关，右「显示器」= 屏幕全屏开关。
-        # 清单第27条：两种模式各一个键，进入和退出用同一个图标（不做图标随状态切换），
-        # 点一下由页面 toggle 状态，和网页顶栏那两个按钮走同一条路，避免两套状态。
-        self._btnImm = self._mkbtn("immersive", 18, "sub")
-        self._btnImm.BackColor = bg
-        win.Controls.Add(self._btnImm)
-
+        # 模式按钮：全屏（显示器，铺满屏幕）。
+        # 点一下由页面切状态，和网页顶栏那个按钮走同一条路，避免两套状态。
+        # 原先这里还有一个「沉浸（四角框）」键，但它画的是"进入沉浸"的图标、
+        # 在沉浸态里点的实际效果却是"退出沉浸"，和右边的 ✕ 重复，全屏态下又
+        # 完全不动作（页面侧的 immersive 命令在全屏里被忽略）—— 一个自相矛盾
+        # 的键，删掉。进沉浸请用窗口灯箱顶栏那个四角框，退出用 ✕。
         self._btnFull = self._mkbtn("full", 18, "sub")
         self._btnFull.BackColor = bg
         win.Controls.Add(self._btnFull)
@@ -717,7 +716,7 @@ class ProgressOverlay:
         # 一律先藏起来，等 _parts() 排好位置再放出来，任何情况下都不会露出生尺寸。
         for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._btnVol,
-                  self._btnImm, self._btnFull, self._btnExit, self._vhit):
+                  self._btnFull, self._btnExit, self._vhit):
             try:
                 c.Visible = False
             except Exception:
@@ -727,7 +726,7 @@ class ProgressOverlay:
                   self._lblCur, self._lblDur, self._phit, self._track,
                   self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
                   self._vtrack, self._vfill, self._vthumb, self._vthumbIn,
-                  self._btnImm, self._btnFull, self._btnExit):
+                  self._btnFull, self._btnExit):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -931,18 +930,6 @@ class ProgressOverlay:
             elif kind == "next":
                 poly([(12.5, 12), (6, 7), (6, 17)])
                 poly([(19, 12), (12.5, 7), (12.5, 17)])
-            elif kind == "immersive":
-                # 四角框：窗口满屏（沉浸）开关。进入/退出都用这一个图标，不随状态变。
-                pen = Pen(col, Single(max(1.0, 2.0 * k)))
-                pen.StartCap = LineCap.Round
-                pen.EndCap = LineCap.Round
-                pen.LineJoin = LineJoin.Round
-                for pts in (((3, 9), (3, 3), (9, 3)),
-                            ((15, 3), (21, 3), (21, 9)),
-                            ((21, 15), (21, 21), (15, 21)),
-                            ((9, 21), (3, 21), (3, 15))):
-                    g.DrawLines(pen, Array[PointF]([pt(x, y) for (x, y) in pts]))
-                pen.Dispose()
             elif kind == "full":
                 pen = Pen(col, Single(max(1.0, 2.0 * k)))
                 pen.LineJoin = LineJoin.Round
@@ -984,7 +971,7 @@ class ProgressOverlay:
             self._btnPlay.ForeColor = Color.White
             self._btnVol.BackColor = card
             self._btnVol.ForeColor = sub
-            for b in (self._btnPrev, self._btnNext, self._btnImm, self._btnFull,
+            for b in (self._btnPrev, self._btnNext, self._btnFull,
                       self._btnExit):
                 b.BackColor = card
                 try:
@@ -1060,9 +1047,8 @@ class ProgressOverlay:
 
             # 右半一律从右端反推，不靠累加：累加差 4px 最右按钮就顶出窗口
             exit_x = w - pad - b34              # 最右：退出（✕）
-            full_x = exit_x - b34 - gap         # 屏幕全屏（显示器）
-            imm_x = full_x - b34 - gap          # 窗口满屏（四角框）
-            vox = imm_x - gap - vw              # 音量条左端
+            full_x = exit_x - b34 - gap
+            vox = full_x - gap - vw             # 音量条左端
             vbx = vox - vgap - b34              # 音量图标左端
             dur_x = vbx - gap - tm              # 总时长左端
             track_w = max(40, dur_x - gap - x)
@@ -1111,9 +1097,7 @@ class ProgressOverlay:
             self._circle(self._vthumb)
             self._circle(self._vthumbIn)
 
-            # 窗口满屏 / 屏幕全屏 / 退出：34 裸图标按钮，与音量图标同尺寸同节奏
-            self._btnImm.Location = self._point(imm_x, mid(b34))
-            self._btnImm.Size = self._size(b34, b34)
+            # 全屏 / 退出：34 裸图标按钮，与音量图标同尺寸同节奏
             self._btnFull.Location = self._point(full_x, mid(b34))
             self._btnFull.Size = self._size(b34, b34)
             self._btnExit.Location = self._point(exit_x, mid(b34))
@@ -1134,7 +1118,7 @@ class ProgressOverlay:
             # 排版完成，放行（构造时先藏起来，见 _build 里的说明）
             for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                       self._lblCur, self._lblDur, self._phit, self._btnVol,
-                      self._btnImm, self._btnFull, self._btnExit, self._vhit):
+                      self._btnFull, self._btnExit, self._vhit):
                 if not c.Visible:
                     c.Visible = True
         except Exception as e:
@@ -1157,8 +1141,6 @@ class ProgressOverlay:
                 self._pending = "play"
             elif self._btnVol.Bounds.Contains(p):
                 self._pending = "mute"
-            elif getattr(self, "_btnImm", None) is not None and self._btnImm.Bounds.Contains(p):
-                self._pending = "immersive"
             elif getattr(self, "_btnFull", None) is not None and self._btnFull.Bounds.Contains(p):
                 self._pending = "full"
             elif getattr(self, "_btnExit", None) is not None and self._btnExit.Bounds.Contains(p):
@@ -1206,13 +1188,6 @@ class ProgressOverlay:
                 self._parts(self._scale())
                 try:
                     self._on_volume(self._vol)
-                except Exception:
-                    pass
-            elif self._pending == "immersive":
-                # 窗口满屏开关交给页面（页面是唯一状态持有者）；全屏态下页面会先退全屏
-                try:
-                    if self._on_cmd:
-                        self._on_cmd("immersive")
                 except Exception:
                     pass
             elif self._pending == "full":
