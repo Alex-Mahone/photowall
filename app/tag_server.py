@@ -474,8 +474,11 @@ def _drag_copy(src, folder):
 
 
 def find_mpv():
-    """mpv 放在程序目录的 mpv/ 下；打包后也可能在 _internal/mpv/。"""
-    for d in (BASE_DIR, os.path.join(BASE_DIR, "_internal"), HERE):
+    """mpv 放在程序目录的 mpv/ 下；打包后也可能在 _internal/mpv/。
+    数据目录已与程序目录分离（BASE_DIR 指 data\），这里必须先看 exe 同目录。"""
+    exe_dir = os.path.dirname(sys.executable)
+    for d in (exe_dir, os.path.join(exe_dir, "_internal"), BASE_DIR,
+              os.path.join(BASE_DIR, "_internal"), HERE):
         p = os.path.join(d, "mpv", "mpv.exe")
         if os.path.isfile(p):
             return p

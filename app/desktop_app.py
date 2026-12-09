@@ -25,19 +25,22 @@ for p in (os.path.join(HERE, "..", ".deps"), os.path.join(RES, ".deps")):
     if os.path.isdir(p) and p not in sys.path:
         sys.path.insert(0, p)
 
-# 数据目录（exe 同目录）；HTML 优先读 exe 旁边的文件，改功能无需重打包
-DATA_DIR = BASE
-HTML_PATH = os.path.join(DATA_DIR, "tag_gallery.html")
-if os.path.exists(HTML_PATH):
-    os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
-else:
-    shutil_copy = None
+# 程序目录与数据目录分离：exe 旁边只放程序（发版可整体替换），
+# 库 / 缓存 / 配置统一放 data\，更新版本不必再担心清掉用户数据。
+DATA_DIR = os.path.join(BASE, "data")
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    pass
+# HTML 仍读 exe 旁边的文件，改页面无需重打包
+HTML_PATH = os.path.join(BASE, "tag_gallery.html")
+if not os.path.exists(HTML_PATH):
     src_html = os.path.join(RES, "tag_gallery.html")
     if not os.path.exists(src_html):
         src_html = os.path.join(HERE, "tag_gallery.html")
     if os.path.exists(src_html):
         shutil.copy2(src_html, HTML_PATH)
-    os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
+os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
 
 import tag_server as core
 
