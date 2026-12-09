@@ -775,33 +775,46 @@ class ProgressOverlay:
             return default
 
     def _apply_pal(self):
-        """把「窗口进度条」那套主题色搬到「全屏进度条」上：底色、文字、轨道、强调色用同一组值，
-        换主题时两条一起变，不再一条蓝 #0067c0、一条硬编码 #8AB4F8。"""
+        """全屏进度条配色。
+        强调色/轨道/文字沿用主题，但**底色固定深色**：这条是浮在画面上的，
+        浅色主题下若跟着 card 变成白条，遇到白墙/雪景/白底照片就整条"消失"
+        （用户已经报过"进度条又不见了"）。深色底在什么画面上都看得见，
+        元素规格、强调色仍与窗口进度条完全一致。"""
         try:
             from System.Drawing import Color
             p = self._pal or {}
-            card = self._hex(p.get("card"), Color.FromArgb(255, 43, 43, 43))
-            fg = self._hex(p.get("fg"), Color.FromArgb(255, 240, 240, 240))
-            sub = self._hex(p.get("sub"), Color.FromArgb(255, 160, 160, 160))
-            bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 58, 58))
+            sub = self._hex(p.get("sub"), Color.FromArgb(255, 154, 163, 178))
+            bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 62, 70))
             acc = self._hex(p.get("accent"), Color.FromArgb(255, 76, 194, 255))
-            self._win.BackColor = card
+            bar = Color.FromArgb(255, 15, 18, 23)          # 浮条底色，固定深
+            # 浅色主题的 accent 是 #0067c0 这种深蓝，压在深底上偏闷，提亮一档
+            acc = self._brighten(acc, 1.45)
+            self._win.BackColor = bar
             for c in (self._phit, self._vhit):
-                c.BackColor = card
-            self._lblTime.BackColor = card
-            self._lblTime.ForeColor = sub
+                c.BackColor = bar
+            self._lblTime.BackColor = bar
+            self._lblTime.ForeColor = Color.FromArgb(255, 196, 202, 212)
             self._btnPlay.BackColor = acc
             self._btnPlay.ForeColor = Color.White
-            self._btnVol.BackColor = card
-            self._btnVol.ForeColor = fg
-            self._track.BackColor = bd
-            self._vtrack.BackColor = bd
+            self._btnVol.BackColor = bar
+            self._btnVol.ForeColor = Color.FromArgb(255, 235, 240, 248)
+            self._track.BackColor = Color.FromArgb(255, 58, 62, 70)
+            self._vtrack.BackColor = Color.FromArgb(255, 58, 62, 70)
             self._fill.BackColor = acc
             self._vfill.BackColor = acc
             self._thumb.BackColor = acc
             self._vthumb.BackColor = acc
         except Exception as e:
             self._log("pal-fail %r" % (e,))
+
+    @staticmethod
+    def _brighten(c, k):
+        """把颜色往白色方向提 k 倍的亮度（只提不压，保持色相）。"""
+        from System.Drawing import Color
+        def f(v):
+            v = min(255, int(round(v * k)))
+            return v
+        return Color.FromArgb(255, f(c.R), f(c.G), f(c.B))
 
     def _circle(self, c):
         """把控件裁成圆形（播放键、圆点拇指）。WinForms 没有 border-radius，只能设 Region。"""
@@ -992,27 +1005,28 @@ class ProgressOverlay:
         except Exception as e:
             self._log("show-fail %r" % (e,))
 
-    def _hide_now(self):
+    def _hide_now(self, why="idle"):
         try:
             if self._shown:
                 self._win.Hide()
                 self._shown = False
-                self._log("hide-idle")
+                self._log("hide-%s" % (why,))
         except Exception as e:
-            self._log("hide-fail" % (e,))
+            self._log("hide-fail %r" % (e,))
 
     def _tick(self, sender, e):
         """全局光标轮询：动一下就出，静止 2.6 秒就收。"""
         try:
             if not self._enabled:
                 return
-            # 页面已经不再推送（退出沉浸、关灯箱、切到图片）就立刻停手。
-            # 光靠页面发 show:false 不够：那条 hide 可能被"进沉浸的延迟唤醒"盖掉，
-            # _enabled 卡在 True，鼠标一动条就自己冒出来——窗口态下就成了"条和窗口分离"。
-            if self._lastUpd and time.time() - self._lastUpd > 1.5:
+            # 页面已经不再推送（退出沉浸、关灯箱、切到图片）就停手。
+            # 阈值不能小：WebView2 在后台/被遮挡时会把 500ms 定时器节流到 1 秒以上，
+            # 按 1.5 秒判死会把"正常播放中"误判成"页面不推了"，条就一显示就被收掉
+            # ——这正是用户看到的"进度条又不见了、闪一下就没"。6 秒足够容忍节流。
+            if self._lastUpd and time.time() - self._lastUpd > 6.0:
                 self._enabled = False
                 if self._shown:
-                    self._hide_now()
+                    self._hide_now("stale")
                 return
             from System.Windows.Forms import Cursor
             p = Cursor.Position
@@ -1023,7 +1037,7 @@ class ProgressOverlay:
             if not self._form.Bounds.Contains(p):
                 # 鼠标跑到别的屏幕上去了，别把条留在画面里
                 if self._shown and self._mode is None:
-                    self._hide_now()
+                    self._hide_now("out")
                 return
             inside = self._shown and self._win.Bounds.Contains(p)
             if self._shown:
@@ -1034,7 +1048,7 @@ class ProgressOverlay:
                 if not self._shown:
                     self._show_now("auto")
             elif self._shown and time.time() - self._lastActive > self.IDLE_MS / 1000.0:
-                self._hide_now()
+                self._hide_now("idle")
         except Exception as e:
             self._log("tick-fail %r" % (e,))
 
