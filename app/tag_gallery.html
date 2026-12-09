@@ -2159,7 +2159,7 @@ function refreshTagChips(){
 }
 async function load(){
  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
- DATA=await r0.json();
+ const _d=await r0.json();DATA=Array.isArray(_d)?_d:[];   /* 服务端出错返回对象时别把渲染带崩 */
  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
  cat='';tagFilter='';folderFilter='';albumFilter=0;TREE=null;treeOpen=new Set(['']);selected.clear();
  await loadAlbums();
@@ -3487,10 +3487,29 @@ $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
-applySettings();
-applyView();
-initSettings().then(()=>render());
-loadLib().then(()=>load());
+/* 启动序列：以前是几行并列调用，任何一处抛错（settings 解析、树请求、首批文件请求）
+   后面的代码就整段不跑，页面停在「库 · 0 张、左边一栏空」——用户看到的
+   「进入软件要重新加载整个界面一次」。现在一步一个 try，谁出错都不连累后面。 */
+async function bootStep(name,fn){
+ try{const r=fn();if(r&&r.catch)r.catch(e=>console.error('boot:'+name,e));return r}
+ catch(e){console.error('boot:'+name,e)}
+}
+async function bootApp(){
+ await bootStep('settings',()=>applySettings());
+ await bootStep('view',()=>applyView());
+ await bootStep('initSettings',()=>initSettings());
+ await bootStep('render',()=>render());
+ await bootStep('lib',()=>loadLib());
+ await bootStep('load',()=>load());
+}
+bootApp();
+/* 首屏自愈：6 秒还没落地任何一张图，就自己再走一遍启动序列，不用用户手动刷新 */
+setTimeout(()=>{try{
+ if(!document.hidden && (typeof DATA==='undefined' || !DATA || !DATA.length)){
+  console.warn('boot: 首屏为空，自动重试');
+  bootApp();
+ }
+}catch(e){}},6000);
 /* 首屏 3 秒还没落地的图补一次（个别机器上 WebView2 首批图会卡住不请求） */
 setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 </script>
