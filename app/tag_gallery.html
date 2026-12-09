@@ -2933,7 +2933,8 @@ function ctlShow(){
 /* 全屏控制栏静止多久自动收起。原来 3000ms，用户反馈"太久"（盯着画面等它让开），
    收到 1800ms：比一次"看一眼进度再松手"略长，又不会挡着画面不动。 */
 const CTL_HIDE_MS=1800;
-function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0;
+function ctlHide(){if(dragOn)return;   /* 拖动中不许收起，松手后再走正常计时 */
+ $('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0;
  if(immersive&&mpvCurrent)mpvCmd('uosc',{on:false})}
 function ctlPollStart(){
  if(ctlPoll)return;
@@ -2957,14 +2958,64 @@ function ctlPollStart(){
  },280);   /* 160ms 时每秒 6 次 /api/cursor（后端还要再转一次 8899），280ms 足够跟手 */
 }
 function ctlPollStop(){if(ctlPoll){clearInterval(ctlPoll);ctlPoll=0}}
+/* —— 全屏进度条拖拽 ——
+   全屏时那条进度是 mpv 画在自己画面上的（原生子窗口盖住网页），网页收不到点击，
+   所以用"全局光标位置 + 左键按下状态"（/api/cursor 的 x/y/down）重建拖拽：
+   在画面底部 100px 带内按下 → 暂停并跟随拖动 seek，松手 → 回到原来的播放/暂停状态。
+   拖动期间保持展开形态，松手后再正常 3 秒回落。 */
+let dragOn=false,dragWasPaused=false,dragPoll=0,dragPct=-1;
+function dragSeek(px){
+ const v=$('mpvview');if(!v)return;
+ const r=v.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+ const pct=Math.max(0,Math.min(1,(px/dpr-r.left)/Math.max(1,r.width)));
+ const dur=seekA.dur||0;
+ if(dur<=0)return;
+ /* 每帧都发会让 mpv 反复重新解码、画面一顿一顿；位移不足 0.4% 就跳过 */
+ if(Math.abs(pct-dragPct)<0.004)return;
+ dragPct=pct;
+ mpvCmd('seekabs',{seconds:pct*dur});
+}
+function endDrag(){
+ if(!dragOn)return;
+ dragOn=false;dragPct=-1;
+ if(!dragWasPaused)mpvCmd('pause');   /* 拖之前在播就继续播 */
+ mpvCmd('uosc',{on:true});            /* 松手后仍展开一会儿，方便看落到哪 */
+ clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
+}
+function dragPollStart(){
+ if(dragPoll)return;
+ dragPct=-1;
+ dragPoll=setInterval(()=>{
+  if(!immersive||!mpvCurrent){endDrag();dragPollStop();return}
+  fetch('/api/cursor').then(r=>r.json()).then(j=>{
+   if(typeof j.x!=='number')return;
+   const v=$('mpvview');if(!v)return;
+   const r=v.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+   const cx=j.x/dpr,cy=j.y/dpr;
+   if(!dragOn){
+    /* 起的这一下必须落在底部带里；带上沿给 100px，比细线本身宽很多，好点中 */
+    const zone=(cy>=r.bottom-100&&cy<=r.bottom+36&&cx>=r.left-4&&cx<=r.right+4);
+    if(j.down&&zone){
+     dragOn=true;dragWasPaused=!!seekA.paused;dragPct=-1;
+     mpvCmd('uosc',{on:true});
+     if(!dragWasPaused)mpvCmd('pause');
+    }else return;
+   }
+   if(!j.down){endDrag();return}
+   dragSeek(j.x);
+  }).catch(()=>{});
+ },90);
+}
+function dragPollStop(){if(dragPoll){clearInterval(dragPoll);dragPoll=0}}
 /* 进全屏 / 切到视频时：先把横栏收起来，3 秒后再确认一次，避免刚进来就一直挂着 */
 function ctlEnterVideo(){
  if(!immersive)return;
  $('lb').classList.remove('ctlshow');
  ctlPollStart();
+ dragPollStart();
  clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
 }
-function ctlLeave(){ctlPollStop();ctlHide()}
+function ctlLeave(){dragPollStop();endDrag();ctlPollStop();ctlHide()}
 document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true});
 (function(){const b=document.getElementById('mpvbar');
  if(b)b.addEventListener('pointerdown',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true})})();

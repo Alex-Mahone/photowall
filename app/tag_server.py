@@ -1910,8 +1910,14 @@ class Handler(BaseHTTPRequestHandler):
                     pt.y = int(r.get("y", pt.y))
             except Exception:
                 pass
+            # down：左键是否按下。全屏时进度条画在 mpv 自己身上（网页收不到点击），
+            # 只能靠"全局光标位置 + 左键状态"在前端重建拖拽：按在底部那条上就算拖进度。
+            try:
+                down = bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
+            except Exception:
+                down = False
             self.send_json({"ok": ok, "x": pt.x, "y": pt.y,
-                            "inside": inside, "fg": fg,
+                            "inside": inside, "fg": fg, "down": down,
                             "idle": round(_idle_seconds(), 2)})
             return
         if path == "/api/volnative":
