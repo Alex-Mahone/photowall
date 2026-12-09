@@ -3043,7 +3043,14 @@ document.onkeydown=e=>{
   return;
  }
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
- if(e.key==='Escape'){closeAllPops()}
+ if(e.key==='Escape'){
+  closeAllPops();
+  /* 复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
+     先于灯箱判定，但只在真正有选中时生效，没选中时行为完全不变。 */
+  if(selected.size&&!$('lb').classList.contains('show')){
+   selected.clear();updateBatch();render();return;
+  }
+ }
  if(!$('lb').classList.contains('show'))return;
  /* 阻止默认：否则方向键除了切图，还会让浏览器自己去滚横向的胶片条轮廓（条会整根滑走） */
  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'');
@@ -3057,6 +3064,13 @@ document.onkeydown=e=>{
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
+  /* 灯箱里勾选过图时，Esc 先清空选择（勾选框同步复位），再按一次才关灯箱 */
+  if(selected.size){
+   selected.clear();updateBatch();render();
+   const lpk=$('btnLbPick');
+   if(lpk){lpk.classList.remove('on');lpk.title='选中此图（可批量操作）'}
+   return;
+  }
   if(lbZoom){setZoom(false)}else{closeLb()}
  }
  if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
