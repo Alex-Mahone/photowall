@@ -1531,15 +1531,19 @@ def main():
     import webview
     # 带时间戳参数，强制每次启动都向服务端取最新界面，避免浏览器缓存旧页面
     url = "http://127.0.0.1:%d/?v=%d" % (port, int(time.time()))
-    # 正常居中显示。桌面快捷方式走的是 run\shell\PhotoWallShell.exe（见 tools/photo_shell.cs），
-    # 不是这个 pywebview 入口；这里保持原来的行为，不做屏幕外/隐藏等实验性启动。
+    # 先建在屏幕外（y=-20000），等页面把库和第一屏缩略图画好、POST /api/appready 之后再挪回来。
+    # 不能用 hidden=True：WebView2 在隐藏窗口里会暂停渲染，首屏永远画不出来，
+    # 只能靠兜底超时把它显示出来——那正是用户看到的"先给一个空壳、然后才开始加载"。
+    # 摆在屏幕外它是可见窗口，渲染照常跑，只是人看不见。
     window = webview.create_window(
         "照片墙 · 标签管理  v%s" % core.VERSION,
         url,
         width=1400,
         height=900,
+        x=200,
+        y=-20000,
         min_size=(1000, 650),
-        background_color="#12151b",
+        background_color="#f4f5f7",
         confirm_close=False,
     )
 
@@ -1652,8 +1656,32 @@ def main():
     window.events.shown += on_shown
     window.events.closing += on_closing
 
+    def show_when_ready():
+        # 页面画好首屏就把窗口挪回屏幕中央；页面脚本挂了也不至于永远不出现，6 秒兜底。
+        def run():
+            t0 = time.time()
+            while time.time() - t0 < 6.0:
+                try:
+                    if getattr(core, "APP_READY", [False])[0]:
+                        break
+                except Exception:
+                    break
+                time.sleep(0.05)
+            time.sleep(0.08)          # 让刚解码完的那一屏先上屏
+            try:
+                import ctypes
+                u = ctypes.windll.user32
+                sw, sh = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+                cx = max(0, (sw - 1400) // 2)
+                cy = max(0, (sh - 900) // 2)
+                window.move(cx, cy)
+            except Exception:
+                pass
+        threading.Thread(target=run, name="pw-show", daemon=True).start()
+
     # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
-    webview.start(private_mode=False,
+    webview.start(func=show_when_ready,
+                  private_mode=False,
                   storage_path=os.path.join(DATA_DIR, "webview_data"))
     # 窗口已消失，这里只等后台收尾（通常 <1 秒，最多 6 秒），避免进程拖着不走
     if cleanup["thread"] is not None:
