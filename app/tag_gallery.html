@@ -2165,6 +2165,7 @@ async function load(){
  await loadAlbums();
  updateBatch();buildChips();buildExts();renderAlbums();render();
  updateScopeInfo();
+ saveFirstScreen();   /* 记住这一屏，下次启动窗口一露面就能直接铺满 */
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
 }
@@ -2257,8 +2258,16 @@ function setLeftTab(which){
 }
 async function loadTree(){
  if(TREE&&TREE_SCOPE===scope)return TREE;
+ if(!TREE){                             /* 上次的目录树先顶上：启动时左栏不至于空着 */
+  try{
+   const c=JSON.parse(localStorage.getItem('pwTree')||'null');
+   if(c&&c.s===scope&&c.t){TREE=c.t;TREE_SCOPE=scope;try{renderTree(TREE);syncTreeSel()}catch(e){}}
+  }catch(e){}
+ }
  const r=await fetch('/api/tree?scope='+scope);
- TREE=await r.json();TREE_SCOPE=scope;return TREE;
+ TREE=await r.json();TREE_SCOPE=scope;
+ try{localStorage.setItem('pwTree',JSON.stringify({s:scope,t:TREE}))}catch(e){}
+ return TREE;
 }
 function renderTree(root){
  if(folderFilter){                     /* 先把筛选路径的展开链补进状态，再建树 */
@@ -3487,6 +3496,29 @@ $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
+/* ---------- 首屏缓存：让窗口一露面就有图 ----------
+   窗口是页面开始加载时才显示的，但 /api/files 回来要 1 秒多，这段时间墙是空的。
+   把上一次的首屏（前 120 张）存在 localStorage，启动先按它铺满，等真数据到了再无缝替换。
+   缩略图有 max-age=86400，浏览器直接走磁盘缓存，基本瞬间出图。 */
+const FIRST_N=120;
+function saveFirstScreen(){
+ try{
+  if(!DATA||!DATA.length)return;
+  const src=(typeof shown!=='undefined'&&shown&&shown.length)?shown:DATA;
+  localStorage.setItem('pwFirstScreen',JSON.stringify({v:THUMB_VER,n:FIRST_N,d:src.slice(0,FIRST_N)}));
+ }catch(e){}
+}
+function primeFromCache(){
+ try{
+  const raw=localStorage.getItem('pwFirstScreen');
+  if(!raw)return false;
+  const j=JSON.parse(raw);
+  if(!j||!Array.isArray(j.d)||!j.d.length)return false;
+  if(j.v&&THUMB_VER&&THUMB_VER!=='0'&&String(j.v)!==String(THUMB_VER))return false;   /* 缩略图版本换过就别用旧图；THUMB_VER 还没初始化时放行 */
+  DATA=j.d;
+  return true;
+ }catch(e){return false}
+}
 /* 启动序列：以前是几行并列调用，任何一处抛错（settings 解析、树请求、首批文件请求）
    后面的代码就整段不跑，页面停在「库 · 0 张、左边一栏空」——用户看到的
    「进入软件要重新加载整个界面一次」。现在一步一个 try，谁出错都不连累后面。 */
@@ -3497,6 +3529,18 @@ async function bootStep(name,fn){
 async function bootApp(){
  await bootStep('settings',()=>applySettings());
  await bootStep('view',()=>applyView());
+ /* 有上次的首屏就立刻铺满（此时窗口刚露面，看到的就是满墙的图），
+    不等网络。没缓存就正常顺序走，反正 load() 随后会补上。 */
+ await bootStep('prime',()=>{
+  if(!primeFromCache())return;
+  try{buildChips()}catch(e){}
+  try{buildExts()}catch(e){}
+  render();
+  try{                                  /* 左栏目录树也用上次的，别让左栏空着 */
+   const c=JSON.parse(localStorage.getItem('pwTree')||'null');
+   if(c&&c.t&&c.s===scope){TREE=c.t;TREE_SCOPE=scope;renderTree(TREE);syncTreeSel();}
+  }catch(e){}
+ });
  await bootStep('initSettings',()=>initSettings());
  await bootStep('render',()=>render());
  await bootStep('lib',()=>loadLib());
@@ -3517,6 +3561,9 @@ function firstScreenOnce(){
 }
 function tellReady(){
  try{fetch('/api/appready',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}
+ /* 外壳（PhotoWallShell.exe）靠这条消息把窗口从屏幕外挪回来；
+    pywebview 那条路没有 chrome.webview，会走 /api/appready 的标记。 */
+ try{if(window.chrome&&chrome.webview)chrome.webview.postMessage('pw-ready')}catch(e){}
 }
 bootApp().then(firstScreenOnce).then(()=>setTimeout(tellReady,60)).catch(tellReady);
 /* 首屏自愈：6 秒还没落地任何一张图，就自己再走一遍启动序列，不用用户手动刷新 */
