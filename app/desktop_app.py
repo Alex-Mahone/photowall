@@ -473,11 +473,18 @@ class ProgressOverlay:
 
     内容（左到右）：播放/暂停 · 当前/总时长 · 进度条 · 音量图标 · 音量条。
     鼠标一动就出来，静止 2.6 秒自己收起；鼠标停在条上或正在拖动时不收。
+
+    【两个进度条的名字，后面都按这个叫】
+    - 「窗口进度条」= 网页里的 `#mpvbar`（tag_gallery.html），宿在视频下方、贴容器底的通栏，
+      只在窗口态出现，配色跟随主题（浅色白底 / 深色 #2b2b2b）。
+    - 「全屏进度条」= 本类，原生浮层，只在沉浸/全屏时浮在画面底部，配色由页面推送的主题色驱动。
+    两者共用同一套规格：50px 高、左右内边距 12、圆角圆形播放键 38、时间 11px、
+    进度轨道 4px + 13px 圆点拇指、音量条 4px + 11px 圆点拇指。
     """
 
-    H = 46          # 逻辑高度
-    BAR = 6         # 进度轨道粗细
-    PAD = 22        # 左右内边距
+    H = 50          # 逻辑高度（与窗口进度条 #mpvbar 一致）
+    BAR = 4         # 进度轨道粗细（与 #mpvseek 一致）
+    PAD = 12        # 左右内边距（与 #mpvbar padding 一致）
     MARGIN = 28     # 条两侧离画面边缘的留白
     BOTTOM = 58     # 距视频区底部
     IDLE_MS = 2600  # 鼠标静止多久后收起
@@ -516,6 +523,7 @@ class ProgressOverlay:
         self._lastp = None
         self._lastActive = 0.0
         self._lastUpd = 0.0        # 上一次收到页面 update 的时间：页面不推了就说明不该显示
+        self._pal = None           # 页面推来的主题色 {'card','fg','sub','border','accent'}
         self._geom = (0, 0, 0, 0)
         self._last = None
         self._lastw = 0
@@ -552,35 +560,49 @@ class ProgressOverlay:
                 pass
             return l
 
-        self._btnPlay = icon_lbl(self.IC_PLAY, 12)
+        self._btnPlay = icon_lbl(self.IC_PLAY, 14)
+        self._btnPlay.BackColor = Color.FromArgb(255, 0, 103, 192)   # 圆形实心播放键（跟窗口进度条一致）
+        self._btnPlay.ForeColor = Color.White
         win.Controls.Add(self._btnPlay)
 
         self._lblTime = Label()
         self._lblTime.Text = "00:00 / 00:00"
         self._lblTime.TextAlign = ContentAlignment.MiddleLeft
         self._lblTime.BackColor = bg
-        self._lblTime.ForeColor = Color.FromArgb(255, 224, 230, 240)
+        self._lblTime.ForeColor = Color.FromArgb(255, 160, 160, 160)
         try:
-            self._lblTime.Font = Font("Segoe UI", 9, FontStyle.Regular)
+            # 11px ≈ 8.25pt，和窗口进度条的 .mtime 同字号
+            self._lblTime.Font = Font("Segoe UI", 8.25, FontStyle.Regular)
         except Exception:
             pass
         win.Controls.Add(self._lblTime)
 
-        # 进度命中区：只有 6px 的轨道太难点，命中区整高，视觉仍是细条
+        # 进度命中区：只有 4px 的轨道太难点，命中区整高，视觉仍是细条
         self._phit = Panel()
         self._phit.BackColor = bg
         win.Controls.Add(self._phit)
 
         self._track = Panel()
-        self._track.BackColor = Color.FromArgb(255, 66, 72, 84)
+        self._track.BackColor = Color.FromArgb(255, 58, 58, 58)
         self._phit.Controls.Add(self._track)
 
         self._fill = Panel()
-        self._fill.BackColor = Color.FromArgb(255, 138, 180, 248)   # 主题蓝 #8AB4F8
+        self._fill.BackColor = Color.FromArgb(255, 0, 103, 192)
         self._phit.Controls.Add(self._fill)
         self._fill.BringToFront()
 
+        # 圆点拇指：外圈主题色 13px、内芯白色 9px，效果等同窗口进度条的
+        # 「白底 + 2px 主题色描边」滑块，WinForms 没有描边色，就用两层圆叠
+        self._thumb = Panel()
+        self._thumb.BackColor = Color.FromArgb(255, 0, 103, 192)
+        self._thumbIn = Panel()
+        self._thumbIn.BackColor = Color.White
+        self._thumb.Controls.Add(self._thumbIn)
+        self._phit.Controls.Add(self._thumb)
+        self._thumb.BringToFront()
+
         self._btnVol = icon_lbl(self.IC_VOL, 11)
+        self._btnVol.ForeColor = Color.FromArgb(255, 240, 240, 240)
         win.Controls.Add(self._btnVol)
 
         self._vhit = Panel()
@@ -588,16 +610,25 @@ class ProgressOverlay:
         win.Controls.Add(self._vhit)
 
         self._vtrack = Panel()
-        self._vtrack.BackColor = Color.FromArgb(255, 66, 72, 84)
+        self._vtrack.BackColor = Color.FromArgb(255, 58, 58, 58)
         self._vhit.Controls.Add(self._vtrack)
 
         self._vfill = Panel()
-        self._vfill.BackColor = Color.FromArgb(255, 138, 180, 248)
+        self._vfill.BackColor = Color.FromArgb(255, 0, 103, 192)
         self._vhit.Controls.Add(self._vfill)
         self._vfill.BringToFront()
 
+        self._vthumb = Panel()
+        self._vthumb.BackColor = Color.FromArgb(255, 0, 103, 192)
+        self._vthumbIn = Panel()
+        self._vthumbIn.BackColor = Color.White
+        self._vthumb.Controls.Add(self._vthumbIn)
+        self._vhit.Controls.Add(self._vthumb)
+        self._vthumb.BringToFront()
+
         for c in (win, self._btnPlay, self._lblTime, self._phit, self._track,
-                  self._fill, self._btnVol, self._vhit, self._vtrack, self._vfill):
+                  self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
+                  self._vtrack, self._vfill, self._vthumb, self._vthumbIn):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -729,23 +760,86 @@ class ProgressOverlay:
         m, s = divmod(s, 60)
         return ("%d:%02d:%02d" % (h, m, s)) if h else ("%02d:%02d" % (m, s))
 
+    @staticmethod
+    def _hex(s, default):
+        """#RRGGBB / #RGB -> Color；解析不了就退回默认色。"""
+        from System.Drawing import Color
+        try:
+            t = (s or "").strip().lstrip("#")
+            if len(t) == 3:
+                t = "".join(c * 2 for c in t)
+            if len(t) != 6:
+                return default
+            return Color.FromArgb(255, int(t[0:2], 16), int(t[2:4], 16), int(t[4:6], 16))
+        except Exception:
+            return default
+
+    def _apply_pal(self):
+        """把「窗口进度条」那套主题色搬到「全屏进度条」上：底色、文字、轨道、强调色用同一组值，
+        换主题时两条一起变，不再一条蓝 #0067c0、一条硬编码 #8AB4F8。"""
+        try:
+            from System.Drawing import Color
+            p = self._pal or {}
+            card = self._hex(p.get("card"), Color.FromArgb(255, 43, 43, 43))
+            fg = self._hex(p.get("fg"), Color.FromArgb(255, 240, 240, 240))
+            sub = self._hex(p.get("sub"), Color.FromArgb(255, 160, 160, 160))
+            bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 58, 58))
+            acc = self._hex(p.get("accent"), Color.FromArgb(255, 76, 194, 255))
+            self._win.BackColor = card
+            for c in (self._phit, self._vhit):
+                c.BackColor = card
+            self._lblTime.BackColor = card
+            self._lblTime.ForeColor = sub
+            self._btnPlay.BackColor = acc
+            self._btnPlay.ForeColor = Color.White
+            self._btnVol.BackColor = card
+            self._btnVol.ForeColor = fg
+            self._track.BackColor = bd
+            self._vtrack.BackColor = bd
+            self._fill.BackColor = acc
+            self._vfill.BackColor = acc
+            self._thumb.BackColor = acc
+            self._vthumb.BackColor = acc
+        except Exception as e:
+            self._log("pal-fail %r" % (e,))
+
+    def _circle(self, c):
+        """把控件裁成圆形（播放键、圆点拇指）。WinForms 没有 border-radius，只能设 Region。"""
+        try:
+            from System.Drawing import Region
+            from System.Drawing.Drawing2D import GraphicsPath
+            cw, ch = int(c.Width), int(c.Height)
+            if cw <= 0 or ch <= 0:
+                return
+            p = GraphicsPath()
+            p.AddEllipse(0, 0, cw, ch)
+            c.Region = Region(p)
+        except Exception as e:
+            self._log("circle-fail %r" % (e,))
+
     def _parts(self, s):
-        """按缩放比摆按钮/时间/轨道/音量，并刷新文字与图标。"""
+        """按缩放比摆按钮/时间/轨道/音量，并刷新文字与图标。
+        尺寸全部对齐「窗口进度条」#mpvbar：38 圆按钮、11px 时间、4px 轨道、13px 圆点拇指。"""
         try:
             w = max(80, int(round(self._win.Width)))
             hgt = max(20, int(round(self._win.Height)))
             pad = max(6, int(round(self.PAD * s)))
-            gap = max(4, int(round(12 * s)))
-            btn = max(18, int(round(30 * s)))
-            tw = max(40, int(round(104 * s)))
-            vi = max(14, int(round(24 * s)))
-            vw = max(30, int(round(96 * s)))
+            gap = max(4, int(round(8 * s)))
+            btn = max(24, int(round(38 * s)))
+            tw = max(56, int(round(96 * s)))
+            vi = max(14, int(round(18 * s)))
+            vw = max(40, int(round(96 * s)))
             bar = max(3, int(round(self.BAR * s)))
             hit_h = max(12, int(round(26 * s)))
+            th = max(9, int(round(13 * s)))
+            thin = max(5, int(round(9 * s)))
+            vth = max(8, int(round(11 * s)))
+            vthin = max(4, int(round(7 * s)))
 
             x = pad
             self._btnPlay.Location = self._point(x, (hgt - btn) // 2)
             self._btnPlay.Size = self._size(btn, btn)
+            self._circle(self._btnPlay)
             x += btn + gap
 
             self._lblTime.Location = self._point(x, 0)
@@ -764,22 +858,37 @@ class ProgressOverlay:
             self._fill.Location = self._point(0, cy)
             self._fill.Size = self._size(fw, bar)
             self._fill.Visible = fw > 0
+            # 圆点拇指：14px 的 13px 圆压在当前进度处，拖到头也不出界
+            tx = min(track_w - th, max(0, fw - th // 2))
+            self._thumb.Location = self._point(tx, (hgt - th) // 2)
+            self._thumb.Size = self._size(th, th)
+            self._thumbIn.Location = self._point((th - thin) // 2, (th - thin) // 2)
+            self._thumbIn.Size = self._size(thin, thin)
+            self._circle(self._thumb)
+            self._circle(self._thumbIn)
             x += track_w + gap * 2
 
             self._btnVol.Location = self._point(x, (hgt - vi) // 2)
             self._btnVol.Size = self._size(vi, vi)
             x += vi + gap // 2
 
-            vh = max(4, int(round(6 * s)))
             self._vhit.Location = self._point(x, (hgt - hit_h) // 2)
             self._vhit.Size = self._size(vw, hit_h)
-            vy = (hit_h - vh) // 2
+            vy = (hit_h - bar) // 2
             self._vtrack.Location = self._point(0, vy)
-            self._vtrack.Size = self._size(vw, vh)
+            self._vtrack.Size = self._size(vw, bar)
             vfrac = max(0.0, min(1.0, self._vol / 100.0))
+            vfw = max(0, int(round(vw * vfrac)))
             self._vfill.Location = self._point(0, vy)
-            self._vfill.Size = self._size(max(0, int(round(vw * vfrac))), vh)
+            self._vfill.Size = self._size(vfw, bar)
             self._vfill.Visible = vfrac > 0
+            vtx = min(vw - vth, max(0, vfw - vth // 2))
+            self._vthumb.Location = self._point(vtx, (hit_h - vth) // 2)
+            self._vthumb.Size = self._size(vth, vth)
+            self._vthumbIn.Location = self._point((vth - vthin) // 2, (vth - vthin) // 2)
+            self._vthumbIn.Size = self._size(vthin, vthin)
+            self._circle(self._vthumb)
+            self._circle(self._vthumbIn)
 
             self._lblTime.Text = "%s / %s" % (self._fmt(self._pos), self._fmt(self._dur))
             self._btnPlay.Text = self.IC_PAUSE if not self._paused else self.IC_PLAY
@@ -930,9 +1039,10 @@ class ProgressOverlay:
             self._log("tick-fail %r" % (e,))
 
     # ---- 外部接口 ----
-    def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False):
-        """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量。
-        wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。"""
+    def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False, pal=None):
+        """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量 + 主题色。
+        wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。
+        pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。"""
         self._vw = max(1.0, vw)
         self._dur = float(dur or 0)
         if self._mode != "seek":
@@ -947,6 +1057,9 @@ class ProgressOverlay:
             if self._vol > 0.5:
                 self._lastvol = self._vol
         self._geom = (x, y, w, h, vw, vh)
+        if isinstance(pal, dict) and pal:
+            self._pal = pal
+            self._ui(self._apply_pal)
         self._enabled = True
         self._lastUpd = time.time()
         if wake:

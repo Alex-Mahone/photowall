@@ -1255,6 +1255,14 @@ function mpvPoll(){
    全部由原生侧负责，不依赖 mpv 脚本和 script-message，所以不存在"消息丢了/脚本没加载 → 条又没了"。
    网页只负责把"当前是不是全屏 + 视频区多大 + 播到哪 + 播放态 + 音量"推过去（mpvPoll 每 500ms 带一次）。
    progSync(false) = 收起；progSync(true) = 顺手亮出来（刚进全屏时用）；progSync() = 只更新数据。 */
+/* 「窗口进度条」= 下方这条 #mpvbar；「全屏进度条」= 原生浮层。
+   两个条共用一套规格，原生条的颜色从这里推过去（card/fg/sub/border/accent），
+   换主题时两条一起变，不是一条 #0067c0 一条固定 #8AB4F8。 */
+function progPal(){
+  const cs=getComputedStyle(document.documentElement);
+  const g=n=>cs.getPropertyValue(n).trim();
+  return {card:g('--card'),fg:g('--fg'),sub:g('--sub'),border:g('--border'),accent:g('--accent')};
+}
 function progSync(wake){
  try{
   if(wake===false){fetch('/api/prog',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1267,7 +1275,7 @@ function progSync(wake){
     w:Math.round(r.width),h:Math.round(r.height),
     vw:window.innerWidth,vh:window.innerHeight,
     paused:!!mpvPauseUI,vol:(mpvMuted?0:(mpvLastVol||100)),
-    pos:seekA.t||0,dur:seekA.dur||0})}).catch(()=>{});
+    pos:seekA.t||0,dur:seekA.dur||0,pal:progPal()})}).catch(()=>{});
  }catch(e){}
 }
 async function mpvOpen(x,tok){

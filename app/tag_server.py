@@ -2115,7 +2115,7 @@ class Handler(BaseHTTPRequestHandler):
                                             float(d.get("vw", 1)), float(d.get("vh", 1)),
                                             float(d.get("pos", 0)), float(d.get("dur", 0)),
                                             bool(d.get("paused")), d.get("vol"),
-                                            bool(d.get("wake")))
+                                            bool(d.get("wake")), d.get("pal"))
                     elif PROG_OVERLAY is not None:
                         PROG_OVERLAY.hide()
                     self.send_json({"ok": True, "native": PROG_OVERLAY is not None})
