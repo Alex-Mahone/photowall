@@ -1184,7 +1184,22 @@ function mpvPlayToggle(){
  if(bar)bar.classList.toggle('paused',mpvPauseUI);
  mpvCmd('pause');
 }
+/* 视频区尺寸自愈：mpvFit 把宽高写成内联 px，正常靠 window resize 重算。
+   但退出屏幕全屏时外壳是「边框 + Bounds + WindowState 一起改」，WebView2 有时一次
+   resize 都不派 —— 内联尺寸就永远停在全屏那一份，原生 mpv 窗按大尺寸盖住整个界面
+   （用户截图：按 Esc 退全屏后视频糊满窗口、顶栏和信息栏被压住）。
+   所以每次推 rect（400ms 轮询）先按当前布局比一次，对不上就重算。 */
+function mpvHeal(){
+ const w=$('mpvwrap'),b=$('mpvbox'),main=$('lbmain');
+ if(!mpvCurrent||!w||!b||!main||w.style.display==='none')return;
+ const imm=$('lb').classList.contains('immersive'),barH=imm?0:50;
+ const availW=Math.max(180,Math.round(main.width));
+ const availH=Math.max(180,Math.round(main.height)-Math.round(barH));
+ const cw=Math.round(parseFloat(w.style.width)||0),ch=Math.round(parseFloat(w.style.height)||0);
+ if(Math.abs(cw-availW)>2||Math.abs(ch-(availH+Math.round(barH)))>2)mpvFit(mpvCurrent);
+}
 function mpvRect(){
+ mpvHeal();
  const w=$('mpvwrap'),view=$('mpvview');
  if(!w||!view||w.style.display==='none')return Promise.resolve();
  const r=view.getBoundingClientRect();
@@ -3140,6 +3155,13 @@ async function toggleScreenFull(force){
   scrFull=false;
   $('btnScreenFull').classList.remove('on');
   setImmersive(immBeforeScr,true);
+  /* 外壳已经恢复窗口尺寸：立刻按新尺寸重排一次视频区，再补三遍兜底。
+     不能只指望 resize —— 边框/Bounds/WindowState 一起改时 WebView2 可能一次都不派，
+     视频区就会一直停在全屏尺寸，把顶栏和信息栏压掉（用户报的 Esc 退全屏 bug）。 */
+  refitVideo();
+  requestAnimationFrame(()=>refitVideo());
+  setTimeout(()=>{refitVideo();mpvRect()},200);
+  setTimeout(refitVideo,420);
  }
 }
 function toggleFull(){toggleScreenFull()}
