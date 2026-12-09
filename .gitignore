@@ -36,6 +36,7 @@ _local/
 
 # 回归脚本输出（截图与结果 json）
 tools/runs/
+tests/report/
 
 # Python
 __pycache__/

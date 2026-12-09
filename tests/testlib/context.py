@@ -26,6 +26,14 @@ class Context:
         self.current = lib
         return lib
 
+    def use(self, lib):
+        """切回指定图库（用例中途换过库时复原，避免影响同类后续用例）。"""
+        r = self.client.switch_lib(lib.root)
+        if not (r.status == 200 and r.json().get("ok")):
+            raise RuntimeError("切回图库失败：%s" % lib.root)
+        self.current = lib
+        return lib
+
     def item_of(self, path, scope="all"):
         for it in self.client.files(scope):
             if it["path"] == path:

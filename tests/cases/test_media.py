@@ -9,6 +9,35 @@ from PIL import Image
 from testlib import context
 
 
+class DimsCache(unittest.TestCase):
+    """宽高缓存单独一组：它会新建图库，不能和 Media 共用同一份 items。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = context.api()
+        cls.lib = context.ctx().new_lib()
+
+    def test_dims_filled_for_all_images(self):
+        media = self.lib.media()
+        # 先要一次列表：只有发现"有图还没量过比例"时，服务才启动后台量尺寸任务
+        self.c.files("all")
+        deadline = time.time() + 25
+        have, busy = 0, True
+        while time.time() < deadline:
+            d = self.c.get("/api/dimstat").json()
+            have, busy = d["have"], d["busy"]
+            if have >= len(media) and not busy:
+                break
+            time.sleep(0.4)
+        self.assertGreaterEqual(have, len(media), "有图始终没量到比例，瀑布流会先按 4:3 占位")
+        self.c.rescan()
+        items = {i["path"]: i for i in self.c.files("all")}
+        it = items[self.lib.p("landscape")]
+        self.assertGreater(it["w"], 0)
+        self.assertGreater(it["h"], 0)
+        self.assertAlmostEqual(it["w"] / it["h"], 1.5, delta=0.05)
+
+
 class Media(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -73,23 +102,3 @@ class Media(unittest.TestCase):
         r = self.c.get("/api/exif/" + self._id("landscape"))
         self.assertEqual(r.status, 200)
         self.assertIsInstance(r.json(), dict)
-
-    def test_dims_filled_for_all_images(self):
-        ctx = context.ctx()
-        lib = ctx.new_lib()
-        media = lib.media()
-        deadline = time.time() + 25
-        have = 0
-        while time.time() < deadline:
-            d = self.c.get("/api/dimstat").json()
-            have = d["have"]
-            if have >= len(media) and not d["busy"]:
-                break
-            time.sleep(0.4)
-        self.assertGreaterEqual(have, len(media), "有图始终没量到比例，瀑布流会先按 4:3 占位")
-        self.c.rescan()
-        items = {i["path"]: i for i in self.c.files("all")}
-        it = items[lib.p("landscape")]
-        self.assertGreater(it["w"], 0)
-        self.assertGreater(it["h"], 0)
-        self.assertAlmostEqual(it["w"] / it["h"], 1.5, delta=0.05)

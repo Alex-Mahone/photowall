@@ -26,11 +26,13 @@ class Tags(unittest.TestCase):
         self.assertEqual(it["note"], "第一篇")
 
     def test_export_contains_same_data(self):
+        p = self.lib.p("bmp")
+        self.c.tag(p, tags=["导出"], rating=3, note="导出检查")
         d = self.c.get("/api/export").json()
-        row = d.get(self.lib.p("landscape"))
+        row = d.get(p)
         self.assertIsNotNone(row, "导出里没有刚打的标签")
-        self.assertEqual(row["tags"], ["风景", "2024"])
-        self.assertEqual(row["rating"], 4)
+        self.assertEqual(row["tags"], ["导出"])
+        self.assertEqual(row["rating"], 3)
 
     def test_overwrite_replaces_tags(self):
         p = self.lib.p("portrait")
@@ -72,10 +74,14 @@ class Tags(unittest.TestCase):
 
     def test_tags_isolated_between_libraries(self):
         """同一路径只在该库里出现，换库后标签不应串到别的文件上。"""
+        base = self.lib
         a = context.ctx().new_lib()
         p = a.p("gif")
         self.c.tag(p, tags=["A库"])
         b = context.ctx().new_lib()
-        self.assertNotEqual(os.path.normcase(a.p("gif")), os.path.normcase(b.p("gif")))
-        for it in self.c.files("all"):
-            self.assertEqual(it["tags"], [], "新库里的文件不应带上一库的标签")
+        try:
+            self.assertNotEqual(os.path.normcase(a.p("gif")), os.path.normcase(b.p("gif")))
+            for it in self.c.files("all"):
+                self.assertEqual(it["tags"], [], "新库里的文件不应带上一库的标签")
+        finally:
+            context.ctx().use(base)

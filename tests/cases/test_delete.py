@@ -44,9 +44,9 @@ class Delete(unittest.TestCase):
         self.assertEqual(len(d["failed"]), 2)
         self.assertEqual(len(self.c.files("all")), before)
 
-    @unittest.skipUnless(context.ctx().allow_recycle,
-                         "真实删除会进回收站，默认关闭；加 --allow-recycle 才跑")
     def test_real_delete_moves_to_recycle_bin(self):
+        if not context.ctx().allow_recycle:
+            self.skipTest("真实删除会进回收站，默认关闭；加 --allow-recycle 才跑")
         p = self.lib.p("gif")
         self.c.tag(p, tags=["待删"], rating=1)
         fid_ = {i["path"]: i["id"] for i in self.c.files("all")}[p]
