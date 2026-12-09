@@ -462,6 +462,286 @@ class VolumeOverlay:
         self._ui(lambda: self._parts(s))
 
 
+class ProgressOverlay:
+    """视频画面底部的进度条 —— 独立顶层小窗，浮在 mpv 视频之上。
+
+    为什么不用 mpv 自己画（lua + ASS）：要靠脚本加载、靠页面发消息、靠 mpv 不被重启，
+    任何一环出问题就是"条又没了"，网页也收不到它的鼠标事件。
+    为什么不做成 mpv 面板里的子控件：mpv 用 --wid 嵌入后，它的子窗口压在同一父容器的
+    所有 WinForms 子控件之上（实测：音量浮层、进度条都画不出来，窗口可见但完全被视频盖住）。
+    所以这里做成无边框 TopMost 小窗，跟着视频区走：位置、进度、拖动、悬停全在自己手里。
+
+    外观：深色细条（高 34），半透明灰轨道 + 蓝色已播段 + 右侧 00:12 / 01:22。
+    """
+
+    H = 34          # 逻辑高度（含上下留白），条本身 6px
+    BAR = 6
+    PAD = 14        # 条内左右留白
+    MARGIN = 28     # 条两侧离画面边缘的留白
+    BOTTOM = 58     # 距视频区底部
+
+    def __init__(self, form, host, on_seek):
+        import clr  # noqa: F401
+        from System import Action
+        from System.Drawing import Color, Point, Size, ContentAlignment, Font, FontStyle
+        from System.Windows.Forms import (Form, FormBorderStyle, FormStartPosition,
+                                          Panel, Label)
+
+        self._form = form
+        self._action = Action
+        self._on_seek = on_seek
+        self._point, self._size = Point, Size
+        self._vw = 1920.0
+        self._dur = 0.0
+        self._pos = 0.0
+        self._dragging = False
+        self._last = None
+        self._shown = False
+        self._hooked = False
+
+        win = Form()
+        win.FormBorderStyle = getattr(FormBorderStyle, 'None')   # None 是 Python 关键字，只能这样取
+        win.StartPosition = FormStartPosition.Manual
+        win.ShowInTaskbar = False
+        win.MinimizeBox = False
+        win.MaximizeBox = False
+        win.TopMost = False        # 靠 Owner 关系保证在主窗之上，见下
+        win.Opacity = 0.94
+        win.BackColor = Color.FromArgb(255, 16, 19, 24)
+        win.Text = "PhotosWallProgress"
+        # 关键：全屏时主窗自己是 TopMost，两个 TopMost 窗口谁在上看谁最后设置，
+        # 光靠 TopMost 会被主窗压住（表现就是"条明明显示着却看不见"）。
+        # 做成主窗的 Owned 窗口，z 序上天然永远在 owner 之上。
+        try:
+            win.Owner = form
+        except Exception as e:
+            self._log("owner-fail %r" % (e,))
+        self._win = win
+
+        self._track = Panel()
+        self._track.BackColor = Color.FromArgb(255, 62, 68, 78)
+        win.Controls.Add(self._track)
+
+        self._fill = Panel()
+        self._fill.BackColor = Color.FromArgb(255, 138, 180, 248)   # 主题蓝 #8AB4F8
+        win.Controls.Add(self._fill)
+        self._fill.BringToFront()
+
+        self._lbl = Label()
+        self._lbl.Text = "00:00 / 00:00"
+        self._lbl.ForeColor = Color.FromArgb(255, 226, 232, 240)
+        self._lbl.BackColor = Color.FromArgb(255, 16, 19, 24)
+        self._lbl.TextAlign = ContentAlignment.MiddleRight
+        try:
+            self._lbl.Font = Font("Segoe UI", 8.5, FontStyle.Regular)
+        except Exception:
+            pass
+        win.Controls.Add(self._lbl)
+        self._lbl.BringToFront()
+
+        for c in (win, self._track, self._fill, self._lbl):
+            try:
+                c.MouseDown += self._down
+                c.MouseMove += self._move
+                c.MouseUp += self._up
+            except Exception:
+                pass
+
+        # 注意：这里绝不能挂 form.Deactivate -> hide。Show() 这个小窗会让主窗体
+        # 失活一次，Deactivate 立刻把它藏起来，下一次轮询又 Show —— 500ms 一次死循环，
+        # 表现就是"进度条一直闪、一直看不见"（日志里 show/hide 成对刷屏就是这个）。
+
+        # 先把句柄建出来（此时还在 UI 线程）：之后每次刷新都能安全地 BeginInvoke 回来，
+        # 也能在显示前就把 WS_EX_NOACTIVATE 打上，点它不会抢走播放器的键盘焦点。
+        try:
+            _ = win.Handle
+            self._noactivate()
+        except Exception as e:
+            self._log("init-handle-fail %r" % (e,))
+
+    # ---- 内部 ----
+    def _scale(self):
+        try:
+            return self._form.ClientSize.Width / max(1.0, self._vw)
+        except Exception:
+            return 1.0
+
+    def _log(self, msg):
+        """出问题时的唯一线索：这些覆盖层的异常都是静默吞的，留个日志好查。"""
+        try:
+            import os, time
+            p = os.path.join(os.environ.get("TEMP", "."), "pw_prog_overlay.log")
+            with open(p, "a", encoding="utf-8") as f:
+                f.write("%s %s\n" % (time.strftime("%H:%M:%S"), msg))
+        except Exception:
+            pass
+
+    def _ui(self, fn):
+        """一律回主窗体线程执行：小窗还没 Show 过时它没有句柄，InvokeRequired
+        会假报 False，导致跨线程 Show 直接抛异常（表现就是"条永远不出现"）。"""
+        try:
+            self._form.BeginInvoke(self._action(fn))
+        except Exception as e:
+            self._log("ui-dispatch-fail %r" % (e,))
+            try:
+                fn()
+            except Exception as e2:
+                self._log("ui-run-fail %r" % (e2,))
+
+    def _noactivate(self):
+        """不抢焦点：点进度条时别把键盘焦点从播放器上抢走（WS_EX_NOACTIVATE）。"""
+        if self._hooked:
+            return
+        try:
+            import ctypes
+            GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW = -20, 0x08000000, 0x00000080
+            h = int(self._win.Handle.ToInt64())
+            u = ctypes.windll.user32
+            cur = u.GetWindowLongW(h, GWL_EXSTYLE)
+            u.SetWindowLongW(h, GWL_EXSTYLE, cur | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
+            self._hooked = True
+        except Exception:
+            pass
+
+    def _raise(self):
+        """贴着主窗往上排：把条插到"主窗上方那个窗口"的下面，等于主窗正上方。
+        不能用 HWND_TOPMOST —— 条已经是主窗的 Owned 窗口，系统托管它的层叠关系，
+        硬设 TopMost 反而会跳出 owner 的层，被全屏主窗压住。"""
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            h = int(self._win.Handle.ToInt64())
+            owner = int(self._form.Handle.ToInt64())
+            prev = u.GetWindow(owner, 3)      # GW_HWNDPREV
+            u.SetWindowPos(h, prev if prev else 0, 0, 0, 0, 0,
+                           0x0002 | 0x0001 | 0x0010)   # NOMOVE|NOSIZE|NOACTIVATE
+        except Exception:
+            pass
+
+    @staticmethod
+    def _fmt(t):
+        t = max(0, int(t or 0))
+        h, s = divmod(t, 3600)
+        m, s = divmod(s, 60)
+        return ("%d:%02d:%02d" % (h, m, s)) if h else ("%02d:%02d" % (m, s))
+
+    def _round(self, w, h):
+        """切圆角：全宽直角黑条压在画面上太硬。"""
+        try:
+            from System.Drawing.Drawing2D import GraphicsPath
+            from System.Drawing import Region
+            r = max(2, min(10, int(h // 2)))
+            path = GraphicsPath()
+            path.AddArc(0, 0, 2 * r, 2 * r, 180, 90)
+            path.AddArc(w - 2 * r, 0, 2 * r, 2 * r, 270, 90)
+            path.AddArc(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0, 90)
+            path.AddArc(0, h - 2 * r, 2 * r, 2 * r, 90, 90)
+            path.CloseFigure()
+            self._win.Region = Region(path)
+        except Exception as e:
+            self._log("round-fail %r" % (e,))
+
+    def _parts(self, s):
+        """按缩放比摆轨道/填充/文字，并刷新文字。轨道给右侧时间留出位置，
+        别让文字压在蓝条上（那样越接近片尾越看不清）。"""
+        try:
+            w = max(1, int(round(self._win.Width)))
+            hgt = max(1, int(round(self._win.Height)))
+            pad = max(2, int(round(self.PAD * s)))
+            barh = max(3, int(round(self.BAR * s)))
+            tw = max(10, int(round(96 * s)))          # 右侧时间区宽度
+            cy = (hgt - barh) // 2
+            track_w = max(4, w - pad * 2 - tw)
+            self._track.Location = self._point(pad, cy)
+            self._track.Size = self._size(track_w, barh)
+            frac = 0.0 if self._dur <= 0 else max(0.0, min(1.0, self._pos / self._dur))
+            fill_w = max(0, int(round(track_w * frac)))
+            self._fill.Location = self._point(pad, cy)
+            self._fill.Size = self._size(fill_w, barh)
+            self._fill.Visible = fill_w > 0
+            self._lbl.Text = "%s / %s" % (self._fmt(self._pos), self._fmt(self._dur))
+            self._lbl.Location = self._point(w - pad - tw, 0)
+            self._lbl.Size = self._size(tw, hgt)
+        except Exception as e:
+            self._log("parts-fail %r" % (e,))
+
+    def _local_frac(self):
+        try:
+            from System.Windows.Forms import Cursor
+            p = self._win.PointToClient(Cursor.Position)
+            w = max(1, self._win.Width)
+            pad = max(2, int(round(self.PAD * self._scale())))
+            tw = max(10, int(round(96 * self._scale())))
+            # 拖到时间区里也算拖到末尾，别让最右 96px 变成拖不动的死区
+            span = float(max(1, w - pad * 2 - tw))
+            return max(0.0, min(1.0, (p.X - pad) / span))
+        except Exception:
+            return 0.0
+
+    def _down(self, sender, e):
+        self._dragging = True
+        self._on_seek(self._local_frac(), self._dur)
+
+    def _move(self, sender, e):
+        if self._dragging:
+            self._on_seek(self._local_frac(), self._dur)
+
+    def _up(self, sender, e):
+        self._dragging = False
+
+    # ---- 外部接口 ----
+    def show(self, x, y, w, h, vw, vh, pos, dur):
+        """x,y,w,h 是视频区在网页里的矩形；vw,vh 是网页视口。"""
+        self._vw = max(1.0, vw)
+        self._pos = float(pos or 0)
+        self._dur = float(dur or 0)
+        s = self._scale()
+        mx = int(round(self.MARGIN * s))
+        pw = max(60, int(round(w * s)) - mx * 2)
+        ph = max(12, int(round(self.H * s)))
+        # 网页客户区左上角换算成屏幕坐标，再叠上视频区偏移
+        try:
+            org = self._form.PointToScreen(self._point(0, 0))
+            ox, oy = int(org.X), int(org.Y)
+        except Exception:
+            ox = oy = 0
+        px = ox + int(round(x * s)) + mx
+        py = oy + int(round(y * s)) + max(0, int(round((h - self.BOTTOM) * s)) - ph)
+
+        def apply():
+            try:
+                if not self._shown:
+                    self._win.Show()
+                    self._shown = True
+                    self._noactivate()
+                    self._log("show %s,%s %sx%s visible=%s" % (px, py, pw, ph, self._win.Visible))
+                    # Show 会把焦点抢走，立刻还给主窗体：不然播放器的键盘快捷键会失灵
+                    try:
+                        self._form.Activate()
+                    except Exception:
+                        pass
+                if self._last != (px, py, pw, ph):
+                    from System.Drawing import Rectangle
+                    self._win.Bounds = Rectangle(px, py, pw, ph)
+                    self._round(pw, ph)
+                    self._last = (px, py, pw, ph)
+                self._raise()
+                self._parts(s)
+            except Exception as e:
+                self._log("show-fail %r at %s,%s %sx%s" % (e, px, py, pw, ph))
+        self._ui(apply)
+
+    def hide(self):
+        def apply():
+            try:
+                if self._shown:
+                    self._log("hide")
+                self._win.Hide()
+                self._shown = False
+            except Exception as e:
+                self._log("hide-fail %r" % (e,))
+        self._ui(apply)
+
 
 def make_fullscreen_toggle(form):
     """屏幕全屏：把主窗口临时改成无边框、铺满当前显示器，返回是否已全屏。
@@ -580,6 +860,17 @@ def main():
                     core.VOL_FROM_NATIVE[0] = (int(v), time.time())
 
                 core.VOLUME_OVERLAY = VolumeOverlay(window.native, core.MPV_HOST, on_vol)
+
+                def on_seek(frac, dur):
+                    # 原生进度条被拖动：直接换算成绝对时间丢给 mpv
+                    try:
+                        if dur and dur > 0:
+                            core._helper_json("/mpvcmd", {"cmd": "seekabs",
+                                                          "seconds": max(0.0, min(1.0, frac)) * dur})
+                    except Exception:
+                        pass
+
+                core.PROG_OVERLAY = ProgressOverlay(window.native, core.MPV_HOST, on_seek)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
                 core.DRAG_HOST = DragHost(window.native)
             except Exception:

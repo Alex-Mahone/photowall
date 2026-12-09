@@ -398,6 +398,7 @@ import urllib.request as _urlreq
 HELPER_PORT = 8899  # 独立 helper 进程；主程序窗口起来后不能再创建子进程，转码和 mpv 都交给它
 MPV_HOST = None     # 桌面窗口创建的内嵌播放面板；None 时退回独立窗口（源码调试用）
 VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭显示）
+PROG_OVERLAY = None     # 浮在视频画面底部的原生进度条（沉浸/全屏时显示，可拖动）
 WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
 VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
 
@@ -2036,7 +2037,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n).decode("utf-8")
         now = datetime.now().isoformat(timespec="seconds")
-        if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup"):
+        if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup", "/api/prog"):
             try:
                 d = json.loads(body) if body.strip() else {}
             except Exception:
@@ -2102,6 +2103,20 @@ class Handler(BaseHTTPRequestHandler):
                     elif VOLUME_OVERLAY is not None:
                         VOLUME_OVERLAY.hide()
                     self.send_json({"ok": True, "native": VOLUME_OVERLAY is not None})
+                except Exception as e:
+                    self.send_json({"ok": False, "error": str(e)})
+                return
+            # 原生进度条：沉浸/全屏时贴在视频画面底部，位置由前端算、拖动由原生控件自己收
+            if u.path == "/api/prog":
+                try:
+                    if d.get("show") and PROG_OVERLAY is not None:
+                        PROG_OVERLAY.show(float(d.get("x", 0)), float(d.get("y", 0)),
+                                          float(d.get("w", 0)), float(d.get("h", 0)),
+                                          float(d.get("vw", 1)), float(d.get("vh", 1)),
+                                          float(d.get("pos", 0)), float(d.get("dur", 0)))
+                    elif PROG_OVERLAY is not None:
+                        PROG_OVERLAY.hide()
+                    self.send_json({"ok": True, "native": PROG_OVERLAY is not None})
                 except Exception as e:
                     self.send_json({"ok": False, "error": str(e)})
                 return
