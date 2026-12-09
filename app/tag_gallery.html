@@ -434,7 +434,7 @@ html.rz-nofx .card img{transition:none!important}
    改成一条贯穿整个预览区底部的横栏，左/右/下三个边都贴到容器边缘。
    外面再套一个 50px 高、overflow:hidden 的槽：全屏收起时让横栏往下滑出可视区，
    又不会把滑动量算进 lbmain 的滚动高度（否则会冒出滚动条）。 */
-#mpvbarclip{position:absolute;left:0;right:0;bottom:0;height:50px;overflow:hidden;pointer-events:none}
+#mpvbarclip{position:relative;flex:0 0 50px;width:100%;height:50px;overflow:hidden;pointer-events:none}
 #mpvbar{width:100%;box-sizing:border-box;
         height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;
         background:var(--card);border-top:1px solid var(--border);color:var(--fg);
@@ -588,17 +588,15 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
    改成半透明深色：按钮白色、轨道半透明白，连到画面边缘不再有亮色断层。 */
 #lb.immersive #mpvbox{box-shadow:none;border-radius:0}
 #lb.immersive #mpvview{background:#000}
-/* 沉浸态控制栏：常驻在画面下方，做成一条悬浮的深色胶囊（左右留白 + 顶部圆角 + 投影），
-   不再"鼠标一动滑出、静止 1.8 秒缩回"——那样每动一次鼠标，mpv 面板尺寸就变一次，
-   视频画面跟着缩放，非常难受。画面高度从此固定，控制栏一直在。 */
-#lb.immersive #mpvbarclip{height:50px;overflow:visible}
-#lb.immersive #mpvbar{position:absolute;left:16px;right:16px;bottom:0;width:auto;
-  box-sizing:border-box;height:50px;padding:0 14px;
-  border-radius:12px 12px 0 0;border-top:0;
-  background:rgba(18,21,27,.92);
-  box-shadow:0 -6px 22px rgba(0,0,0,.45);
-  color:#e8e8ea;backdrop-filter:none;-webkit-backdrop-filter:none;
-  transform:none;opacity:1;pointer-events:auto;transition:none}
+/* 沉浸态控制栏：mpv 是 WinForms 原生子窗口，永远压在网页上面，DOM 浮层盖不住它，
+   所以画面底部固定让出 50px 给这条（尺寸恒定，绝不随鼠标进出变化）。
+   控制栏自己淡入淡出：鼠标一动浮现，静止 1.8s 收起，收起后那 50px 是纯黑、贴着画面黑边看不出来。 */
+#lb.immersive #mpvwrap{background:#000}
+#lb.immersive #mpvbarclip{
+  transition:transform .24s ease,opacity .24s ease;
+  transform:translateY(100%);opacity:0}
+#lb.immersive.ctlshow #mpvbarclip{transform:translateY(0);opacity:1}
+#lb.immersive #mpvbar{background:rgba(16,18,22,.94);border-top:1px solid rgba(255,255,255,.10)}
 #lb.immersive #mpvbar .mbtn{color:var(--fg)}
 #lb.immersive #mpvbar .mbtn:hover{background:var(--accent-soft);color:var(--accent)}
 #lb.immersive #mpvbar .mtime{color:var(--sub)}
@@ -1193,10 +1191,11 @@ function mpvRect(){
 function mpvFit(x){
  const main=$('lbmain').getBoundingClientRect(),b=$('mpvbox'),w=$('mpvwrap');if(!b||!w)return;
  const vw=Math.max(320,x.w||1920),vh=Math.max(180,x.h||1080);
- const barH=($('mpvbar')?$('mpvbar').getBoundingClientRect().height:0)||50;
- /* 控制栏已经搬到 mpvbox 外面、单独占一行：这里只需为它留出高度，
-    宽度由 mpvwrap 决定（铺满主区），画面按自己的比例在中间居中。 */
  const imm=$('lb').classList.contains('immersive');
+ /* 沉浸/全屏：底部固定让出 50px 给网页控制栏（mpv 是原生子窗口，DOM 盖不住它，
+   只能真让出位置）。关键是"固定"——不论控制栏是显示还是收起，这一块都占着，
+   所以鼠标进出窗口时画面尺寸、位置一点不变；控制栏自己在那 50px 里淡入淡出。 */
+ const barH=50;
  /* 沉浸 = contain（Letterbox）：画面按视频比例缩到最大，放不下的那条边留黑。
     窗口比视频更方（1.556 vs 1.778）时留上下黑边，比视频更扁时留左右黑边 —— 绝不裁画面。
     控制栏是浮在画面上的绝对定位层，所以沉浸时不扣它的高度。 */
@@ -1211,8 +1210,10 @@ function mpvFit(x){
  /* 整块预览区都交给 mpv 画（vw/vh 就是这块），画面按比例在中间居中、
     多出来的上下（或左右）黑边由 mpv 自己填黑 —— 页面这一层绝对不能涂黑，
     否则会盖住底层视频窗，整块变成纯黑（已实测踩过）。 */
+ /* wrap 是 column flex：上面 mpvbox（= 原生视频窗的位置），下面 50px 是控制栏，
+   控制栏必须在流里占位、不能叠在视频窗上——原生窗口永远压在网页上面，叠上去就被遮死。 */
  w.style.width=availW+'px';
- w.style.height=availH+'px';
+ w.style.height=(availH+Math.round(barH))+'px';
  w.style.marginBottom='0';
  b.style.width=availW+'px';b.style.height=availH+'px';
 }
