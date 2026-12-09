@@ -684,13 +684,8 @@ class ProgressOverlay:
         self._btnFull.BackColor = bg
         win.Controls.Add(self._btnFull)
 
-        # 最右一个「退出」键（✕）：沉浸/全屏下没有顶栏、也没有网页控制条，
-        # 用户反馈"界面上没按钮，只能按 Esc"。这个键点击等同按 Esc
-        # （全屏 → 退回窗口；沉浸 → 退出沉浸）。
-        self._btnExit = self._mkbtn("exit", 15, "sub")
-        self._btnExit.BackColor = bg
-        win.Controls.Add(self._btnExit)
-
+        # 清单第34条：这条控制栏最右那个 ✕ 不要了——沉浸态已经有网页右上角的关闭键，
+        # Esc 也能退，多一个键反而和"四角框/显示器"两键挤在一起。这里只留两键。
         self._vhit = Panel()
         self._vhit.BackColor = bg
         win.Controls.Add(self._vhit)
@@ -717,7 +712,7 @@ class ProgressOverlay:
         # 一律先藏起来，等 _parts() 排好位置再放出来，任何情况下都不会露出生尺寸。
         for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._btnVol,
-                  self._btnImm, self._btnFull, self._btnExit, self._vhit):
+                  self._btnImm, self._btnFull, self._vhit):
             try:
                 c.Visible = False
             except Exception:
@@ -727,7 +722,7 @@ class ProgressOverlay:
                   self._lblCur, self._lblDur, self._phit, self._track,
                   self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
                   self._vtrack, self._vfill, self._vthumb, self._vthumbIn,
-                  self._btnImm, self._btnFull, self._btnExit):
+                  self._btnImm, self._btnFull):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -985,7 +980,7 @@ class ProgressOverlay:
             self._btnVol.BackColor = card
             self._btnVol.ForeColor = sub
             for b in (self._btnPrev, self._btnNext, self._btnImm, self._btnFull,
-                      self._btnExit):
+                      ):
                 b.BackColor = card
                 try:
                     b.Invalidate()
@@ -1059,8 +1054,7 @@ class ProgressOverlay:
             x += tm + gap
 
             # 右半一律从右端反推，不靠累加：累加差 4px 最右按钮就顶出窗口
-            exit_x = w - pad - b34              # 最右：退出（✕）
-            full_x = exit_x - b34 - gap         # 屏幕全屏（显示器）
+            full_x = w - pad - b34              # 最右：屏幕全屏（显示器），清单第34条去掉了后面的 ✕
             imm_x = full_x - b34 - gap          # 窗口满屏（四角框）
             vox = imm_x - gap - vw              # 音量条左端
             vbx = vox - vgap - b34              # 音量图标左端
@@ -1116,8 +1110,6 @@ class ProgressOverlay:
             self._btnImm.Size = self._size(b34, b34)
             self._btnFull.Location = self._point(full_x, mid(b34))
             self._btnFull.Size = self._size(b34, b34)
-            self._btnExit.Location = self._point(exit_x, mid(b34))
-            self._btnExit.Size = self._size(b34, b34)
 
             self._lblCur.Text = self._fmt(self._pos)
             self._lblDur.Text = self._fmt(self._dur)
@@ -1134,7 +1126,7 @@ class ProgressOverlay:
             # 排版完成，放行（构造时先藏起来，见 _build 里的说明）
             for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                       self._lblCur, self._lblDur, self._phit, self._btnVol,
-                      self._btnImm, self._btnFull, self._btnExit, self._vhit):
+                      self._btnImm, self._btnFull, self._vhit):
                 if not c.Visible:
                     c.Visible = True
         except Exception as e:
@@ -1161,8 +1153,6 @@ class ProgressOverlay:
                 self._pending = "immersive"
             elif getattr(self, "_btnFull", None) is not None and self._btnFull.Bounds.Contains(p):
                 self._pending = "full"
-            elif getattr(self, "_btnExit", None) is not None and self._btnExit.Bounds.Contains(p):
-                self._pending = "exit"
             elif self._phit.Bounds.Contains(p):
                 self._mode = "seek"
                 self._seek_at(p.X)
@@ -1481,6 +1471,61 @@ class ProgressOverlay:
             except Exception as e:
                 self._log("hide-call-fail %r" % (e,))
         self._ui(apply)
+
+
+def make_titlebar_toggle(form):
+    """清单第37条：沉浸模式连 Windows 标题栏一起收掉（只去边框，不铺满屏幕、不改 TopMost）。
+
+    做法和 make_fullscreen_toggle 一样：记下原边框与窗口尺寸，退出时原样还原。
+    去掉边框后客户区会吃掉标题栏那 30 多 px，画面自然变大一点——这正是"沉浸"要的。
+    """
+    from System import Action
+    from System.Windows.Forms import FormBorderStyle, FormWindowState
+
+    st = {"on": False, "border": None, "bounds": None, "state": None}
+
+    def apply(on):
+        try:
+            if on and not st["on"]:
+                st["border"] = form.FormBorderStyle
+                st["state"] = form.WindowState
+                st["bounds"] = form.Bounds
+                if form.WindowState != FormWindowState.Normal:
+                    form.WindowState = FormWindowState.Normal
+                form.FormBorderStyle = FormBorderStyle(0)   # None 是 Python 关键字，用枚举值 0
+                st["on"] = True
+            elif not on and st["on"]:
+                form.FormBorderStyle = st["border"]
+                try:
+                    if st["bounds"] is not None:
+                        form.Bounds = st["bounds"]
+                except Exception:
+                    pass
+                try:
+                    form.WindowState = st["state"]
+                except Exception:
+                    pass
+                st["on"] = False
+            return st["on"]
+        except Exception:
+            return st["on"]
+
+    def set_on(on):
+        box = {"v": st["on"]}
+
+        def run():
+            box["v"] = apply(on)
+
+        try:
+            if form.InvokeRequired:
+                form.Invoke(Action(run))
+            else:
+                run()
+        except Exception:
+            pass
+        return box["v"]
+
+    return set_on
 
 
 def make_fullscreen_toggle(form):
@@ -1814,6 +1859,7 @@ def _main_inner():
                                                     on_seek, on_play, on_volume, on_cmd,
                                                     on_skip)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
+                core.WIN_TITLEBAR[0] = make_titlebar_toggle(window.native)
                 core.DRAG_HOST = DragHost(window.native)
             except Exception:
                 import traceback

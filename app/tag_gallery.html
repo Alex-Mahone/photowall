@@ -9,7 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#a7b8ca; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#93b6e2; --selframe:5px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
@@ -18,20 +18,20 @@
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-    --selbg:#49535f; --selbg2:#3c4551; --seldeep:#5f6b79; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+    --selbg:#49535f; --selbg2:#3c4551; --seldeep:#557492; --selframe:5px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#a7b8ca; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#93b6e2; --selframe:5px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
 }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --selbg:#49535f; --selbg2:#3c4551; --seldeep:#5f6b79; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#49535f; --selbg2:#3c4551; --seldeep:#557492; --selframe:5px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -447,6 +447,9 @@ html.rz-nofx .card img{transition:none!important}
         transition:background .14s,color .14s}
 #mpvbar .mbtn:hover{background:var(--accent-soft);color:var(--accent)}
 #mpvbar .mbtn svg{width:18px;height:18px;display:block;fill:currentColor}
+/* 清单第35条：底部这条控制栏里的「沉浸/屏幕全屏」是线框图标，不能被 fill:currentColor 填成实心
+   （填充后四段弧会糊成一团，看着像别的符号） */
+#mpvbar .mbtn svg.ic-line{fill:none;stroke:currentColor}
 #mpvbar .mbtn.play{width:38px;height:38px;background:var(--accent);color:#fff}
 #mpvbar .mbtn.play:hover{background:var(--accent);filter:brightness(1.08);color:#fff}
 #mpvbar .mbtn.play svg{width:16px;height:16px}
@@ -906,8 +909,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
  <div class="lbtop">
   <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
-  <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
+  <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
   <button class="tbtn" id="btnHide" title="隐藏此图" aria-label="隐藏此图"><svg class="ic-eyeoff" viewBox="0 0 24 24"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="tbtn danger" id="btnDel" title="删除（送入回收站）" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
   <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
@@ -927,8 +930,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
      <button class="mbtn" id="mpvvol" title="静音/取消静音（滚轮也可调）" aria-label="静音" onclick="mpvVolToggle()"><svg class="ic-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="ic-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3 2.4-2.4-1.2-1.2-2.4 2.4-2.4-2.4-1.2 1.2 2.4 2.4-2.4 2.4 1.2 1.2 2.4-2.4 2.4 2.4 1.2-1.2z"/></svg></button>
      <input id="mpvvolbar" type="range" min="0" max="100" step="1" value="100" aria-label="音量">
     </div>
-    <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
-    <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
+    <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg class="ic-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
+    <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg class="ic-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
    </div></div></div>
    <button class="lbarrow l" onclick="nav(-1)" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
    <button class="lbarrow r" onclick="nav(1)" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -3124,14 +3127,25 @@ function ctlLeave(){dragPollStop();endDrag();ctlPollStop();ctlHide()}
 document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true});
 (function(){const b=document.getElementById('mpvbar');
  if(b)b.addEventListener('pointerdown',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true})})();
+/* 沉浸态收掉 Windows 标题栏（清单第37条）。只有 WebView2 外壳能做，浏览器里静默忽略。
+   返回 Promise，方便全屏流程里 await 它先还原边框，再让 winfullscreen 去记状态。 */
+function winTitlebar(on){
+ if(!(window.chrome&&window.chrome.webview))return Promise.resolve();
+ try{
+  return fetch('/api/wintitlebar',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({on:!!on})}).catch(()=>{});
+ }catch(e){return Promise.resolve()}
+}
 /* 沉浸模式：仍在软件窗口里，只是把顶栏/信息栏/胶片条收起来，画面撑满整个窗口。
    （旧版只加了个 full 类，却没重算视频尺寸，用户看到的就是"点了全屏什么也没变"） */
-function setImmersive(on,deferFit){
+function setImmersive(on,deferFit,skipBorder){
  immersive=!!on;
  /* 清单第33条：进沉浸默认整幅铺满窗口（fit），不在 1:1 像素态里进去 */
  if(immersive&&lbZoom&&!isVideo(shown[cur]))setZoom(false);
  $('lb').classList.toggle('immersive',immersive);
  $('btnImmersive').classList.toggle('on',immersive);
+ /* 清单第37条：沉浸态连 Windows 标题栏一起收掉（屏幕全屏由它自己管边框，这里跳过） */
+ if(!skipBorder)winTitlebar(immersive&&!scrFull);
  /* 沉浸/全屏：把原生控制条贴到视频画面底部（播放键、时间、进度拖动、音量都在它上面，
     鼠标不动 2.6 秒它自己收起来）；退回窗口态：撤掉它，窗口内大图用页面下方那条控制栏。
     等 260ms 是为了让 mpvFit/mpvRect 先把视频区尺寸算完，推过去的位置才准。 */
@@ -3141,7 +3155,13 @@ function setImmersive(on,deferFit){
  /* 屏幕全屏紧跟着就会改窗口尺寸：先按旧尺寸缩放一次、180ms 后再按新尺寸来一次，
     大图会被重采样两遍（就是那一下卡顿）。交给 resize + 末尾兜底那一遍就够了。 */
  if(deferFit)return;
- requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
+ if(immersive){
+  requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
+ }else{
+  /* 清单第38条：退出沉浸时顶栏/信息栏/胶片条一起回来，第一帧量到的还是旧尺寸，
+    先缩一次再放大（用户看到的就是"先小后大"）。等两帧布局稳定后只算一次。 */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{refitVideo();fitBig()}));
+ }
 }
 function toggleImmersive(){
  const on=!immersive;
@@ -3163,7 +3183,10 @@ async function toggleScreenFull(force){
  const hasShell=!!(window.chrome&&window.chrome.webview);
  if(want){
   immBeforeScr=immersive;
-  setImmersive(true,true);
+  /* 沉浸会去掉标题栏；全屏自己也要改边框，先进全屏前把边框还原回原样，
+     否则 winfullscreen 记下的"原边框"就是"无边框"，退出全屏后标题栏再也回不来 */
+  await winTitlebar(false);
+  setImmersive(true,true,true);
   if(!hasShell){
    try{await document.documentElement.requestFullscreen()}catch(e){toast('当前环境不允许屏幕全屏')}
    scrFull=true;

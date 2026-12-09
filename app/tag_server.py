@@ -490,6 +490,7 @@ MPV_HOST = None     # 桌面窗口创建的内嵌播放面板；None 时退回�
 VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭显示）
 PROG_OVERLAY = None     # 浮在视频画面底部的原生进度条（沉浸/全屏时显示，可拖动）
 WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
+WIN_TITLEBAR = [None]    # 桌面程序注册：沉浸模式收起 Windows 标题栏 / 还原
 VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
 PROG_CMD = [None]             # 原生进度条按钮（沉浸/全屏/esc）的待执行命令，前端轮询取走即清
 
@@ -2318,6 +2319,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True, "queued": PROG_CMD[0]})
                 return
             self.send_json(_helper_json("/mpvcmd", d))
+            return
+        if u.path == "/api/wintitlebar":
+            # 清单第37条：沉浸模式连标题栏一起收掉（只去边框，窗口位置/大小不变，也不置顶）
+            try:
+                d = json.loads(body) if body.strip() else {}
+                fn = WIN_TITLEBAR[0]
+                if fn is None:
+                    self.send_json({"ok": True, "native": False, "on": False})
+                else:
+                    on = bool(fn(bool(d.get("on"))))
+                    self.send_json({"ok": True, "native": True, "on": on})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
             return
         if u.path == "/api/winfullscreen":
             # 屏幕全屏：由桌面程序把主窗口变成无边框 + 铺满显示器；浏览器里 native=False，
