@@ -1531,13 +1531,16 @@ def main():
     import webview
     # 带时间戳参数，强制每次启动都向服务端取最新界面，避免浏览器缓存旧页面
     url = "http://127.0.0.1:%d/?v=%d" % (port, int(time.time()))
+    # 先藏着建：页面在后台把库和第一屏缩略图都画好、POST /api/appready 之后才露面，
+    # 用户看到的第一个画面就是加载完的满屏图，不会先空一下再慢慢填（以前得手动刷新）。
     window = webview.create_window(
         "照片墙 · 标签管理  v%s" % core.VERSION,
         url,
         width=1400,
         height=900,
         min_size=(1000, 650),
-        background_color="#12151b",
+        hidden=True,
+        background_color="#f4f5f7",
         confirm_close=False,
     )
 
@@ -1649,8 +1652,28 @@ def main():
 
     window.events.shown += on_shown
     window.events.closing += on_closing
+
+    def show_when_ready():
+        # 页面画好首屏就露面；页面脚本挂了也不至于让窗口永远不出现，6 秒兜底。
+        def run():
+            t0 = time.time()
+            while time.time() - t0 < 6.0:
+                try:
+                    if getattr(core, "APP_READY", [False])[0]:
+                        break
+                except Exception:
+                    break
+                time.sleep(0.05)
+            time.sleep(0.08)          # 让刚解码完的那一屏先上屏
+            try:
+                window.show()
+            except Exception:
+                pass
+        threading.Thread(target=run, name="pw-show", daemon=True).start()
+
     # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
-    webview.start(private_mode=False,
+    webview.start(func=show_when_ready,
+                  private_mode=False,
                   storage_path=os.path.join(DATA_DIR, "webview_data"))
     # 窗口已消失，这里只等后台收尾（通常 <1 秒，最多 6 秒），避免进程拖着不走
     if cleanup["thread"] is not None:
