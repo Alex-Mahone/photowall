@@ -9,7 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:2px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
@@ -18,20 +18,20 @@
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-    --selbg:#49535f; --selbg2:#3c4551; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+    --selbg:#49535f; --selbg2:#3c4551; --selframe:2px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --selframe:2px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
 }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --selbg:#49535f; --selbg2:#3c4551; --selframe:3px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#49535f; --selbg2:#3c4551; --selframe:2px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -572,9 +572,11 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
   width:clamp(48px,calc((var(--film-h,78px) - 20px) * var(--ar,1.68)),210px);border-radius:5px;overflow:hidden;
   border:0;background:var(--card);cursor:pointer;opacity:.9;transition:opacity .15s,box-shadow .15s,transform .12s}
 .lbfilm .fitem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-/* 选中描边必须画在图片之上：inset box-shadow 会被铺满的 img 盖住（之前就是看不见选框的原因） */
+/* 选中描边必须画在图片之上：inset box-shadow 会被铺满的 img 盖住（之前就是看不见选框的原因）。
+   清单第16条：2px 蓝线在浅色缩略图上看不清，加粗到 3px，再衬一圈白色里衬拉开对比。 */
 .lbfilm .fitem::after{content:"";position:absolute;inset:0;border-radius:inherit;
-  box-shadow:inset 0 0 0 2px var(--accent);opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
+  box-shadow:inset 0 0 0 3px var(--accent),inset 0 0 0 1.5px rgba(255,255,255,.9);
+  opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
 .lbfilm .fitem.on{opacity:1}
 .lbfilm .fitem.on::after{opacity:1}
 .lbfilm .fitem:hover{opacity:1}
@@ -941,7 +943,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="panel-head"><h2>浏览</h2></div>
   <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button></div>
   <div id="tabFolder" style="display:flex;flex-direction:column;gap:10px">
-    <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
+    <div class="treehint" id="treeHint"></div>
     <div class="tree" id="tree"></div>
   </div>
   <div id="tabAlbum" style="display:none;flex-direction:column;gap:10px">
@@ -1257,9 +1259,9 @@ function mpvPoll(){
      后端把命令挂在这次轮询结果里，取到就执行一次，紧接着清空。 */
   if(j.cmd){
    const c=j.cmd;
-   /* 屏幕全屏本身就是沉浸态的超集；全屏里"退出沉浸"会让原生条失去推送源直接消失，
-      把用户困在无边框无控制条的窗口里，所以全屏态下这个键不动作，退出全屏请用全屏键或 Esc。 */
-   if(c==='immersive'){if(!scrFull)toggleImmersive();}
+   /* 清单第27条：四角框键 = 窗口满屏开关。全屏是沉浸的超集，全屏里点它先退出全屏
+      （回到进全屏之前的沉浸状态），不会再出现"按了没反应"。 */
+   if(c==='immersive'){if(scrFull)toggleScreenFull(false);else toggleImmersive();}
    else if(c==='fullscreen')toggleScreenFull();
    else if(c==='esc'){
     if(scrFull)toggleScreenFull(false);
