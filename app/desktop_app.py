@@ -305,14 +305,14 @@ class MpvHost:
         # 分开用 sx/sy 时，只要视口和 client 区的比例有微小差异，Panel 宽高比就被
         # 破坏，mpv 按 keepaspect 补黑边（尤其中间那条 1~2px 的竖黑边）。
         s = self._form.ClientSize.Width / max(1.0, vw)
-        # 原生面板右边缘若正好压在 WebView2 容器边框上，会盖掉那 1px 浅灰边，
-        # 露出 mpv 自己的黑底（用户截图里 x=1023 的纯黑竖线）。整体内缩 1px，
-        # 让容器的 box-shadow 边框露出来。
-        px, py = int(round(x * s)) + 1, int(round(y * s)) + 1
-        pw = max(1, int(round(w * s)) - 2)
-        # 高宽也从同一比例推，别独立 round：各差 1px 就会把 16:9 搓歪，
-        # mpv keepaspect 再在右缘补一条细黑边。
-        ph = max(1, int(round(pw * h / max(1.0, w))))
+        # 面板要严格铺满容器、并向右下各多 1px：以前为了露出容器 1px 边框，
+        # 把面板四周内缩 1px（px+1、pw-2），结果四周留出一条 1px 的缝 ——
+        # 缝里透出网页 #mpvview 的浅色底，就是用户反复看到的"画面底部白线"
+        # （贴在黑边上，像多出来一条进度条）。铺满 + 右下多 1px 把舍入缝吃掉，
+        # 多出的 1px 压在控制栏 top 边框上，看不出来。
+        px, py = int(round(x * s)), int(round(y * s))
+        pw = max(1, int(round(w * s)) + 1)
+        ph = max(1, int(round(h * s)) + 1)
 
         def apply():
             # 只有尺寸/位置真的变了才动面板。每 400ms 无条件重设会持续触发

@@ -423,12 +423,13 @@ html.rz-nofx .card img{transition:none!important}
 #mpvbox{position:relative;flex:0 0 auto;background:#000;border-radius:3px;
         box-shadow:0 0 0 1px var(--border),0 6px 22px rgba(0,0,0,.16);pointer-events:none;
         display:flex;flex-direction:column;overflow:visible;min-width:0}
-/* 原 mpv Panel 与容器边缘差 1px 时，黑色底色会露出一条竖线（用户反复反馈的
-   "右缘黑边"）。底色改成和容器边框同色，这 1px 就并入浅灰边框，不再显黑。 */
+/* 原生面板已严格铺满这块区域（见 desktop_app.MpvHost.set_rect），不再留 1px 缝。
+   底色仍用纯黑：万一 DPI 舍入还剩半像素，露出来的是黑，不会像以前的浅灰
+   "白线"那样贴在画面黑边上（用户把这半像素当成一条多出来的进度条）。 */
 /* pointer-events 单独打开：mpvwrap 整体是透明的洞（让原生视频窗透上来），
    但画面本身必须能接住点击 —— 否则点击穿过洞落到 .lbmain 上，
    被"点空白处关闭大图"的逻辑判成空白，点一下画面就把灯箱关了。 */
-#mpvview{flex:1;min-height:0;background:var(--border);pointer-events:auto;cursor:pointer}
+#mpvview{flex:1;min-height:0;background:#000;pointer-events:auto;cursor:pointer}
 /* 控制栏：跟随主题的白/深底 + 圆形图标按钮，不再是一条固定深蓝条 */
 /* 控制栏贴底贴边：视频画面永远按自己的比例居中，宽度和画面不可能对齐
    （竖屏视频只有 360px 宽时尤其明显），所以不再假装跟画面同宽，
