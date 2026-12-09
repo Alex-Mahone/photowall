@@ -661,13 +661,20 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .maskL.show{display:block}
 /* 收起时移出屏外，但 box-shadow 会跟着渗进窗口左缘（大图里看着像箭头一侧的阴影）——
    和右侧 .panel 同样处理：只在展开时给阴影 */
-.panelL{position:fixed;top:0;left:0;bottom:0;width:298px;max-width:88vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(-105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:16px 12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panelL{position:fixed;top:0;left:0;bottom:0;width:var(--plw,298px);max-width:88vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(-105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:16px 12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+/* 左栏右缘的拖拽条：只在「锁定左栏」且未收起时出现，拖动改 --plw（清单第 22 条） */
+#splitL{position:fixed;top:0;bottom:0;left:var(--plw,298px);width:9px;margin-left:-4px;cursor:col-resize;z-index:121;display:none;touch-action:none}
+body.pinleft:not(.notree) #splitL{display:block}
+#splitL::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent;transition:background .12s}
+#splitL:hover::after,#splitL.dragging::after{background:var(--accent)}
+body.splitdrag{cursor:col-resize!important;user-select:none!important}
+body.splitdrag *{cursor:col-resize!important}
 .panelL.show{box-shadow:14px 0 42px rgba(0,0,0,.2)}
 .panelL.show{transform:none}
 /* 锁定在左侧：不再浮在内容上，而是占住一列，页面整体右移。
    z-index 要高于吸顶顶栏(30)，否则顶栏会盖住抽屉上沿。 */
 .panelL.pinned{transform:none;box-shadow:none;border-right:1px solid var(--border);z-index:40}
-body.pinleft{padding-left:314px}
+body.pinleft{padding-left:calc(var(--plw,298px) + 16px)}
 body.pinleft .maskL{display:none!important}
 /* 左上角「库」既是标题也是文件夹栏开关；收起时整栏移出，中间不留窄条 */
 .brand-btn{border:0;background:transparent;color:var(--fg);font-size:26px;font-weight:600;
@@ -922,6 +929,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 
 <div class="mask" id="mask"></div>
 <div class="maskL" id="maskL"></div>
+<div id="splitL" title="拖动调整左栏宽度"></div>
 <aside class="panelL" id="panelL">
   <div class="panel-head"><h2>浏览</h2></div>
   <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button></div>
@@ -1364,6 +1372,33 @@ window.addEventListener('pagehide',()=>{
  try{fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(Object.assign({},settings,{view:view})),keepalive:true}).catch(()=>{})}catch(e){}
 });
+/* 左栏宽度可拖动（清单第 22 条）：拖 #splitL 改 --plw，松手落 settings.treeW。
+   范围 220–560px；正文左内边距是 calc(--plw + 16px)，会跟着一起走。双击拖拽条恢复 298。 */
+(function(){
+ const sp=$('splitL');if(!sp)return;
+ const MIN=220,MAX=560;
+ const apply=w=>document.documentElement.style.setProperty('--plw',Math.round(w)+'px');
+ const w0=+settings.treeW||0;
+ if(w0>=MIN&&w0<=MAX)apply(w0);
+ let on=false,startX=0,startW=0;
+ const move=e=>{if(!on)return;apply(Math.max(MIN,Math.min(MAX,startW+(e.clientX-startX))))};
+ const up=e=>{
+  if(!on)return;on=false;
+  sp.classList.remove('dragging');document.body.classList.remove('splitdrag');
+  try{sp.releasePointerCapture(e.pointerId)}catch(_){}
+  sp.removeEventListener('pointermove',move);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);
+  const nw=Math.round($('panelL').getBoundingClientRect().width);
+  if(nw!==settings.treeW){settings.treeW=nw;saveSettings()}
+ };
+ sp.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;e.preventDefault();
+  on=true;startX=e.clientX;startW=$('panelL').getBoundingClientRect().width;
+  sp.classList.add('dragging');document.body.classList.add('splitdrag');
+  try{sp.setPointerCapture(e.pointerId)}catch(_){}
+  sp.addEventListener('pointermove',move);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
+ });
+ sp.addEventListener('dblclick',()=>{document.documentElement.style.setProperty('--plw','298px');settings.treeW=298;saveSettings()});
+})();
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
 function applySettings(){
