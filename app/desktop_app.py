@@ -1501,7 +1501,81 @@ def make_fullscreen_toggle(form):
     return set_on
 
 
+_SINGLE_INSTANCE_HANDLE = None
+
+
+def _activate_existing_instance(timeout=3.0):
+    """找已在运行的主窗口并提到前台；找不到返回 False。"""
+    import ctypes
+    from ctypes import wintypes
+
+    u = ctypes.windll.user32
+    hit = []
+    CB = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def _cb(hwnd, _lparam):
+        if not u.IsWindowVisible(hwnd):
+            return True
+        n = u.GetWindowTextLengthW(hwnd)
+        if n <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        u.GetWindowTextW(hwnd, buf, n + 1)
+        if buf.value.startswith("照片墙"):
+            hit.append(hwnd)
+            return False
+        return True
+
+    cb = CB(_cb)
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        u.EnumWindows(cb, 0)
+        if hit:
+            h = hit[0]
+            if u.IsIconic(h):
+                u.ShowWindow(h, 9)       # SW_RESTORE
+            u.BringWindowToTop(h)
+            u.SetForegroundWindow(h)
+            if u.GetForegroundWindow() != h:
+                # 前台锁：把目标线程与当前前台线程临时挂一起再抢一次
+                tid_fg = u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
+                tid_tg = u.GetWindowThreadProcessId(h, None)
+                if tid_fg and tid_tg and tid_fg != tid_tg:
+                    u.AttachThreadInput(tid_fg, tid_tg, True)
+                    u.BringWindowToTop(h)
+                    u.SetForegroundWindow(h)
+                    u.AttachThreadInput(tid_fg, tid_tg, False)
+            return True
+        time.sleep(0.3)
+    return False
+
+
+def acquire_single_instance():
+    """同一时间只允许一个实例；已在跑就把它提到前台并返回 False。
+
+    用命名互斥量判断：进程退出时系统自动释放，不会留下需要清理的锁文件。
+    """
+    global _SINGLE_INSTANCE_HANDLE
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    h = k32.CreateMutexW(None, False, "Local\\PhotoWall.SingleInstance")
+    err = ctypes.get_last_error()
+    _SINGLE_INSTANCE_HANDLE = h
+    if err == 183:                       # ERROR_ALREADY_EXISTS
+        if _activate_existing_instance():
+            return False
+        time.sleep(1.5)                  # 旧实例可能还在起窗口，再等一次
+        _activate_existing_instance(2.0)
+        return False
+    return True
+
+
 def main():
+    if not acquire_single_instance():
+        return
     os.makedirs(THUMB_DIR, exist_ok=True)
     core.init_db()
     _start_transcode_helper()
