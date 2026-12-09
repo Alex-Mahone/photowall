@@ -901,6 +901,7 @@ def snapshot():
 _FILES_CACHE = {}          # scope -> (ts, items)
 _FILES_CACHE_TTL = 20.0    # 秒：删/导入/换库/重扫都会主动清，这个 TTL 只是兜底
 _FILES_DISK = os.path.join(BASE_DIR, "files_cache.json")   # 上次退出前的文件列表
+_FILES_DISK_TRIED = [False]    # 磁盘缓存只在第一次请求时读，不占启动时间
 _FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同一份，别重复跑
 
 
@@ -951,14 +952,20 @@ def _files_json(scope):
     """按 scope 组装文件列表（内存 20 秒缓存 + 磁盘冷启动缓存）。
 
     整库 7000 多个文件要逐个 stat，冷启动第一次约 1.5 秒；页面首屏就卡在这里，
-    表现是先画"显示 0 / 0 张"的空墙、过一会儿才跳满。启动时先用磁盘缓存顶上，
-    再后台重算；文件真变了的地方（删除、批量删除、导入、同步、换库、重扫）
-    都调 _invalidate_files()。
+    表现是先画"显示 0 / 0 张"的空墙、过一会儿才跳满。磁盘缓存第一次请求时才读
+    （不在模块导入时读，省掉启动路径上的 3MB JSON 解析）；文件真变了的地方
+    （删除、批量删除、导入、同步、换库、重扫）都调 _invalidate_files()。
     """
     now = time.time()
     hit = _FILES_CACHE.get(scope)
     if hit and now - hit[0] < _FILES_CACHE_TTL:
         return hit[1]
+    if not _FILES_DISK_TRIED[0]:
+        _FILES_DISK_TRIED[0] = True
+        _load_files_disk()
+        hit = _FILES_CACHE.get(scope)
+        if hit and time.time() - hit[0] < _FILES_CACHE_TTL:
+            return hit[1]
     with _FILES_BUILD_LOCK:
         hit = _FILES_CACHE.get(scope)      # 双检：等锁期间预热线程可能已经算好
         if hit and time.time() - hit[0] < _FILES_CACHE_TTL:
@@ -1045,7 +1052,6 @@ def set_lib(index=None, path=None):
 
 load_libs()
 scan_lib()
-_load_files_disk()   # 上次退出前的文件列表：启动时直接顶上去，首屏不用等整库重算
 
 
 def cat_of(path, root=None):

@@ -1606,7 +1606,11 @@ def main():
     # 这段时间正好用来预热 /api/files 的缓存，页面打开时直接命中、首屏就是满墙
     # （否则先画"正在载入图库…"再跳，用户体感就是"要重新加载一次"）。
     def _warm_files():
-        # 首屏用的是 scope=all；其余 scope 切过去时按需算（有 20 秒内存缓存兜着）
+        # 首屏用的是 scope=all；其余 scope 切过去时按需算（有内存缓存兜着）。
+        # 必须等窗口先出来再算：整库 7000 多个文件 stat 一遍要 1.4 秒、纯 Python 循环，
+        # 跟 WebView2 初始化抢 CPU/GIL，启动会明显变慢（用户反馈过"双击后启动变慢"）。
+        # 首屏的数据由磁盘缓存 files_cache.json 顶上，这个预热只是把缓存刷新成最新。
+        time.sleep(3.0)
         try:
             core._files_json("all")
         except Exception:
