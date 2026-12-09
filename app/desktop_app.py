@@ -1602,6 +1602,17 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", port), core.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+    # 先把文件列表算热：整库 7000 多个文件逐个 stat 要 1 秒多，WebView2 起窗口也要 2 秒左右，
+    # 这段时间正好用来预热 /api/files 的缓存，页面打开时直接命中、首屏就是满墙
+    # （否则先画"正在载入图库…"再跳，用户体感就是"要重新加载一次"）。
+    def _warm_files():
+        # 首屏用的是 scope=all；其余 scope 切过去时按需算（有 20 秒内存缓存兜着）
+        try:
+            core._files_json("all")
+        except Exception:
+            pass
+    threading.Thread(target=_warm_files, daemon=True, name="warm-files").start()
+
     # WebView2 的沙箱进程在部分机器/部分时刻会起不来，表现是窗口一片纯黑或纯白、页面根本不加载。
     # 页面只来自本机 127.0.0.1，不加载任何外部内容，关掉沙箱不影响安全，能兜住这个白屏。
     os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--no-sandbox")

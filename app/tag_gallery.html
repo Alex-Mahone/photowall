@@ -1770,10 +1770,15 @@ function scopeStateKey(){
  return [folderFilter,albumFilter,tagFilter,cat,q,$('fSize').value,$('fExt').value,$('fNote').value,$('fNoTag').checked,rates].join('|');
 }
 let lastScopeKey=null;
+/* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
+   这期间如果照常渲染，用户先看到的是"显示 0 / 0 张"的空墙，以为库空了、得手动重载一次。
+   所以加载没落地之前统一显示"正在载入图库…"，数据到了再正常画（见文件末尾 bootLoad）。 */
+var BOOT_LOADING=true;
 /* render({soft:true})：删除后用的轻量版本 —— 不拆墙重建，只重算布局并把已有卡片挪到新位置。
    这样只有「被删图之后」的卡片上移让位，前面的卡片位置一动不动；重建整墙会连前面的图
    一起重新挂载（图还要重新解码），看着就是整片闪一下。 */
 function render(opt){
+ if(BOOT_LOADING&&!DATA.length){const c=$('count');if(c)c.textContent='正在载入图库…';return}
  const soft=!!(opt&&opt.soft);
  /* 界面跳转/筛选变化：清掉旧选择，避免“选了 2 张却显示 4 张” */
  const sk=scopeStateKey();
@@ -3571,7 +3576,22 @@ $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Obje
 applySettings();
 applyView();
 initSettings().then(()=>render());
-loadLib().then(()=>load());
+/* 首屏加载：先摆"正在载入图库…"，/api/files 失败或回来是空就自己退避重试，
+   不让用户去点"重新加载界面"（清单第 26 条）。库确实离线时不瞎重试，直接交给横幅提示。 */
+async function bootLoad(){
+ const c=$('count');if(c)c.textContent='正在载入图库…';
+ let n=0;
+ while(n<5){
+  try{await loadLib();await load()}catch(e){}
+  if(DATA.length)break;
+  if(LIBINFO&&LIBINFO.online===false)break;
+  n++;
+  await new Promise(r=>setTimeout(r,350*n));
+ }
+ BOOT_LOADING=false;
+ render();
+}
+bootLoad();
 /* 首屏 3 秒还没落地的图补一次（个别机器上 WebView2 首批图会卡住不请求） */
 setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 </script>

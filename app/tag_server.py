@@ -876,6 +876,7 @@ def scan_lib():
         globals()["PATHSET"] = set(files)
         globals()["IDMAP"] = {fid(p): p for p in files}
         _lib_gen[0] += 1
+        _invalidate_files()   # 库变了，/api/files 的响应缓存作废
         return len(files)
 
 
@@ -888,12 +889,131 @@ def remove_from_index(paths):
         globals()["FILES"] = [p for p in FILES if p not in gone]
         globals()["PATHSET"] = PATHSET - gone
         globals()["IDMAP"] = {fid(p): p for p in FILES}
+    _invalidate_files()   # 删完立刻让 /api/files 重新组装，否则列表里还留着已删的图
 
 
 def snapshot():
     """取一致的文件索引快照，扫描与请求并发时不会读到半截列表。"""
     with _lib_lock:
         return list(FILES), LIB
+
+
+_FILES_CACHE = {}          # scope -> (ts, items)
+_FILES_CACHE_TTL = 20.0    # 秒：删/导入/换库/重扫都会主动清，这个 TTL 只是兜底
+_FILES_DISK = os.path.join(BASE_DIR, "files_cache.json")   # 上次退出前的文件列表
+_FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同一份，别重复跑
+
+
+def _invalidate_files():
+    _FILES_CACHE.clear()
+
+
+def _files_sig():
+    """文件列表指纹：数量 + 库路径 + 首尾文件名。与 _lib_gen 无关——启动时 scan_lib
+    会让 gen 自增，用 gen 做签名会导致磁盘缓存永远对不上。"""
+    files, root = snapshot()
+    return "%d|%s|%s|%s" % (len(files), root,
+                            files[0] if files else "", files[-1] if files else "")
+
+
+def _save_files_disk(scope, items):
+    try:
+        data = {"sig": _files_sig(), "scope": scope, "items": items}
+        tmp = _FILES_DISK + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, _FILES_DISK)
+    except Exception:
+        pass
+
+
+def _load_files_disk():
+    """启动时把上次的文件列表直接读回来当缓存用：整库 stat 一遍要 1.5 秒，
+    磁盘读 5MB JSON 只要几十毫秒，首屏就能立刻满墙，不用先画"正在载入图库…"。"""
+    try:
+        with open(_FILES_DISK, "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return False
+    try:
+        if not isinstance(d, dict) or d.get("sig") != _files_sig():
+            return False
+        items = d.get("items") or []
+        if not items:
+            return False
+        _FILES_CACHE[d.get("scope") or "all"] = (time.time(), items)
+        return True
+    except Exception:
+        return False
+
+
+def _files_json(scope):
+    """按 scope 组装文件列表（内存 20 秒缓存 + 磁盘冷启动缓存）。
+
+    整库 7000 多个文件要逐个 stat，冷启动第一次约 1.5 秒；页面首屏就卡在这里，
+    表现是先画"显示 0 / 0 张"的空墙、过一会儿才跳满。启动时先用磁盘缓存顶上，
+    再后台重算；文件真变了的地方（删除、批量删除、导入、同步、换库、重扫）
+    都调 _invalidate_files()。
+    """
+    now = time.time()
+    hit = _FILES_CACHE.get(scope)
+    if hit and now - hit[0] < _FILES_CACHE_TTL:
+        return hit[1]
+    with _FILES_BUILD_LOCK:
+        hit = _FILES_CACHE.get(scope)      # 双检：等锁期间预热线程可能已经算好
+        if hit and time.time() - hit[0] < _FILES_CACHE_TTL:
+            return hit[1]
+        items = _build_files_json(scope)
+        _FILES_CACHE[scope] = (time.time(), items)
+        _save_files_disk(scope, items)
+    return items
+
+
+def _build_files_json(scope):
+    tg = get_tags()
+    files, root = snapshot()
+    items = []
+    miss = 0
+    for p in files:
+        rel = os.path.relpath(p, root).replace(os.sep, "/")
+        top = rel.split("/")[0]
+        if scope == "assets" and top != "03_网络素材":
+            continue
+        if scope == "photos" and top not in PHOTO_TOPS:
+            continue
+        t = tg.get(p, {"tags": [], "rating": 0, "note": ""})
+        fk = fid(p)
+        dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
+        vm = _VMETA.get(fk) or {}
+        if not dw:
+            miss += 1
+        try:
+            st = os.stat(p)
+            mt = int(st.st_mtime)
+            ct = int(st.st_ctime)     # Windows 上是“创建时间”，用于“导入时间”排序
+            sz = st.st_size           # 和 stat 一起拿，省掉每文件一次 getsize
+        except Exception:
+            mt = ct = sz = 0
+        items.append({
+            "id": fk,
+            "name": os.path.basename(p),
+            "path": p,
+            "rel": rel,
+            "cat": cat_of(p, root),
+            "ext": os.path.splitext(p)[1].lstrip(".").upper(),
+            "mb": round(sz / 1048576, 2),
+            "mt": mt, "ct": ct,
+            "tags": t["tags"],
+            "rating": t["rating"],
+            "note": t["note"],
+            "w": dw, "h": dh,
+            "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
+            "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
+            "hdr": bool(vm.get("hdr")),
+        })
+    if miss:
+        start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
+    return items
 
 
 def set_lib(index=None, path=None):
@@ -925,6 +1045,7 @@ def set_lib(index=None, path=None):
 
 load_libs()
 scan_lib()
+_load_files_disk()   # 上次退出前的文件列表：启动时直接顶上去，首屏不用等整库重算
 
 
 def cat_of(path, root=None):
@@ -1876,49 +1997,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/files":
             scope = q.get("scope", ["assets"])[0]
-            tg = get_tags()
-            files, root = snapshot()
-            items = []
-            miss = [0]
-            for p in files:
-                rel = os.path.relpath(p, root).replace(os.sep, "/")
-                top = rel.split("/")[0]
-                if scope == "assets" and top != "03_网络素材":
-                    continue
-                if scope == "photos" and top not in PHOTO_TOPS:
-                    continue
-                t = tg.get(p, {"tags": [], "rating": 0, "note": ""})
-                fk = fid(p)
-                dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
-                vm = _VMETA.get(fk) or {}
-                if not dw:
-                    miss[0] += 1
-                try:
-                    st = os.stat(p)
-                    mt = int(st.st_mtime)
-                    ct = int(st.st_ctime)     # Windows 上是“创建时间”，用于“导入时间”排序
-                except Exception:
-                    mt = ct = 0
-                items.append({
-                    "id": fk,
-                    "name": os.path.basename(p),
-                    "path": p,
-                    "rel": rel,
-                    "cat": cat_of(p, root),
-                    "ext": os.path.splitext(p)[1].lstrip(".").upper(),
-                    "mb": round(os.path.getsize(p) / 1048576, 2),
-                    "mt": mt, "ct": ct,
-                    "tags": t["tags"],
-                    "rating": t["rating"],
-                    "note": t["note"],
-                    "w": dw, "h": dh,
-                    "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
-                    "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
-                    "hdr": bool(vm.get("hdr")),
-                })
-            if miss[0]:
-                start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
-            self.send_json(items)
+            self.send_json(_files_json(scope))
             return
         if path.startswith("/thumb/"):
             p = IDMAP.get(path.split("/")[-1])
@@ -2296,6 +2375,7 @@ class Handler(BaseHTTPRequestHandler):
                  int(d.get("rating", 0)), d.get("note", ""), now))
             con.commit()
             con.close()
+            _invalidate_files()   # 标签变了，缓存里的 items 还带着旧 tags
             self.send_json({"ok": True})
             return
         if u.path == "/api/copypath":
@@ -2375,7 +2455,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/sync":
             try:
                 import sync_billfish as sb
-                self.send_json(sb.sync(DB, dry_run=False))
+                r = sb.sync(DB, dry_run=False)
+                _invalidate_files()   # 同步会改标签，缓存作废
+                self.send_json(r)
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
             return
@@ -2386,7 +2468,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": False,
                                     "error": "Lightroom 正在运行，请先退出再同步 XMP（避免双方同时写侧车文件）"})
                     return
-                self.send_json(lx.sync(DB, backup_dir=XMP_BACKUP, dry_run=False))
+                r = lx.sync(DB, backup_dir=XMP_BACKUP, dry_run=False)
+                _invalidate_files()   # 从 XMP 读回的标签会让列表变化
+                self.send_json(r)
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
             return
@@ -2405,6 +2489,7 @@ class Handler(BaseHTTPRequestHandler):
                     cnt += 1
             con.commit()
             con.close()
+            _invalidate_files()   # 导入的标签要立刻体现在列表里
             self.send_json({"ok": True, "imported": cnt})
             return
         if u.path == "/api/dragout":
