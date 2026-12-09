@@ -519,7 +519,8 @@ class ProgressOverlay:
     MARGIN = 0      # 通栏：左右贴到视频区边缘（窗口进度条就是贴边的）
     BOTTOM = 0      # 贴到视频区最下方
     RADIUS = 0      # 直角；窗口进度条是通栏直角，不做圆角
-    IDLE_MS = 1500  # 鼠标静止多久后收起
+    IDLE_MS = 3000  # 鼠标静止多久后收起（3 秒：进入沉浸/全屏时这条自动弹出来，
+                    # 留够时间让人看见「退出」按钮；原来 1.5 秒太快，用户以为界面上没按钮）
     HOLD_MS = 4000  # 鼠标一直停在条上不动，最多挂多久也收起
 
     # Segoe MDL2 Assets 是 Windows 自带的图标字体，比自己画路径省事且不会缺字
@@ -528,8 +529,8 @@ class ProgressOverlay:
     IC_PAUSE = "\uE769"
     IC_VOL = "\uE767"
     IC_MUTE = "\uE74F"
-    IC_IMM = "\uE8A9"      # ViewAll：沉浸（只留画面，藏掉信息栏/顶栏/胶片条）
-    IC_FULL = "\uE740"     # FullScreen：屏幕全屏
+    # 注意：右端两个模式键的图标是 _draw_glyph 手绘的 24×24 路径，
+    # 和上面这些 Segoe 字形常量无关，改字形不会影响绘制。
 
     def __init__(self, form, host, on_seek, on_play, on_volume, on_cmd=None,
                  on_skip=None):
@@ -672,15 +673,22 @@ class ProgressOverlay:
         self._btnVol.ForeColor = Color.FromArgb(255, 240, 240, 240)
         win.Controls.Add(self._btnVol)
 
-        # 最右两个模式按钮：沉浸（四角框，窗口内满屏）、全屏（显示器，铺满屏幕）。
-        # 点一下由页面切状态，和网页顶栏那两个按钮走同一条路，避免两套状态。
-        self._btnImm = self._mkbtn("imm", 18, "sub")
-        self._btnImm.BackColor = bg
-        win.Controls.Add(self._btnImm)
-
+        # 模式按钮：全屏（显示器，铺满屏幕）。
+        # 点一下由页面切状态，和网页顶栏那个按钮走同一条路，避免两套状态。
+        # 原先这里还有一个「沉浸（四角框）」键，但它画的是"进入沉浸"的图标、
+        # 在沉浸态里点的实际效果却是"退出沉浸"，和右边的 ✕ 重复，全屏态下又
+        # 完全不动作（页面侧的 immersive 命令在全屏里被忽略）—— 一个自相矛盾
+        # 的键，删掉。进沉浸请用窗口灯箱顶栏那个四角框，退出用 ✕。
         self._btnFull = self._mkbtn("full", 18, "sub")
         self._btnFull.BackColor = bg
         win.Controls.Add(self._btnFull)
+
+        # 最右一个「退出」键（✕）：沉浸/全屏下没有顶栏、也没有网页控制条，
+        # 用户反馈"界面上没按钮，只能按 Esc"。这个键点击等同按 Esc
+        # （全屏 → 退回窗口；沉浸 → 退出沉浸）。
+        self._btnExit = self._mkbtn("exit", 15, "sub")
+        self._btnExit.BackColor = bg
+        win.Controls.Add(self._btnExit)
 
         self._vhit = Panel()
         self._vhit.BackColor = bg
@@ -708,7 +716,7 @@ class ProgressOverlay:
         # 一律先藏起来，等 _parts() 排好位置再放出来，任何情况下都不会露出生尺寸。
         for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._btnVol,
-                  self._btnImm, self._btnFull, self._vhit):
+                  self._btnFull, self._btnExit, self._vhit):
             try:
                 c.Visible = False
             except Exception:
@@ -718,7 +726,7 @@ class ProgressOverlay:
                   self._lblCur, self._lblDur, self._phit, self._track,
                   self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
                   self._vtrack, self._vfill, self._vthumb, self._vthumbIn,
-                  self._btnImm, self._btnFull):
+                  self._btnFull, self._btnExit):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -922,17 +930,6 @@ class ProgressOverlay:
             elif kind == "next":
                 poly([(12.5, 12), (6, 7), (6, 17)])
                 poly([(19, 12), (12.5, 7), (12.5, 17)])
-            elif kind == "imm":
-                pen = Pen(col, Single(max(1.0, 2.0 * k)))
-                pen.StartCap = LineCap.Round
-                pen.EndCap = LineCap.Round
-                pen.LineJoin = LineJoin.Round
-                for pts in ([(4, 9), (4, 5.5), (5.5, 4), (9, 4)],
-                            [(20, 9), (20, 5.5), (18.5, 4), (15, 4)],
-                            [(4, 15), (4, 18.5), (5.5, 20), (9, 20)],
-                            [(20, 15), (20, 18.5), (18.5, 20), (15, 20)]):
-                    g.DrawLines(pen, Array[PointF]([pt(x, y) for (x, y) in pts]))
-                pen.Dispose()
             elif kind == "full":
                 pen = Pen(col, Single(max(1.0, 2.0 * k)))
                 pen.LineJoin = LineJoin.Round
@@ -940,6 +937,14 @@ class ProgressOverlay:
                                 Single(18 * k), Single(12.5 * k))
                 g.DrawLine(pen, pt(12, 17), pt(12, 21))
                 g.DrawLine(pen, pt(8.5, 21), pt(15.5, 21))
+                pen.Dispose()
+            elif kind == "exit":
+                # 退出键：一个 ✕，比沉浸/全屏那两个图标更直白
+                pen = Pen(col, Single(max(1.2, 2.2 * k)))
+                pen.StartCap = LineCap.Round
+                pen.EndCap = LineCap.Round
+                g.DrawLine(pen, pt(7, 7), pt(17, 17))
+                g.DrawLine(pen, pt(17, 7), pt(7, 17))
                 pen.Dispose()
         except Exception as e:
             self._log("glyph-fail %s %r" % (kind, e))
@@ -966,7 +971,8 @@ class ProgressOverlay:
             self._btnPlay.ForeColor = Color.White
             self._btnVol.BackColor = card
             self._btnVol.ForeColor = sub
-            for b in (self._btnPrev, self._btnNext, self._btnImm, self._btnFull):
+            for b in (self._btnPrev, self._btnNext, self._btnFull,
+                      self._btnExit):
                 b.BackColor = card
                 try:
                     b.Invalidate()
@@ -1040,9 +1046,9 @@ class ProgressOverlay:
             x += tm + gap
 
             # 右半一律从右端反推，不靠累加：累加差 4px 最右按钮就顶出窗口
-            full_x = w - pad - b34
-            imm_x = full_x - b34 - gap
-            vox = imm_x - gap - vw              # 音量条左端
+            exit_x = w - pad - b34              # 最右：退出（✕）
+            full_x = exit_x - b34 - gap
+            vox = full_x - gap - vw             # 音量条左端
             vbx = vox - vgap - b34              # 音量图标左端
             dur_x = vbx - gap - tm              # 总时长左端
             track_w = max(40, dur_x - gap - x)
@@ -1091,11 +1097,11 @@ class ProgressOverlay:
             self._circle(self._vthumb)
             self._circle(self._vthumbIn)
 
-            # 沉浸 / 全屏：34 裸图标按钮，与音量图标同尺寸同节奏
-            self._btnImm.Location = self._point(imm_x, mid(b34))
-            self._btnImm.Size = self._size(b34, b34)
+            # 全屏 / 退出：34 裸图标按钮，与音量图标同尺寸同节奏
             self._btnFull.Location = self._point(full_x, mid(b34))
             self._btnFull.Size = self._size(b34, b34)
+            self._btnExit.Location = self._point(exit_x, mid(b34))
+            self._btnExit.Size = self._size(b34, b34)
 
             self._lblCur.Text = self._fmt(self._pos)
             self._lblDur.Text = self._fmt(self._dur)
@@ -1112,7 +1118,7 @@ class ProgressOverlay:
             # 排版完成，放行（构造时先藏起来，见 _build 里的说明）
             for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                       self._lblCur, self._lblDur, self._phit, self._btnVol,
-                      self._btnImm, self._btnFull, self._vhit):
+                      self._btnFull, self._btnExit, self._vhit):
                 if not c.Visible:
                     c.Visible = True
         except Exception as e:
@@ -1135,10 +1141,10 @@ class ProgressOverlay:
                 self._pending = "play"
             elif self._btnVol.Bounds.Contains(p):
                 self._pending = "mute"
-            elif getattr(self, "_btnImm", None) is not None and self._btnImm.Bounds.Contains(p):
-                self._pending = "imm"
             elif getattr(self, "_btnFull", None) is not None and self._btnFull.Bounds.Contains(p):
                 self._pending = "full"
+            elif getattr(self, "_btnExit", None) is not None and self._btnExit.Bounds.Contains(p):
+                self._pending = "exit"
             elif self._phit.Bounds.Contains(p):
                 self._mode = "seek"
                 self._seek_at(p.X)
@@ -1184,11 +1190,18 @@ class ProgressOverlay:
                     self._on_volume(self._vol)
                 except Exception:
                     pass
-            elif self._pending in ("imm", "full"):
+            elif self._pending == "full":
                 # 模式切换交给页面（它是唯一的模式状态持有者），这里只发意图
                 try:
                     if self._on_cmd:
-                        self._on_cmd("immersive" if self._pending == "imm" else "fullscreen")
+                        self._on_cmd("fullscreen")
+                except Exception:
+                    pass
+            elif self._pending == "exit":
+                # 退出键 = 按 Esc：页面侧 'esc' 自己判断"全屏就先退全屏，否则退沉浸"
+                try:
+                    if self._on_cmd:
+                        self._on_cmd("esc")
                 except Exception:
                     pass
             self._mode = None

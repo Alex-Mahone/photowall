@@ -3102,7 +3102,13 @@ function setImmersive(on,deferFit){
  if(deferFit)return;
  requestAnimationFrame(()=>{refitVideo();fitBig();setTimeout(()=>{refitVideo();fitBig()},180)});
 }
-function toggleImmersive(){setImmersive(!immersive)}
+function toggleImmersive(){
+ const on=!immersive;
+ setImmersive(on);
+ /* 沉浸态没有顶栏、没有网页控制条，用户容易不知道从哪退出去（反馈"只能按 Esc"）。
+     进来时给一句提示，并让鼠标动一下就能叫出底部原生控制条（右下角有退出键）。 */
+ if(on)toast('沉浸模式：Esc 退出，或把鼠标移到画面底部点右下角退出键');
+}
 /* 屏幕全屏：交给桌面程序把窗口变成无边框、铺满显示器；浏览器里退回 HTML5 全屏 */
 async function toggleScreenFull(force){
  const want=(typeof force==='boolean')?force:!scrFull;
