@@ -196,10 +196,12 @@ def _mpv_open(data):
         cmd = [exe, "--config-dir=" + cfg_dir, "--force-window=yes", "--keep-open=yes",
                "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
                "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
-               # 面板是整数像素，962x541 比例 1.778189 比视频 1.777778 略宽，
-               # mpv 默认 keepaspect=yes 就在右缘补 1px 黑边（用户一直看到的竖线）。
-               # 强制铺满：拉伸仅 0.02%，肉眼不可见，但彻底没有黑边。
-               "--keepaspect=no",
+               # 面板给的是整块预览区（比例随窗口变），不再是按视频比例抠出来的框。
+               # 以前为了消 1px 竖黑边强制 keepaspect=no，结果竖屏/方图视频被拉变形；
+               # 现在保持比例、由 mpv 自己在面板内居中留黑（和播放器一个观感）。
+               "--keepaspect=yes",
+               # 键盘归页面：mpv 不再处理任何键（空格暂停、Esc 关大图都由页面接管）
+               "--input-vo-keyboard=no",
                "--volume=%g" % vol,
                "--title=" + title]
         try:

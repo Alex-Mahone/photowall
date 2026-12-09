@@ -74,17 +74,17 @@ def _stop_transcode_helper():
     global _HELPER_PROC
     try:
         import urllib.request as _u
-        _u.urlopen("http://127.0.0.1:8899/shutdown", timeout=2).read()
+        _u.urlopen("http://127.0.0.1:8899/shutdown", timeout=1.2).read()
     except Exception:
         pass
     p = _HELPER_PROC
     if p is not None:
         try:
-            p.wait(timeout=2)
+            p.wait(timeout=1.2)
         except Exception:
             try:
                 p.terminate()
-                p.wait(timeout=2)
+                p.wait(timeout=1.2)
             except Exception:
                 try:
                     p.kill()
@@ -187,6 +187,24 @@ def _start_transcode_helper():
         pass
 
 
+def _find_webview2(ctrl):
+    """在 WinForms 控件树里找 WebView2（pywebview 的浏览器本体），用来夺回键盘焦点。"""
+    try:
+        for c in ctrl.Controls:
+            try:
+                tn = c.GetType().FullName or ""
+            except Exception:
+                tn = ""
+            if "WebView2" in tn:
+                return c
+            r = _find_webview2(c)
+            if r is not None:
+                return r
+    except Exception:
+        pass
+    return None
+
+
 class MpvHost:
     """在照片墙主窗口里放一块 WinForms 面板，mpv 通过 --wid 把画面渲染到这里。
 
@@ -211,6 +229,64 @@ class MpvHost:
         form.Controls.Add(self._panel)
         self._panel.BringToFront()
         self.hwnd = int(self._panel.Handle.ToInt64())
+        self._wv = _find_webview2(form)
+        if self._wv is not None:
+            threading.Thread(target=self._reclaim_keyboard, daemon=True,
+                             name="mpv-focus").start()
+
+    def _reclaim_keyboard(self):
+        """点一下视频画面，焦点就跑到 mpv 的窗口上，之后 Esc/空格页面收不到
+        （表现是"点过视频就关不掉大图、空格不暂停"）。
+        --input-vo-keyboard=no 只让 mpv 不处理键，焦点仍被它攥着；这里每 300ms
+        看一眼前台线程的焦点窗口，只要落在 mpv.exe 上就还给 WebView2。
+        """
+        import ctypes
+        from ctypes import wintypes
+
+        class GUITHREADINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD),
+                        ("flags", wintypes.DWORD),
+                        ("hwndActive", wintypes.HWND),
+                        ("hwndFocus", wintypes.HWND),
+                        ("hwndCapture", wintypes.HWND),
+                        ("hwndMenuOwner", wintypes.HWND),
+                        ("hwndMoveSize", wintypes.HWND),
+                        ("hwndCaret", wintypes.HWND),
+                        ("rcCaret", wintypes.RECT)]
+
+        u = ctypes.windll.user32
+        k = ctypes.windll.kernel32
+        QUERY = 0x1000
+        while True:
+            time.sleep(0.3)
+            try:
+                if not self._panel.Visible:
+                    continue
+                gti = GUITHREADINFO()
+                gti.cbSize = ctypes.sizeof(gti)
+                if not u.GetGUIThreadInfo(0, ctypes.byref(gti)):
+                    continue
+                hwnd = gti.hwndFocus
+                if not hwnd:
+                    continue
+                pid = wintypes.DWORD(0)
+                u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if not pid.value:
+                    continue
+                h = k.OpenProcess(QUERY, False, pid.value)
+                if not h:
+                    continue
+                try:
+                    buf = ctypes.create_unicode_buffer(1024)
+                    n = wintypes.DWORD(1024)
+                    ok = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
+                finally:
+                    k.CloseHandle(h)
+                if not ok or os.path.basename(buf.value).lower() != "mpv.exe":
+                    continue
+                self._ui(lambda: self._wv.Focus())
+            except Exception:
+                pass
 
     def _ui(self, fn):
         try:
@@ -521,25 +597,38 @@ def main():
         except Exception:
             build()
 
+    cleanup = {"thread": None}
+
     def on_closing():
-        try:
-            srv.shutdown()
-        except Exception:
-            pass
-        # 收掉 helper（连带 mpv）：否则关窗后它还要等 2 秒轮询才发现父进程没了，
-        # 那段时间 8899 和视频文件都被占着（打包/更新文件时就会撞上"文件被占用"）。
-        _stop_transcode_helper()
-        # 拖出用的临时副本：退出全清（程序崩了也不怕，下次启动清旧的）
-        try:
-            core.drag_tmp_cleanup(all_of_it=True)
-        except Exception:
-            pass
+        # 关闭时任何阻塞都会直接表现为「点了 × 窗口半天不动」，所以收尾全部丢后台：
+        # closing 回调立刻返回，窗口马上消失，helper/mpv 在背后收掉。
+        def _cleanup():
+            try:
+                srv.shutdown()
+            except Exception:
+                pass
+            # 收掉 helper（连带 mpv）：否则关窗后它还要等 2 秒轮询才发现父进程没了，
+            # 那段时间 8899 和视频文件都被占着（打包/更新文件时就会撞上"文件被占用"）。
+            _stop_transcode_helper()
+            # 拖出用的临时副本：退出全清（程序崩了也不怕，下次启动清旧的）
+            try:
+                core.drag_tmp_cleanup(all_of_it=True)
+            except Exception:
+                pass
+
+        t = threading.Thread(target=_cleanup, name="pw-cleanup", daemon=True)
+        cleanup["thread"] = t
+        t.start()
 
     window.events.shown += on_shown
     window.events.closing += on_closing
     # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
     webview.start(private_mode=False,
                   storage_path=os.path.join(DATA_DIR, "webview_data"))
+    # 窗口已消失，这里只等后台收尾（通常 <1 秒，最多 6 秒），避免进程拖着不走
+    if cleanup["thread"] is not None:
+        cleanup["thread"].join(timeout=6)
+    os._exit(0)
 
 
 if __name__ == "__main__":
