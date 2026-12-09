@@ -660,6 +660,8 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 左栏右缘的拖拽条：只在「锁定左栏」且未收起时出现，拖动改 --plw（清单第 22 条） */
 #splitL{position:fixed;top:0;bottom:0;left:var(--plw,298px);width:9px;margin-left:-4px;cursor:col-resize;z-index:121;display:none;touch-action:none}
 body.pinleft:not(.notree) #splitL{display:block}
+/* 大图（灯箱）里没有左栏，这条拖拽线不该浮在图片上（清单第 24 条） */
+html.lbopen #splitL{display:none!important}
 #splitL::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent;transition:background .12s}
 #splitL:hover::after,#splitL.dragging::after{background:var(--accent)}
 body.splitdrag{cursor:col-resize!important;user-select:none!important}
@@ -2266,7 +2268,7 @@ function renderTree(root){
  const box=$('tree');box.innerHTML='';box.appendChild(treeEl(root,true));
  syncTreeSel();   /* 建完树立刻标出当前选中的目录（点节点后也要跟着变） */
  const cc=root.children.reduce((a,c)=>a+c.count,0);
- $('treeHint').textContent=root.name+' · '+cc+' 张　点目录只看这里面的图，再点一次取消。';
+ $('treeHint').textContent=root.name+' · '+cc+' 张';
 }
 function treeEl(n,isRoot){
  const wrap=document.createElement('div');
