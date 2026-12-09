@@ -35,17 +35,18 @@ local function render()
 	local frac = math.max(0, math.min(1, pos / dur))
 	local big = (mode == 'show')
 
-	local barh = big and math.max(9, math.floor(h * 0.007)) or math.max(4, math.floor(h * 0.0035))
+	local barh = big and math.max(10, math.floor(h * 0.007)) or math.max(6, math.floor(h * 0.0045))
 	-- 两种形态底边对齐（都离画面底部约 3%），展开时只往上长，不会上下跳；
 	-- 也别贴太死：屏幕全屏时窗口底部可能被任务栏压住十几像素。
 	local mx = big and math.floor(w * 0.03) or 0
-	local my = math.max(24, math.floor(h * 0.03))
+	local my = math.max(26, math.floor(h * 0.03))
 	local x1, x2 = mx, w - mx
 	local y2 = h - my
 	local y1 = y2 - barh
 
-	local track_a = big and '&H66&' or '&H80&'
-	local play_a = big and '&H00&' or '&H10&'
+	-- 常态也要"一眼看得见"：轨道接近半透明白、已播段不透明蓝；展开态再加厚提亮
+	local track_a = big and '&H55&' or '&H66&'
+	local play_a = '&H00&'
 
 	local ass = assdraw.ass_new()
 
@@ -65,13 +66,20 @@ local function render()
 		ass:draw_stop()
 	end
 
-	-- 时间文字只在展开态出现，压在进度条上方居中
+	-- 常态：时间写成右侧一小行淡字，省得"只有一条线不知道播到哪"；展开：居中大字
 	if big then
 		ass:new_event()
 		ass:append(string.format(
 			'{\\an2\\pos(%d,%d)\\fs%d\\bord1.5\\shad0\\1c&HFFFFFF&\\3c&H000000&}',
 			math.floor((x1 + x2) / 2), y1 - math.floor(h * 0.012),
 			math.max(16, math.floor(h * 0.020))))
+		ass:append(fmt(pos) .. ' / ' .. fmt(dur))
+	else
+		ass:new_event()
+		ass:append(string.format(
+			'{\\an2\\pos(%d,%d)\\fs%d\\bord1.2\\shad0\\1c&HFFFFFF&\\1a&H30&\\3c&H000000&\\3a&H60&}',
+			x2, y1 - math.max(6, math.floor(h * 0.008)),
+			math.max(13, math.floor(h * 0.013))))
 		ass:append(fmt(pos) .. ' / ' .. fmt(dur))
 	end
 
@@ -109,12 +117,11 @@ mp.register_script_message('pw-progress', function(arg)
 	timer = mp.add_timeout(SHOW_MS / 1000, to_idle)
 end)
 
--- 常驻重绘：细线跟着进度走，展开态的时间也一起走；暂停/关闭时省一点 CPU
+-- 常驻重绘：细线跟着进度走，展开态的时间也一起走。
+-- 暂停时也重画（2.5 次/秒，代价很低）—— 否则 mpv 自己清一次 OSD，暂停中就一直是空的。
 mp.add_periodic_timer(0.4, function()
 	if mode == 'off' then return end
-	if not mp.get_property_bool('pause', false) then
-		render()
-	end
+	render()
 end)
 
 mp.register_event('file-loaded', function()
