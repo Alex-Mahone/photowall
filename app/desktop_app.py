@@ -554,6 +554,7 @@ class ProgressOverlay:
         self._mode = None          # None / 'seek' / 'vol'
         self._pending = None       # 'play' / 'mute'：按下时记着，松手没移动才算点击
         self._shown = False
+        self._everShown = False    # 窗口是否已经在屏幕外 Show 过一次（之后不再 Show/Hide）
         self._enabled = False
         self._hooked = False
         self._lastp = None
@@ -566,7 +567,9 @@ class ProgressOverlay:
         self._last = None
         self._lastw = 0
 
-        bg = Color.FromArgb(255, 15, 18, 23)
+        # 初始底色用白：条现在永远跟窗口进度条一样是浅色 card 底，页面第一次推主题色之前
+        # 若先用深色底，Show 出来的头一两帧就是"白条上几个黑方块"（用户看到的黑块）。
+        bg = Color.FromArgb(255, 255, 255, 255)
         win = Form()
         win.FormBorderStyle = getattr(FormBorderStyle, 'None')   # None 是 Python 关键字
         win.StartPosition = FormStartPosition.Manual
@@ -696,6 +699,17 @@ class ProgressOverlay:
         self._vthumb.Controls.Add(self._vthumbIn)
         self._vhit.Controls.Add(self._vthumb)
         self._vthumb.BringToFront()
+
+        # 新控件刚创建时是默认 200×100 的灰色 Panel，谁先 Show 就先露出这几块大方块
+        # ——用户看到的"沉浸模式进度条上的黑块"就是它：窗口抢在 _parts() 排版之前显示出来。
+        # 一律先藏起来，等 _parts() 排好位置再放出来，任何情况下都不会露出生尺寸。
+        for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
+                  self._lblCur, self._lblDur, self._phit, self._btnVol,
+                  self._btnImm, self._btnFull, self._vhit):
+            try:
+                c.Visible = False
+            except Exception:
+                pass
 
         for c in (win, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._track,
@@ -934,7 +948,7 @@ class ProgressOverlay:
         try:
             from System.Drawing import Color
             p = self._pal or {}
-            card = self._hex(p.get("card"), Color.FromArgb(255, 43, 43, 43))
+            card = self._hex(p.get("card"), Color.FromArgb(255, 255, 255, 255))
             sub = self._hex(p.get("sub"), Color.FromArgb(255, 160, 160, 160))
             bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 58, 58))
             acc = self._hex(p.get("accent"), Color.FromArgb(255, 76, 194, 255))
@@ -1091,6 +1105,13 @@ class ProgressOverlay:
                     self._btnPlay.Invalidate()
                 except Exception:
                     pass
+
+            # 排版完成，放行（构造时先藏起来，见 _build 里的说明）
+            for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
+                      self._lblCur, self._lblDur, self._phit, self._btnVol,
+                      self._btnImm, self._btnFull, self._vhit):
+                if not c.Visible:
+                    c.Visible = True
         except Exception as e:
             self._log("parts-fail %r" % (e,))
 
@@ -1196,12 +1217,60 @@ class ProgressOverlay:
         return max(0.0, min(1.0, (px - ctl.Left) / float(w)))
 
     # ---- 显示/隐藏 ----
+    def _alpha(self, on):
+        """用分层窗口的 alpha 显隐，位置永远不动。
+
+        Hide()/Show() 和"把窗口移出屏幕再移回来"都会让 Windows 先给出未绘制的窗体内容，
+        50px 通栏闪一帧黑 —— 用户截图里那块黑就是这个。alpha 只是合成层的不透明度，
+        不触发绘制，切过去就是已经画好的画面，不会有中间帧。
+        隐藏时顺带打上 WS_EX_TRANSPARENT，让看不见的条不挡住底下的鼠标点击。
+        """
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT = -20, 0x00080000, 0x00000020
+            LWA_ALPHA = 0x2
+            h = int(self._win.Handle.ToInt64())
+            cur = u.GetWindowLongW(h, GWL_EXSTYLE)
+            ex = cur | WS_EX_LAYERED
+            if on:
+                ex &= ~WS_EX_TRANSPARENT
+            else:
+                ex |= WS_EX_TRANSPARENT
+            if ex != cur:
+                u.SetWindowLongW(h, GWL_EXSTYLE, ex)
+            u.SetLayeredWindowAttributes(h, 0, 255 if on else 0, LWA_ALPHA)
+        except Exception as e:
+            self._log("alpha-fail %r" % (e,))
+
+    def _stage(self):
+        """第一次把条 Show 出来（先摆在屏幕外，避免启动时闪一下），之后永远不再 Show/Hide。"""
+        if self._everShown:
+            return
+        try:
+            from System.Drawing import Rectangle
+            self._shown = False
+            self._win.Bounds = Rectangle(0, -20000, 200, self.H)
+            self._win.Show()
+            self._everShown = True
+            self._noactivate()
+            self._alpha(False)
+            self._last = None
+            self._place()              # 摆回正常位置，此时 alpha=0 看不见
+            self._log("stage")
+        except Exception as e:
+            self._log("stage-fail %r" % (e,))
+
     def _show_now(self, why=""):
         try:
             self._lastActive = time.time()
             if not self._shown:
-                self._win.Show()
                 self._shown = True
+                self._place()          # 先把版面摆到当前进度再亮，避免亮出来的是上一帧
+                if not self._everShown:
+                    self._win.Show()
+                    self._everShown = True
+                self._alpha(True)
                 self._noactivate()
                 self._log("show %s" % (why,))
                 try:
@@ -1220,8 +1289,8 @@ class ProgressOverlay:
     def _hide_now(self, why="idle"):
         try:
             if self._shown:
-                self._win.Hide()
                 self._shown = False
+                self._alpha(False)     # 只把不透明度降到 0，位置和绘制都不动
                 self._log("hide-%s" % (why,))
         except Exception as e:
             self._log("hide-fail %r" % (e,))
@@ -1334,6 +1403,7 @@ class ProgressOverlay:
             self._ui(self._apply_pal)
         self._enabled = True
         self._lastUpd = time.time()
+        self._ui(self._stage)       # 首次把它 Show 到屏幕外，之后只靠移动位置显隐
         if wake:
             self._lastActive = time.time()
             self._ui(self._show_now)
