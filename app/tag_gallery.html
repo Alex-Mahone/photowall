@@ -1201,7 +1201,11 @@ function mpvFit(x){
     宽度直接取整个 main，高度只让出底部悬浮控制栏那 50px。
     沉浸态本来就 0 边距，只让出控制栏。 */
  const availW=Math.max(180,Math.round(main.width));
- const availH=Math.max(180,Math.round(main.height)-(imm?0:Math.round(barH)));
+ /* 沉浸态控制栏是原生 mpv 窗口的"下层"：mpv 是 WinForms 子窗口，永远盖在网页上面，
+    所以控制栏滑出时必须让 mpv 面板真的让出底部这条高度，否则进度条被视频画面挡住
+    （清单第 23 条：沉浸/全屏看不到进度条）。控制栏收起时面板再铺满全屏。 */
+ const ctlOut=imm&&$('lb').classList.contains('ctlshow');
+ const availH=Math.max(180,Math.round(main.height)-((imm&&!ctlOut)?0:Math.round(barH)));
  /* 整块预览区都交给 mpv 画（vw/vh 就是这块），画面按比例在中间居中、
     多出来的上下（或左右）黑边由 mpv 自己填黑 —— 页面这一层绝对不能涂黑，
     否则会盖住底层视频窗，整块变成纯黑（已实测踩过）。 */
@@ -2923,13 +2927,20 @@ function refitVideo(){const x=shown[cur];if(x&&isVideo(x)){mpvFit(x);mpvRect()}}
 let ctlTimer=0,ctlPoll=0,ctlX=null,ctlY=null,ctlOkSince=0;
 function ctlShow(){
  if(!immersive||!mpvCurrent)return;
- $('lb').classList.add('ctlshow');
+ const lb=$('lb'),was=lb.classList.contains('ctlshow');
+ lb.classList.add('ctlshow');
+ /* 首次滑出才重排：mpv 面板要让出这条高度，否则画面把控制栏盖死 */
+ if(!was)refitVideo();
  clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
 }
 /* 全屏控制栏静止多久自动收起。原来 3000ms，用户反馈"太久"（盯着画面等它让开），
    收到 1800ms：比一次"看一眼进度再松手"略长，又不会挡着画面不动。 */
 const CTL_HIDE_MS=1800;
-function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0}
+function ctlHide(){
+ const lb=$('lb'),had=lb.classList.contains('ctlshow');
+ lb.classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0;
+ if(had&&immersive&&mpvCurrent)refitVideo();   /* 收起后画面重新铺满 */
+}
 function ctlPollStart(){
  if(ctlPoll)return;
  ctlX=null;ctlY=null;
