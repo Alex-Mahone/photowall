@@ -565,10 +565,10 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .starpick svg{width:16px;height:16px;display:block}
 .starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
 .starpick svg.on path{fill:#f59e0b;stroke:none}
-/* 评分悬停预览：鼠标移到第 N 颗时，不管当前打了几星，前 N 颗一律灰实心跟随；
-   点击打分后才固定为黄色（.on）。.pv 写在 .on 之后，预览色覆盖已打分的黄色，
-   移开清掉 .pv 就恢复真实评分——保证打过分后悬停效果照样变化。 */
-.starpick svg.pv path{fill:#b7bec9;stroke:none}
+/* 评分悬停预览：移到第 N 颗，前 N 颗变黄（跟点击后的颜色一致，鼠标停下就能看出会打成几星），
+   第 N 颗之后仍是灰——灰实心，看得清"这些不会被打分"。移开清掉就恢复真实评分。 */
+.starpick svg.pv path{fill:#f59e0b;stroke:none}
+.starpick svg.pv-gray path{fill:#c8ccd4;stroke:none}
 .side textarea{width:100%;height:62px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:7px;font-size:12px;resize:vertical;margin-top:6px}
 /* 底部胶片条 */
 /* 底线胶片条：不显示滚动条，鼠标滚轮上下滚就横向走。
@@ -2728,16 +2728,19 @@ function drawStars(){
   s.onclick=()=>{if(x.rating!==i)saveMeta(x,{rating:i})};
   el.appendChild(s);
  }
- /* 悬停预览：移到第 N 颗，前 N 颗灰实心跟随；移开恢复实际评分。
+ /* 悬停预览：移到第 N 颗，前 N 颗黄、后面的灰实心；移开恢复实际评分。
     只在容器上挂一次（每次 drawStars 都会重建 span，但容器本身不变，用 dataset 标记避免重复绑定）。 */
  if(!el.dataset.hoverBound){
   el.addEventListener('mousemove',e=>{
    const sp=e.target.closest&&e.target.closest('span[data-i]');
-   const n=sp?+sp.dataset.i:0;   /* 移到星星外/空隙也清预览，不留上一次的灰 */
-   [...el.children].forEach((c,i)=>{const svg=c.querySelector('svg');if(svg)svg.classList.toggle('pv',i<n)});
+   const n=sp?+sp.dataset.i:0;   /* 移到星星外/空隙也清预览，不留上一次的颜色 */
+   [...el.children].forEach((c,i)=>{const svg=c.querySelector('svg');if(!svg)return;
+    svg.classList.toggle('pv',i<n);                       /* 选到的：黄 */
+    svg.classList.toggle('pv-gray',n>0&&i>=n)});          /* 没选到的：灰 */
   });
   el.addEventListener('mouseleave',()=>{
-   [...el.children].forEach(c=>{const svg=c.querySelector('svg');if(svg)svg.classList.remove('pv')});
+   [...el.children].forEach(c=>{const svg=c.querySelector('svg');if(!svg)return;
+    svg.classList.remove('pv');svg.classList.remove('pv-gray')});
   });
   el.dataset.hoverBound='1';
  }
