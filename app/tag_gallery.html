@@ -3502,23 +3502,7 @@ async function bootApp(){
  await bootStep('lib',()=>loadLib());
  await bootStep('load',()=>load());
 }
-/* 窗口现在是「藏起来等首屏」：等 JSON 落地、第一屏缩略图也解码完，再通知主窗露面，
-   这样软件一出现就是满屏的图，不会先给一个空壳再慢慢填。 */
-function firstScreenOnce(){
- /* 只等第一行那几张（10 张）先解码出来，别为了 24 张把窗口拖到五六秒才露面 */
- const imgs=[...document.images].slice(0,10);
- const pend=imgs.filter(i=>!i.complete);
- if(!pend.length)return Promise.resolve();
- return new Promise(res=>{
-  let n=0;const done=()=>{if(++n>=pend.length)res()};
-  pend.forEach(i=>{i.addEventListener('load',done,{once:true});i.addEventListener('error',done,{once:true})});
-  setTimeout(res,1000);
- });
-}
-function tellReady(){
- try{fetch('/api/appready',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}
-}
-bootApp().then(firstScreenOnce).then(()=>setTimeout(tellReady,60)).catch(tellReady);
+bootApp();
 /* 首屏自愈：6 秒还没落地任何一张图，就自己再走一遍启动序列，不用用户手动刷新 */
 setTimeout(()=>{try{
  if(!document.hidden && (typeof DATA==='undefined' || !DATA || !DATA.length)){
