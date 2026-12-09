@@ -27,7 +27,7 @@ for p in (os.path.join(HERE, "..", ".deps"), os.path.join(RES, ".deps")):
 
 # 程序目录与数据目录分离：exe 旁边只放程序（发版可整体替换），
 # 库 / 缓存 / 配置统一放 data\，更新版本不必再担心清掉用户数据。
-DATA_DIR = os.path.join(BASE, "data")
+DATA_DIR = os.environ.get("PHOTOWALL_TEST_DATA_DIR") or os.path.join(BASE, "data")
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
 except Exception:
@@ -75,6 +75,9 @@ def _stop_transcode_helper():
     mpv 还挂着；显式收一次，关窗到彻底退出之间就没有空档。
     """
     global _HELPER_PROC
+    # 测试实例自己没起过 helper，就别去打 8899 的 shutdown——那会误伤用户正在用的那份。
+    if _HELPER_PROC is None and os.environ.get("PHOTOWALL_TEST_MODE") == "1":
+        return
     try:
         import urllib.request as _u
         _u.urlopen("http://127.0.0.1:8899/shutdown", timeout=1.2).read()
@@ -1686,6 +1689,12 @@ def acquire_single_instance():
     global _SINGLE_INSTANCE_HANDLE
     import ctypes
 
+    # 自动化测试模式：总控会另开一个隔离实例（独立数据目录、随机端口、窗口隐藏），
+    # 这时必须让开单实例锁，否则撞上用户正在用的那份就直接退出了。
+    if os.environ.get("PHOTOWALL_TEST_MODE") == "1":
+        _boot_log("acquire: test mode, skip single-instance lock")
+        return True
+
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
     k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
@@ -1779,6 +1788,13 @@ def _main_inner():
     # WebView2 的沙箱进程在部分机器/部分时刻会起不来，表现是窗口一片纯黑或纯白、页面根本不加载。
     # 页面只来自本机 127.0.0.1，不加载任何外部内容，关掉沙箱不影响安全，能兜住这个白屏。
     os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--no-sandbox")
+    # 自动化测试要连 WebView2 的调试端口（CDP）：只有环境变量指定端口时才开，正常启动不受影响。
+    _cdp_port = os.environ.get("PHOTOWALL_CDP_PORT")
+    if _cdp_port:
+        _args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
+            _args + " --remote-debugging-port=" + str(_cdp_port)).strip()
+        _boot_log("main: cdp port %s" % _cdp_port)
     import webview
     # 带时间戳参数，强制每次启动都向服务端取最新界面，避免浏览器缓存旧页面
     url = "http://127.0.0.1:%d/?v=%d" % (port, int(time.time()))
@@ -1790,6 +1806,9 @@ def _main_inner():
         min_size=(1000, 650),
         background_color="#12151b",
         confirm_close=False,
+        # 测试模式可以把窗口藏起来：WebView2 照样初始化、页面照样按 1400×900 排版，
+        # 只是不占用户桌面（跑测试时别闪一个窗口出来）。
+        hidden=os.environ.get("PHOTOWALL_TEST_HIDDEN") == "1",
     )
 
     def on_shown():
