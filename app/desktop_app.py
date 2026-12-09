@@ -515,6 +515,7 @@ class ProgressOverlay:
         self._hooked = False
         self._lastp = None
         self._lastActive = 0.0
+        self._lastUpd = 0.0        # 上一次收到页面 update 的时间：页面不推了就说明不该显示
         self._geom = (0, 0, 0, 0)
         self._last = None
         self._lastw = 0
@@ -625,6 +626,23 @@ class ProgressOverlay:
             self._timer.Start()
         except Exception as e:
             self._log("timer-fail %r" % (e,))
+
+        # 跟着主窗走：Owned 窗口在 Windows 里**不**随 owner 移动，位置全靠我们自己摆。
+        # 只靠页面 500ms 一次的 update 重算，拖动/缩放窗口时条就会落在原地、
+        # 隔半秒才跳过去（看着就是"条和窗口分开移动"）。挂 Move/Resize 实时重摆。
+        try:
+            self._form.Move += self._on_geom
+            self._form.Resize += self._on_geom
+        except Exception as e:
+            self._log("hook-geom-fail %r" % (e,))
+
+    def _on_geom(self, sender, e):
+        """主窗移动或缩放：立刻把条摆回视频区底部。"""
+        try:
+            if self._shown:
+                self._place()
+        except Exception as e:
+            self._log("geom-fail %r" % (e,))
 
     # ---- 内部 ----
     def _log(self, msg):
@@ -851,6 +869,7 @@ class ProgressOverlay:
     # ---- 显示/隐藏 ----
     def _show_now(self, why=""):
         try:
+            self._lastActive = time.time()
             if not self._shown:
                 self._win.Show()
                 self._shown = True
@@ -878,6 +897,14 @@ class ProgressOverlay:
         try:
             if not self._enabled:
                 return
+            # 页面已经不再推送（退出沉浸、关灯箱、切到图片）就立刻停手。
+            # 光靠页面发 show:false 不够：那条 hide 可能被"进沉浸的延迟唤醒"盖掉，
+            # _enabled 卡在 True，鼠标一动条就自己冒出来——窗口态下就成了"条和窗口分离"。
+            if self._lastUpd and time.time() - self._lastUpd > 1.5:
+                self._enabled = False
+                if self._shown:
+                    self._hide_now()
+                return
             from System.Windows.Forms import Cursor
             p = Cursor.Position
             px, py = int(p.X), int(p.Y)
@@ -890,6 +917,9 @@ class ProgressOverlay:
                     self._hide_now()
                 return
             inside = self._shown and self._win.Bounds.Contains(p)
+            if self._shown:
+                # 兜底：拖动/贴边/最大化这类不走 Move 的情况也跟上主窗
+                self._place()
             if moved or inside or self._mode is not None:
                 self._lastActive = time.time()
                 if not self._shown:
@@ -918,6 +948,7 @@ class ProgressOverlay:
                 self._lastvol = self._vol
         self._geom = (x, y, w, h, vw, vh)
         self._enabled = True
+        self._lastUpd = time.time()
         if wake:
             self._lastActive = time.time()
             self._ui(self._show_now)

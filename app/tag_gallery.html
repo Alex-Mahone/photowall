@@ -3055,7 +3055,7 @@ function setImmersive(on,deferFit){
  /* 沉浸/全屏：把原生控制条贴到视频画面底部（播放键、时间、进度拖动、音量都在它上面，
     鼠标不动 2.6 秒它自己收起来）；退回窗口态：撤掉它，窗口内大图用页面下方那条控制栏。
     等 260ms 是为了让 mpvFit/mpvRect 先把视频区尺寸算完，推过去的位置才准。 */
- if(immersive)setTimeout(()=>progSync(true),260);else progSync(false);
+ if(immersive)setTimeout(()=>{if(immersive)progSync(true)},260);else progSync(false);
  /* 沉浸态不再轮询光标弹网页横栏（见 ctlShow）：控制全在原生条上 */
  ctlLeave();
  /* 屏幕全屏紧跟着就会改窗口尺寸：先按旧尺寸缩放一次、180ms 后再按新尺寸来一次，
