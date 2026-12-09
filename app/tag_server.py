@@ -2381,10 +2381,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": str(e)})
             return
         if u.path == "/api/tag":
-            d = json.loads(body)
+            # 畸形 JSON、字段类型不对，一律只回 400：以前直接抛异常把连接掐断，
+            # 页面侧只看到"断连"、没有任何可读的错误（见 03:30 那条基线）。
+            try:
+                d = json.loads(body) if body.strip() else {}
+                if not isinstance(d, dict):
+                    raise ValueError("body 不是 JSON 对象")
+            except Exception:
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
             p = d.get("path", "")
             if p not in PATHSET:
                 self.send_json({"ok": False, "error": "unknown path"})
+                return
+            try:
+                rating = int(d.get("rating") or 0)
+            except (TypeError, ValueError):
+                self.send_json({"ok": False, "error": "rating 必须是数字"}, code=400)
                 return
             con = sqlite3.connect(DB)
             con.execute(
@@ -2392,7 +2405,7 @@ class Handler(BaseHTTPRequestHandler):
                 "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
                 "note=excluded.note,updated=excluded.updated",
                 (p, json.dumps(d.get("tags", []), ensure_ascii=False),
-                 int(d.get("rating", 0)), d.get("note", ""), now))
+                 rating, d.get("note", ""), now))
             con.commit()
             con.close()
             _invalidate_files()   # 标签变了，缓存里的 items 还带着旧 tags
