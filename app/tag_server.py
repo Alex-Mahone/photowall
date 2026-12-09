@@ -135,6 +135,96 @@ _VMETA = {}
 _VPREP = {}
 
 
+def copy_files_to_clipboard(paths):
+    """把文件放进 Windows 剪贴板（CF_HDROP），可直接粘到资源管理器 / 微信 / PS。
+
+    写的是「文件」而不是位图：目标程序自己决定拿原图还是缩略图，也不丢 EXIF。
+    """
+    files = [os.path.abspath(p) for p in (paths or []) if p and os.path.isfile(p)]
+    if not files:
+        return False, "没有可复制的文件"
+    k32 = ctypes.windll.kernel32
+    u32 = ctypes.windll.user32
+    k32.GlobalAlloc.restype = ctypes.c_void_p
+    k32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+    k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = [ctypes.c_void_p]
+    k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    k32.GlobalFree.argtypes = [ctypes.c_void_p]
+    u32.SetClipboardData.restype = ctypes.c_void_p
+    u32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+    body = b"".join(f.encode("utf-16-le") + b"\x00\x00" for f in files) + b"\x00\x00"
+    # DROPFILES：pFiles=20（结构体大小）、pt=(0,0)、fNC=0、fWide=1（Unicode 路径）
+    blob = struct.pack("<IiiII", 20, 0, 0, 0, 1) + body
+    h = k32.GlobalAlloc(0x0042, len(blob))          # GMEM_MOVEABLE | GMEM_ZEROINIT
+    if not h:
+        return False, "内存分配失败"
+    ptr = k32.GlobalLock(h)
+    if not ptr:
+        k32.GlobalFree(h)
+        return False, "锁定内存失败"
+    ctypes.memmove(ptr, blob, len(blob))
+    k32.GlobalUnlock(h)
+    if not u32.OpenClipboard(None):
+        k32.GlobalFree(h)
+        return False, "剪贴板被其他程序占用"
+    try:
+        u32.EmptyClipboard()
+        if not u32.SetClipboardData(15, h):         # CF_HDROP
+            k32.GlobalFree(h)
+            return False, "写入剪贴板失败"
+    finally:
+        u32.CloseClipboard()
+    return True, "已复制 %d 个文件" % len(files)
+
+
+def copy_text_to_clipboard(text):
+    """写纯文本到剪贴板（复制路径用；不依赖网页的剪贴板权限）。"""
+    data = (str(text or "") + "\x00").encode("utf-16-le")
+    k32 = ctypes.windll.kernel32
+    u32 = ctypes.windll.user32
+    k32.GlobalAlloc.restype = ctypes.c_void_p
+    k32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+    k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = [ctypes.c_void_p]
+    k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    k32.GlobalFree.argtypes = [ctypes.c_void_p]
+    u32.SetClipboardData.restype = ctypes.c_void_p
+    u32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+    h = k32.GlobalAlloc(0x0042, len(data))
+    if not h:
+        return False, "内存分配失败"
+    ptr = k32.GlobalLock(h)
+    if not ptr:
+        k32.GlobalFree(h)
+        return False, "锁定内存失败"
+    ctypes.memmove(ptr, data, len(data))
+    k32.GlobalUnlock(h)
+    if not u32.OpenClipboard(None):
+        k32.GlobalFree(h)
+        return False, "剪贴板被其他程序占用"
+    try:
+        u32.EmptyClipboard()
+        if not u32.SetClipboardData(13, h):     # CF_UNICODETEXT
+            k32.GlobalFree(h)
+            return False, "写入剪贴板失败"
+    finally:
+        u32.CloseClipboard()
+    return True, "ok"
+
+
+def reveal_in_explorer(path):
+    """打开资源管理器并选中这个文件。"""
+    p = os.path.abspath(path or "")
+    if not os.path.exists(p):
+        return False, "文件不存在"
+    try:
+        subprocess.Popen(["explorer.exe", "/select," + p])
+        return True, "ok"
+    except Exception as e:
+        return False, str(e)
+
+
 def ffmpeg_exe():
     if _FFMPEG[0]:
         return _FFMPEG[0]
@@ -2207,6 +2297,21 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
             con.close()
             self.send_json({"ok": True})
+            return
+        if u.path == "/api/copypath":
+            d = json.loads(body)
+            ok, msg = copy_text_to_clipboard(d.get("path", ""))
+            self.send_json({"ok": ok, "error": "" if ok else msg})
+            return
+        if u.path == "/api/copyfile":
+            d = json.loads(body)
+            ok, msg = copy_files_to_clipboard([d.get("path", "")])
+            self.send_json({"ok": ok, "msg": msg, "error": "" if ok else msg})
+            return
+        if u.path == "/api/reveal":
+            d = json.loads(body)
+            ok, msg = reveal_in_explorer(d.get("path", ""))
+            self.send_json({"ok": ok, "error": "" if ok else msg})
             return
         if u.path == "/api/delete":
             d = json.loads(body)

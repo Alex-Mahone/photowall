@@ -226,7 +226,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    开启“更多动效”：换成黄黑警示斜条纹并缓慢流动（见下方 .more-motion 规则）。
    内缩用固定量（--selframe）而不是 scale，四个方向永远等宽；底纹画在 ::before 上铺满整框，
    图片盖住中间，只剩四周那一圈露出来。 */
-.card.sel{background:transparent;box-shadow:none}
+.card.sel{background:transparent;box-shadow:none;outline:2px solid var(--accent);outline-offset:1px;border-radius:calc(var(--radius) + 1px)}   /* 清单第16条：选中要有清楚的蓝框，不能只靠 3px 内缩的浅底 */
+.more-motion .card.sel{outline-color:var(--warn1)}   /* 开动效时选中是黄黑条纹，蓝框会打架，跟着换黄 */
 .card.sel .ph{margin:0;border-radius:var(--radius);background:var(--selbg);
   box-shadow:0 0 0 1px rgba(0,0,0,.04);
   transition:background .18s ease,box-shadow .16s}
@@ -765,6 +766,14 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .dlgact .dcno:hover{background:var(--accent-soft)}
 .dlgact .dcyes{border:1px solid var(--danger);background:var(--danger);color:#fff}
 .dlgact .dcyes:hover{filter:brightness(1.06)}
+/* 大图右键菜单（清单第17条） */
+.ctxmenu{position:fixed;z-index:230;display:none;min-width:172px;padding:5px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 12px 30px rgba(0,0,0,.26)}
+.ctxmenu.show{display:block}
+.ctxmenu button{display:flex;width:100%;border:0;background:transparent;color:var(--fg);font:inherit;font-size:12.5px;line-height:1.25;text-align:left;padding:6px 10px;border-radius:6px;cursor:pointer}
+.ctxmenu button:hover{background:var(--accent-soft);color:var(--accent)}
+.ctxmenu button.danger{color:var(--danger)}
+.ctxmenu button.danger:hover{background:rgba(196,43,28,.12);color:var(--danger)}
+.ctxmenu hr{border:0;border-top:1px solid var(--border);margin:4px 6px}
 </style>
 </head>
 <body>
@@ -1002,6 +1011,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="dlgact"><button id="dcCancel" class="dcno">取消</button><button id="dcOk" class="dcyes">删除到回收站</button></div>
  </div>
 </div>
+<div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <script>
 /* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
    这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
@@ -3182,6 +3192,74 @@ function toggleHide(x){const h=hiddenName();if(!h){toast('请先在设置里填�
  const was=isHidden(x);const tags=(x.tags||[]).filter(t=>t!==h);if(!was)tags.push(h);saveMeta(x,{tags});return was;
 }
 $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x);if(was===null)return;toast(was?'已取消隐藏':'已隐藏，可在设置或顶部开关中查看')};
+
+/* ---------- 大图右键菜单（清单第17条） ---------- */
+(function(){
+ const menu=$('lbMenu');if(!menu)return;
+ let target=null;
+ function closeMenu(){menu.classList.remove('show');menu.setAttribute('aria-hidden','true');target=null}
+ function addItem(label,fn,danger){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=label;if(danger)b.className='danger';
+  b.onclick=()=>{const t=target;closeMenu();if(t)fn(t)};
+  menu.appendChild(b);
+ }
+ function addSep(){menu.appendChild(document.createElement('hr'))}
+ async function copyPath(t){
+  try{
+   const r=await fetch('/api/copypath',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   const j=await r.json();
+   toast(j.ok?'路径已复制':('复制失败：'+(j.error||'未知错误')));
+  }catch(e){
+   try{await navigator.clipboard.writeText(t.path);toast('路径已复制')}catch(e2){toast('复制失败：'+e2)}
+  }
+ }
+ async function copyFileToClip(t){
+  try{
+   const r=await fetch('/api/copyfile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   const j=await r.json();
+   toast(j.ok?'已复制文件：'+t.name:('复制失败：'+(j.error||'未知错误')));
+  }catch(e){toast('复制失败：'+e)}
+ }
+ async function revealInExplorer(t){
+  try{
+   await fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   toast('已在资源管理器中定位');
+  }catch(e){toast('定位失败：'+e)}
+ }
+ function openMenu(e,x){
+  target=x;menu.innerHTML='';
+  const h=hiddenName(),hidden=!!(h&&(x.tags||[]).includes(h));
+  addItem('复制文件',copyFileToClip);
+  addItem('复制路径',copyPath);
+  addItem('在资源管理器中显示',revealInExplorer);
+  addSep();
+  addItem(hidden?'取消隐藏':'隐藏此图',t=>{
+   const was=toggleHide(t);if(was===null)return;
+   render({soft:true});toast(was?'已取消隐藏':'已隐藏，可在设置里恢复');
+  });
+  addItem('删除到回收站',()=>delCurrent(),true);
+  menu.style.left='0px';menu.style.top='0px';
+  menu.classList.add('show');menu.setAttribute('aria-hidden','false');
+  const mw=menu.offsetWidth,mh=menu.offsetHeight;
+  let px=e.clientX,py=e.clientY;
+  if(px+mw>innerWidth-8)px=innerWidth-mw-8;
+  if(py+mh>innerHeight-8)py=innerHeight-mh-8;
+  menu.style.left=Math.max(8,px)+'px';menu.style.top=Math.max(8,py)+'px';
+ }
+ $('lbmain').addEventListener('contextmenu',e=>{
+  const x=shown[cur];if(!x)return;
+  e.preventDefault();e.stopPropagation();
+  openMenu(e,x);
+ });
+ document.addEventListener('mousedown',e=>{
+  if(!menu.classList.contains('show'))return;
+  if(!menu.contains(e.target))closeMenu();
+ },true);
+ window.addEventListener('blur',closeMenu);
+ window.__lbMenuClose=closeMenu;
+})();
+
 document.onkeydown=e=>{
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
  if($('delConfirm').classList.contains('show')){
@@ -3189,6 +3267,8 @@ document.onkeydown=e=>{
   else if(e.key==='Enter'){e.preventDefault();closeDelConfirm(true)}
   return;
  }
+ /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
+ if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
  if(e.key==='Escape'){
   closeAllPops();
