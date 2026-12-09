@@ -516,7 +516,8 @@ class ProgressOverlay:
     MARGIN = 0      # 通栏：左右贴到视频区边缘（窗口进度条就是贴边的）
     BOTTOM = 0      # 贴到视频区最下方
     RADIUS = 0      # 直角；窗口进度条是通栏直角，不做圆角
-    IDLE_MS = 2600  # 鼠标静止多久后收起
+    IDLE_MS = 1500  # 鼠标静止多久后收起
+    HOLD_MS = 4000  # 鼠标一直停在条上不动，最多挂多久也收起
 
     # Segoe MDL2 Assets 是 Windows 自带的图标字体，比自己画路径省事且不会缺字
     FONT_ICON = "Segoe MDL2 Assets"
@@ -558,6 +559,7 @@ class ProgressOverlay:
         self._lastp = None
         self._lastPaused = None   # 上一次画播放键时的暂停态，用来决定要不要重画图标
         self._lastActive = 0.0
+        self._insideSince = None   # 光标一直停在条上的起点，用来做"挂着不动也收"
         self._lastUpd = 0.0        # 上一次收到页面 update 的时间：页面不推了就说明不该显示
         self._pal = None           # 页面推来的主题色 {'card','fg','sub','border','accent'}
         self._geom = (0, 0, 0, 0)
@@ -1225,7 +1227,7 @@ class ProgressOverlay:
             self._log("hide-fail %r" % (e,))
 
     def _tick(self, sender, e):
-        """全局光标轮询：动一下就出，静止 2.6 秒就收。"""
+        """全局光标轮询：动一下就出，静止 1.5 秒就收。"""
         try:
             if not self._enabled:
                 return
@@ -1253,6 +1255,18 @@ class ProgressOverlay:
             if self._shown:
                 # 兜底：拖动/贴边/最大化这类不走 Move 的情况也跟上主窗
                 self._place()
+            # 鼠标停在条上不马上收（方便连着点播放/拖进度），但一直不动也别永远挂着：
+            # 连续停在条上超过 HOLD_MS 就收，动一下再出来。拖动中（_mode）不算。
+            if inside and self._mode is None:
+                if self._insideSince is None:
+                    self._insideSince = time.time()
+                elif time.time() - self._insideSince > self.HOLD_MS / 1000.0:
+                    self._lastp = (px, py)
+                    self._insideSince = None
+                    self._hide_now("hold")
+                    return
+            else:
+                self._insideSince = None
             if moved or inside or self._mode is not None:
                 self._lastActive = time.time()
                 if not self._shown:
