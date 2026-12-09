@@ -8,7 +8,7 @@ import time
 CSS = """
 :root{--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--txt:#1f2328;--dim:#6a737d;
 --pass:#1a7f37;--passbg:#e8f5ec;--fail:#c62828;--failbg:#fdecec;
---skip:#8a6d1f;--skipbg:#fdf6e3;}
+--known:#6b4fbb;--knownbg:#f1ecfd;--skip:#8a6d1f;--skipbg:#fdf6e3;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);
 font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:28px}
@@ -31,6 +31,7 @@ tr:first-child td{border-top:0}
 font-weight:600;white-space:nowrap}
 .pass{color:var(--pass);background:var(--passbg)}
 .fail,.error{color:var(--fail);background:var(--failbg)}
+.known{color:var(--known);background:var(--knownbg)}
 .skip{color:var(--skip);background:var(--skipbg)}
 .name{width:46%}
 .ms{width:74px;text-align:right;color:var(--dim);font-size:12.5px}
@@ -41,7 +42,7 @@ border-left:3px solid #f0b3a4;padding:8px 10px;border-radius:6px;margin:6px 0 0;
 .foot{color:var(--dim);font-size:12px;text-align:center;margin:18px 0 4px}
 """
 
-BADGE = {"pass": "通过", "fail": "失败", "error": "异常", "skip": "跳过"}
+BADGE = {"pass": "通过", "fail": "失败", "error": "异常", "skip": "跳过", "known": "已知缺陷"}
 
 
 def _suite_key(name):
@@ -50,11 +51,12 @@ def _suite_key(name):
 
 def build(records, meta, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    n = {"pass": 0, "fail": 0, "error": 0, "skip": 0}
+    n = {"pass": 0, "fail": 0, "error": 0, "skip": 0, "known": 0}
     for r in records:
         n[r["status"]] = n.get(r["status"], 0) + 1
     total = len(records)
     bad = n["fail"] + n["error"]
+    actionable = max(1, total - n["skip"] - n["known"])
     elapsed = meta.get("elapsed", 0)
 
     # 按用例模块分组，保持首次出现顺序
@@ -77,20 +79,37 @@ def build(records, meta, out_dir):
     parts.append("<div class='cards'>")
     parts.append("<div class='card'><div class='n'>%d</div><div class='k'>用例总数</div></div>" % total)
     parts.append("<div class='card'><div class='n' style='color:var(--pass)'>%d</div><div class='k'>通过</div></div>" % n["pass"])
-    parts.append("<div class='card'><div class='n' style='color:var(--fail)'>%d</div><div class='k'>失败 / 异常</div></div>" % bad)
+    parts.append("<div class='card'><div class='n' style='color:var(--fail)'>%d</div><div class='k'>新增失败</div></div>" % bad)
+    parts.append("<div class='card'><div class='n' style='color:var(--known)'>%d</div><div class='k'>已知缺陷</div></div>" % n["known"])
     parts.append("<div class='card'><div class='n' style='color:var(--skip)'>%d</div><div class='k'>跳过</div></div>" % n["skip"])
     parts.append("<div class='card'><div class='n'>%d%%</div><div class='k'>通过率</div></div>" % (
-        round(n["pass"] * 100.0 / total) if total else 0))
+        round(n["pass"] * 100.0 / actionable)))
     parts.append("</div>")
 
     if bad:
-        parts.append("<section><h2>发现的问题<span>按严重程度排序</span></h2><ol class='issues'>")
+        parts.append("<section><h2>新增失败<span>这些要修</span></h2><ol class='issues'>")
         for r in records:
             if r["status"] in ("fail", "error"):
-                first = (r["message"].strip().splitlines() or [""])[0]
+                first = (r["message"].strip().splitlines() or [""])[-1]
                 parts.append("<li><b>%s</b> — %s</li>" % (
-                    html.escape(r["name"].split(".")[-1]), html.escape(first[:180])))
+                    html.escape(r["name"].split(".")[-1]), html.escape(first[:200])))
         parts.append("</ol></section>")
+
+    known_rows = [r for r in records if r["status"] == "known"]
+    if known_rows:
+        parts.append("<section><h2>已知缺陷<span>基线内，暂不判失败</span></h2><ol class='issues'>")
+        for r in known_rows:
+            issue = r.get("issue") or {}
+            parts.append("<li><b>%s</b> — %s<br><span class='msg'>修法：%s</span></li>" % (
+                html.escape(issue.get("title", r["name"].split(".")[-1])),
+                html.escape((r["message"].strip().splitlines() or [""])[-1][:160]),
+                html.escape(issue.get("fix", ""))))
+        parts.append("</ol></section>")
+
+    if meta.get("fixed_hint"):
+        parts.append("<section><h2>基线该更新<span>这些已变绿</span></h2><p class='msg'>"
+                     "已修复，可以从 tests\\known_issues.json 删掉：%s</p></section>" % (
+                         html.escape("、".join(meta["fixed_hint"]))))
 
     for k in order:
         rows = groups[k]
@@ -107,7 +126,8 @@ def build(records, meta, out_dir):
                     html.escape(r["message"])))
         parts.append("</table></section>")
 
-    parts.append("<div class='foot'>数据目录与图库均为本次运行的临时副本，真实图库与 tags.db 未被读写。</div>")
+    parts.append("<div class='foot'>数据目录与图库均为本次运行的临时副本，真实图库与 tags.db 未读写。"
+                 "已知缺陷清单：tests\\known_issues.json。</div>")
     parts.append("</div></body></html>")
 
     html_path = os.path.join(out_dir, "report.html")

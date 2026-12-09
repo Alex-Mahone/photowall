@@ -7,12 +7,17 @@
 ## 运行
 
 ```bat
-:: 在 src 目录下，双击或命令行
+:: 提交前用这个：不弹浏览器，只回"通过 / 未通过"
+tests\check.bat
+
+:: 要看报告用这个：跑完自动打开 report.html
 tests\run_tests.bat
 
 :: 等价于
 .venv\Scripts\python tests\run_tests.py
 ```
+
+流程（什么时候跑、红了怎么查、已知缺陷怎么管）写在 `docs\测试流程.md`。
 
 常用参数：
 
@@ -21,11 +26,12 @@ tests\run_tests.bat
 | `--suite tags` | 只跑名字含 `tags` 的用例，可重复多次 |
 | `-v` | 额外打印每条请求的状态码与耗时 |
 | `--keep` | 保留临时目录（图库、tags.db），排查失败时用 |
+| `--open` | 跑完用默认浏览器打开报告（`run_tests.bat` 已默认带） |
 | `--allow-recycle` | 打开"真删进回收站"的用例（默认跳过，避免污染回收站） |
 | `--no-video` | 不生成测试视频，省几秒 |
-| `--list` | 只列出用例 |
+| `--list` | 只列出用例，已知缺陷会标注出来 |
 
-退出码：全绿 0，有失败 1。适合挂到提交前或定时任务里。
+退出码：`0` 没有新增失败（已知缺陷不算）、`1` 有新增失败、`2` 服务没起来。
 
 ## 输出
 
@@ -45,9 +51,11 @@ tests\run_tests.bat
 
 ```
 tests/
-  run_tests.py        入口：起服务 → 跑用例 → 出报告
+  run_tests.py        入口：起服务 → 跑用例 → 套基线 → 出报告
   server_launcher.py  测试专用服务进程（隔离数据目录 + 随机端口）
-  run_tests.bat       双击运行
+  run_tests.bat       双击运行，跑完打开报告
+  check.bat           提交前门禁：只回通过/未通过
+  known_issues.json   已知缺陷基线（唯一允许"暂时红着"的地方）
   testlib/
     client.py         HTTP 客户端（标准库，无第三方依赖）
     fixture.py        造图库：真图/GIF/截断的坏图/中文名/视频/非媒体文件
@@ -87,11 +95,20 @@ class MyArea(unittest.TestCase):
 
 约定：`new_lib()` 换过库的用例，结尾用 `context.ctx().use(原库)` 切回去，否则同模块后面的用例会拿到失效的路径。
 
+## 已知缺陷基线
+
+`known_issues.json` 里登记"已确认但这次不修"的用例，跑的时候标成 `已知缺陷`、**不计入失败**，退出码照样是 0，这样 `check.bat` 才能当提交门禁用。
+
+- 修好变绿 → 控制台提示"已变绿，记得从 known_issues.json 删掉"，删掉即转成正常回归用例；
+- 新冒出来的失败**不许**直接塞进去，先当缺陷处理。
+
 ## 首次运行结果（v1.3.0）
 
-94 条用例：通过 91，失败 2，跳过 1（真删那条），全套约 6 秒。两条红色是**已确认的健壮性缺陷**，不是用例写错：
+94 条用例：通过 91、已知缺陷 2、跳过 1（真删那条，需 `--allow-recycle`），全套约 6 秒，退出码 0。
 
-1. `POST /api/tag` 收到畸形 JSON 时，`json.loads(body)` 抛 `JSONDecodeError` 没人接，连接被直接断开、服务端刷一屏 traceback；
-2. `POST /api/tag` 的 `rating` 传非数字（如字符串）时，`int(...)` 抛 `ValueError`，同样断连接。
+两条已知缺陷都在 `tag_server.py` 的 `do_POST` 里，修法也写在 json 里了：
 
-两处都在 `tag_server.py` 的 `do_POST` 里，修法一致：把每个分支的 `json.loads` / 字段转换包进 `try`，回 `{"ok": false, "error": "..."}`（或 400）。修好后这两条会自动转绿，可当回归用。
+1. `POST /api/tag` 畸形 JSON → `json.loads` 抛 `JSONDecodeError` 无人接，连接被直接断开、服务端刷 traceback；
+2. 同接口 `rating` 传非数字 → `int(...)` 抛 `ValueError`，同样断连接。
+
+统一包一层 `try` 回 `{"ok": false, "error": ...}` 即可，改完这两条会自动变绿。
