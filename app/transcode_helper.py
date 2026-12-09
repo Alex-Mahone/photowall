@@ -339,19 +339,17 @@ class Handler(BaseHTTPRequestHandler):
             elif c == "volume":
                 r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
             elif c == "uosc":
-                # on：允许 uosc 元素 + 立即显示（嵌入模式下 mpv 收不到鼠标移动，
-                #     显隐全由页面根据全局光标轮询驱动）
-                # off：先降到不可见再销毁元素，画面回到完全干净
-                on = bool(data.get("on"))
-                if on:
-                    _mpv_send(["script-message-to", "uosc", "disable-elements", "app", ""], wait=False)
-                    r = _mpv_send(["script-message-to", "uosc", "set-min-visibility", "1",
-                                   "timeline,controls,volume,top_bar"])
+                # 名字沿用前端的老命令（页面不用改）。实际由自绘脚本 pw_progress.lua 画：
+                #   on=True        → 展开（加厚 + 时间），3 秒后自己回落成常态细线
+                #   on=False       → 回落成常态细线（不消失，所以永远看得见进度）
+                #   额外带 off=True → 整个撤掉（窗口内大图态用网页控制栏，别画两条）
+                # uosc 自带时间轴在嵌窗下收不到鼠标 hover、只会停在看不见的细线，
+                # 已在 _mpv_open 里整组 disable，这里不再碰它。
+                if data.get("off"):
+                    arg = "off"
                 else:
-                    _mpv_send(["script-message-to", "uosc", "set-min-visibility", "0",
-                               "timeline,controls,volume,top_bar"], wait=False)
-                    r = _mpv_send(["script-message-to", "uosc", "disable-elements", "app",
-                                   UOSC_ELEMENTS], wait=False)
+                    arg = "1" if data.get("on") else "0"
+                r = _mpv_send(["script-message", "pw-progress", arg], wait=False)
             else:
                 r = None
             self.send_json({"ok": bool(r and r.get("error") == "success"), "reply": r})
