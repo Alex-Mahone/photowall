@@ -463,53 +463,74 @@ class VolumeOverlay:
 
 
 class ProgressOverlay:
-    """视频画面底部的进度条 —— 独立顶层小窗，浮在 mpv 视频之上。
+    """全屏/沉浸态的视频控制条 —— 独立顶层小窗，浮在 mpv 视频之上。
 
     为什么不用 mpv 自己画（lua + ASS）：要靠脚本加载、靠页面发消息、靠 mpv 不被重启，
     任何一环出问题就是"条又没了"，网页也收不到它的鼠标事件。
     为什么不做成 mpv 面板里的子控件：mpv 用 --wid 嵌入后，它的子窗口压在同一父容器的
     所有 WinForms 子控件之上（实测：音量浮层、进度条都画不出来，窗口可见但完全被视频盖住）。
-    所以这里做成无边框 TopMost 小窗，跟着视频区走：位置、进度、拖动、悬停全在自己手里。
+    所以这里做成无边框 Owned 小窗：显示、位置、进度、播放、音量、自动隐藏全在自己手里。
 
-    外观：深色细条（高 34），半透明灰轨道 + 蓝色已播段 + 右侧 00:12 / 01:22。
+    内容（左到右）：播放/暂停 · 当前/总时长 · 进度条 · 音量图标 · 音量条。
+    鼠标一动就出来，静止 2.6 秒自己收起；鼠标停在条上或正在拖动时不收。
     """
 
-    H = 34          # 逻辑高度（含上下留白），条本身 6px
-    BAR = 6
-    PAD = 14        # 条内左右留白
+    H = 46          # 逻辑高度
+    BAR = 6         # 进度轨道粗细
+    PAD = 22        # 左右内边距
     MARGIN = 28     # 条两侧离画面边缘的留白
     BOTTOM = 58     # 距视频区底部
+    IDLE_MS = 2600  # 鼠标静止多久后收起
 
-    def __init__(self, form, host, on_seek):
+    # Segoe MDL2 Assets 是 Windows 自带的图标字体，比自己画路径省事且不会缺字
+    FONT_ICON = "Segoe MDL2 Assets"
+    IC_PLAY = "\uE768"
+    IC_PAUSE = "\uE769"
+    IC_VOL = "\uE767"
+    IC_MUTE = "\uE74F"
+
+    def __init__(self, form, host, on_seek, on_play, on_volume):
         import clr  # noqa: F401
         from System import Action
         from System.Drawing import Color, Point, Size, ContentAlignment, Font, FontStyle
         from System.Windows.Forms import (Form, FormBorderStyle, FormStartPosition,
-                                          Panel, Label)
+                                          Panel, Label, Timer)
 
         self._form = form
         self._action = Action
         self._on_seek = on_seek
+        self._on_play = on_play
+        self._on_volume = on_volume
         self._point, self._size = Point, Size
         self._vw = 1920.0
-        self._dur = 0.0
         self._pos = 0.0
-        self._dragging = False
-        self._last = None
+        self._dur = 0.0
+        self._vol = 100.0
+        self._lastvol = 100.0     # 静音前的音量，点喇叭回来用
+        self._paused = False
+        self._mode = None          # None / 'seek' / 'vol'
+        self._pending = None       # 'play' / 'mute'：按下时记着，松手没移动才算点击
         self._shown = False
+        self._enabled = False
         self._hooked = False
+        self._lastp = None
+        self._lastActive = 0.0
+        self._geom = (0, 0, 0, 0)
+        self._last = None
+        self._lastw = 0
 
+        bg = Color.FromArgb(255, 15, 18, 23)
         win = Form()
-        win.FormBorderStyle = getattr(FormBorderStyle, 'None')   # None 是 Python 关键字，只能这样取
+        win.FormBorderStyle = getattr(FormBorderStyle, 'None')   # None 是 Python 关键字
         win.StartPosition = FormStartPosition.Manual
         win.ShowInTaskbar = False
         win.MinimizeBox = False
         win.MaximizeBox = False
-        win.TopMost = False        # 靠 Owner 关系保证在主窗之上，见下
+        win.TopMost = False        # 靠 Owner 关系保证在主窗之上
         win.Opacity = 0.94
-        win.BackColor = Color.FromArgb(255, 16, 19, 24)
+        win.BackColor = bg
         win.Text = "PhotosWallProgress"
-        # 关键：全屏时主窗自己是 TopMost，两个 TopMost 窗口谁在上看谁最后设置，
+        # 全屏时主窗自己是 TopMost，两个 TopMost 窗口谁在上看谁最后设置，
         # 光靠 TopMost 会被主窗压住（表现就是"条明明显示着却看不见"）。
         # 做成主窗的 Owned 窗口，z 序上天然永远在 owner 之上。
         try:
@@ -518,28 +539,64 @@ class ProgressOverlay:
             self._log("owner-fail %r" % (e,))
         self._win = win
 
+        def icon_lbl(ch, size=11):
+            l = Label()
+            l.Text = ch
+            l.TextAlign = ContentAlignment.MiddleCenter
+            l.BackColor = bg
+            l.ForeColor = Color.FromArgb(255, 235, 240, 248)
+            try:
+                l.Font = Font(self.FONT_ICON, size, FontStyle.Regular)
+            except Exception:
+                pass
+            return l
+
+        self._btnPlay = icon_lbl(self.IC_PLAY, 12)
+        win.Controls.Add(self._btnPlay)
+
+        self._lblTime = Label()
+        self._lblTime.Text = "00:00 / 00:00"
+        self._lblTime.TextAlign = ContentAlignment.MiddleLeft
+        self._lblTime.BackColor = bg
+        self._lblTime.ForeColor = Color.FromArgb(255, 224, 230, 240)
+        try:
+            self._lblTime.Font = Font("Segoe UI", 9, FontStyle.Regular)
+        except Exception:
+            pass
+        win.Controls.Add(self._lblTime)
+
+        # 进度命中区：只有 6px 的轨道太难点，命中区整高，视觉仍是细条
+        self._phit = Panel()
+        self._phit.BackColor = bg
+        win.Controls.Add(self._phit)
+
         self._track = Panel()
-        self._track.BackColor = Color.FromArgb(255, 62, 68, 78)
-        win.Controls.Add(self._track)
+        self._track.BackColor = Color.FromArgb(255, 66, 72, 84)
+        self._phit.Controls.Add(self._track)
 
         self._fill = Panel()
         self._fill.BackColor = Color.FromArgb(255, 138, 180, 248)   # 主题蓝 #8AB4F8
-        win.Controls.Add(self._fill)
+        self._phit.Controls.Add(self._fill)
         self._fill.BringToFront()
 
-        self._lbl = Label()
-        self._lbl.Text = "00:00 / 00:00"
-        self._lbl.ForeColor = Color.FromArgb(255, 226, 232, 240)
-        self._lbl.BackColor = Color.FromArgb(255, 16, 19, 24)
-        self._lbl.TextAlign = ContentAlignment.MiddleRight
-        try:
-            self._lbl.Font = Font("Segoe UI", 8.5, FontStyle.Regular)
-        except Exception:
-            pass
-        win.Controls.Add(self._lbl)
-        self._lbl.BringToFront()
+        self._btnVol = icon_lbl(self.IC_VOL, 11)
+        win.Controls.Add(self._btnVol)
 
-        for c in (win, self._track, self._fill, self._lbl):
+        self._vhit = Panel()
+        self._vhit.BackColor = bg
+        win.Controls.Add(self._vhit)
+
+        self._vtrack = Panel()
+        self._vtrack.BackColor = Color.FromArgb(255, 66, 72, 84)
+        self._vhit.Controls.Add(self._vtrack)
+
+        self._vfill = Panel()
+        self._vfill.BackColor = Color.FromArgb(255, 138, 180, 248)
+        self._vhit.Controls.Add(self._vfill)
+        self._vfill.BringToFront()
+
+        for c in (win, self._btnPlay, self._lblTime, self._phit, self._track,
+                  self._fill, self._btnVol, self._vhit, self._vtrack, self._vfill):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -559,22 +616,35 @@ class ProgressOverlay:
         except Exception as e:
             self._log("init-handle-fail %r" % (e,))
 
+        # 自动隐藏靠全局光标轮询：鼠标事件在 mpv 画面里根本到不了这边，
+        # 只能自己看光标位置有没有在动。
+        self._timer = Timer()
+        self._timer.Interval = 120
+        self._timer.Tick += self._tick
+        try:
+            self._timer.Start()
+        except Exception as e:
+            self._log("timer-fail %r" % (e,))
+
     # ---- 内部 ----
+    def _log(self, msg):
+        """出问题时的唯一线索：这些覆盖层的异常都是静默吞的，留个日志好查。
+        只记状态切换与异常，且超过 256KB 就重写，别让日志越长越大。"""
+        try:
+            import os
+            p = os.path.join(os.environ.get("TEMP", "."), "pw_prog_overlay.log")
+            if os.path.exists(p) and os.path.getsize(p) > 262144:
+                os.remove(p)
+            with open(p, "a", encoding="utf-8") as f:
+                f.write("%s %s\n" % (time.strftime("%H:%M:%S"), msg))
+        except Exception:
+            pass
+
     def _scale(self):
         try:
             return self._form.ClientSize.Width / max(1.0, self._vw)
         except Exception:
             return 1.0
-
-    def _log(self, msg):
-        """出问题时的唯一线索：这些覆盖层的异常都是静默吞的，留个日志好查。"""
-        try:
-            import os, time
-            p = os.path.join(os.environ.get("TEMP", "."), "pw_prog_overlay.log")
-            with open(p, "a", encoding="utf-8") as f:
-                f.write("%s %s\n" % (time.strftime("%H:%M:%S"), msg))
-        except Exception:
-            pass
 
     def _ui(self, fn):
         """一律回主窗体线程执行：小窗还没 Show 过时它没有句柄，InvokeRequired
@@ -589,7 +659,7 @@ class ProgressOverlay:
                 self._log("ui-run-fail %r" % (e2,))
 
     def _noactivate(self):
-        """不抢焦点：点进度条时别把键盘焦点从播放器上抢走（WS_EX_NOACTIVATE）。"""
+        """不抢焦点：点控制条时别把键盘焦点从播放器上抢走（WS_EX_NOACTIVATE）。"""
         if self._hooked:
             return
         try:
@@ -618,19 +688,12 @@ class ProgressOverlay:
         except Exception:
             pass
 
-    @staticmethod
-    def _fmt(t):
-        t = max(0, int(t or 0))
-        h, s = divmod(t, 3600)
-        m, s = divmod(s, 60)
-        return ("%d:%02d:%02d" % (h, m, s)) if h else ("%02d:%02d" % (m, s))
-
     def _round(self, w, h):
         """切圆角：全宽直角黑条压在画面上太硬。"""
         try:
             from System.Drawing.Drawing2D import GraphicsPath
             from System.Drawing import Region
-            r = max(2, min(10, int(h // 2)))
+            r = max(2, min(12, int(h // 2)))
             path = GraphicsPath()
             path.AddArc(0, 0, 2 * r, 2 * r, 180, 90)
             path.AddArc(w - 2 * r, 0, 2 * r, 2 * r, 270, 90)
@@ -641,105 +704,255 @@ class ProgressOverlay:
         except Exception as e:
             self._log("round-fail %r" % (e,))
 
+    @staticmethod
+    def _fmt(t):
+        t = max(0, int(t or 0))
+        h, s = divmod(t, 3600)
+        m, s = divmod(s, 60)
+        return ("%d:%02d:%02d" % (h, m, s)) if h else ("%02d:%02d" % (m, s))
+
     def _parts(self, s):
-        """按缩放比摆轨道/填充/文字，并刷新文字。轨道给右侧时间留出位置，
-        别让文字压在蓝条上（那样越接近片尾越看不清）。"""
+        """按缩放比摆按钮/时间/轨道/音量，并刷新文字与图标。"""
         try:
-            w = max(1, int(round(self._win.Width)))
-            hgt = max(1, int(round(self._win.Height)))
-            pad = max(2, int(round(self.PAD * s)))
-            barh = max(3, int(round(self.BAR * s)))
-            tw = max(10, int(round(96 * s)))          # 右侧时间区宽度
-            cy = (hgt - barh) // 2
-            track_w = max(4, w - pad * 2 - tw)
-            self._track.Location = self._point(pad, cy)
-            self._track.Size = self._size(track_w, barh)
+            w = max(80, int(round(self._win.Width)))
+            hgt = max(20, int(round(self._win.Height)))
+            pad = max(6, int(round(self.PAD * s)))
+            gap = max(4, int(round(12 * s)))
+            btn = max(18, int(round(30 * s)))
+            tw = max(40, int(round(104 * s)))
+            vi = max(14, int(round(24 * s)))
+            vw = max(30, int(round(96 * s)))
+            bar = max(3, int(round(self.BAR * s)))
+            hit_h = max(12, int(round(26 * s)))
+
+            x = pad
+            self._btnPlay.Location = self._point(x, (hgt - btn) // 2)
+            self._btnPlay.Size = self._size(btn, btn)
+            x += btn + gap
+
+            self._lblTime.Location = self._point(x, 0)
+            self._lblTime.Size = self._size(tw, hgt)
+            x += tw + gap
+
+            vol_w = vi + gap // 2 + vw
+            track_w = max(40, w - x - pad - vol_w - gap * 2)
+            self._phit.Location = self._point(x, 0)
+            self._phit.Size = self._size(track_w, hgt)
+            cy = (hgt - bar) // 2
+            self._track.Location = self._point(0, cy)
+            self._track.Size = self._size(track_w, bar)
             frac = 0.0 if self._dur <= 0 else max(0.0, min(1.0, self._pos / self._dur))
-            fill_w = max(0, int(round(track_w * frac)))
-            self._fill.Location = self._point(pad, cy)
-            self._fill.Size = self._size(fill_w, barh)
-            self._fill.Visible = fill_w > 0
-            self._lbl.Text = "%s / %s" % (self._fmt(self._pos), self._fmt(self._dur))
-            self._lbl.Location = self._point(w - pad - tw, 0)
-            self._lbl.Size = self._size(tw, hgt)
+            fw = max(0, int(round(track_w * frac)))
+            self._fill.Location = self._point(0, cy)
+            self._fill.Size = self._size(fw, bar)
+            self._fill.Visible = fw > 0
+            x += track_w + gap * 2
+
+            self._btnVol.Location = self._point(x, (hgt - vi) // 2)
+            self._btnVol.Size = self._size(vi, vi)
+            x += vi + gap // 2
+
+            vh = max(4, int(round(6 * s)))
+            self._vhit.Location = self._point(x, (hgt - hit_h) // 2)
+            self._vhit.Size = self._size(vw, hit_h)
+            vy = (hit_h - vh) // 2
+            self._vtrack.Location = self._point(0, vy)
+            self._vtrack.Size = self._size(vw, vh)
+            vfrac = max(0.0, min(1.0, self._vol / 100.0))
+            self._vfill.Location = self._point(0, vy)
+            self._vfill.Size = self._size(max(0, int(round(vw * vfrac))), vh)
+            self._vfill.Visible = vfrac > 0
+
+            self._lblTime.Text = "%s / %s" % (self._fmt(self._pos), self._fmt(self._dur))
+            self._btnPlay.Text = self.IC_PAUSE if not self._paused else self.IC_PLAY
+            self._btnVol.Text = self.IC_MUTE if self._vol <= 0.5 else self.IC_VOL
         except Exception as e:
             self._log("parts-fail %r" % (e,))
 
-    def _local_frac(self):
-        try:
-            from System.Windows.Forms import Cursor
-            p = self._win.PointToClient(Cursor.Position)
-            w = max(1, self._win.Width)
-            pad = max(2, int(round(self.PAD * self._scale())))
-            tw = max(10, int(round(96 * self._scale())))
-            # 拖到时间区里也算拖到末尾，别让最右 96px 变成拖不动的死区
-            span = float(max(1, w - pad * 2 - tw))
-            return max(0.0, min(1.0, (p.X - pad) / span))
-        except Exception:
-            return 0.0
+    # ---- 鼠标 ----
+    def _hit(self):
+        from System.Windows.Forms import Cursor
+        return self._win.PointToClient(Cursor.Position)
 
     def _down(self, sender, e):
-        self._dragging = True
-        self._on_seek(self._local_frac(), self._dur)
+        try:
+            p = self._hit()
+            self._lastActive = time.time()
+            if self._btnPlay.Bounds.Contains(p):
+                self._pending = "play"
+            elif self._btnVol.Bounds.Contains(p):
+                self._pending = "mute"
+            elif self._phit.Bounds.Contains(p):
+                self._mode = "seek"
+                self._seek_at(p.X)
+            elif self._vhit.Bounds.Contains(p):
+                self._mode = "vol"
+                self._vol_at(p.X)
+        except Exception as e:
+            self._log("down-fail %r" % (e,))
 
     def _move(self, sender, e):
-        if self._dragging:
-            self._on_seek(self._local_frac(), self._dur)
+        try:
+            if self._mode is None:
+                return
+            self._lastActive = __import__("time").time()
+            p = self._hit()
+            if self._mode == "seek":
+                self._seek_at(p.X)
+            else:
+                self._vol_at(p.X)
+        except Exception:
+            pass
 
     def _up(self, sender, e):
-        self._dragging = False
+        try:
+            if self._pending == "play":
+                self._paused = not self._paused
+                self._parts(self._scale())
+                try:
+                    self._on_play()
+                except Exception:
+                    pass
+            elif self._pending == "mute":
+                self._vol = 0.0 if self._vol > 0.5 else max(1.0, self._lastvol)
+                self._parts(self._scale())
+                try:
+                    self._on_volume(self._vol)
+                except Exception:
+                    pass
+            self._mode = None
+            self._pending = None
+        except Exception as e:
+            self._log("up-fail %r" % (e,))
+
+    def _seek_at(self, px):
+        try:
+            self._pos = self._frac(px, self._phit) * max(0.0, self._dur)
+            self._parts(self._scale())
+            self._on_seek(self._frac(px, self._phit), self._dur)
+        except Exception:
+            pass
+
+    def _vol_at(self, px):
+        try:
+            f = self._frac(px, self._vhit)
+            self._vol = 100.0 * f
+            if self._vol > 0.5:
+                self._lastvol = self._vol
+            self._parts(self._scale())
+            self._on_volume(self._vol)
+        except Exception as e:
+            self._log("vol-at-fail %r" % (e,))
+
+    def _frac(self, px, ctl):
+        w = max(1, ctl.Width)
+        return max(0.0, min(1.0, (px - ctl.Left) / float(w)))
+
+    # ---- 显示/隐藏 ----
+    def _show_now(self, why=""):
+        try:
+            if not self._shown:
+                self._win.Show()
+                self._shown = True
+                self._noactivate()
+                self._log("show %s" % (why,))
+                try:
+                    self._form.Activate()   # Show 会抢焦点，立刻还给主窗
+                except Exception:
+                    pass
+            self._raise()
+        except Exception as e:
+            self._log("show-fail %r" % (e,))
+
+    def _hide_now(self):
+        try:
+            if self._shown:
+                self._win.Hide()
+                self._shown = False
+                self._log("hide-idle")
+        except Exception as e:
+            self._log("hide-fail" % (e,))
+
+    def _tick(self, sender, e):
+        """全局光标轮询：动一下就出，静止 2.6 秒就收。"""
+        try:
+            if not self._enabled:
+                return
+            from System.Windows.Forms import Cursor
+            p = Cursor.Position
+            px, py = int(p.X), int(p.Y)
+            moved = (self._lastp is None
+                     or abs(px - self._lastp[0]) > 3 or abs(py - self._lastp[1]) > 3)
+            self._lastp = (px, py)
+            if not self._form.Bounds.Contains(p):
+                # 鼠标跑到别的屏幕上去了，别把条留在画面里
+                if self._shown and self._mode is None:
+                    self._hide_now()
+                return
+            inside = self._shown and self._win.Bounds.Contains(p)
+            if moved or inside or self._mode is not None:
+                self._lastActive = time.time()
+                if not self._shown:
+                    self._show_now("auto")
+            elif self._shown and time.time() - self._lastActive > self.IDLE_MS / 1000.0:
+                self._hide_now()
+        except Exception as e:
+            self._log("tick-fail %r" % (e,))
 
     # ---- 外部接口 ----
-    def show(self, x, y, w, h, vw, vh, pos, dur):
-        """x,y,w,h 是视频区在网页里的矩形；vw,vh 是网页视口。"""
+    def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False):
+        """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量。
+        wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。"""
         self._vw = max(1.0, vw)
-        self._pos = float(pos or 0)
         self._dur = float(dur or 0)
-        s = self._scale()
-        mx = int(round(self.MARGIN * s))
-        pw = max(60, int(round(w * s)) - mx * 2)
-        ph = max(12, int(round(self.H * s)))
-        # 网页客户区左上角换算成屏幕坐标，再叠上视频区偏移
-        try:
-            org = self._form.PointToScreen(self._point(0, 0))
-            ox, oy = int(org.X), int(org.Y)
-        except Exception:
-            ox = oy = 0
-        px = ox + int(round(x * s)) + mx
-        py = oy + int(round(y * s)) + max(0, int(round((h - self.BOTTOM) * s)) - ph)
-
-        def apply():
+        if self._mode != "seek":
+            self._pos = float(pos or 0)
+        self._paused = bool(paused)
+        if self._mode != "vol":
             try:
-                if not self._shown:
-                    self._win.Show()
-                    self._shown = True
-                    self._noactivate()
-                    self._log("show %s,%s %sx%s visible=%s" % (px, py, pw, ph, self._win.Visible))
-                    # Show 会把焦点抢走，立刻还给主窗体：不然播放器的键盘快捷键会失灵
-                    try:
-                        self._form.Activate()
-                    except Exception:
-                        pass
-                if self._last != (px, py, pw, ph):
-                    from System.Drawing import Rectangle
-                    self._win.Bounds = Rectangle(px, py, pw, ph)
-                    self._round(pw, ph)
-                    self._last = (px, py, pw, ph)
-                self._raise()
-                self._parts(s)
-            except Exception as e:
-                self._log("show-fail %r at %s,%s %sx%s" % (e, px, py, pw, ph))
-        self._ui(apply)
+                v = float(vol if vol is not None else 100)
+            except Exception:
+                v = 100.0
+            self._vol = max(0.0, min(100.0, v))
+            if self._vol > 0.5:
+                self._lastvol = self._vol
+        self._geom = (x, y, w, h, vw, vh)
+        self._enabled = True
+        if wake:
+            self._lastActive = time.time()
+            self._ui(self._show_now)
+        self._ui(self._place)
+
+    def _place(self):
+        try:
+            x, y, w, h, vw, vh = self._geom
+            s = self._scale()
+            mx = int(round(self.MARGIN * s))
+            pw = max(80, int(round(w * s)) - mx * 2)
+            ph = max(20, int(round(self.H * s)))
+            try:
+                org = self._form.PointToScreen(self._point(0, 0))
+                ox, oy = int(org.X), int(org.Y)
+            except Exception:
+                ox = oy = 0
+            px = ox + int(round(x * s)) + mx
+            py = oy + int(round(y * s)) + max(0, int(round((h - self.BOTTOM) * s)) - ph)
+            if self._last != (px, py, pw, ph):
+                from System.Drawing import Rectangle
+                self._win.Bounds = Rectangle(px, py, pw, ph)
+                self._round(pw, ph)
+                self._last = (px, py, pw, ph)
+            self._parts(s)
+        except Exception as e:
+            self._log("place-fail %r" % (e,))
 
     def hide(self):
         def apply():
             try:
-                if self._shown:
-                    self._log("hide")
-                self._win.Hide()
-                self._shown = False
+                self._enabled = False
+                self._hide_now()
             except Exception as e:
-                self._log("hide-fail %r" % (e,))
+                self._log("hide-call-fail %r" % (e,))
         self._ui(apply)
 
 
@@ -870,7 +1083,23 @@ def main():
                     except Exception:
                         pass
 
-                core.PROG_OVERLAY = ProgressOverlay(window.native, core.MPV_HOST, on_seek)
+                def on_play():
+                    # 原生条的播放/暂停键：让 mpv 自己翻转 pause
+                    try:
+                        core._helper_json("/mpvcmd", {"cmd": "pause"})
+                    except Exception:
+                        pass
+
+                def on_volume(v):
+                    # 原生条的音量：写回 mpv，同时让网页的音量图标/数值跟上
+                    try:
+                        core._helper_json("/mpvcmd", {"cmd": "volume", "value": float(v)})
+                    except Exception:
+                        pass
+                    core.VOL_FROM_NATIVE[0] = (int(v), time.time())
+
+                core.PROG_OVERLAY = ProgressOverlay(window.native, core.MPV_HOST,
+                                                    on_seek, on_play, on_volume)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
                 core.DRAG_HOST = DragHost(window.native)
             except Exception:

@@ -2110,10 +2110,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/prog":
                 try:
                     if d.get("show") and PROG_OVERLAY is not None:
-                        PROG_OVERLAY.show(float(d.get("x", 0)), float(d.get("y", 0)),
-                                          float(d.get("w", 0)), float(d.get("h", 0)),
-                                          float(d.get("vw", 1)), float(d.get("vh", 1)),
-                                          float(d.get("pos", 0)), float(d.get("dur", 0)))
+                        PROG_OVERLAY.update(float(d.get("x", 0)), float(d.get("y", 0)),
+                                            float(d.get("w", 0)), float(d.get("h", 0)),
+                                            float(d.get("vw", 1)), float(d.get("vh", 1)),
+                                            float(d.get("pos", 0)), float(d.get("dur", 0)),
+                                            bool(d.get("paused")), d.get("vol"),
+                                            bool(d.get("wake")))
                     elif PROG_OVERLAY is not None:
                         PROG_OVERLAY.hide()
                     self.send_json({"ok": True, "native": PROG_OVERLAY is not None})

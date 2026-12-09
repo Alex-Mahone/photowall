@@ -291,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             out = {"ok": True, "running": st.get("running", False)}
             if out["running"]:
                 for prop, key in (("time-pos", "time"), ("duration", "duration"),
-                                  ("pause", "paused")):
+                                  ("pause", "paused"), ("volume", "volume")):
                     j = _mpv_send(["get_property", prop])
                     if j and j.get("error") == "success":
                         out[key] = j.get("data")
