@@ -1226,6 +1226,33 @@ class ProgressOverlay:
         except Exception as e:
             self._log("hide-fail %r" % (e,))
 
+    def _is_fg(self):
+        """主窗（含它里面的 mpv 子窗口）是不是当前前台窗口。
+        窗口被别的程序挡在后面时，光标扫过它原来的位置不该把条唤出来 —— 条是画在
+        屏幕上的独立小窗，不判断前台就会浮在别人的窗口上面，看着像"遮挡无效"。"""
+        try:
+            import ctypes
+            import os
+            u = ctypes.windll.user32
+            fg = u.GetForegroundWindow()
+            if not fg:
+                return False
+            me = int(self._form.Handle.ToInt64())
+            if int(fg) == me:
+                return True
+            # mpv 用 --wid 嵌进主窗，它的窗口在 owner 链上，取根窗口比就够
+            try:
+                if int(u.GetAncestor(int(fg), 2)) == me:   # GA_ROOT
+                    return True
+            except Exception:
+                pass
+            # 兜底：前台窗口属于本进程（拖拽层、音量浮层这类）
+            pid = ctypes.c_ulong(0)
+            u.GetWindowThreadProcessId(int(fg), ctypes.byref(pid))
+            return int(pid.value) == os.getpid()
+        except Exception:
+            return True
+
     def _tick(self, sender, e):
         """全局光标轮询：动一下就出，静止 1.5 秒就收。"""
         try:
@@ -1246,6 +1273,13 @@ class ProgressOverlay:
             moved = (self._lastp is None
                      or abs(px - self._lastp[0]) > 3 or abs(py - self._lastp[1]) > 3)
             self._lastp = (px, py)
+            # 窗口在后台（被别的窗口挡住）就彻底不参与：不显示、已在显示的直接收。
+            # 拖动中（_mode）保持，别把手里的进度条收走。
+            if self._mode is None and not self._is_fg():
+                self._insideSince = None
+                if self._shown:
+                    self._hide_now("bg")
+                return
             if not self._form.Bounds.Contains(p):
                 # 鼠标跑到别的屏幕上去了，别把条留在画面里
                 if self._shown and self._mode is None:
