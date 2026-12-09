@@ -37,6 +37,10 @@ MPV = {"proc": None, "pipe": None, "src": "", "title": "", "seq": 0}
 MPV_LOCK = threading.RLock()
 RID = [0]
 
+# uosc 会画在视频画面上的可视元素；窗口内大图态整组禁用（用网页控制栏），
+# 只有沉浸/全屏（mpv 铺满画面）才由页面放出来
+UOSC_ELEMENTS = "timeline,controls,volume,top_bar,speed,window_border,menu"
+
 
 def _mpv_log(msg):
     """mpv 由 helper 拉起，stdout/stderr 默认被主程序丢到 DEVNULL；
@@ -231,6 +235,18 @@ def _mpv_open(data):
     st = _mpv_status()
     if not st.get("running"):
         st["log"] = _mpv_log_tail()
+    else:
+        # uosc 默认全部禁用：窗口内大图态用网页那条控制栏，只有沉浸/全屏
+        # （mpv 铺满画面、网页 DOM 压不上去）才由前端 /mpvcmd{"cmd":"uosc","on":true} 放出来。
+        # 脚本是异步加载的，启动瞬间发消息会丢，所以延迟 1 秒。
+        def _hide_uosc():
+            time.sleep(1.0)
+            try:
+                _mpv_send(["script-message-to", "uosc", "disable-elements", "app", UOSC_ELEMENTS],
+                          wait=False)
+            except Exception:
+                pass
+        threading.Thread(target=_hide_uosc, daemon=True).start()
     return st
 
 
@@ -323,9 +339,19 @@ class Handler(BaseHTTPRequestHandler):
             elif c == "volume":
                 r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
             elif c == "uosc":
-                # 沉浸/全屏唤出进度条：由 scripts\pw_progress.lua 画在视频帧上，
-                # 2.6 秒后它自己清掉，不需要成对的隐藏命令
-                r = _mpv_send(["script-message", "pw-progress"])
+                # on：允许 uosc 元素 + 立即显示（嵌入模式下 mpv 收不到鼠标移动，
+                #     显隐全由页面根据全局光标轮询驱动）
+                # off：先降到不可见再销毁元素，画面回到完全干净
+                on = bool(data.get("on"))
+                if on:
+                    _mpv_send(["script-message-to", "uosc", "disable-elements", "app", ""], wait=False)
+                    r = _mpv_send(["script-message-to", "uosc", "set-min-visibility", "1",
+                                   "timeline,controls,volume,top_bar"])
+                else:
+                    _mpv_send(["script-message-to", "uosc", "set-min-visibility", "0",
+                               "timeline,controls,volume,top_bar"], wait=False)
+                    r = _mpv_send(["script-message-to", "uosc", "disable-elements", "app",
+                                   UOSC_ELEMENTS], wait=False)
             else:
                 r = None
             self.send_json({"ok": bool(r and r.get("error") == "success"), "reply": r})

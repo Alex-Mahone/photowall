@@ -2925,15 +2925,16 @@ let ctlTimer=0,ctlPoll=0,ctlX=null,ctlY=null,ctlOkSince=0,ctlProgAt=0;
 function ctlShow(){
  if(!immersive||!mpvCurrent)return;
  $('lb').classList.add('ctlshow');
- /* 唤出 mpv 那条 OSD 进度条。轮询 280ms 一次，这里再节流 400ms，
-    避免鼠标划一下就狂发 show-progress 把 OSD 顶得闪。 */
- if(performance.now()-ctlProgAt>400){ctlProgAt=performance.now();mpvCmd('uosc')}
+ /* 唤出 mpv 里的 uosc 进度条。嵌入模式下 mpv 收不到鼠标移动，只能由这里驱动；
+    轮询 280ms 一次，这里再节流 400ms，避免鼠标划一下就狂发消息。 */
+ if(performance.now()-ctlProgAt>400){ctlProgAt=performance.now();mpvCmd('uosc',{on:true})}
  clearTimeout(ctlTimer);ctlTimer=setTimeout(ctlHide,CTL_HIDE_MS);
 }
 /* 全屏控制栏静止多久自动收起。原来 3000ms，用户反馈"太久"（盯着画面等它让开），
    收到 1800ms：比一次"看一眼进度再松手"略长，又不会挡着画面不动。 */
 const CTL_HIDE_MS=1800;
-function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0}
+function ctlHide(){$('lb').classList.remove('ctlshow');clearTimeout(ctlTimer);ctlTimer=0;
+ if(immersive&&mpvCurrent)mpvCmd('uosc',{on:false})}
 function ctlPollStart(){
  if(ctlPoll)return;
  ctlX=null;ctlY=null;
@@ -2973,9 +2974,10 @@ function setImmersive(on,deferFit){
  immersive=!!on;
  $('lb').classList.toggle('immersive',immersive);
  $('btnImmersive').classList.toggle('on',immersive);
- /* 沉浸/全屏：进度条由 mpv 的 OSD bar 画在视频帧上（网页 DOM 盖不住原生窗口），
-     鼠标一动就 show-progress 唤出，2.6 秒后 mpv 自己淡出。 */
- if(mpvCurrent&&immersive)mpvCmd('uosc');
+ /* 沉浸/全屏：把 uosc 放出来（mpv 铺满画面，进度条画在视频帧上，
+     显隐由上面的 ctlShow/ctlHide 驱动）；退回窗口态：重新禁用它，
+     避免它跟网页那条控制栏打架。 */
+ if(mpvCurrent)mpvCmd('uosc',{on:immersive});
  if(immersive){if(mpvCurrent)ctlEnterVideo()}else{ctlLeave()}
  /* 屏幕全屏紧跟着就会改窗口尺寸：先按旧尺寸缩放一次、180ms 后再按新尺寸来一次，
     大图会被重采样两遍（就是那一下卡顿）。交给 resize + 末尾兜底那一遍就够了。 */
