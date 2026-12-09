@@ -352,7 +352,7 @@ html.rz-nofx .card img{transition:none!important}
 
 /* 大图查看：顶部工具条 + 中间图片/贴边信息栏 + 底部胶片条（参照系统「快速查看」的两栏结构）
    配色全部走主题变量：浅色主题下是浅底白栏，深色主题下是深底，不再和网格页两种世界 */
-#lb{display:none;position:fixed;inset:0;width:100vw;background:var(--bg);color:var(--fg);z-index:100;flex-direction:column} /* 100vw 盖住 scrollbar-gutter 预留的槽位，否则右边漏一条 */
+#lb{display:none;position:fixed;inset:0;width:100%;background:var(--bg);color:var(--fg);z-index:100;flex-direction:column}
 #lb.show{display:flex}
 .lbtop{flex:0 0 50px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border-bottom:1px solid var(--border)}
 .lbtop .meta{min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden}
@@ -1225,6 +1225,19 @@ function mpvPoll(){
    return;
   }
   mpvDead=false;
+  /* 原生进度条上的「沉浸 / 全屏」按钮（以及它转发的 Esc）：
+     后端把命令挂在这次轮询结果里，取到就执行一次，紧接着清空。 */
+  if(j.cmd){
+   const c=j.cmd;
+   /* 屏幕全屏本身就是沉浸态的超集；全屏里"退出沉浸"会让原生条失去推送源直接消失，
+      把用户困在无边框无控制条的窗口里，所以全屏态下这个键不动作，退出全屏请用全屏键或 Esc。 */
+   if(c==='immersive'){if(!scrFull)toggleImmersive();}
+   else if(c==='fullscreen')toggleScreenFull();
+   else if(c==='esc'){
+    if(scrFull)toggleScreenFull(false);
+    else if(immersive)setImmersive(false);
+   }
+  }
   const s=$('mpvseek'),dur=$('mpvdur'),bar=$('mpvbar');
   /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内、或切视频后 1.2s 内先别覆盖
      （seekabs 还没生效 / 新片还没真正起播），否则 duration 和 time 会来回跳。 */
@@ -3106,7 +3119,7 @@ async function toggleScreenFull(force){
  }
 }
 function toggleFull(){toggleScreenFull()}
-$('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon()};
+$('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon();refitVideo()};
 /* 点照片外的空白处关闭大图：只在“按下”和“松开”都落在空白处时才关，
    避免拖选备注文字、拖图片时松手在外面被误关 */
 let lbDownBlank=false;

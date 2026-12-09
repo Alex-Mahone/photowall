@@ -496,8 +496,10 @@ class ProgressOverlay:
     IC_PAUSE = "\uE769"
     IC_VOL = "\uE767"
     IC_MUTE = "\uE74F"
+    IC_IMM = "\uE8A9"      # ViewAll：沉浸（只留画面，藏掉信息栏/顶栏/胶片条）
+    IC_FULL = "\uE740"     # FullScreen：屏幕全屏
 
-    def __init__(self, form, host, on_seek, on_play, on_volume):
+    def __init__(self, form, host, on_seek, on_play, on_volume, on_cmd=None):
         import clr  # noqa: F401
         from System import Action
         from System.Drawing import Color, Point, Size, ContentAlignment, Font, FontStyle
@@ -505,10 +507,12 @@ class ProgressOverlay:
                                           Panel, Label, Timer)
 
         self._form = form
+        self._host = host          # MpvHost：拿 _wv 用，显示后把键盘焦点还给 WebView2
         self._action = Action
         self._on_seek = on_seek
         self._on_play = on_play
         self._on_volume = on_volume
+        self._on_cmd = on_cmd      # ('immersive' / 'fullscreen')：交给页面去切模式
         self._point, self._size = Point, Size
         self._vw = 1920.0
         self._pos = 0.0
@@ -611,6 +615,16 @@ class ProgressOverlay:
         self._btnVol.ForeColor = Color.FromArgb(255, 240, 240, 240)
         win.Controls.Add(self._btnVol)
 
+        # 最右两个模式按钮：沉浸（只留画面）、全屏（铺满屏幕）。点一下由页面切状态，
+        # 和网页顶栏那两个按钮走同一条路，避免两套状态。
+        self._btnImm = icon_lbl(self.IC_IMM, 11)
+        self._btnImm.ForeColor = Color.FromArgb(255, 240, 240, 240)
+        win.Controls.Add(self._btnImm)
+
+        self._btnFull = icon_lbl(self.IC_FULL, 11)
+        self._btnFull.ForeColor = Color.FromArgb(255, 240, 240, 240)
+        win.Controls.Add(self._btnFull)
+
         self._vhit = Panel()
         self._vhit.BackColor = bg
         win.Controls.Add(self._vhit)
@@ -634,7 +648,8 @@ class ProgressOverlay:
 
         for c in (win, self._btnPlay, self._lblTime, self._phit, self._track,
                   self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
-                  self._vtrack, self._vfill, self._vthumb, self._vthumbIn):
+                  self._vtrack, self._vfill, self._vthumb, self._vthumbIn,
+                  self._btnImm, self._btnFull):
             try:
                 c.MouseDown += self._down
                 c.MouseMove += self._move
@@ -805,6 +820,10 @@ class ProgressOverlay:
             self._btnPlay.ForeColor = Color.White
             self._btnVol.BackColor = card
             self._btnVol.ForeColor = sub
+            self._btnImm.BackColor = card
+            self._btnImm.ForeColor = sub
+            self._btnFull.BackColor = card
+            self._btnFull.ForeColor = sub
             self._track.BackColor = bd
             self._vtrack.BackColor = bd
             self._fill.BackColor = acc
@@ -859,8 +878,12 @@ class ProgressOverlay:
             self._lblTime.Size = self._size(tw, hgt)
             x += tw + gap
 
-            vol_w = vi + gap // 2 + vw
-            track_w = max(40, w - x - pad - vol_w - gap * 2)
+            # 右侧一律从右端反推，不靠累加：累加差 4px 最右按钮就顶出窗口
+            full_x = w - pad - btn
+            imm_x = full_x - btn - gap
+            vox = imm_x - gap - vw              # 音量条左端
+            vbx = vox - gap // 2 - vi           # 音量图标左端
+            track_w = max(40, vbx - gap * 2 - x)
             self._phit.Location = self._point(x, 0)
             self._phit.Size = self._size(track_w, hgt)
             cy = (hgt - bar) // 2
@@ -879,13 +902,11 @@ class ProgressOverlay:
             self._thumbIn.Size = self._size(thin, thin)
             self._circle(self._thumb)
             self._circle(self._thumbIn)
-            x += track_w + gap * 2
 
-            self._btnVol.Location = self._point(x, (hgt - vi) // 2)
+            self._btnVol.Location = self._point(vbx, (hgt - vi) // 2)
             self._btnVol.Size = self._size(vi, vi)
-            x += vi + gap // 2
 
-            self._vhit.Location = self._point(x, (hgt - hit_h) // 2)
+            self._vhit.Location = self._point(vox, (hgt - hit_h) // 2)
             self._vhit.Size = self._size(vw, hit_h)
             vy = (hit_h - bar) // 2
             self._vtrack.Location = self._point(0, vy)
@@ -902,6 +923,12 @@ class ProgressOverlay:
             self._vthumbIn.Size = self._size(vthin, vthin)
             self._circle(self._vthumb)
             self._circle(self._vthumbIn)
+
+            # 沉浸 / 全屏两个按钮：右端，用与播放键同尺寸的圆形热点（视觉仍是裸图标）
+            self._btnImm.Location = self._point(imm_x, (hgt - btn) // 2)
+            self._btnImm.Size = self._size(btn, btn)
+            self._btnFull.Location = self._point(full_x, (hgt - btn) // 2)
+            self._btnFull.Size = self._size(btn, btn)
 
             self._lblTime.Text = "%s / %s" % (self._fmt(self._pos), self._fmt(self._dur))
             self._btnPlay.Text = self.IC_PAUSE if not self._paused else self.IC_PLAY
@@ -922,6 +949,10 @@ class ProgressOverlay:
                 self._pending = "play"
             elif self._btnVol.Bounds.Contains(p):
                 self._pending = "mute"
+            elif getattr(self, "_btnImm", None) is not None and self._btnImm.Bounds.Contains(p):
+                self._pending = "imm"
+            elif getattr(self, "_btnFull", None) is not None and self._btnFull.Bounds.Contains(p):
+                self._pending = "full"
             elif self._phit.Bounds.Contains(p):
                 self._mode = "seek"
                 self._seek_at(p.X)
@@ -958,6 +989,13 @@ class ProgressOverlay:
                 self._parts(self._scale())
                 try:
                     self._on_volume(self._vol)
+                except Exception:
+                    pass
+            elif self._pending in ("imm", "full"):
+                # 模式切换交给页面（它是唯一的模式状态持有者），这里只发意图
+                try:
+                    if self._on_cmd:
+                        self._on_cmd("immersive" if self._pending == "imm" else "fullscreen")
                 except Exception:
                     pass
             self._mode = None
@@ -999,6 +1037,11 @@ class ProgressOverlay:
                 self._log("show %s" % (why,))
                 try:
                     self._form.Activate()   # Show 会抢焦点，立刻还给主窗
+                    # 主窗拿到焦点还不够：Esc/空格要在网页里生效，焦点必须落在 WebView2 上。
+                    # 否则全屏时按 Esc 毫无反应（用户"全屏按 esc 退不出去"就是这个）。
+                    wv = getattr(self._host, "_wv", None)
+                    if wv is not None:
+                        wv.Focus()
                 except Exception:
                     pass
             self._raise()
@@ -1256,8 +1299,21 @@ def main():
                         pass
                     core.VOL_FROM_NATIVE[0] = (int(v), time.time())
 
+                def on_cmd(name):
+                    # 原生条上的沉浸/全屏按钮：入队，等页面 500ms 轮询取走后执行
+                    try:
+                        import json as _json
+                        import urllib.request as _u
+                        req = _u.Request(
+                            "http://127.0.0.1:%d/api/progcmd" % core.PORT,
+                            data=_json.dumps({"cmd": name}).encode("utf-8"),
+                            headers={"Content-Type": "application/json"})
+                        _u.urlopen(req, timeout=2).read()
+                    except Exception:
+                        pass
+
                 core.PROG_OVERLAY = ProgressOverlay(window.native, core.MPV_HOST,
-                                                    on_seek, on_play, on_volume)
+                                                    on_seek, on_play, on_volume, on_cmd)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
                 core.DRAG_HOST = DragHost(window.native)
             except Exception:

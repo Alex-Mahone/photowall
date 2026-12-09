@@ -401,6 +401,7 @@ VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭
 PROG_OVERLAY = None     # 浮在视频画面底部的原生进度条（沉浸/全屏时显示，可拖动）
 WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
 VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
+PROG_CMD = [None]             # 原生进度条按钮（沉浸/全屏/esc）的待执行命令，前端轮询取走即清
 
 # ---------- 拖出到程序外（资源管理器 / 微信 / PS） ----------
 DRAG_HOST = None      # 桌面窗口注入的原生拖放宿主；None（源码调试）时前端提示不支持
@@ -1891,7 +1892,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(mpv_status_payload())
             return
         if path == "/api/mpvpos":
-            self.send_json(_helper_json("/mpvpos", timeout=3))
+            j = _helper_json("/mpvpos", timeout=3)
+            # 原生进度条按钮按下的命令（沉浸/全屏/esc）：随这次轮询带回页面执行一次
+            try:
+                c = PROG_CMD[0]
+                if c and isinstance(j, dict):
+                    j["cmd"] = c
+                PROG_CMD[0] = None
+            except Exception:
+                pass
+            self.send_json(j)
             return
         if path == "/api/cursor":
             # 全屏播放时鼠标多半停在 mpv 的原生面板上，WebView2 收不到 mousemove，
@@ -2037,7 +2047,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n).decode("utf-8")
         now = datetime.now().isoformat(timespec="seconds")
-        if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup", "/api/prog"):
+        if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup", "/api/prog", "/api/progcmd"):
             try:
                 d = json.loads(body) if body.strip() else {}
             except Exception:
@@ -2121,6 +2131,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": True, "native": PROG_OVERLAY is not None})
                 except Exception as e:
                     self.send_json({"ok": False, "error": str(e)})
+                return
+            # 原生进度条上的模式按钮：只入队，等页面轮询 /api/mpvpos 时取走执行
+            if u.path == "/api/progcmd":
+                c = str(d.get("cmd") or "")
+                if c in ("immersive", "fullscreen", "esc"):
+                    PROG_CMD[0] = c
+                self.send_json({"ok": True, "queued": PROG_CMD[0]})
                 return
             self.send_json(_helper_json("/mpvcmd", d))
             return
