@@ -1563,10 +1563,55 @@ def _activate_existing_instance(timeout=3.0):
     return False
 
 
+def _boot_log(msg):
+    r"""启动链路打点：写 data\startup.log。只用于排查"双击没反应"这类启动期问题。"""
+    try:
+        p = os.path.join(DATA_DIR, "startup.log")
+        if os.path.exists(p) and os.path.getsize(p) > 256 * 1024:
+            os.replace(p, p + ".1")      # 只留上一份，别无限长
+        with open(p, "a", encoding="utf-8") as f:
+            f.write("%s pid=%d %s\n" % (time.strftime("%m-%d %H:%M:%S"), os.getpid(), msg))
+    except Exception:
+        pass
+
+_SINGLE_INSTANCE_NAME = "Local\\PhotoWall.SingleInstance"
+
+
+def _wait_mutex_gone(name, timeout=15.0):
+    """等旧实例彻底退出（同名的互斥量对象消失），返回 True 表示可以接管。
+
+    注意判据是"对象还在不在"，不是"有没有人持有"：PhotoWall 只用 CreateMutex
+    做存在性标记，从来不 WaitForSingleObject 去抢所有权，所以互斥量始终是
+    signaled 的 —— 按"无人持有"判断会立刻误判成旧实例已退出，拿去 CreateMutex
+    又照样撞 183，进程白等一场直接退出（用户看到的就是双击没反应）。
+
+    用户点窗口 X 之后进程还要 3~5 秒才真正结束（等转码子进程、关 WebView2），
+    这几秒里双击图标就会走到这里。
+    """
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        h = k32.CreateMutexW(None, False, name)
+        err = ctypes.get_last_error()
+        if h:
+            k32.CloseHandle(h)
+        if err != 183:                   # 对象不存在了：旧实例已经彻底退出
+            return True
+        time.sleep(0.25)
+    return False
+
+
 def acquire_single_instance():
     """同一时间只允许一个实例；已在跑就把它提到前台并返回 False。
 
     用命名互斥量判断：进程退出时系统自动释放，不会留下需要清理的锁文件。
+    旧实例正在退出（找不到窗口、但互斥量还没释放）时，等它退出后自己接管继续启动。
     """
     global _SINGLE_INSTANCE_HANDLE
     import ctypes
@@ -1574,20 +1619,50 @@ def acquire_single_instance():
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
     k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
-    h = k32.CreateMutexW(None, False, "Local\\PhotoWall.SingleInstance")
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k32.CreateMutexW(None, False, _SINGLE_INSTANCE_NAME)
+    err = ctypes.get_last_error()
+    if err != 183:                       # 没撞上已有实例：正常启动
+        _SINGLE_INSTANCE_HANDLE = h
+        _boot_log("acquire: got mutex")
+        return True
+
+    # 撞上了。**先把自己刚打开的句柄关掉**：不关的话对象被本进程续着命，
+    # 下面等"对象消失"就永远等不到（旧实例早退了，等的却是自己）。
+    try:
+        if h:
+            k32.CloseHandle(h)
+    except Exception:
+        pass
+    _SINGLE_INSTANCE_HANDLE = None
+
+    # 先试着把已有窗口叫到前面（正常"已经开着"的情况）。
+    _boot_log("acquire: already exists")
+    if _activate_existing_instance(2.0):
+        _boot_log("acquire: activated existing window, exit")
+        return False
+    # 叫不到窗口 = 旧实例正在退出。等它彻底退掉，然后自己接管，
+    # 别静默退出（那样用户双击完两边都没窗口）。
+    _boot_log("acquire: no window -> wait mutex gone")
+    if not _wait_mutex_gone(_SINGLE_INSTANCE_NAME, 15.0):
+        # 等满也没等到：多半旧实例卡住没退。这时保持老行为，不再开第二个。
+        _boot_log("acquire: wait timed out")
+        _activate_existing_instance(1.0)
+        return False
+    h = k32.CreateMutexW(None, False, _SINGLE_INSTANCE_NAME)
     err = ctypes.get_last_error()
     _SINGLE_INSTANCE_HANDLE = h
-    if err == 183:                       # ERROR_ALREADY_EXISTS
-        if _activate_existing_instance():
-            return False
-        time.sleep(1.5)                  # 旧实例可能还在起窗口，再等一次
+    _boot_log("acquire: retake mutex err=%d" % err)
+    if err == 183:                       # 极小概率：别人抢先开了
         _activate_existing_instance(2.0)
         return False
     return True
 
 
-def main():
+def _main_inner():
+    _boot_log("main: begin")
     if not acquire_single_instance():
+        _boot_log("main: acquire said no, exit")
         return
     os.makedirs(THUMB_DIR, exist_ok=True)
     core.init_db()
@@ -1611,6 +1686,7 @@ def main():
                 shutil.copy2(src, dst)
 
     port = free_port()
+    _boot_log("main: port=%d" % port)
     from http.server import ThreadingHTTPServer
     srv = ThreadingHTTPServer(("127.0.0.1", port), core.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -1755,12 +1831,27 @@ def main():
     window.events.shown += on_shown
     window.events.closing += on_closing
     # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
-    webview.start(private_mode=False,
-                  storage_path=os.path.join(DATA_DIR, "webview_data"))
+    _boot_log("main: webview.start")
+    try:
+        webview.start(private_mode=False,
+                      storage_path=os.path.join(DATA_DIR, "webview_data"))
+    except Exception:
+        import traceback
+        _boot_log("main: webview.start FAILED\n" + traceback.format_exc())
+        raise
     # 窗口已消失，这里只等后台收尾（通常 <1 秒，最多 6 秒），避免进程拖着不走
     if cleanup["thread"] is not None:
         cleanup["thread"].join(timeout=6)
     os._exit(0)
+
+
+def main():
+    try:
+        _main_inner()
+    except Exception:
+        import traceback
+        _boot_log("FATAL\n" + traceback.format_exc())
+        raise
 
 
 if __name__ == "__main__":
