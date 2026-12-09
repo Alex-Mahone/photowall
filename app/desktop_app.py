@@ -485,8 +485,9 @@ class ProgressOverlay:
     H = 50          # 逻辑高度（与窗口进度条 #mpvbar 一致）
     BAR = 4         # 进度轨道粗细（与 #mpvseek 一致）
     PAD = 12        # 左右内边距（与 #mpvbar padding 一致）
-    MARGIN = 28     # 条两侧离画面边缘的留白
-    BOTTOM = 58     # 距视频区底部
+    MARGIN = 0      # 通栏：左右贴到视频区边缘（窗口进度条就是贴边的）
+    BOTTOM = 0      # 贴到视频区最下方
+    RADIUS = 0      # 直角；窗口进度条是通栏直角，不做圆角
     IDLE_MS = 2600  # 鼠标静止多久后收起
 
     # Segoe MDL2 Assets 是 Windows 自带的图标字体，比自己画路径省事且不会缺字
@@ -536,7 +537,7 @@ class ProgressOverlay:
         win.MinimizeBox = False
         win.MaximizeBox = False
         win.TopMost = False        # 靠 Owner 关系保证在主窗之上
-        win.Opacity = 0.94
+        win.Opacity = 1.0          # 不透明：窗口进度条也是实心的，通栏白/深条不穿透画面
         win.BackColor = bg
         win.Text = "PhotosWallProgress"
         # 全屏时主窗自己是 TopMost，两个 TopMost 窗口谁在上看谁最后设置，
@@ -559,6 +560,11 @@ class ProgressOverlay:
             except Exception:
                 pass
             return l
+
+        # 顶部 1px 分隔线：窗口进度条是 border-top，通栏贴边时靠它跟画面分界
+        self._topline = Panel()
+        self._topline.BackColor = Color.FromArgb(255, 58, 58, 58)
+        win.Controls.Add(self._topline)
 
         self._btnPlay = icon_lbl(self.IC_PLAY, 14)
         self._btnPlay.BackColor = Color.FromArgb(255, 0, 103, 192)   # 圆形实心播放键（跟窗口进度条一致）
@@ -738,11 +744,15 @@ class ProgressOverlay:
             pass
 
     def _round(self, w, h):
-        """切圆角：全宽直角黑条压在画面上太硬。"""
+        """圆角/直角。RADIUS=0 时回到直角（通栏贴边，和窗口进度条一致）。"""
         try:
             from System.Drawing.Drawing2D import GraphicsPath
             from System.Drawing import Region
-            r = max(2, min(12, int(h // 2)))
+            r = int(round(self.RADIUS * self._scale())) if self.RADIUS else 0
+            if r <= 0:
+                self._win.Region = None
+                return
+            r = min(r, int(h // 2))
             path = GraphicsPath()
             path.AddArc(0, 0, 2 * r, 2 * r, 180, 90)
             path.AddArc(w - 2 * r, 0, 2 * r, 2 * r, 270, 90)
@@ -775,46 +785,34 @@ class ProgressOverlay:
             return default
 
     def _apply_pal(self):
-        """全屏进度条配色。
-        强调色/轨道/文字沿用主题，但**底色固定深色**：这条是浮在画面上的，
-        浅色主题下若跟着 card 变成白条，遇到白墙/雪景/白底照片就整条"消失"
-        （用户已经报过"进度条又不见了"）。深色底在什么画面上都看得见，
-        元素规格、强调色仍与窗口进度条完全一致。"""
+        """全屏进度条直接套用窗口进度条的配色：底色 card、文字 sub、轨道 border、强调 accent。
+        位置也贴画面最下方通栏、直角，观感与窗口进度条一致；
+        只在沉浸/全屏时出现，行为（自动隐藏/拖动/音量）不变。"""
         try:
             from System.Drawing import Color
             p = self._pal or {}
-            sub = self._hex(p.get("sub"), Color.FromArgb(255, 154, 163, 178))
-            bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 62, 70))
+            card = self._hex(p.get("card"), Color.FromArgb(255, 43, 43, 43))
+            sub = self._hex(p.get("sub"), Color.FromArgb(255, 160, 160, 160))
+            bd = self._hex(p.get("border"), Color.FromArgb(255, 58, 58, 58))
             acc = self._hex(p.get("accent"), Color.FromArgb(255, 76, 194, 255))
-            bar = Color.FromArgb(255, 15, 18, 23)          # 浮条底色，固定深
-            # 浅色主题的 accent 是 #0067c0 这种深蓝，压在深底上偏闷，提亮一档
-            acc = self._brighten(acc, 1.45)
-            self._win.BackColor = bar
+            self._win.BackColor = card
             for c in (self._phit, self._vhit):
-                c.BackColor = bar
-            self._lblTime.BackColor = bar
-            self._lblTime.ForeColor = Color.FromArgb(255, 196, 202, 212)
+                c.BackColor = card
+            self._lblTime.BackColor = card
+            self._lblTime.ForeColor = sub
+            self._topline.BackColor = bd
             self._btnPlay.BackColor = acc
             self._btnPlay.ForeColor = Color.White
-            self._btnVol.BackColor = bar
-            self._btnVol.ForeColor = Color.FromArgb(255, 235, 240, 248)
-            self._track.BackColor = Color.FromArgb(255, 58, 62, 70)
-            self._vtrack.BackColor = Color.FromArgb(255, 58, 62, 70)
+            self._btnVol.BackColor = card
+            self._btnVol.ForeColor = sub
+            self._track.BackColor = bd
+            self._vtrack.BackColor = bd
             self._fill.BackColor = acc
             self._vfill.BackColor = acc
             self._thumb.BackColor = acc
             self._vthumb.BackColor = acc
         except Exception as e:
             self._log("pal-fail %r" % (e,))
-
-    @staticmethod
-    def _brighten(c, k):
-        """把颜色往白色方向提 k 倍的亮度（只提不压，保持色相）。"""
-        from System.Drawing import Color
-        def f(v):
-            v = min(255, int(round(v * k)))
-            return v
-        return Color.FromArgb(255, f(c.R), f(c.G), f(c.B))
 
     def _circle(self, c):
         """把控件裁成圆形（播放键、圆点拇指）。WinForms 没有 border-radius，只能设 Region。"""
@@ -850,6 +848,8 @@ class ProgressOverlay:
             vthin = max(4, int(round(7 * s)))
 
             x = pad
+            self._topline.Location = self._point(0, 0)
+            self._topline.Size = self._size(w, max(1, int(round(1 * s))))
             self._btnPlay.Location = self._point(x, (hgt - btn) // 2)
             self._btnPlay.Size = self._size(btn, btn)
             self._circle(self._btnPlay)
