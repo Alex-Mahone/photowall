@@ -1932,6 +1932,7 @@ def image_bytes(path):
 _IMP = {"job": None}
 _IMP_LOCK = threading.RLock()
 _IMP_STOP = [False]
+_IMP_BUSY = [False]       # 正在遍历/建任务，挡住第二次点击起两个线程
 
 
 def _norm_path(p):
@@ -2009,11 +2010,22 @@ def _probe_text_private(path):
         return ""
     tmp = ""
     try:
-        fd, tmp = tempfile.mkstemp(prefix="pwprobe_", suffix=".log", dir=BASE_DIR)
+        # 落系统临时目录：程序可能装在只读位置（Program Files / 只读盘），
+        # 那一刻 mkstemp 失败会让所有视频都判成「没有拍摄时间」而落进 04。
+        fd, tmp = tempfile.mkstemp(prefix="pwprobe_", suffix=".log")
         os.close(fd)
         with open(tmp, "wb") as f:
-            subprocess.Popen([ff, "-hide_banner", "-i", path], stdout=f, stderr=f,
-                             creationflags=0x08000000).wait(timeout=20)
+            p = subprocess.Popen([ff, "-hide_banner", "-i", path], stdout=f, stderr=f,
+                                 creationflags=0x08000000)
+            try:
+                p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                # 坏文件会把 ffmpeg 卡住，超时必须杀掉，否则进程一直留在后台
+                try:
+                    p.kill()
+                    p.wait(timeout=3)
+                except Exception:
+                    pass
         with open(tmp, encoding="utf-8", errors="ignore") as f:
             return f.read()
     except Exception:
@@ -2098,7 +2110,7 @@ def _imp_snapshot():
             return {"ok": True, "state": "idle"}
         out = {k: job.get(k) for k in
                ("id", "state", "dir", "total", "done", "current", "counts",
-                "skipped", "failed", "deleted", "only_new", "delete_src")}
+                "skipped", "dups", "failed", "deleted", "only_new", "delete_src")}
         out["errors"] = list(job.get("errors") or [])[-5:]
         out["error_count"] = len(job.get("errors") or [])
         t1 = job.get("t1") or time.time()
@@ -2109,39 +2121,48 @@ def _imp_snapshot():
 
 def _imp_worker(job):
     lib = job["lib"]
+    seen = set()          # 本批已经复制过的 (文件名, 大小)：源里同一份东西出现两次只留一份
     try:
         for p in job["items"]:
             if _IMP_STOP[0]:
                 job["state"] = "stopped"
                 break
+            name = os.path.basename(p)
+            try:
+                key = (name.lower(), os.stat(p).st_size)
+            except OSError:
+                key = None
+            if key and key in seen:
+                job["dups"] += 1
+                job["done"] += 1
+                continue
             rel, cat = _import_target(p)
             dst_dir = os.path.join(lib, rel)
             try:
                 os.makedirs(dst_dir, exist_ok=True)
-                dst = os.path.join(dst_dir, _unique_name(dst_dir, os.path.basename(p)))
+                dst = os.path.join(dst_dir, _unique_name(dst_dir, name))
                 shutil.copy2(p, dst)          # copy2 保留 mtime，日期排序才不会全变今天
             except Exception as e:
                 job["failed"] += 1
                 if len(job["errors"]) < 40:
-                    job["errors"].append([os.path.basename(p), str(e)[:200]])
+                    job["errors"].append([name, str(e)[:200]])
                 job["done"] += 1
                 continue
+            if key:
+                seen.add(key)
             job["counts"][cat] = job["counts"].get(cat, 0) + 1
             if job["delete_src"]:
                 ok, msg = to_recycle_bin(p)
                 if ok:
                     job["deleted"] += 1
                 elif len(job["errors"]) < 40:
-                    job["errors"].append([os.path.basename(p), "原文件删除失败：" + msg])
+                    job["errors"].append([name, "原文件删除失败：" + msg])
             job["done"] += 1
-            job["current"] = os.path.basename(p)
-        if job["state"] == "running":
-            job["state"] = "done"
+            job["current"] = name
     except Exception as e:
         job["state"] = "error"
         job["errors"].append(["-", str(e)[:300]])
     finally:
-        job["t1"] = time.time()
         job["current"] = ""
         try:
             scan_lib()                         # 新文件进索引，缩略图/尺寸后台补
@@ -2150,43 +2171,79 @@ def _imp_worker(job):
         except Exception:
             pass
         _invalidate_files()
+        job["t1"] = time.time()
+        # 索引建完才置 done：前端一看到 done 就立刻拉 /api/files，
+        # 早置会让「导入完成」弹出来而列表里还没有新图。
+        if job["state"] == "running":
+            job["state"] = "done"
+
+
+def _is_drive_root(p):
+    r"""盘符根（D:\ 这种）不算能导入的文件夹：整盘遍历几分钟起步，还容易把系统目录拖进来。"""
+    try:
+        drive, tail = os.path.splitdrive(os.path.abspath(p))
+        return bool(drive) and tail.strip("\\/") == ""
+    except Exception:
+        return False
 
 
 def imp_start(root, only_new, delete_src):
     root = os.path.abspath(root or "")
     if not os.path.isdir(root):
         return {"ok": False, "error": "文件夹不存在或不可访问"}
+    if _is_drive_root(root):
+        return {"ok": False, "error": "这是整个磁盘的根目录，请选里面的具体文件夹"}
     if _is_under(root, LIB):
         return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
     with _IMP_LOCK:
-        if _IMP["job"] and _IMP["job"].get("state") == "running":
+        if _IMP_BUSY[0] or (_IMP["job"] and _IMP["job"].get("state") == "running"):
             return {"ok": False, "error": "已经有一个导入任务在跑，等它结束或先停止"}
-    items, skip = _media_walk(root, only_new=bool(only_new))
-    if not items:
-        return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
-                "skipped": skip}
-    job = {"id": "%d" % int(time.time() * 1000), "state": "running", "dir": root,
-           "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
-           "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
-           "skipped": skip, "failed": 0, "deleted": 0, "errors": [],
-           "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
-    _IMP_STOP[0] = False
-    with _IMP_LOCK:
-        _IMP["job"] = job
-    threading.Thread(target=_imp_worker, args=(job,), daemon=True).start()
-    return _imp_snapshot()
+        _IMP_BUSY[0] = True        # 遍历要几秒，这期间再点一次不能起第二个线程
+    try:
+        items, skip = _media_walk(root, only_new=bool(only_new))
+        if not items:
+            return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
+                    "skipped": skip}
+        job = {"id": "%d" % int(time.time() * 1000), "state": "running", "dir": root,
+               "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
+               "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
+               "skipped": skip, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
+               "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
+        _IMP_STOP[0] = False
+        with _IMP_LOCK:
+            _IMP["job"] = job
+        threading.Thread(target=_imp_worker, args=(job,), daemon=True).start()
+        return _imp_snapshot()
+    finally:
+        _IMP_BUSY[0] = False
+
+
+CAM_SAMPLE_MAX = 200      # 抽查上限：统计「有没有相机信息」要真的开图，全量开几千张太慢
 
 
 def imp_scan(root, only_new):
     root = os.path.abspath(root or "")
     if not os.path.isdir(root):
         return {"ok": False, "error": "文件夹不存在或不可访问"}
+    if _is_drive_root(root):
+        return {"ok": False, "error": "这是整个磁盘的根目录，请选里面的具体文件夹"}
     if _is_under(root, LIB):
         return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
     items, skip = _media_walk(root, only_new=bool(only_new))
-    img = sum(1 for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT)
-    return {"ok": True, "total": len(items), "images": img, "videos": len(items) - img,
-            "skipped": skip}
+    imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
+    checked = imgs[:CAM_SAMPLE_MAX]
+    nocam = 0
+    for p in checked:
+        try:
+            cam, _shot = _image_cam_shot(p)
+        except Exception:
+            cam = ""
+        if not cam:
+            nocam += 1
+    return {"ok": True, "total": len(items), "images": len(imgs),
+            "videos": len(items) - len(imgs), "skipped": skip,
+            "nocam": nocam, "cam_checked": len(checked),
+            "cam_sampled": len(checked) < len(imgs)}
 
 
 def _quick_dirs():

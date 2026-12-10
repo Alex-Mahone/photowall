@@ -3793,8 +3793,13 @@ async function impScan(dir){
   if(!j.ok){$('impScan').innerHTML='<b style="color:var(--danger)">'+esc(j.error)+'</b>';$('impGo').disabled=true;return}
   IMP.found=j;
   const skip=j.skipped?('其中 <b>'+j.skipped+'</b> 个按「文件名+大小」判断已在整理库里，会跳过'):'';
+  /* 没有相机信息的图会进 03_网络素材。图片多时服务端只抽查前 200 个，这里照实说「抽查」 */
+  const cam=(j.images&&j.nocam!==undefined)
+   ?('；'+(j.cam_sampled?('抽查 <b>'+j.cam_checked+'</b> 个里有 <b>'+j.nocam+'</b> 个'):('其中 <b>'+j.nocam+'</b> 个'))+
+     '没有相机信息，会当普通图片分到 03_网络素材')
+   :'';
   $('impScan').innerHTML=j.total
-   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+'。')
+   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+cam+'。')
    :('这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已在库里'):'没有找到图片或视频')+'。');
   $('impGo').disabled=!j.total;
  }catch(e){
@@ -3865,6 +3870,7 @@ async function impFinish(j){
  $('impDone').innerHTML='<b>'+line+'</b>：处理 '+(j.done||0)+' 个，'+
   '01 '+(c['01']||0)+' · 02 '+(c['02']||0)+' · 03 '+(c['03']||0)+' · 04 '+(c['04']||0)+
   (j.skipped?('，跳过已在库中的 '+(j.skipped||0)+' 个'):'')+
+  (j.dups?('，本批重复跳过 '+(j.dups||0)+' 个'):'')+
   (j.failed?('，<span style="color:var(--danger)">失败 '+(j.failed||0)+' 个</span>'):'')+
   (j.deleted?('，原文件已送回收站 '+(j.deleted||0)+' 个'):'')+'。'+
   ((j.errors&&j.errors.length)?('<br><span style="color:var(--sub)">出错示例：'+j.errors.map(e=>esc(e[0])+'（'+esc(e[1])+'）').join('；')+'</span>'):'')+
