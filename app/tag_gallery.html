@@ -539,7 +539,7 @@ html.lbopen,html.lbopen body,html.setopen,html.setopen body{overflow:hidden}
 /* 灯箱里整页本来就不滚了：scrollbar-gutter:stable 还会白留一条 10px 槽，
    在 WebView2 里漏在信息栏右边变成灰色竖带。灯箱期间关掉预留，底色铺到窗口边缘；
    关闭灯箱自动恢复网格页的稳定槽位，不会看到页面缩放。 */
-html.lbopen,html.setopen{scrollbar-gutter:auto}
+html.lbopen{scrollbar-gutter:auto}
 /* 打开设置/大图时锁滚动会撤销经典滚动条，补等量右内边距，避免整页突然变宽像缩放 */
 html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 信息栏贴边、和顶栏同色，不再是一块浮起来的圆角卡片 */
@@ -676,7 +676,7 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 设置抽屉 */
 .mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:110}
 .mask.show{display:block}
-.panel{position:fixed;top:0;right:0;bottom:0;width:356px;max-width:92vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.panel{position:fixed;top:0;right:calc(-1 * var(--sbw,0px));bottom:0;width:356px;max-width:92vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 /* 全软件统一细滚动条：白色容器里轨道与容器同色（看不见宽槽），只留细灰滑块，和主页一致 */
 .panel::-webkit-scrollbar-track,.panelL::-webkit-scrollbar-track,
 .pop::-webkit-scrollbar-track,.tagquick::-webkit-scrollbar-track{background:var(--card)}
