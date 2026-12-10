@@ -2008,16 +2008,17 @@ function layoutMasonry(wrapW,gp){
  const cw=(wrapW-gp*(cols-1))/cols;
  const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
  const colH=new Array(cols).fill(0);
+ let lastLabel=null;
  groups.forEach(grp=>{
-  let rowY=Math.min(...colH);
-  /* 分组日期带横跨整行：插之前先把各列拉平到最低点，否则带子只能盖住最短那列，
-     别的列会从带子上方冒出来（这也是当初"占一格"方案首行参差的根因） */
-  if(grp.label&&view.dateMode==='inline'&&view.layout!=='waterfall'&&grp.items.length){
-   const bandY=Math.max(...colH);
-   POS.push({key:'band:'+grp.key,band:1,x:0,y:bandY,w:wrapW,h:LABH,label:grp.label,count:grp.items.length});
-   for(let i=0;i<cols;i++)colH[i]=bandY+LABH+gp;
-   rowY=bandY+LABH+gp;
+  /* 网格模式的内联日期：不再横跨整行占一条带子（那样每换一个月图片就被顶断一行），
+     改成把这一组的标签放进"当前最短那列"的顶部，只把这一列往下推 BANDH，其余列照常接图。 */
+  if(grp.label&&view.dateMode==='inline'&&view.layout!=='waterfall'&&grp.items.length&&grp.label!==lastLabel){
+   const c=minCol(colH);
+   POS.push({key:'band:'+grp.key,band:1,ov:1,x:xs[c],y:colH[c],w:cw,h:20,label:grp.label,count:grp.items.length});
+   colH[c]+=BANDH;
   }
+  lastLabel=grp.label;
+  const rowY=Math.min(...colH);
   if(grp.label)GPOS.push({label:grp.label,count:grp.items.length,year:grp.year||'',y:rowY});
   grp.items.forEach(x=>{
    const c=minCol(colH);
