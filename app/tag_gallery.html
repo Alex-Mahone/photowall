@@ -134,10 +134,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    隐藏的 select 只存值，按钮和弹层沿用筛选下拉的自绘观感；面板 z-index 120，弹层要压在它上面。 */
 .setsel{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:120px;
   padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);
-  color:var(--fg);font-size:13px}
+  color:var(--fg);font-size:13px;user-select:none}
 .setsel svg{flex:none;color:var(--sub)}
 .setsel:hover,.setsel.on{border-color:var(--accent)}
-#setThemePop{z-index:130;width:max-content;min-width:120px;padding:5px}
+/* 设置面板里两个自绘下拉共用的菜单层：面板 z-index 120，菜单要压在它上面 */
+#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:5px}
+.libsel{flex:1;min-width:0}
+.libsel .setsel{width:100%}
+#setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
 /* 星级筛选：多选复选框菜单，替代原来的单选下拉 */
 .ratebtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px} /* 与后面三个筛选胶囊完全同款，去掉旧 76px 下限 */
 .ratebtn svg{flex:none;width:12px;height:12px;color:var(--sub)}
@@ -1028,7 +1032,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   </div>
   <div class="set-item">
     <span class="title">图库位置</span>
-    <div class="set-line"><select id="setLibSelect" style="flex:1;min-width:0"></select><button id="btnLibSwitch">切换</button></div>
+    <div class="set-line"><span class="selwrap libsel"><select id="setLibSelect" hidden></select><button type="button" class="setsel" id="setLibBtn" aria-haspopup="true" aria-expanded="false"><span id="setLibText">读取中…</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setLibPop"></div></span><button id="btnLibSwitch">切换</button></div>
     <div class="set-line" style="margin-top:8px"><input type="text" id="setLibPath" placeholder="D:\照片\整理库"><button id="btnLibAdd">添加并切换</button></div>
     <div class="desc" id="libDesc">读取中…</div>
   </div>
@@ -2259,6 +2263,21 @@ function buildThemeSel(){
   pop.appendChild(b);
  });
 }
+/* 图库位置下拉：和主题下拉同一套自绘观感。选项由 /api/lib 动态给，只更新显示与存值，
+   真正切库仍由旁边的「切换」按钮走 postLib()，不在这里偷偷执行 */
+function buildLibSelPop(){
+ const sel=$('setLibSelect'),pop=$('setLibPop'),text=$('setLibText');
+ if(!sel||!pop||!text)return;
+ text.textContent=(sel.options[sel.selectedIndex]||{}).textContent||'读取中…';
+ pop.replaceChildren();
+ [...sel.options].forEach(o=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;
+  b.textContent=o.textContent;b.title=o.textContent;
+  b.onclick=e=>{e.stopPropagation();sel.value=o.value;buildLibSelPop();closeAllPops()};
+  pop.appendChild(b);
+ });
+}
 function syncSelLabels(){['fSize','fExt','fNote'].forEach(buildSelPop)}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
@@ -2343,6 +2362,7 @@ function applyLib(){
  if(warn){warn.classList.toggle('show',!on);$('libWarnPath').textContent=on?'':(LIBINFO.path||'')}
  const sel=$('setLibSelect');
  if(sel)sel.innerHTML=(LIBINFO.items||[]).map((it,i)=>'<option value="'+i+'"'+(it.current?' selected':'')+'>'+esc(it.name)+(it.online?'':' · 离线')+'</option>').join('');
+ buildLibSelPop();
  const d=$('libDesc');
  if(d)d.innerHTML='当前 <b>'+esc(LIBINFO.path||'—')+'</b><br>'+(on?('在线 · '+LIBINFO.files+' 张图片'):'未连接：移动硬盘没插，或目录被改名');
 }
@@ -3639,8 +3659,8 @@ $('btnLrSync').onclick=async()=>{
 /* 布局 / 排序 / 信息 三个弹层 */
 function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
- ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn']];
-const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop','setThemePop']);
+ ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop','setThemePop','setLibPop']);
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
@@ -3728,6 +3748,7 @@ $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSetting
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
 $('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
 $('setThemeBtn').onclick=e=>{e.stopPropagation();togglePop('setThemePop','setThemeBtn')};
+$('setLibBtn').onclick=e=>{e.stopPropagation();togglePop('setLibPop','setLibBtn')};
 $('panel').addEventListener('scroll',replacePops,{passive:true});
 /* 缩略图缓存状态 / 重建 */
 let thumbTimer=null,thumbWasRunning=false;
