@@ -240,6 +240,12 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 动态模式下不画墙内带子（POS 也不生成，这里是双保险） */
 .wall.dynamic .dayband{display:none}
 .dayband b{font-size:12.5px;color:var(--fg);font-weight:650;letter-spacing:.2px;white-space:nowrap}
+/* 内联日期：不占一整行，小胶囊贴在每组第一张图的左上角（宽度按内容走，别铺满整行） */
+.dayband.ov{width:auto!important;height:auto!important;z-index:4;align-items:center;gap:6px;
+ padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--card) 88%,transparent);
+ border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.16);overflow:visible}
+.dayband.ov b{font-size:11.5px}
+.dayband.ov span{font-size:10.5px}
 .card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
 .card:hover{box-shadow:none}
 /* 图片框：裁切只发生在这里，下方的信息行不会被裁掉 */
@@ -1928,6 +1934,9 @@ function groupOfCalc(x){
     只剩两个日期带，内联看着像没用。组名是纯年份时改按拍摄时间细到月：
     先找路径里的 2025-03 这种月目录，没有再退回文件修改时间。 */
  const lbl=x.cat.split('/').pop();
+ /* 有些分类目录本身就是 "2024-07"，直接拿来当标签会和旁边的「2024年7月」重复成两条 */
+ const lm=/^(\d{4})-(\d{1,2})$/.exec(lbl);
+ if(lm)return{key:'c_'+x.cat,label:lm[1]+'年'+(+lm[2])+'月',year:lm[1],sort:lm[1]+'-'+('0'+lm[2]).slice(-2)};
  if(/^\d{4}$/.test(lbl)){
   const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(x.path);
   let y=lbl,mo='';
@@ -1966,7 +1975,9 @@ function minCol(a){let m=0;for(let i=1;i<a.length;i++)if(a[i]<a[m])m=i;return m}
 function buildGroups(){
  if(view.sortKey!=='shot'){groups=shown.length?[{key:'all',label:'',year:'',sort:'',items:shown}]:[];return}
  const map=new Map();
- shown.forEach(x=>{const k=groupOf(x);if(!map.has(k.key))map.set(k.key,Object.assign({},k,{items:[]}));map.get(k.key).items.push(x)});
+ /* 分组键用 label：同一个月里照片和视频是两个 cat（key 不同、label 相同），
+    按 key 分会在墙上把一个月劈成两条一样的日期带 */
+ shown.forEach(x=>{const k=groupOf(x);const kk=k.label?'L:'+k.label:k.key;if(!map.has(kk))map.set(kk,Object.assign({},k,{items:[],key:kk}));map.get(kk).items.push(x)});
  groups=[...map.values()];
  if(scope==='photos')groups.sort((a,b)=>view.sortDesc?b.sort.localeCompare(a.sort):a.sort.localeCompare(b.sort));
  else groups.sort((a,b)=>view.sortDesc?b.label.localeCompare(a.label,'zh'):a.label.localeCompare(b.label,'zh'));
@@ -2013,8 +2024,12 @@ function layoutMasonry(wrapW,gp){
 const JMINW=64;              /* 自适应布局里一张图的最小宽度：再窄就成了"照片切片" */
 function layoutJustified(wrapW,gp){
  const target=colW(),ch=capH();
- const cnt={};shown.forEach(x=>{const k=groupOf(x).key;cnt[k]=(cnt[k]||0)+1});
- let y=0,i=0,lastGroup=null,prevRowGroup=null;
+ const cnt={},cntL={};
+ shown.forEach(x=>{const g=groupOf(x);cnt[g.key]=(cnt[g.key]||0)+1;
+  /* 同一个月里，照片和视频分属两个组（key 不同、label 一样），按 key 数会把一个月拆成两条
+     相同的「2025年1月」；日期只认 label，张数也按 label 合计 */
+  if(g.label)cntL[g.label]=(cntL[g.label]||0)+1});
+ let y=0,i=0,lastLabel=null,prevRowGroup=null,prevRowLabel=null;
  while(i<shown.length){
   const row=[],rs=[];let sum=0;
   while(i<shown.length){
@@ -2023,30 +2038,15 @@ function layoutJustified(wrapW,gp){
    row.push(shown[i]);rs.push(r);sum+=r;i++;
    if(nh<=target*0.94)break;
   }
- /* 这一行第一张图和上一行末张不是同一组，就先给整行让出一条日期带 */
- const gRow=groupOf(row[0]);
- if(gRow.label&&view.dateMode==='inline'&&gRow.key!==prevRowGroup){
-  /* 自适应一行可能横跨好几个月（某个月只剩一两张时最容易）：这时候只写第一个月的名字、
-    张数却按"整个月"算，就会把三张图说成「2015年6月 · 1 张」。
-     跨组时把带子改成覆盖整行的说法：同年只写「2015年」，跨年写「2015年12月 – 2016年1月」，
-     张数按这一行实际的张数。单组行照旧用整月张数（一个月的图可能跨好几行）。 */
-  let bl=gRow.label,bc=cnt[gRow.key]||0;
-  const gEnd=groupOf(row[row.length-1]);
-  if(gEnd.key!==gRow.key){
-   const y1=gRow.year||'';
-   if(y1&&gEnd.year===y1){
-    bl=y1+'年';
-   }else{
-    /* 跨年份时按时间先后写区间（墙是倒序排的，先出现的是新的那端） */
-    const A=((gRow.sort||'')<=(gEnd.sort||''))?gRow:gEnd;
-    const B=(A===gRow)?gEnd:gRow;
-    bl=A.label+' – '+B.label;
-   }
-   bc=row.length;
-  }
-  POS.push({key:'band:'+gRow.key,band:1,x:0,y:y,w:wrapW,h:LABH,label:bl,count:bc});
-  y+=LABH+gp;
- }
+ /* 内联日期：不再占一整行（那样每逢换月就空出一条横带），改成谁新起一组、
+    就把这组的标签贴在那组第一张图的左上角。一行里换了两个月，就并排贴两个小标签。 */
+ const indate=view.dateMode==='inline';
+ const starts=[];
+ if(indate)row.forEach((it,j)=>{
+  const g=groupOf(it),prev=j?groupOf(row[j-1]).label:prevRowLabel;
+  if(g.label&&g.label!==prev)starts.push({j:j,g:g});
+ });
+ const rowY=y;
  let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
  const isLast=i>=shown.length;
  if(isLast&&h>target*1.7)h=target*1.7;   /* 末行不强行拉高 */
@@ -2077,16 +2077,27 @@ function layoutJustified(wrapW,gp){
  const full=totF>=avail-1;                 /* 末行没铺满就保持右缘参差，不要硬拉一张到边上 */
  const hRow=Math.max(40,Math.round(h));
  let cum=0,x=0;
+ const xs=new Array(row.length),ws=new Array(row.length);
  row.forEach((it,j)=>{
   cum+=fw[j]+(j<row.length-1?gp:0);
   const edge=(full&&j===row.length-1)?Math.round(wrapW):Math.round(cum);
   const w=Math.max(1,edge-x);
   const g0=groupOf(it);
-  if(g0.key!==lastGroup){GPOS.push({label:g0.label,count:cnt[g0.key]||0,year:g0.year||'',y:y});lastGroup=g0.key}
+  if(g0.label!==lastLabel){GPOS.push({label:g0.label,count:cntL[g0.label]||0,year:g0.year||'',y:rowY});lastLabel=g0.label}
+  xs[j]=x;ws[j]=w;
   POS.push({key:it.id,x:x,y:y,w:w,h:hRow+ch,iH:hRow,item:it,year:g0.year||'',label:g0.label,count:cnt[g0.key]||0});
   x=edge+gp;
  });
+ /* 把这一行里每个"新起一组"的小标签贴到那组第一张图的左上角 */
+ starts.forEach((s,k)=>{
+  const j0=s.j,j1=(k+1<starts.length)?starts[k+1].j:row.length;
+  const x0=xs[j0];
+  const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+ws[row.length-1]);
+  POS.push({key:'band:'+s.g.key+':'+rowY,band:1,ov:1,x:x0,y:Math.max(0,rowY-9),w:Math.max(56,x1-x0),h:20,
+   label:s.g.label,count:cntL[s.g.label]||0});
+ });
  prevRowGroup=groupOf(row[row.length-1]).key;
+ prevRowLabel=groupOf(row[row.length-1]).label;
  y+=hRow+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -2144,8 +2155,13 @@ const _skCache=new WeakMap();
 function shotKey(x){
  const c=x&&_skCache.get(x);
  if(c&&c.path===(x.rel||x.path))return c.v;
- const m=String(x.rel||x.path||'').match(/(\d{4})[-_/](\d{1,2})/);
- const v=m?(m[1]+'-'+('0'+m[2]).slice(-2)):'0000-00';
+ /* 必须只认「年-月」目录这一种：老的 /(\d{4})[-_/](\d{1,2})/ 会把 02_拍摄视频/2024/2024-10
+    里的 "2024/2" 当成 2024 年 20 月，于是整个 2024 年的视频排序键全一样、退化成按文件名排，
+    月份就散成一团（内联日期因此一行里蹦出好几个月份）。 */
+ const s=String(x.rel||x.path||'');
+ const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(s);
+ const y=/(?:^|[\\/])(\d{4})(?=[\\/]|$)/.exec(s);
+ const v=m?(m[1]+'-'+('0'+m[2]).slice(-2)):(y?y[1]+'-00':'0000-00');
  if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),v:v});
  return v;
 }
@@ -2172,6 +2188,9 @@ function sortShown(){
  const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||'')}));
  arr.sort((a,b)=>{
   let c=(typeof a.v==='number'&&typeof b.v==='number')?a.v-b.v:SORT_COLL.compare(String(a.v),String(b.v));
+  /* 没有年月的素材（网络图片/GIF/表情包）排序键全一样，只按文件名比就会把这几个分类
+     打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。 */
+  if(!c)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
   if(!c&&a.n!==b.n)c=SORT_COLL.compare(a.n,b.n);
   return c*dir;
  });
@@ -2246,7 +2265,7 @@ function clearWall(){
 }
 function bandEl(p){
  const d=document.createElement('div');
- d.className='dayband';
+ d.className='dayband'+(p.ov?' ov':'');
  d.innerHTML='<b>'+esc(p.label)+'</b>'+(p.count?'<span>'+p.count+' 张</span>':'');
  return d;
 }
