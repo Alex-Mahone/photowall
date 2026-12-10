@@ -230,7 +230,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
-.wall.cozy{--gap:18px} .wall.compact{--gap:6px}
+/* 间距由开发者面板可调（--gap-cozy / --gap-compact），CSS 与 JS 的 gapPx() 读同一组值 */
+.wall.cozy{--gap:var(--gap-cozy,18px)} .wall.compact{--gap:var(--gap-compact,6px)}
 .day{margin:0}
 .day-head{display:flex;align-items:baseline;gap:8px;margin:16px 0 10px;color:var(--sub);font-size:11px}
 .day-head b{font-size:13px;color:var(--fg);font-weight:650;letter-spacing:.2px}
@@ -1160,6 +1161,9 @@ body.devdrag *{cursor:move!important}
     <div class="dv-sec">图片圆角</div>
     <div class="dv-row"><span class="dv-k">形状</span><div class="segmented" id="devRadSeg" style="flex:1"><button type="button" data-r="0">方角</button><button type="button" data-r="1">圆角</button></div></div>
     <div class="dv-row"><span class="dv-k">半径 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
+    <div class="dv-sec">图片间距</div>
+    <div class="dv-row"><span class="dv-k">宽敞 <b id="devGapCozyVal">18px</b></span><input type="range" id="devGapCozy" min="0" max="40" step="1" value="18"></div>
+    <div class="dv-row"><span class="dv-k">紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -1608,7 +1612,7 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
- imgRound:true,imgR:8};
+ imgRound:true,imgR:8,gapCozy:18,gapCompact:6};
  /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
     imgRound=false 就是方角（--thumb-r 归零，但角度值保留，切回圆角还是原角度）；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -1731,6 +1735,15 @@ function applySettings(){
   [...$('devRadSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===round));
   $('devRad').value=ir;$('devRad').disabled=!round;
   $('devRadVal').textContent=round?(ir+'px'):'方角';
+ }
+ /* 图片间距：宽敞 / 紧凑各一份，CSS 变量与 gapPx() 同源，改完要重排一次才生效（见下面的绑定） */
+ const gc=Math.max(0,Math.min(40,settings.gapCozy==null?18:+settings.gapCozy||0));
+ const gk=Math.max(0,Math.min(24,settings.gapCompact==null?6:+settings.gapCompact||0));
+ document.documentElement.style.setProperty('--gap-cozy',gc+'px');
+ document.documentElement.style.setProperty('--gap-compact',gk+'px');
+ if($('devGapCozy')){
+  $('devGapCozy').value=gc;$('devGapCozyVal').textContent=gc+'px';
+  $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
  }
  if(hexOK(dc))document.documentElement.style.setProperty('--seldeep',dc);
  else document.documentElement.style.removeProperty('--seldeep');
@@ -1897,7 +1910,14 @@ function groupOfCalc(x){
  }
  return{key:'c_'+x.cat,label:lbl,year:'',sort:x.cat};
 }
-function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}function gapPx(){return view.density==='compact'?6:view.density==='cozy'?18:16}
+function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}
+/* 间距：两种密度各一份可调值（开发者面板），没设过就用定稿的 18 / 6 */
+function gapPx(){
+ const def=view.density==='compact'?6:view.density==='cozy'?18:16;
+ const raw=view.density==='compact'?settings.gapCompact:view.density==='cozy'?settings.gapCozy:null;
+ const n=raw==null?def:+raw;
+ return Math.max(0,Math.min(48,isFinite(n)?n:def));
+}
 function colsNow(){const g=$('grid');const w=g.clientWidth||1200;const cw=colW(),gp=gapPx();return Math.max(1,Math.floor((w+gp)/(cw+gp)))}
 /* ---------- 布局：一整面墙绝对排布 ----------
    以前每个月份各开一个 CSS columns 容器，稀疏月份（只有一两张）会在同一行里
@@ -4180,6 +4200,15 @@ $('devRadSeg').onclick=e=>{
  settings.imgRound=(b.dataset.r==='1');saveSettings();applySettings();
 };
 $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
+/* 间距：拖动时先改数值（标签即时变），停手 220ms 再重排一次——
+   瀑布流/自适应是 JS 算的绝对位置，光改变量不重排不动 */
+let __gapT=null;
+function devGapApply(key,val){
+ settings[key]=val;saveSettings();applySettings();
+ clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},220);
+}
+$('devGapCozy').oninput=e=>devGapApply('gapCozy',+e.target.value);
+$('devGapCompact').oninput=e=>devGapApply('gapCompact',+e.target.value);
 $('devSelColor').oninput=e=>{settings.selColor=e.target.value;saveSettings();applySettings()};
 $('devSelColorReset').onclick=()=>{settings.selColor='';saveSettings();applySettings()};
 $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySettings()};
