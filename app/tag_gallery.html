@@ -13,6 +13,9 @@
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
+  /* 灯箱胶片条「预览框」（当前这张的外框）：颜色/粗细可在开发者面板里调，默认跟主题色。
+     不放在各个主题块里重复声明，用 var(--accent) 这样深浅主题各自取值 */
+  --filmring:var(--accent); --filmring-w:2px;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme]){
@@ -622,9 +625,9 @@ body.filmdrag *{cursor:ns-resize!important}
 .lbfilm .fitem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* 选中描边必须画在图片之上：inset box-shadow 会被铺满的 img 盖住（之前就是看不见选框的原因） */
 .lbfilm .fitem::after{content:"";position:absolute;inset:0;border-radius:inherit;
-  box-shadow:inset 0 0 0 2px var(--accent);opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
+  box-shadow:inset 0 0 0 var(--filmring-w) var(--filmring);opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
 .lbfilm .fitem.on{opacity:1;filter:none;transform:scale(1.03);
-  box-shadow:0 0 0 2px var(--accent),0 3px 10px rgba(0,0,0,.28)}
+  box-shadow:0 0 0 var(--filmring-w) var(--filmring),0 3px 10px rgba(0,0,0,.28)}
 .lbfilm .fitem.on::after{opacity:1}
 .lbfilm .fitem:hover{opacity:1;filter:none}
 .lbfilm .fitem .fd{position:absolute;left:4px;bottom:3px;font-size:9px;line-height:1.5;color:#fff;
@@ -793,11 +796,30 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .set-line input[type=text]{flex:1;min-width:0}
 .set-line output{min-width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
-/* 开发者设置：默认整块不渲染，只有 html.devmode 时才出现（见 Ctrl+Alt+D） */
-.devonly{display:none}
-html.devmode .devonly{display:block}
-#devSelColor{width:40px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer}
-#devSelW{flex:1}
+/* 开发者面板：默认不渲染，html.devmode 才出现（Ctrl+Alt+D）。
+   浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
+   这样在主界面和灯箱里都能一边调一边看，不挡操作 */
+#devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
+  background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:11px;
+  box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12px}
+html.devmode #devPanel{display:block}
+.dv-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;cursor:move;
+  border-bottom:1px solid var(--border);font-weight:600;font-size:12px;user-select:none}
+.dv-head button{border:0;background:none;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:0 2px}
+.dv-head button:hover{color:var(--fg)}
+.dv-body{padding:9px 10px 10px;display:flex;flex-direction:column;gap:7px}
+.dv-sec{font-size:11px;color:var(--sub)}
+.dv-row{display:flex;align-items:center;gap:8px}
+.dv-k{flex:0 0 66px;color:var(--fg)}
+.dv-k b{font-weight:600;color:var(--sub)}
+.dv-row input[type=range]{flex:1;min-width:0}
+.dv-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer}
+.dv-reset{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
+  font-size:11px;padding:2px 6px;cursor:pointer}
+.dv-reset:hover{color:var(--fg);border-color:var(--sub)}
+.dv-tip{font-size:10px;color:var(--sub);line-height:1.5;margin-top:1px}
+body.devdrag{cursor:move!important;user-select:none!important}
+body.devdrag *{cursor:move!important}
 .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
 .switch input{opacity:0;width:0;height:0}
 .switch .slider{position:absolute;inset:0;background:#9ca3af;border-radius:99px;transition:.18s;cursor:pointer}
@@ -1116,24 +1138,24 @@ html.devmode .devonly{display:block}
     <span class="title">界面主题</span>
     <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
-  <!-- 开发者：只在开发者模式（Ctrl+Alt+D 切换）下显示，平常完全不出现在设置里。
-       选框 = 选中卡片时四周内缩露出的那一圈（--seldeep / --selframe） -->
-  <div class="set-item devonly" id="setDevFrame">
-    <span class="title">开发者 · 选框</span>
-    <div class="set-line">
-      <span style="font-size:12px;color:var(--sub)">颜色 <b id="devSelColorHex">跟随主题</b></span>
-      <button type="button" id="devSelColorReset">跟随主题</button>
-      <input type="color" id="devSelColor" value="#93b6e2" title="选框颜色">
-    </div>
-    <div class="set-line" style="margin-top:10px">
-      <span style="font-size:12px;color:var(--sub)">粗细 <b id="devSelWVal">4px</b></span>
-      <input type="range" id="devSelW" min="0" max="12" step="1" value="4" style="flex:1">
-    </div>
-    <div class="desc">只影响「选中」时四周那一圈。0px = 不内缩（图片铺满，靠底纹提示选中）。
-      这组设置只在本机的开发者模式下可见，Ctrl+Alt+D 可随时关掉。</div>
-  </div>
   <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
 </aside>
+
+<!-- 开发者面板：从侧滑设置里独立出来的浮动小窗（Ctrl+Alt+D 开关）。
+     不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
+     两块：网格选框（选中卡片四周内缩那一圈）与预览框（灯箱胶片条里当前这张的外框） -->
+<div id="devPanel" aria-hidden="true">
+  <div class="dv-head" id="dvHead"><span>开发者 · 框线</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
+  <div class="dv-body">
+    <div class="dv-sec">网格选框</div>
+    <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
+    <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
+    <div class="dv-sec">预览框（灯箱胶片条）</div>
+    <div class="dv-row"><span class="dv-k">颜色 <b id="devFilmColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devFilmColorReset">跟随主题</button><input type="color" id="devFilmColor" value="#0067c0"></div>
+    <div class="dv-row"><span class="dv-k">粗细 <b id="devFilmWVal">2px</b></span><input type="range" id="devFilmW" min="0" max="16" step="1" value="2"></div>
+    <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
+  </div>
+</div>
 
 <div id="toast"></div>
 <!-- 删除二次确认：自绘弹出框，替掉浏览器原生 confirm（原生样式与界面不一致、且不可定制） -->
@@ -1572,7 +1594,9 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,selColor:'',selW:4};   /* selColor 空 = 跟随主题；selW 单位 px，对应 --selframe */
+ devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null};
+ /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
+    devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
   info:{name:true,ext:false,size:true,dim:false}};
@@ -1647,6 +1671,18 @@ window.addEventListener('pagehide',()=>{
 })();
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
+/* 开发者浮窗位置：记住上次拖到的地方；没拖过就用 CSS 里的右上角。
+   隐藏时（offsetParent 为空）不写位置，免得量到 0 宽高把窗口挤到边角上 */
+function placeDevPanel(){
+ const p=$('devPanel');if(!p)return;
+ if(!p.getClientRects().length)return;
+ const x=settings.devX,y=settings.devY;
+ if(typeof x==='number'&&typeof y==='number'&&isFinite(x)&&isFinite(y)){
+  p.style.left=Math.max(4,Math.min(innerWidth-p.offsetWidth-4,x))+'px';
+  p.style.top=Math.max(4,Math.min(innerHeight-p.offsetHeight-4,y))+'px';
+  p.style.right='auto';
+ }else{p.style.left='';p.style.top='';p.style.right=''}
+}
 function applySettings(){
  const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
  document.documentElement.style.setProperty('--col-w',s+'px');
@@ -1661,20 +1697,34 @@ function applySettings(){
  $('setMoreMotion').checked=!!settings.moreMotion;
  /* 样式全挂在 .more-motion 下：关掉后选中只剩静止蓝灰边框、删除也不再播动画 */
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
- /* 开发者模式：默认整块隐藏（html.devmode 才出现），Ctrl+Alt+D 开关。
-    选框 = 选中时四周内缩露出的那一圈：颜色写 --seldeep、宽度写 --selframe。
-    只覆盖在 documentElement 的内联样式上，不动主题里的默认值，清空就回到主题那套。 */
+ /* 开发者面板：默认不渲染（html.devmode 才出现），Ctrl+Alt+D 开关。
+    两组框线都只是覆盖在 documentElement 的内联变量上，不动主题里的默认值，
+    颜色清空 = 跟随主题。
+    ① 网格选框：--seldeep（颜色）/ --selframe（内缩宽度）
+    ② 灯箱预览框：--filmring（颜色）/ --filmring-w（线宽） */
  document.documentElement.classList.toggle('devmode',!!settings.devMode);
  const dc=String(settings.selColor||'').trim();
- const dw=Math.max(0,Math.min(12,settings.selW==null?4:+settings.selW||0));
- if(/^#[0-9a-fA-F]{6}$/.test(dc))document.documentElement.style.setProperty('--seldeep',dc);
+ const dw=Math.max(0,Math.min(16,settings.selW==null?4:+settings.selW||0));
+ const fc=String(settings.filmColor||'').trim();
+ const fw=Math.max(0,Math.min(16,settings.filmW==null?2:+settings.filmW||0));
+ const hexOK=v=>/^#[0-9a-fA-F]{6}$/.test(v);
+ if(hexOK(dc))document.documentElement.style.setProperty('--seldeep',dc);
  else document.documentElement.style.removeProperty('--seldeep');
  document.documentElement.style.setProperty('--selframe',dw+'px');
+ if(hexOK(fc))document.documentElement.style.setProperty('--filmring',fc);
+ else document.documentElement.style.removeProperty('--filmring');
+ document.documentElement.style.setProperty('--filmring-w',fw+'px');
  if($('devSelColor')){
-  $('devSelColor').value=/^#[0-9a-fA-F]{6}$/.test(dc)?dc:'#93b6e2';
-  $('devSelColorHex').textContent=/^#[0-9a-fA-F]{6}$/.test(dc)?('#'+dc.slice(1).toUpperCase()):'跟随主题';
+  const setC=(id,val,hexId,fallback)=>{
+   $(id).value=hexOK(val)?val:fallback;
+   $(hexId).textContent=hexOK(val)?('#'+val.slice(1).toUpperCase()):'跟随主题';
+  };
+  setC('devSelColor',dc,'devSelColorHex','#93b6e2');
+  setC('devFilmColor',fc,'devFilmColorHex','#0067c0');
   $('devSelW').value=dw;$('devSelWVal').textContent=dw+'px';
+  $('devFilmW').value=fw;$('devFilmWVal').textContent=fw+'px';
  }
+ placeDevPanel();
  $('hiddenTagName').textContent=hiddenName()||'隐藏';
  settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
  applyPin();applyTreeVisibility();
@@ -4077,15 +4127,44 @@ $('mask').onclick=closeSettings;
 $('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
 $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
-/* 开发者 · 选框：改一下立刻写进内联变量，不用重渲染整墙 */
+/* 开发者面板：两组框线，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
 $('devSelColor').oninput=e=>{settings.selColor=e.target.value;saveSettings();applySettings()};
 $('devSelColorReset').onclick=()=>{settings.selColor='';saveSettings();applySettings()};
 $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySettings()};
-/* Ctrl+Alt+D：本机开发者模式开关（只控制这组设置露不露出来，不影响功能） */
+$('devFilmColor').oninput=e=>{settings.filmColor=e.target.value;saveSettings();applySettings()};
+$('devFilmColorReset').onclick=()=>{settings.filmColor='';saveSettings();applySettings()};
+$('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySettings()};
+$('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
+/* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
+(function(){
+ const h=$('dvHead'),p=$('devPanel');if(!h||!p)return;
+ let sx=0,sy=0,ox=0,oy=0,on=false;
+ h.addEventListener('mousedown',e=>{
+  if(e.target.closest('button'))return;
+  e.preventDefault();
+  const r=p.getBoundingClientRect();ox=r.left;oy=r.top;sx=e.clientX;sy=e.clientY;on=true;
+  document.body.classList.add('devdrag');
+  const mv=ev=>{
+   if(!on)return;
+   const w=p.offsetWidth,ht=p.offsetHeight;
+   const x=Math.max(4,Math.min(innerWidth-w-4,ox+ev.clientX-sx));
+   const y=Math.max(4,Math.min(innerHeight-ht-4,oy+ev.clientY-sy));
+   p.style.left=x+'px';p.style.top=y+'px';p.style.right='auto';
+  };
+  const up=()=>{
+   on=false;document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);
+   document.body.classList.remove('devdrag');
+   const r2=p.getBoundingClientRect();settings.devX=Math.round(r2.left);settings.devY=Math.round(r2.top);saveSettings();
+  };
+  document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+ });
+})();
+/* Ctrl+Alt+D：本机开发者面板开关（只控制浮窗露不露出来，不影响功能） */
+addEventListener('resize',()=>placeDevPanel());
 document.addEventListener('keydown',e=>{
  if(!(e.ctrlKey&&e.altKey&&(e.key==='d'||e.key==='D')))return;
  e.preventDefault();settings.devMode=!settings.devMode;saveSettings();applySettings();
- toast(settings.devMode?'开发者模式已开启：设置里多了「开发者 · 选框」':'开发者模式已关闭');
+ toast(settings.devMode?'开发者面板已打开（Ctrl+Alt+D 收起）':'开发者面板已关闭');
 });
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
 $('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
