@@ -1145,11 +1145,6 @@ body.devdrag *{cursor:move!important}
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
   <div class="set-item">
-    <span class="title">导入照片</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">把外部文件夹的照片归到整理库</span><button id="btnImportOpen">选择文件夹…</button></div>
-    <div class="desc">按文件自身的相机信息 / 拍摄时间分到 01~04 四个目录；可只导未导入的，也能选择导入后删除原文件。复制失败的文件原样保留，不会丢。</div>
-  </div>
-  <div class="set-item">
     <span class="title">缩略图大小</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setSizeVal">180px</b></span><button id="btnOpenLayout">调整…</button></div>
     <div class="desc">只在「布局」面板里一处调整，主界面不再挂第二个滑杆。</div>
@@ -4363,7 +4358,8 @@ async function refreshAfterImport(){
  }catch(e){console.error('refreshAfterImport',e)}
 }
 $('btnImportPhotos').onclick=openImport;
-$('btnImportOpen').onclick=()=>{closeSettings();openImport()};
+/* 设置里已经撤掉「导入照片」入口，这里保留兼容：元素不在就跳过，别让初始化整段抛错 */
+if($('btnImportOpen'))$('btnImportOpen').onclick=()=>{closeSettings();openImport()};
 $('impClose').onclick=closeImport;
 $('impCancel').onclick=()=>{if(IMP.step===2){impStep(1);return}closeImport()};
 $('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
