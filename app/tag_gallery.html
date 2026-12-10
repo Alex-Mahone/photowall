@@ -366,19 +366,21 @@ html.railnear .card.edge-pick .pick{opacity:0!important;pointer-events:none!impo
   transform:translateY(-50%) translateX(8px);opacity:0;pointer-events:none;
   display:none;flex-direction:column;align-items:flex-end;gap:2px;z-index:18;
   padding:6px 0;user-select:none;touch-action:none;
-  transition:opacity .18s ease,transform .18s ease}
+  transition:opacity .2s ease,transform .24s cubic-bezier(.2,.8,.2,1)}
 .yearrail.show{display:flex}
 .yearrail.show.near{opacity:1;pointer-events:auto;transform:translateY(-50%)}
 .yearrail .y{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;
   height:20px;padding:0;border-radius:8px;font-size:0;color:var(--sub);
-  cursor:pointer;font-variant-numeric:tabular-nums;transition:color .14s,background .14s,font-size .14s}
+  cursor:pointer;font-variant-numeric:tabular-nums;
+  transition:color .18s,background .18s,font-size .2s cubic-bezier(.2,.8,.2,1),
+             min-width .2s cubic-bezier(.2,.8,.2,1),padding .2s,transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
 /* 刻度就是一条短横；当前年份那条更长更深，跟列表右侧的标记同一套 */
-.yearrail .y:after{content:"";width:9px;height:2px;border-radius:2px;background:var(--rail-tick);flex:none;transition:width .14s,background .14s}
-/* 平时只有刻度；鼠标停到某一年才显示年份数字 */
+.yearrail .y:after{content:"";width:9px;height:2px;border-radius:2px;background:var(--rail-tick);flex:none;transition:width .2s cubic-bezier(.2,.8,.2,1),background .18s}
+/* 平时只有刻度；鼠标停到哪年，哪年就长成气泡（包括当前年份以外的） */
 .yearrail .y:hover{font-size:11px;min-width:46px;padding:0 4px;color:var(--accent);background:var(--accent-soft)}
 .yearrail .y:hover:after{background:var(--rail-tick-on)}
 .yearrail .y.on{font-size:15px;font-weight:700;min-width:56px;padding:0 6px;
-  background:var(--card);color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  background:var(--card);color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.12);transform:translateX(-2px)}
 .yearrail .y.on:after{width:19px;background:var(--rail-tick-on)}
 .yearrail .y.hide{opacity:.32}
 
@@ -2156,11 +2158,19 @@ function jumpToYear(y){
  }
  syncFloat();paint(false);
 }
+/* 气泡跟「鼠标指着哪一年」走，而不是永远跟着当前顶部年份：
+   syncFloat 记下当前年，hover/拖动时覆盖；离开后再落回当前年。 */
+let railCurYear='',railHoverYear='';
+function setRailBubble(y){
+ document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===y));
+}
 function buildYearRail(){
  const rail=$('yearRail');
  const years=[...new Set(groups.map(g=>g.year).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
  rail.innerHTML='';
  years.forEach(y=>{const s=document.createElement('span');s.className='y';s.textContent=y;s.dataset.year=y;
+  s.onpointerenter=()=>{railHoverYear=y;setRailBubble(y)};
+  s.onpointerleave=()=>{railHoverYear='';setRailBubble(railCurYear)};
   s.onclick=e=>{e.stopPropagation();jumpToYear(y)};
   rail.appendChild(s)});
  /* scope 在 v1.3 里恒为 all，「拍摄照片」只是左侧目录筛选；按原条件这条轨永远不会出现。
@@ -2208,6 +2218,7 @@ function buildYearRail(){
  rail.addEventListener('pointerdown',e=>{
   if(!rail.classList.contains('show')||e.button!==0)return;
   dragging=true;rail.setPointerCapture(e.pointerId);
+  railHoverYear='';   /* 拖动时让气泡跟着实际跳到的年份走，不钉在按下那一刻 */
   const el=nearestY(e.clientY);if(el){lastYear=el.dataset.year;jumpToYear(lastYear)}
   e.preventDefault();
  });
@@ -2256,7 +2267,8 @@ function syncFloat(){
  /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
  const canShow=!!curLabel&&view.layout!=='list'&&(view.dateMode==='dynamic'||view.layout==='waterfall');
  f.classList.toggle('show',canShow);
- document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===curYear));
+ railCurYear=curYear;
+ setRailBubble(railHoverYear||curYear);
 }
 window.addEventListener('scroll',onScroll,{passive:true});
 let rzTimer=null,wallRzDirty=false,rzRelayoutAt=0,relayoutBusy=false;
