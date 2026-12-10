@@ -764,7 +764,9 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .copybtn{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
       font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
 .copybtn:hover{color:var(--accent);border-color:var(--accent-soft)}
-.panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border)}
+/* 设置面板要滚很久，头部吸顶：面板有 20px 上内边距，用 top:-20px 把吸顶位置顶回面板上沿，
+   再自己补上同样的 20px，滚动时「设置 / 关闭」不会被内容顶出去 */
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border);position:sticky;top:-20px;z-index:3;background:var(--card);padding-top:20px;margin-top:-20px}
 .panel-head h2{font-size:17px;font-weight:650}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
