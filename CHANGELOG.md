@@ -85,7 +85,9 @@
   `VS_VERSIONINFO`，不再依赖 powershell/cmd——工具读不到就等于没验证产物版本。
 - **构建戳 `_build_stamp`**：`build.py` 打包前把 `HEAD 短哈希 + 构建时间` 写进 `app\_build_stamp.py`，
   随 exe 打进去；自检直接比对 exe 里的戳与当前 HEAD。mtime 只是启发式，`touch` 一下就算不出来，
-  构建戳不怕。`desktop_app` 启动时把它写进 `_boot.log`，现场排查也能看到跑的是哪次提交。
+  构建戳不怕。戳比 HEAD 旧时再比一次 `stamp..HEAD` 的改动清单：只要没碰打包链路的文件
+  （比如事后补了文档或工具脚本），就按「打包源码没变」放行，不必为一个 docs 提交重打一遍。
+  `desktop_app` 启动时把它写进 `_boot.log`，现场排查也能看到跑的是哪次提交。
 - **自检分两档跑**：默认只查静态项（打完包你多半正开着程序，跑运行时会撞端口）；
   运行时检查（隔离实例 + 打 `/api/import_scan`）改成 `--check-runtime` 显式开启，发版前手跑；
   `--strict` 把 WARN 升级成 FAIL，用于发版前的严格档。端口被占只算 WARN 并跳过——端口被占不等于产物有问题。

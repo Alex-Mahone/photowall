@@ -61,6 +61,7 @@ PACKED = [
     (VERSION_INFO, "版本资源"),
     (os.path.join(ROOT, "build.spec"), "打包配置"),
 ]
+PACKED_REL = {os.path.relpath(p, ROOT).replace("\\", "/") for p, _ in PACKED}
 
 # —— 断言用的特征串：换了实现记得同步改这里 ——
 NEED_TAG_SERVER = [
@@ -88,6 +89,7 @@ GIT_CANDIDATES = [
 
 R = []          # (level, code, text)
 _TMP_FILES = []
+_GIT = [None]   # 找到的 git 路径，给 B3c 比对 stamp..HEAD 用
 
 
 def _cleanup_tmp():
@@ -175,6 +177,7 @@ def check_git(no_git):
     if out is None:
         bad("B1", "git 执行失败（%s）：%s" % (how, err))
         return None
+    _GIT[0] = git
     head_out, _ = git_out(git, ["rev-parse", "--short", "HEAD"])
     head = (head_out or "").strip() or None
     lines = [l for l in out.splitlines() if l.strip()]
@@ -275,8 +278,26 @@ def check_stamp(pyz, mods, head):
     if head.startswith(stamp) or stamp.startswith(head):
         ok("B3c", "exe 构建戳 %s = HEAD，产物就是这次提交打的（%s）"
            % (stamp, when.group(0) if when else "?"))
-    else:
-        bad("B3c", "exe 构建戳 %s ≠ 当前 HEAD %s——产物比源码旧，重新打包" % (stamp, head))
+        return
+    # 戳比 HEAD 旧：可能只是事后补了文档/工具提交。只要 stamp..HEAD 没碰到打包链路的文件，
+    # 产物对打包源码仍然有效，不必为一个 docs 提交重打一遍。
+    git = _GIT[0]
+    if git:
+        changed, err = git_out(git, ["diff", "--name-only", "%s..%s" % (stamp, head)])
+        if changed is not None:
+            touched = sorted(set(changed.split()) & PACKED_REL)
+            if not touched:
+                others = len([l for l in changed.splitlines() if l.strip()])
+                ok("B3c", "exe 构建戳 %s 早于 HEAD %s，但其间只改了 %d 个非打包文件（文档/工具），"
+                          "打包源码没变，无需重打" % (stamp, head, others))
+                return
+            bad("B3c", "exe 构建戳 %s 之后又改了打包链路的源码：%s——重新打包"
+                % (stamp, "、".join(touched)))
+            return
+        bad("B3c", "exe 构建戳 %s 与 HEAD %s 不一致，且比不出差异（%s）——按过期处理"
+            % (stamp, head, err))
+        return
+    bad("B3c", "exe 构建戳 %s ≠ 当前 HEAD %s——产物比源码旧，重新打包" % (stamp, head))
 
 
 def check_html():
