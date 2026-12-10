@@ -793,6 +793,11 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .set-line input[type=text]{flex:1;min-width:0}
 .set-line output{min-width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+/* 开发者设置：默认整块不渲染，只有 html.devmode 时才出现（见 Ctrl+Alt+D） */
+.devonly{display:none}
+html.devmode .devonly{display:block}
+#devSelColor{width:40px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer}
+#devSelW{flex:1}
 .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
 .switch input{opacity:0;width:0;height:0}
 .switch .slider{position:absolute;inset:0;background:#9ca3af;border-radius:99px;transition:.18s;cursor:pointer}
@@ -1110,6 +1115,22 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="set-item">
     <span class="title">界面主题</span>
     <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
+  </div>
+  <!-- 开发者：只在开发者模式（Ctrl+Alt+D 切换）下显示，平常完全不出现在设置里。
+       选框 = 选中卡片时四周内缩露出的那一圈（--seldeep / --selframe） -->
+  <div class="set-item devonly" id="setDevFrame">
+    <span class="title">开发者 · 选框</span>
+    <div class="set-line">
+      <span style="font-size:12px;color:var(--sub)">颜色 <b id="devSelColorHex">跟随主题</b></span>
+      <button type="button" id="devSelColorReset">跟随主题</button>
+      <input type="color" id="devSelColor" value="#93b6e2" title="选框颜色">
+    </div>
+    <div class="set-line" style="margin-top:10px">
+      <span style="font-size:12px;color:var(--sub)">粗细 <b id="devSelWVal">4px</b></span>
+      <input type="range" id="devSelW" min="0" max="12" step="1" value="4" style="flex:1">
+    </div>
+    <div class="desc">只影响「选中」时四周那一圈。0px = 不内缩（图片铺满，靠底纹提示选中）。
+      这组设置只在本机的开发者模式下可见，Ctrl+Alt+D 可随时关掉。</div>
   </div>
   <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
 </aside>
@@ -1550,7 +1571,8 @@ let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
 const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
-const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true};
+const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
+ devMode:false,selColor:'',selW:4};   /* selColor 空 = 跟随主题；selW 单位 px，对应 --selframe */
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
   info:{name:true,ext:false,size:true,dim:false}};
@@ -1639,6 +1661,20 @@ function applySettings(){
  $('setMoreMotion').checked=!!settings.moreMotion;
  /* 样式全挂在 .more-motion 下：关掉后选中只剩静止蓝灰边框、删除也不再播动画 */
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
+ /* 开发者模式：默认整块隐藏（html.devmode 才出现），Ctrl+Alt+D 开关。
+    选框 = 选中时四周内缩露出的那一圈：颜色写 --seldeep、宽度写 --selframe。
+    只覆盖在 documentElement 的内联样式上，不动主题里的默认值，清空就回到主题那套。 */
+ document.documentElement.classList.toggle('devmode',!!settings.devMode);
+ const dc=String(settings.selColor||'').trim();
+ const dw=Math.max(0,Math.min(12,settings.selW==null?4:+settings.selW||0));
+ if(/^#[0-9a-fA-F]{6}$/.test(dc))document.documentElement.style.setProperty('--seldeep',dc);
+ else document.documentElement.style.removeProperty('--seldeep');
+ document.documentElement.style.setProperty('--selframe',dw+'px');
+ if($('devSelColor')){
+  $('devSelColor').value=/^#[0-9a-fA-F]{6}$/.test(dc)?dc:'#93b6e2';
+  $('devSelColorHex').textContent=/^#[0-9a-fA-F]{6}$/.test(dc)?('#'+dc.slice(1).toUpperCase()):'跟随主题';
+  $('devSelW').value=dw;$('devSelWVal').textContent=dw+'px';
+ }
  $('hiddenTagName').textContent=hiddenName()||'隐藏';
  settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
  applyPin();applyTreeVisibility();
@@ -4041,6 +4077,16 @@ $('mask').onclick=closeSettings;
 $('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
 $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
+/* 开发者 · 选框：改一下立刻写进内联变量，不用重渲染整墙 */
+$('devSelColor').oninput=e=>{settings.selColor=e.target.value;saveSettings();applySettings()};
+$('devSelColorReset').onclick=()=>{settings.selColor='';saveSettings();applySettings()};
+$('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySettings()};
+/* Ctrl+Alt+D：本机开发者模式开关（只控制这组设置露不露出来，不影响功能） */
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey&&e.altKey&&(e.key==='d'||e.key==='D')))return;
+ e.preventDefault();settings.devMode=!settings.devMode;saveSettings();applySettings();
+ toast(settings.devMode?'开发者模式已开启：设置里多了「开发者 · 选框」':'开发者模式已关闭');
+});
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
 $('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
 $('setThemeBtn').onclick=e=>{e.stopPropagation();togglePop('setThemePop','setThemeBtn')};
