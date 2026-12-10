@@ -866,7 +866,9 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .imp-done{font-size:12.5px;line-height:1.9}
 .fb-head{display:flex;gap:8px;align-items:center}
 .fb-head button{padding:5px 10px;font-size:12px}
-.fb-path{flex:1;min-width:0;font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border-radius:var(--btn-radius)}
+/* 选择器必须带 input[type=text]（或更高）才压得过第 63 行那条全局输入框样式：
+   单写 .fb-path 是 (0,1,0)，会被 input[type=text] 的 (0,1,1) 整条盖掉，圆角永远停在 9px */
+.fb-head input[type=text]{flex:1;min-width:0;font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border-radius:var(--btn-radius)}
 .fb-chips{display:flex;gap:6px;flex-wrap:wrap}
 .fb-chip{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:var(--card);color:var(--sub);cursor:pointer}
 .fb-chip:hover{border-color:var(--accent);color:var(--accent)}
