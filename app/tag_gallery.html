@@ -271,7 +271,7 @@ html.band-plain .dayband.ov{background:none;border:0;box-shadow:none;padding:1px
    图片盖住中间，只剩四周那一圈露出来。 */
 /* 清单第29条：选中不要外围那圈蓝线（outline 已移除），只把内缩露出的单色底加深一档，
    卡片再带一点投影，选中就有分量了；内缩量 --selframe 仍是定稿 3px，不动 */
-/* 图片圆角由 --thumb-r 控制（开发者面板里可切方角/圆角并调角度）；选中态的内圈用
+/* 图片圆角由 --thumb-r 控制（开发者面板里只调半径，0 即方角）；选中态的内圈用
    外圈半径减掉内缩宽度，保持视觉同心，半径不够时用 max() 兜到 0 */
 .card.sel{background:transparent;box-shadow:0 2px 8px rgba(0,0,0,.13);border-radius:var(--thumb-r,var(--radius))}
 .card.sel .ph{margin:0;border-radius:var(--thumb-r,var(--radius));background:var(--seldeep);
@@ -817,6 +817,9 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* 设置面板里的按钮一律不折行：面板窄，按钮文字被挤成两行很丑；
+   一行放不下就让调用处自己换行（见「启动时默认展示」那行） */
+#panel button,.panel-foot button{white-space:nowrap;flex:0 0 auto}
 .set-line input[type=text]{flex:1;min-width:0}
 .set-line output{min-width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
 /* 开发者面板：默认不渲染，html.devmode 才出现（Ctrl+Alt+D）。
@@ -1161,7 +1164,10 @@ body.devdrag *{cursor:move!important}
   </div>
   <div class="set-item">
     <span class="title">启动时默认展示</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setStartFolderVal">全部文件夹</b></span><button id="btnStartFolderNow">设为当前文件夹</button><button id="btnStartFolderClear">全部</button></div>
+    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start;gap:8px">
+      <span style="font-size:12px;color:var(--sub);flex:1 0 100%">当前 <b id="setStartFolderVal">全部文件夹</b></span>
+      <button id="btnStartFolderNow">设为当前文件夹</button><button id="btnStartFolderClear">全部</button>
+    </div>
     <div class="desc">先在左栏点一个文件夹，再按「设为当前文件夹」，下次打开就直接停在那儿；点「全部」回到整库。只记文件夹，不记相册/标签筛选。</div>
   </div>
   <div class="set-item">
@@ -1189,7 +1195,6 @@ body.devdrag *{cursor:move!important}
   <div class="dv-head" id="dvHead"><span>开发者 · 自定义</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
   <div class="dv-body">
     <div class="dv-sec">图片圆角</div>
-    <div class="dv-row"><span class="dv-k">形状</span><div class="segmented" id="devRadSeg" style="flex:1"><button type="button" data-r="0">方角</button><button type="button" data-r="1">圆角</button></div></div>
     <div class="dv-row"><span class="dv-k">半径 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
     <div class="dv-sec">图片间距</div>
     <div class="dv-row"><span class="dv-k">宽敞 <b id="devGapCozyVal">18px</b></span><input type="range" id="devGapCozy" min="0" max="40" step="1" value="18"></div>
@@ -1646,12 +1651,12 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
- imgRound:true,imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
  /* 开发者面板「重置默认」用的那套值：圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={imgRound:true,imgR:8,gapCozy:22,gapCompact:7,
+ const DEV_DEFAULTS={imgR:8,gapCozy:22,gapCompact:7,
   selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,bandPill:true};
  /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
-    imgRound=false 就是方角（--thumb-r 归零，但角度值保留，切回圆角还是原角度）；
+    图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
@@ -1771,14 +1776,13 @@ function applySettings(){
  const fc=String(settings.filmColor||'').trim();
  const fw=Math.max(0,Math.min(16,settings.filmW==null?2:+settings.filmW||0));
  const hexOK=v=>/^#[0-9a-fA-F]{6}$/.test(v);
- /* 图片圆角：--thumb-r 同时喂给卡片、内层 .ph 与选中内圈（内圈自动减掉内缩宽度） */
- const round=settings.imgRound!==false;
+ /* 图片圆角：--thumb-r 同时喂给卡片、内层 .ph 与选中内圈（内圈自动减掉内缩宽度）
+    只认 imgR 一个值，0 就是方角；老设置里 imgRound=false 的等价于半径 0 */
  const ir=Math.max(0,Math.min(28,settings.imgR==null?8:+settings.imgR||0));
- document.documentElement.style.setProperty('--thumb-r',(round?ir:0)+'px');
+ document.documentElement.style.setProperty('--thumb-r',ir+'px');
  if($('devRad')){
-  [...$('devRadSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===round));
-  $('devRad').value=ir;$('devRad').disabled=!round;
-  $('devRadVal').textContent=round?(ir+'px'):'方角';
+  $('devRad').value=ir;
+  $('devRadVal').textContent=ir?ir+'px':'方角';
  }
  /* 图片间距：宽敞 / 紧凑各一份，CSS 变量与 gapPx() 同源，改完要重排一次才生效（见下面的绑定） */
  const gc=Math.max(0,Math.min(40,settings.gapCozy==null?18:+settings.gapCozy||0));
@@ -4491,10 +4495,6 @@ if($('btnOpenLayout'))$('btnOpenLayout').onclick=()=>{closeSettings();toggleLayo
 $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
 /* 开发者面板：两组框线 + 图片圆角，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
-$('devRadSeg').onclick=e=>{
- const b=e.target.closest('button[data-r]');if(!b)return;
- settings.imgRound=(b.dataset.r==='1');saveSettings();applySettings();
-};
 $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
 /* 内联日期要不要外框：只切一个 class，不动排布，所以不用重排 */
 $('devBandSeg').onclick=e=>{
