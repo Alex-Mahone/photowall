@@ -824,6 +824,57 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .ctxmenu button.danger{color:var(--danger)}
 .ctxmenu button.danger:hover{background:rgba(196,43,28,.12);color:var(--danger)}
 .ctxmenu hr{border:0;border-top:1px solid var(--border);margin:4px 6px}
+/* 导入照片：居中对话框，三页（选目录 → 浏览 → 进度）共用一块固定尺寸的框 */
+.imp{position:fixed;inset:0;z-index:215;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.42)}
+.imp.show{display:flex}
+.impbox{width:min(700px,94vw);max-height:min(88vh,760px);display:flex;flex-direction:column;
+  background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.42);overflow:hidden}
+.imp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--border)}
+.imp-head h3{font-size:15px;font-weight:650}
+.imp-x{width:28px;height:28px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--sub);display:inline-flex;align-items:center;justify-content:center}
+.imp-x:hover{background:var(--accent-soft);color:var(--accent)}
+.imp-x:disabled{opacity:.35;cursor:default}
+.imp-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:236px;min-width:0}
+.imp-body section{display:flex;flex-direction:column;gap:12px}
+.imp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--border)}
+.imp-foot .hint{font-size:11px;color:var(--sub);line-height:1.6;min-width:0;overflow:hidden}
+.imp-foot .acts{display:flex;gap:8px;flex:none}
+.imp-row{display:flex;gap:8px;align-items:center}
+.imp-row input[type=text]{flex:1;min-width:0;font-size:12.5px;padding:8px 11px}
+.imp-scan{font-size:12px;color:var(--sub);line-height:1.7;min-height:20px}
+.imp-scan b{color:var(--fg)}
+.imp-line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
+/* 导入范围用分段按钮：选中项走「浅底 + 主题色字」，不用 accent 实底 + 白字
+   （深色主题的 accent 是亮青，白字对比度不够） */
+.imp .segmented button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.imp-rule{font-size:11px;color:var(--sub);line-height:1.85;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.imp-rule .rt{font-size:11.5px;color:var(--fg);font-weight:600;margin-bottom:3px}
+.imp-rule .rt span{font-weight:400;color:var(--sub);margin-left:7px}
+.imp-rule .rr{display:flex;align-items:baseline;gap:0}
+.imp-rule .rc{flex:0 0 116px;color:var(--sub)}
+.imp-rule .ar{flex:0 0 18px;text-align:center;color:var(--accent)}
+.imp-rule .rv{flex:1;min-width:0;color:var(--fg)}
+.impbar{height:7px;border-radius:99px;background:var(--border);overflow:hidden}
+.impbar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s ease}
+.imp-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub)}
+.imp-pct b{font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+.imp-cur{font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:18px}
+.imp-counts{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}
+.imp-counts span{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--bg);border-radius:8px;color:var(--sub)}
+.imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
+.imp-done{font-size:12.5px;line-height:1.9}
+.fb-head{display:flex;gap:8px;align-items:center}
+.fb-head button{padding:5px 10px;font-size:12px}
+.fb-path{flex:1;min-width:0;font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-chips{display:flex;gap:6px;flex-wrap:wrap}
+.fb-chip{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:var(--card);color:var(--sub);cursor:pointer}
+.fb-chip:hover{border-color:var(--accent);color:var(--accent)}
+.fblist{height:min(46vh,330px);overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg);padding:4px}
+.fbrow{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:7px;font-size:12.5px;cursor:pointer;color:var(--fg)}
+.fbrow:hover{background:var(--accent-soft);color:var(--accent)}
+.fbrow svg{flex:none;width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round}
+.fbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
 </style>
 </head>
 <body>
@@ -836,6 +887,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
+      <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.6l1.6 2h8.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 11v5.2M9.6 13.8 12 16.2l2.4-2.4"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
   </div>
@@ -1015,6 +1067,11 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
   <div class="set-item">
+    <span class="title">导入照片</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">把外部文件夹的照片归到整理库</span><button id="btnImportOpen">选择文件夹…</button></div>
+    <div class="desc">按文件自身的相机信息 / 拍摄时间分到 01~04 四个目录；可只导未导入的，也能选择导入后删除原文件。复制失败的文件原样保留，不会丢。</div>
+  </div>
+  <div class="set-item">
     <span class="title">缩略图大小</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setSizeVal">180px</b></span><button id="btnOpenLayout">调整…</button></div>
     <div class="desc">只在「布局」面板里一处调整，主界面不再挂第二个滑杆。</div>
@@ -1059,6 +1116,38 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="dlgicon"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></div>
   <div class="dlgbody"><div class="dlgtitle" id="dcTitle">确认删除</div><div class="dlgmsg" id="dcMsg"></div></div>
   <div class="dlgact"><button id="dcCancel" class="dcno">取消</button><button id="dcOk" class="dcyes">删除到回收站</button></div>
+ </div>
+</div>
+<!-- 导入照片：选文件夹 → 确认归类规则 → 看进度。三页共用一块固定尺寸的框，页面不跳高度 -->
+<div id="impDlg" class="imp" aria-hidden="true">
+ <div class="impbox" role="dialog" aria-modal="true" aria-labelledby="impTitle">
+  <div class="imp-head"><h3 id="impTitle">导入照片</h3><button type="button" class="imp-x" id="impClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="imp-body">
+   <section id="impStep1">
+    <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
+    <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
+    <div class="imp-line"><span class="fk" style="font-size:12px;color:var(--sub)">导入范围</span><div class="segmented" id="impMode"><button type="button" class="on" data-mode="new">只导入未导入的</button><button type="button" data-mode="all">全部导入</button></div></div>
+    <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
+    <div class="imp-rule"><div class="rt">归类规则<span>按文件自身的信息判断，不看文件夹名</span></div>
+     <div class="rr"><span class="rc">带相机信息的照片</span><span class="ar">→</span><span class="rv">01_拍摄照片 / 年</span></div>
+     <div class="rr"><span class="rc">其他图片</span><span class="ar">→</span><span class="rv">03_网络素材 / GIF动图 · 表情与段子图 · 网络图片</span></div>
+     <div class="rr"><span class="rc">有拍摄时间的视频</span><span class="ar">→</span><span class="rv">02_拍摄视频 / 年</span></div>
+     <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span></div></div>
+   </section>
+   <section id="impStep2" style="display:none">
+    <div class="fb-head"><button id="fbUp">↑ 上一级</button><span class="fb-path" id="fbPath"></span></div>
+    <div class="fb-chips" id="fbChips"></div>
+    <div class="fblist" id="fbList"></div>
+   </section>
+   <section id="impStep3" style="display:none">
+    <div class="imp-pct"><span id="impPctText">准备中…</span><b id="impPctNum"></b></div>
+    <div class="impbar"><i id="impBar"></i></div>
+    <div class="imp-cur" id="impCur"></div>
+    <div class="imp-counts" id="impCounts"></div>
+    <div class="imp-done" id="impDone"></div>
+   </section>
+  </div>
+  <div class="imp-foot"><span class="hint" id="impHint"></span><span class="acts"><button id="impCancel">取消</button><button class="primary" id="impGo">开始导入</button></span></div>
  </div>
 </div>
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
@@ -3454,6 +3543,12 @@ document.onkeydown=e=>{
   else if(e.key==='Enter'){e.preventDefault();closeDelConfirm(true)}
   return;
  }
+ /* 导入照片对话框打开时，键盘只服务于它：Esc 先从浏览页退回选目录页，再按一次才关；
+    导到一半不响应（要停得点「停止导入」）。其它键不拦，路径输入框照常能打字。 */
+ if($('impDlg').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();if(IMP.step===2)impStep(1);else if(!IMP.running)closeImport()}
+  return;
+ }
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
@@ -3646,6 +3741,175 @@ $('btnLrSync').onclick=async()=>{
   $('lrCancel').onclick=()=>box.classList.remove('show');
  }catch(err){box.innerHTML='<b style="color:var(--danger)">请求失败：</b>'+esc(String(err))}
 };
+/* ---------- 导入照片（选文件夹 → 归类规则 → 进度） ---------- */
+/* 全程只读源文件夹：复制用 copy2（保留 mtime，日期排序才不会全变成今天），
+   「删除原文件」默认关，并且只删复制成功的那一张。 */
+const IMP={step:1,path:'',onlyNew:true,found:null,timer:null,running:false,fbPath:'',fbParent:''};
+const IMP_FOLDER_ICON='<svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.6l1.6 2h8.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
+function impStep(n){
+ IMP.step=n;
+ [1,2,3].forEach(i=>{const s=$('impStep'+i);if(s)s.style.display=(i===n?'':'none')});
+ const go=$('impGo'),cancel=$('impCancel');
+ go.classList.remove('danger');go.classList.add('primary');go.disabled=false;
+ cancel.style.display=(n===3?'none':'');cancel.textContent=(n===2?'返回':'取消');
+ if(n===1){
+  go.textContent='开始导入';go.disabled=!(IMP.found&&IMP.found.total>0);
+  $('impHint').textContent='已在库里的按「文件名 + 大小」判断，不会重复复制。';
+ }else if(n===2){
+  go.textContent='选定此文件夹';
+  $('impHint').textContent='单击文件夹进入，选定后回到上一页。';
+ }else{
+  go.textContent='停止导入';go.classList.remove('primary');go.classList.add('danger');
+  $('impHint').textContent='可以中途停止，已经复制完的不会回退。';
+ }
+}
+function openImport(){
+ const last=localStorage.getItem('implast')||'';
+ IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;
+ $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');
+ $('impClose').disabled=false;$('impDelSrc').checked=false;
+ $('impPath').value=last;
+ $('impCounts').innerHTML='';$('impDone').innerHTML='';$('impCur').textContent='';
+ $('impBar').style.width='0%';$('impPctNum').textContent='';$('impPctText').textContent='';
+ [...$('impMode').children].forEach(b=>b.classList.toggle('on',b.dataset.mode==='new'));
+ impStep(1);
+ if(last)impScan(last);else $('impScan').innerHTML='还没有选择文件夹。';
+}
+function closeImport(){
+ if(IMP.running)return;
+ if(IMP.timer){clearInterval(IMP.timer);IMP.timer=null}
+ $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');
+}
+async function impScan(dir){
+ dir=String(dir||'').trim();IMP.path=dir;IMP.found=null;
+ if(!dir){$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
+ $('impScan').innerHTML='正在统计这个文件夹（含子文件夹）里的图片和视频…';
+ impStep(1);
+ try{
+  const r=await fetch('/api/import_scan',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({dir:dir,only_new:IMP.onlyNew})});
+  const j=await r.json();
+  if(IMP.path!==dir)return;              /* 统计期间路径又变了，这次结果作废 */
+  if(!j.ok){$('impScan').innerHTML='<b style="color:var(--danger)">'+esc(j.error)+'</b>';$('impGo').disabled=true;return}
+  IMP.found=j;
+  const skip=j.skipped?('其中 <b>'+j.skipped+'</b> 个按「文件名+大小」判断已在整理库里，会跳过'):'';
+  $('impScan').innerHTML=j.total
+   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+'。')
+   :('这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已在库里'):'没有找到图片或视频')+'。');
+  $('impGo').disabled=!j.total;
+ }catch(e){
+  $('impScan').innerHTML='<b style="color:var(--danger)">统计失败：'+esc(String(e))+'</b>';$('impGo').disabled=true;
+ }
+}
+async function impFs(p){
+ impStep(2);
+ $('fbList').innerHTML='<div class="fb-empty">正在读取…</div>';
+ let j=null;
+ try{const r=await fetch('/api/import_fs?path='+encodeURIComponent(p||''));j=await r.json()}catch(e){}
+ if(!j){$('fbList').innerHTML='<div class="fb-empty">读取失败，这个目录可能没有权限。</div>';return}
+ IMP.fbPath=j.path||'';IMP.fbParent=j.parent||'';
+ $('fbPath').textContent=IMP.fbPath;$('fbPath').title=IMP.fbPath;
+ $('fbUp').disabled=!IMP.fbParent;
+ $('fbChips').innerHTML=(j.quick||[]).concat(j.drives||[])
+  .map(c=>'<button type="button" class="fb-chip" data-p="'+esc(c.path)+'">'+esc(c.name)+'</button>').join('');
+ if(!j.ok){
+  $('fbList').innerHTML='<div class="fb-empty">'+esc(j.error||'这个目录不可访问')+'</div>';
+ }else{
+  $('fbList').innerHTML=(j.dirs||[]).length
+   ?j.dirs.map(d=>'<div class="fbrow" data-p="'+esc(d.path)+'" title="'+esc(d.path)+'">'+IMP_FOLDER_ICON+'<span class="nm">'+esc(d.name)+'</span></div>').join('')
+   :'<div class="fb-empty">没有子文件夹，可以就选这一层</div>';
+ }
+}
+function impPaint(j){
+ const total=j.total||0,done=j.done||0;
+ const pct=total?Math.min(100,Math.round(done*100/total)):0;
+ $('impBar').style.width=pct+'%';
+ $('impPctText').textContent=(j.state==='running'?'正在导入 ':'已处理 ')+done+' / '+total;
+ $('impPctNum').textContent=pct+'%';
+ $('impCur').textContent=j.current?('当前：'+j.current):'';
+ const c=j.counts||{};
+ $('impCounts').innerHTML=[['01','拍摄照片'],['02','拍摄视频'],['03','网络素材'],['04','其他视频']]
+  .map(([k,n])=>'<span>'+k+' '+n+'<b>'+(c[k]||0)+'</b></span>').join('');
+}
+function impPoll(){
+ if(IMP.timer)clearInterval(IMP.timer);
+ IMP.timer=setInterval(async()=>{
+  try{
+   const r=await fetch('/api/import_progress');const j=await r.json();
+   if(j.state==='idle')return;
+   impPaint(j);
+   if(j.state!=='running'){clearInterval(IMP.timer);IMP.timer=null;impFinish(j)}
+  }catch(e){}
+ },500);
+}
+async function impStartImport(){
+ const dir=($('impPath').value||'').trim();
+ if(!dir){toast('先选一个文件夹');return}
+ localStorage.setItem('implast',dir);
+ const go=$('impGo');go.disabled=true;go.textContent='准备中…';
+ try{
+  const r=await fetch('/api/import_start',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({dir:dir,only_new:IMP.onlyNew,delete_src:!!$('impDelSrc').checked})});
+  const j=await r.json();
+  if(!j.ok){toast(j.error||'导入没能开始');go.disabled=false;go.textContent='开始导入';return}
+  IMP.running=true;$('impClose').disabled=true;
+  impStep(3);impPaint(j);impPoll();
+ }catch(e){toast('导入没能开始：'+e.message);go.disabled=false;go.textContent='开始导入'}
+}
+async function impFinish(j){
+ IMP.running=false;$('impClose').disabled=false;
+ const go=$('impGo');go.classList.remove('danger');go.classList.add('primary');
+ go.textContent='完成';go.disabled=false;$('impHint').textContent='';
+ const c=j.counts||{};
+ const line=(j.state==='stopped'?'已停止':(j.state==='error'?'出错停下':'导入完成'));
+ $('impDone').innerHTML='<b>'+line+'</b>：处理 '+(j.done||0)+' 个，'+
+  '01 '+(c['01']||0)+' · 02 '+(c['02']||0)+' · 03 '+(c['03']||0)+' · 04 '+(c['04']||0)+
+  (j.skipped?('，跳过已在库中的 '+(j.skipped||0)+' 个'):'')+
+  (j.failed?('，<span style="color:var(--danger)">失败 '+(j.failed||0)+' 个</span>'):'')+
+  (j.deleted?('，原文件已送回收站 '+(j.deleted||0)+' 个'):'')+'。'+
+  ((j.errors&&j.errors.length)?('<br><span style="color:var(--sub)">出错示例：'+j.errors.map(e=>esc(e[0])+'（'+esc(e[1])+'）').join('；')+'</span>'):'')+
+  '<br><span style="color:var(--sub)">缩略图在后台补，回到列表稍等就能看到。</span>';
+ toast(line+'，共 '+(j.done||0)+' 个文件');
+ await refreshAfterImport();
+}
+async function refreshAfterImport(){
+ try{
+  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+  DATA=await r0.json();
+  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
+  TREE=null;
+  const t=await loadTree();if(t)renderTree(t);
+  buildChips();buildExts();renderAlbums();render({soft:true});updateScopeInfo();loadLib();
+ }catch(e){console.error('refreshAfterImport',e)}
+}
+$('btnImportPhotos').onclick=openImport;
+$('btnImportOpen').onclick=()=>{closeSettings();openImport()};
+$('impClose').onclick=closeImport;
+$('impCancel').onclick=()=>{if(IMP.step===2){impStep(1);return}closeImport()};
+$('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
+$('impPath').onchange=e=>impScan(e.target.value);
+$('impPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();impScan(e.target.value)}};
+$('impMode').onclick=e=>{
+ const b=e.target.closest('button[data-mode]');if(!b)return;
+ IMP.onlyNew=b.dataset.mode!=='all';
+ [...$('impMode').children].forEach(x=>x.classList.toggle('on',x===b));
+ if(IMP.path)impScan(IMP.path);
+};
+$('impGo').onclick=()=>{
+ if(IMP.step===2){$('impPath').value=IMP.fbPath;impScan(IMP.fbPath);return}
+ if(IMP.step===3){
+  if(IMP.running){
+   fetch('/api/import_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   $('impGo').disabled=true;$('impHint').textContent='正在停下，最后一张复制完就结束…';
+  }else closeImport();
+  return;
+ }
+ impStartImport();
+};
+$('fbUp').onclick=()=>{if(IMP.fbParent)impFs(IMP.fbParent)};
+$('fbChips').onclick=e=>{const b=e.target.closest('.fb-chip');if(b)impFs(b.dataset.p)};
+$('fbList').onclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
+$('impDlg').onclick=e=>{if(e.target===$('impDlg'))closeImport()};
 /* 布局 / 排序 / 信息 三个弹层 */
 function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],

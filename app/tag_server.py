@@ -1922,6 +1922,323 @@ def image_bytes(path):
         return f.read(), mimetypes.guess_type(path)[0] or "application/octet-stream"
 
 
+# ---------- 导入照片：外部文件夹 → 整理库的四个目录 ----------
+# 归类规则（界面上的说明与这里一一对应）：
+#   图片带相机 EXIF（厂商/机型）      -> 01_拍摄照片/<年>
+#   图片不带相机 EXIF                -> 03_网络素材/<GIF动图|表情与段子图|网络图片>
+#   视频有拍摄时间（元数据或文件名）   -> 02_拍摄视频/<年>
+#   视频没有拍摄时间                 -> 04_其他视频/<年-月>
+# "有没有拍摄时间"取自文件自身，缺了才退回文件修改时间，不猜。
+_IMP = {"job": None}
+_IMP_LOCK = threading.RLock()
+_IMP_STOP = [False]
+
+
+def _norm_path(p):
+    return os.path.normcase(os.path.abspath(p)).rstrip("\\/")
+
+
+def _is_under(child, parent):
+    """child 是否在 parent 里（含相等）。跨盘时 commonpath 会抛，这里用前缀比。"""
+    try:
+        c, p = _norm_path(child), _norm_path(parent)
+        return c == p or c.startswith(p + os.sep)
+    except Exception:
+        return False
+
+
+def _media_walk(root, only_new=False):
+    """列出 root 下所有图片/视频，按需过滤掉「库里的同一份」（同名 + 同大小）。
+
+    只读目录项、不读内容，所以几千个文件也是秒级；重名判断用 (文件名, 大小)：
+    改过名但内容相同的文件仍会被当成新的，这是个已知的口径，界面上写明了。
+    """
+    items, skip = [], 0
+    keys = set()
+    if only_new:
+        files, _ = snapshot()
+        for p in files:
+            try:
+                keys.add((os.path.basename(p).lower(), os.stat(p).st_size))
+            except OSError:
+                pass
+    lib = LIB
+    for dp, dns, fns in os.walk(root):
+        # 隐藏目录、系统目录、以及库自身（选了个包含整理库的大目录时别把库倒进库）
+        dns[:] = [d for d in dns
+                  if not d.startswith(".") and d not in ("$RECYCLE.BIN", "System Volume Information")
+                  and not _is_under(os.path.join(dp, d), lib)]
+        for fn in fns:
+            if os.path.splitext(fn)[1].lower() not in MEDIA_EXT:
+                continue
+            p = os.path.join(dp, fn)
+            if _is_under(p, lib):
+                continue
+            if keys:
+                try:
+                    if (fn.lower(), os.stat(p).st_size) in keys:
+                        skip += 1
+                        continue
+                except OSError:
+                    continue
+            items.append(p)
+    return items, skip
+
+
+def _date_from_name(name):
+    """文件名里的日期：20230501 / 2023-05-01 / 2023_05_01_12_00_00 都认。"""
+    m = re.search(r"((?:19|20)\d{2})[-_.]?([01]\d)[-_.]?([0-3]\d)", name)
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return None
+    return None
+
+
+def _probe_text_private(path):
+    """ffmpeg -i 的 stderr（视频元数据都在这里）。
+
+    走 subprocess 把 stderr 直接接到临时文件：`_win_create_process` 那条路 CreateFileW
+    没给可继承的 SECURITY_ATTRIBUTES，子进程拿到的句柄无效，stderr 会整段丢掉
+    （实测 err 文件 0 字节，于是视频永远"没有拍摄时间"）。
+    CREATE_NO_WINDOW 保证 GUI 进程里不闪黑框。
+    """
+    ff = ffmpeg_exe()
+    if not ff:
+        return ""
+    tmp = ""
+    try:
+        fd, tmp = tempfile.mkstemp(prefix="pwprobe_", suffix=".log", dir=BASE_DIR)
+        os.close(fd)
+        with open(tmp, "wb") as f:
+            subprocess.Popen([ff, "-hide_banner", "-i", path], stdout=f, stderr=f,
+                             creationflags=0x08000000).wait(timeout=20)
+        with open(tmp, encoding="utf-8", errors="ignore") as f:
+            return f.read()
+    except Exception:
+        return ""
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+
+
+def _video_shot(path):
+    """视频拍摄时间：优先容器元数据 creation_time，没有再从文件名里取日期。"""
+    txt = _probe_text_private(path)
+    m = re.search(r"creation_time\s*:\s*((?:19|20)\d{2})-(\d{2})-(\d{2})", txt)
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            pass
+    return _date_from_name(os.path.basename(path))
+
+
+def _image_cam_shot(path):
+    """只取「厂商/机型 + 拍摄时间」，不为了尺寸去解 RAW（导入要快）。"""
+    info = {}
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext in RAW_EXTS:
+            g = _tiff_exif_dict(path)
+            if g:
+                _apply_exif(g, info)
+            else:
+                b = arw_preview_bytes(path)      # 非 TIFF 容器（CR3 之类）才走内嵌预览
+                if b:
+                    with Image.open(io.BytesIO(b)) as im:
+                        _fill_exif(im, info)
+        else:
+            with Image.open(path) as im:
+                _fill_exif(im, info)
+    except Exception:
+        return "", ""
+    return (info.get("camera") or "").strip(), (info.get("shot") or "").strip()
+
+
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def _import_target(path):
+    """算目标相对目录与分类键。分类键 01/02/03/04 与整理库四个顶层目录对应。"""
+    ext = os.path.splitext(path)[1].lower()
+    name = os.path.basename(path)
+    try:
+        mt = datetime.fromtimestamp(os.path.getmtime(path))
+    except OSError:
+        mt = datetime.now()
+    if ext in VIDEO_EXT:
+        d = _video_shot(path)
+        if d:
+            return os.path.join("02_拍摄视频", "%04d" % d.year), "02"
+        return os.path.join("04_其他视频", "%04d-%02d" % (mt.year, mt.month)), "04"
+    cam, shot = _image_cam_shot(path)
+    if cam:
+        y = shot[:4] if re.match(r"^(?:19|20)\d{2}$", shot[:4] or "") else ""
+        return os.path.join("01_拍摄照片", y or "%04d" % mt.year), "01"
+    # 网络素材：动图单独一桶；中文名的图文段子（本库的习惯命名）进「表情与段子图」；
+    # 其余（微博/推特这类随机英文名）进「网络图片」。
+    if ext in (".gif", ".apng"):
+        sub = "GIF动图"
+    elif CJK_RE.search(os.path.splitext(name)[0]):
+        sub = "表情与段子图"
+    else:
+        sub = "网络图片"
+    return os.path.join("03_网络素材", sub), "03"
+
+
+def _imp_snapshot():
+    with _IMP_LOCK:
+        job = _IMP["job"]
+        if not job:
+            return {"ok": True, "state": "idle"}
+        out = {k: job.get(k) for k in
+               ("id", "state", "dir", "total", "done", "current", "counts",
+                "skipped", "failed", "deleted", "only_new", "delete_src")}
+        out["errors"] = list(job.get("errors") or [])[-5:]
+        out["error_count"] = len(job.get("errors") or [])
+        t1 = job.get("t1") or time.time()
+        out["elapsed"] = round(t1 - (job.get("t0") or t1), 1)
+        out["ok"] = True
+    return out
+
+
+def _imp_worker(job):
+    lib = job["lib"]
+    try:
+        for p in job["items"]:
+            if _IMP_STOP[0]:
+                job["state"] = "stopped"
+                break
+            rel, cat = _import_target(p)
+            dst_dir = os.path.join(lib, rel)
+            try:
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, _unique_name(dst_dir, os.path.basename(p)))
+                shutil.copy2(p, dst)          # copy2 保留 mtime，日期排序才不会全变今天
+            except Exception as e:
+                job["failed"] += 1
+                if len(job["errors"]) < 40:
+                    job["errors"].append([os.path.basename(p), str(e)[:200]])
+                job["done"] += 1
+                continue
+            job["counts"][cat] = job["counts"].get(cat, 0) + 1
+            if job["delete_src"]:
+                ok, msg = to_recycle_bin(p)
+                if ok:
+                    job["deleted"] += 1
+                elif len(job["errors"]) < 40:
+                    job["errors"].append([os.path.basename(p), "原文件删除失败：" + msg])
+            job["done"] += 1
+            job["current"] = os.path.basename(p)
+        if job["state"] == "running":
+            job["state"] = "done"
+    except Exception as e:
+        job["state"] = "error"
+        job["errors"].append(["-", str(e)[:300]])
+    finally:
+        job["t1"] = time.time()
+        job["current"] = ""
+        try:
+            scan_lib()                         # 新文件进索引，缩略图/尺寸后台补
+            start_thumb_worker()
+            start_dims_worker()
+        except Exception:
+            pass
+        _invalidate_files()
+
+
+def imp_start(root, only_new, delete_src):
+    root = os.path.abspath(root or "")
+    if not os.path.isdir(root):
+        return {"ok": False, "error": "文件夹不存在或不可访问"}
+    if _is_under(root, LIB):
+        return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
+    with _IMP_LOCK:
+        if _IMP["job"] and _IMP["job"].get("state") == "running":
+            return {"ok": False, "error": "已经有一个导入任务在跑，等它结束或先停止"}
+    items, skip = _media_walk(root, only_new=bool(only_new))
+    if not items:
+        return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
+                "skipped": skip}
+    job = {"id": "%d" % int(time.time() * 1000), "state": "running", "dir": root,
+           "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
+           "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
+           "skipped": skip, "failed": 0, "deleted": 0, "errors": [],
+           "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
+    _IMP_STOP[0] = False
+    with _IMP_LOCK:
+        _IMP["job"] = job
+    threading.Thread(target=_imp_worker, args=(job,), daemon=True).start()
+    return _imp_snapshot()
+
+
+def imp_scan(root, only_new):
+    root = os.path.abspath(root or "")
+    if not os.path.isdir(root):
+        return {"ok": False, "error": "文件夹不存在或不可访问"}
+    if _is_under(root, LIB):
+        return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
+    items, skip = _media_walk(root, only_new=bool(only_new))
+    img = sum(1 for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT)
+    return {"ok": True, "total": len(items), "images": img, "videos": len(items) - img,
+            "skipped": skip}
+
+
+def _quick_dirs():
+    home = os.path.expanduser("~")
+    out = []
+    for name, sub in (("桌面", "Desktop"), ("图片", "Pictures"), ("下载", "Downloads"), ("文档", "Documents")):
+        p = os.path.join(home, sub)
+        if os.path.isdir(p):
+            out.append({"name": name, "path": p})
+    return out
+
+
+def imp_fs_listing(p):
+    p = (p or "").strip()
+    drives = []
+    for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+        d = letter + ":\\"
+        try:
+            if os.path.isdir(d):
+                drives.append({"name": letter + ":", "path": d})
+        except OSError:
+            pass
+    quick = _quick_dirs()
+    if not p:
+        p = quick[1]["path"] if len(quick) > 1 else (drives[0]["path"] if drives else "C:\\")
+    p = os.path.abspath(p)
+    if not os.path.isdir(p):
+        return {"ok": False, "error": "目录不可访问", "path": p,
+                "quick": quick, "drives": drives, "dirs": [], "parent": ""}
+    parent = os.path.dirname(os.path.normpath(p))
+    if _norm_path(parent) == _norm_path(p):
+        parent = ""
+    dirs = []
+    try:
+        with os.scandir(p) as it:
+            for e in it:
+                try:
+                    if not e.is_dir():
+                        continue
+                except OSError:
+                    continue
+                if e.name.startswith(".") or e.name in ("$RECYCLE.BIN", "System Volume Information"):
+                    continue
+                dirs.append({"name": e.name, "path": e.path})
+    except OSError as e:
+        return {"ok": False, "error": "读取失败：%s" % e, "path": p,
+                "quick": quick, "drives": drives, "dirs": [], "parent": parent}
+    dirs.sort(key=lambda x: x["name"].lower())
+    return {"ok": True, "path": p, "parent": parent, "quick": quick,
+            "drives": drives, "dirs": dirs}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -2186,6 +2503,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/settings":
             self.send_json(get_settings())
+            return
+        if path == "/api/import_progress":
+            self.send_json(_imp_snapshot())
+            return
+        if path == "/api/import_fs":
+            self.send_json(imp_fs_listing(q.get("path", [""])[0]))
             return
         if path == "/api/albums":
             self.send_json(album_list())
@@ -2506,6 +2829,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(r)
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/import_scan":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(imp_scan(d.get("dir", ""), d.get("only_new", True)))
+            return
+        if u.path == "/api/import_start":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(imp_start(d.get("dir", ""), d.get("only_new", True),
+                                     d.get("delete_src", False)))
+            return
+        if u.path == "/api/import_stop":
+            _IMP_STOP[0] = True
+            self.send_json({"ok": True})
             return
         if u.path == "/api/import":
             d = json.loads(body)
