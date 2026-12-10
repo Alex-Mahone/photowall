@@ -130,6 +130,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
 .selpop .opt.on{background:var(--accent);color:#fff}
+/* 设置面板的主题下拉：浏览器原生菜单是浅灰高亮+白边框，跟深色面板完全不搭。
+   隐藏的 select 只存值，按钮和弹层沿用筛选下拉的自绘观感；面板 z-index 120，弹层要压在它上面。 */
+.setsel{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:120px;
+  padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);
+  color:var(--fg);font-size:13px}
+.setsel svg{flex:none;color:var(--sub)}
+.setsel:hover,.setsel.on{border-color:var(--accent)}
+#setThemePop{z-index:130;width:max-content;min-width:120px;padding:5px}
 /* 星级筛选：多选复选框菜单，替代原来的单选下拉 */
 .ratebtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px} /* 与后面三个筛选胶囊完全同款，去掉旧 76px 下限 */
 .ratebtn svg{flex:none;width:12px;height:12px;color:var(--sub)}
@@ -1031,7 +1039,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   </div>
   <div class="set-item">
     <span class="title">界面主题</span>
-    <div class="set-line"><select id="setTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+    <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
   <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
 </aside>
@@ -1521,6 +1529,7 @@ function applySettings(){
  if(settings.theme==='system')document.documentElement.removeAttribute('data-theme');
  else document.documentElement.setAttribute('data-theme',settings.theme);
  $('setTheme').value=settings.theme;
+ buildThemeSel();
  $('popZoom').value=s;
  $('popSizeVal').textContent=s+'px';$('setSizeVal').textContent=s+'px';
  $('setConfirmDelete').checked=!!settings.confirmDelete;
@@ -2235,6 +2244,20 @@ function buildSelPop(id){
   pop.appendChild(b);
  });
  syncFilterState();
+}
+/* 主题下拉：原生 select 的弹出菜单是系统浅灰样式（跟深色面板不搭），
+   这里隐藏 select 只存值，按钮/弹层复用筛选下拉的 .selpop 观感 */
+function buildThemeSel(){
+ const sel=$('setTheme'),pop=$('setThemePop'),text=$('setThemeText');
+ if(!sel||!pop||!text)return;
+ text.textContent=(sel.options[sel.selectedIndex]||{}).textContent||'跟随系统';
+ pop.replaceChildren();
+ [...sel.options].forEach(o=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;b.textContent=o.textContent;
+  b.onclick=e=>{e.stopPropagation();sel.value=o.value;closeAllPops();sel.dispatchEvent(new Event('change'))};
+  pop.appendChild(b);
+ });
 }
 function syncSelLabels(){['fSize','fExt','fNote'].forEach(buildSelPop)}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
@@ -3616,8 +3639,8 @@ $('btnLrSync').onclick=async()=>{
 /* 布局 / 排序 / 信息 三个弹层 */
 function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
- ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn']];
-const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop']);
+ ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop','setThemePop']);
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
@@ -3704,6 +3727,8 @@ $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveS
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
 $('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
+$('setThemeBtn').onclick=e=>{e.stopPropagation();togglePop('setThemePop','setThemeBtn')};
+$('panel').addEventListener('scroll',replacePops,{passive:true});
 /* 缩略图缓存状态 / 重建 */
 let thumbTimer=null,thumbWasRunning=false;
 async function refreshThumbStat(){
