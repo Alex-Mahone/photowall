@@ -821,11 +821,18 @@ html.devmode #devPanel{display:block}
 .dv-k{flex:0 0 82px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-k b{font-weight:600;color:var(--sub)}
 .dv-row input[type=range]{flex:1;min-width:0}
-.dv-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer}
+.dv-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer}
+/* 色块本身也要圆角：WebView2 默认把颜色画成硬边方块，得单独给 swatch 上圆角 */
+.dv-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.dv-row input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
 .dv-reset{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
   font-size:11px;padding:2px 6px;cursor:pointer}
 .dv-reset:hover{color:var(--fg);border-color:var(--sub)}
 .dv-tip{font-size:10px;color:var(--sub);line-height:1.5;margin-top:1px}
+.dv-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--border);margin:2px -10px -10px;padding:7px 10px}
+.dv-foot button{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
+  font-size:11px;padding:3px 9px;cursor:pointer}
+.dv-foot button:hover{color:var(--fg);border-color:var(--sub)}
 #devPanel .segmented{flex:1}
 #devPanel .segmented button{flex:1;padding:4px 0;font-size:11px;cursor:pointer;background:none}
 #devPanel .segmented button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -1168,7 +1175,7 @@ body.devdrag *{cursor:move!important}
      不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
      两块：网格选框（选中卡片四周内缩那一圈）与预览框（灯箱胶片条里当前这张的外框） -->
 <div id="devPanel" aria-hidden="true">
-  <div class="dv-head" id="dvHead"><span>开发者 · 框线</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
+  <div class="dv-head" id="dvHead"><span>开发者 · 自定义</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
   <div class="dv-body">
     <div class="dv-sec">图片圆角</div>
     <div class="dv-row"><span class="dv-k">形状</span><div class="segmented" id="devRadSeg" style="flex:1"><button type="button" data-r="0">方角</button><button type="button" data-r="1">圆角</button></div></div>
@@ -1183,6 +1190,7 @@ body.devdrag *{cursor:move!important}
     <div class="dv-row"><span class="dv-k">颜色 <b id="devFilmColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devFilmColorReset">跟随主题</button><input type="color" id="devFilmColor" value="#0067c0"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devFilmWVal">2px</b></span><input type="range" id="devFilmW" min="0" max="16" step="1" value="2"></div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
+    <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
   </div>
 </div>
 
@@ -1626,6 +1634,9 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
  imgRound:true,imgR:8,gapCozy:18,gapCompact:6};
+ /* 开发者面板「重置默认」用的那套值：圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
+ const DEV_DEFAULTS={imgRound:true,imgR:8,gapCozy:22,gapCompact:7,
+  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2};
  /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
     imgRound=false 就是方角（--thumb-r 归零，但角度值保留，切回圆角还是原角度）；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2999,6 +3010,8 @@ function openLb(id){
  /* 大图层显示后才能量到播放区尺寸；先把面板摆好，再让 mpv 挂上去 */
  $('lbmain').classList.toggle('vidmode',!!isVid);
  if(isVid){mpvFit(x);mpvOpen(x,tok)}
+ /* 进大图后按当前窗口再夹一次位置：窗口/信息栏变过尺寸时浮窗不会停在可视区外 */
+ placeDevPanel();
 }
 /* 底部胶片条：只铺当前前后 40 张，翻页时增量换高亮，不每次重建 */
 let filmLo=-1,filmHi=-1;
@@ -3410,6 +3423,9 @@ function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const 
  }
  if(immersive)setImmersive(false);
  l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen');
+ $('lbmain').classList.remove('vidmode');
+ /* 关掉大图：开发者浮窗回到用户自己拖到的位置 */
+ placeDevPanel();
  /* 大图期间窗口变过尺寸：墙没重排，关掉后补一次轻量布局（卡片内容不动） */
  if(wallRzDirty){wallRzDirty=false;setTimeout(()=>render({soft:true}),0)}
 }
@@ -3606,7 +3622,7 @@ async function toggleScreenFull(force){
  }
 }
 function toggleFull(){toggleScreenFull()}
-$('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon();refitVideo()};
+$('btnSide').onclick=()=>{const off=$('lb').classList.toggle('noside');$('btnSide').classList.toggle('on',!off);updateFilmArrows();fitBigSoon();refitVideo();placeDevPanel()};
 /* 点照片外的空白处关闭大图：只在“按下”和“松开”都落在空白处时才关，
    避免拖选备注文字、拖图片时松手在外面被误关 */
 let lbDownBlank=false;
@@ -4370,6 +4386,13 @@ $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySetti
 $('devFilmColor').oninput=e=>{settings.filmColor=e.target.value;saveSettings();applySettings()};
 $('devFilmColorReset').onclick=()=>{settings.filmColor='';saveSettings();applySettings()};
 $('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySettings()};
+/* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
+   间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
+$('devReset').onclick=()=>{
+ Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
+ clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
+ toast('已恢复默认：圆角 8px、间距 22/7、框线 #739AC9·4 / #1879CD·2');
+};
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
 (function(){
