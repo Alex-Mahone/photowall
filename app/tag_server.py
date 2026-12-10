@@ -2039,21 +2039,69 @@ def _is_under(child, parent):
         return False
 
 
-def _media_walk(root, only_new=False):
-    """列出 root 下所有图片/视频，按需过滤掉「库里的同一份」（同名 + 同大小）。
+FP_EDGE = 64 * 1024          # 内容指纹只读头尾各 64KB
+FP_CACHE = {}                # (路径, 大小, 修改时间) -> 指纹；同一次运行内反复导入不用重算
+FP_CACHE_MAX = 200000
+FP_GROUP_MAX = 400           # 一个大小分组最多比这么多份，防病态情况把导入拖住
+_FP_LOCK = threading.Lock()
 
-    只读目录项、不读内容，所以几千个文件也是秒级；重名判断用 (文件名, 大小)：
-    改过名但内容相同的文件仍会被当成新的，这是个已知的口径，界面上写明了。
+
+def _file_fp(p, st=None):
+    """内容指纹：文件大小 + 头 64KB + 尾 64KB 的 sha1。
+
+    照片、视频这类文件头尾就带着各自的元数据（EXIF、moov），
+    头尾一样基本就是同一个文件，比全量哈希省掉几十 GB 的读盘。
+    读不到（权限、文件正在被写）返回 None，调用方当"没法判断"处理。
+    """
+    try:
+        if st is None:
+            st = os.stat(p)
+        key = (p, st.st_size, int(st.st_mtime))
+        with _FP_LOCK:
+            hit = FP_CACHE.get(key)
+        if hit:
+            return hit
+        n = st.st_size
+        h = hashlib.sha1(str(n).encode("ascii"))
+        with open(p, "rb") as f:
+            h.update(f.read(FP_EDGE))
+            if n > 2 * FP_EDGE:
+                f.seek(-FP_EDGE, os.SEEK_END)
+                h.update(f.read(FP_EDGE))
+        v = h.hexdigest()
+        with _FP_LOCK:
+            if len(FP_CACHE) > FP_CACHE_MAX:
+                FP_CACHE.clear()      # 库换了/删了很多文件时会留下死键，简单粗暴清一次
+            FP_CACHE[key] = v
+        return v
+    except OSError:
+        return None
+
+
+def _media_walk(root, only_new=False):
+    """列出 root 下所有图片/视频，按需过滤掉「库里已经有一份」的。
+
+    两级口径，先快后准：
+      1. 同名 + 同大小 → 直接当已导入（只 stat，不读内容）。这就是"同一个文件夹导入两遍"，
+         也是最常见的情况，必须瞬间返回。
+      2. 大小撞上但名字不同 → 比内容（`_file_fp`：大小 + 头尾各 64KB 的 sha1）。
+         改过名的同一张照片、同一个 GIF 换个名字再存一遍，都能认出来。
+    所以：
+      · 改名的重复不再多导一份（旧口径的漏判）；
+      · 名字和大小都撞上的不同文件，仍按快路径跳过（概率极低，且内容比对要多读几十 GB 换这点准确度不值）；
+      · 重新压缩/导出导致大小变了，按新文件处理——那本来就是另一份文件。
     """
     items, skip = [], 0
-    keys = set()
+    keys, by_size = set(), {}
     if only_new:
         files, _ = snapshot()
         for p in files:
             try:
-                keys.add((os.path.basename(p).lower(), os.stat(p).st_size))
+                st = os.stat(p)
             except OSError:
-                pass
+                continue
+            keys.add((os.path.basename(p).lower(), st.st_size))
+            by_size.setdefault(st.st_size, []).append(p)
     lib = LIB
     for dp, dns, fns in os.walk(root):
         # 隐藏目录、系统目录、以及库自身（选了个包含整理库的大目录时别把库倒进库）
@@ -2068,11 +2116,18 @@ def _media_walk(root, only_new=False):
                 continue
             if keys:
                 try:
-                    if (fn.lower(), os.stat(p).st_size) in keys:
-                        skip += 1
-                        continue
+                    st = os.stat(p)
                 except OSError:
                     continue
+                if (fn.lower(), st.st_size) in keys:
+                    skip += 1
+                    continue
+                same = by_size.get(st.st_size)
+                if same:
+                    fp = _file_fp(p, st)
+                    if fp and any(_file_fp(q) == fp for q in same[:FP_GROUP_MAX]):
+                        skip += 1
+                        continue
             items.append(p)
     return items, skip
 

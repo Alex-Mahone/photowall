@@ -4039,7 +4039,7 @@ function impStep(n){
  cancel.style.display=(n===3?'none':'');cancel.textContent=(n===2?'返回':'取消');
  if(n===1){
   go.textContent='开始导入';go.disabled=!(IMP.found&&IMP.found.total>0);
-  $('impHint').textContent='已在库里的按「文件名 + 大小」判断，不会重复复制。';
+  $('impHint').textContent='已在库里的按内容判断（大小 + 首尾片段），改了名的同一张也不会重复复制。';
  }else if(n===2){
   go.textContent='选定此文件夹';
   $('impHint').textContent='单击文件夹进入，选定后回到上一页。';
