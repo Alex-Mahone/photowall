@@ -949,6 +949,57 @@ def _load_files_disk():
         return False
 
 
+def _clipboard_json():
+    """读系统剪贴板给页面用（输入框右键的「粘贴」）。
+
+    页面自己读不到：navigator.clipboard.readText() 在非用户手势下抛 NotAllowedError，
+    execCommand('paste') 直接 false。外壳进程读就没这些限制，还能顺手把
+    从资源管理器复制的文件夹（CF_HDROP 文件列表）转成路径——那正是粘路径框最常用的情况。
+    """
+    text, files = "", []
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u, k, sh = ctypes.windll.user32, ctypes.windll.kernel32, ctypes.windll.shell32
+        CF_UNICODETEXT, CF_HDROP = 13, 15
+        u.OpenClipboard.argtypes = [wintypes.HWND]
+        u.OpenClipboard.restype = wintypes.BOOL
+        # 句柄一律按 64 位取：默认 restype 是 c_int，会把指针砍掉一半，再 GlobalLock 就是野指针
+        u.GetClipboardData.restype = ctypes.c_void_p
+        k.GlobalLock.argtypes = [ctypes.c_void_p]
+        k.GlobalLock.restype = ctypes.c_void_p
+        k.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        sh.DragQueryFileW.argtypes = [ctypes.c_void_p, wintypes.UINT,
+                                      ctypes.c_wchar_p, wintypes.UINT]
+        sh.DragQueryFileW.restype = wintypes.UINT
+        if not u.OpenClipboard(None):
+            return {"ok": False, "text": "", "files": []}
+        try:
+            if u.IsClipboardFormatAvailable(CF_UNICODETEXT):
+                h = u.GetClipboardData(CF_UNICODETEXT)
+                if h:
+                    p = k.GlobalLock(h)
+                    if p:
+                        try:
+                            text = ctypes.wstring_at(p)
+                        finally:
+                            k.GlobalUnlock(h)
+            if u.IsClipboardFormatAvailable(CF_HDROP):
+                h = u.GetClipboardData(CF_HDROP)
+                if h:
+                    n = sh.DragQueryFileW(h, 0xFFFFFFFF, None, 0)
+                    for i in range(n):
+                        buf = ctypes.create_unicode_buffer(32768)
+                        sh.DragQueryFileW(h, i, buf, 32768)
+                        if buf.value:
+                            files.append(buf.value)
+        finally:
+            u.CloseClipboard()
+    except Exception:
+        pass
+    return {"ok": True, "text": text, "files": files}
+
+
 def _files_json(scope):
     """按 scope 组装文件列表（内存 20 秒缓存 + 磁盘冷启动缓存）。
 
@@ -2379,6 +2430,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/files":
             scope = q.get("scope", ["assets"])[0]
             self.send_json(_files_json(scope))
+            return
+        if path == "/api/clipboard":
+            self.send_json(_clipboard_json())
             return
         if path.startswith("/thumb/"):
             p = IDMAP.get(path.split("/")[-1])

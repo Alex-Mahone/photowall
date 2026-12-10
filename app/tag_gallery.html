@@ -1216,6 +1216,7 @@ body.devdrag *{cursor:move!important}
  </div>
 </div>
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
+<div id="editMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <script>
 /* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
    这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
@@ -3688,15 +3689,71 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x
   e.preventDefault();e.stopPropagation();
   openMenu(e,x);
  });
-/* 原生右键菜单只在文本输入里放行：外壳那边把 WebView2 的 AreDefaultContextMenusEnabled 打开了，
-   否则 pywebview 默认全关，输入框里右键没有「剪切 / 复制 / 粘贴」。
-   图库、按钮、卡片上仍然 preventDefault，保持原来的干净界面；灯箱图片走上面那套自绘菜单。
-   捕获阶段只 preventDefault、不 stopPropagation，不会挡掉别处的自定义菜单。 */
+/* 输入框右键菜单自己画一份。
+   WebView2 自带的那个菜单在这里「粘贴」常年是灰的——它只认文本格式，从资源管理器
+   复制的文件夹是文件列表（CF_HDROP）根本不算文本，而且这台机器上连纯文本也不给点。
+   所以改成：右键输入框 → 弹出「剪切 / 复制 / 粘贴 / 全选」，粘贴时让外壳去读系统
+   剪贴板（/api/clipboard，文本和文件列表都认，文件取路径），页面只负责插进去。
+   图库、卡片、按钮上照旧不弹任何菜单，保持界面干净。 */
+const editMenu=$('editMenu');
+function closeEditMenu(){editMenu.classList.remove('show');editMenu.setAttribute('aria-hidden','true');}
+function edItem(label,fn,dis){
+ const b=document.createElement('button');
+ b.textContent=label;b.disabled=!!dis;
+ b.addEventListener('click',ev=>{ev.preventDefault();closeEditMenu();fn();});
+ editMenu.appendChild(b);return b;
+}
+function edHasSel(el){
+ if(el.isContentEditable)return !!(window.getSelection()&&String(window.getSelection()));
+ const a=el.selectionStart,b=el.selectionEnd;
+ return typeof a==='number'&&typeof b==='number'&&a!==b;
+}
+function edCanPaste(el){return !(el.readOnly||el.disabled);}
+async function edPaste(el){
+ try{
+  const r=await fetch('/api/clipboard',{cache:'no-store'}).then(r=>r.json());
+  let s='';
+  if(r.files&&r.files.length)s=(el.tagName==='INPUT')?r.files[0]:r.files.join('\n');
+  else if(r.text)s=r.text;
+  if(!s){toast('剪贴板里没有可粘贴的文字或文件');return;}
+  el.focus();
+  if(el.isContentEditable){
+   document.execCommand('insertText',false,s);
+   return;
+  }
+  const a=typeof el.selectionStart==='number'?el.selectionStart:el.value.length;
+  const b=typeof el.selectionEnd==='number'?el.selectionEnd:a;
+  el.setRangeText(s,a,b,'end');
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ }catch(e){toast('粘贴失败：'+e)}
+}
+function openEditMenu(e,el){
+ editMenu.innerHTML='';
+ const hasSel=edHasSel(el);
+ edItem('剪切',()=>{el.focus();document.execCommand('cut');},!hasSel||el.readOnly||el.disabled);
+ edItem('复制',()=>{el.focus();document.execCommand('copy');},!hasSel);
+ edItem('粘贴',()=>edPaste(el),!edCanPaste(el));
+ edItem('全选',()=>{el.focus();if(el.isContentEditable)document.execCommand('selectAll');else el.select();});
+ editMenu.style.left='0px';editMenu.style.top='0px';
+ editMenu.classList.add('show');editMenu.setAttribute('aria-hidden','false');
+ const mw=editMenu.offsetWidth,mh=editMenu.offsetHeight;
+ let px=e.clientX,py=e.clientY;
+ if(px+mw>innerWidth-8)px=innerWidth-mw-8;
+ if(py+mh>innerHeight-8)py=innerHeight-mh-8;
+ editMenu.style.left=Math.max(8,px)+'px';editMenu.style.top=Math.max(8,py)+'px';
+}
 document.addEventListener('contextmenu',e=>{
  const t=e.target;
  const editable=!!t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
- if(!editable)e.preventDefault();
+ if(editable&&!(t.readOnly&&t.type==='checkbox')){e.preventDefault();openEditMenu(e,t);return;}
+ e.preventDefault();
 },true);
+document.addEventListener('mousedown',e=>{
+ if(editMenu.classList.contains('show')&&!editMenu.contains(e.target))closeEditMenu();
+},true);
+window.addEventListener('blur',closeEditMenu);
+addEventListener('scroll',closeEditMenu,true);
+window.addEventListener('resize',closeEditMenu);
  document.addEventListener('mousedown',e=>{
   if(!menu.classList.contains('show'))return;
   if(!menu.contains(e.target))closeMenu();
