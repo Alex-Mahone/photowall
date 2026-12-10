@@ -78,10 +78,19 @@
   （「源码绿、产物红」）。现在一条命令查七项：工作区干净（打包链路的 `.py` 未提交直接判失败）、
   `run` 与 `dist` 的 exe 同哈希、源码 mtime 不晚于 exe（±2s）、`run\tag_gallery.html` 与源码同哈希、
   解归档验证 `PYZ` 里有 `tag_server` 且接口/文案特征齐全、`desktop_app` 入口单独 `marshal.loads`
-  后验证单实例与标题模板、版本四处一致（`VERSION`/`filevers`/两条字符串/exe 资源），
-  最后**真起一个隔离实例**（测试模式 + 临时数据目录 + 隐藏窗口）打 `/api/import_scan`，
-  断言盘符根拦截生效，再杀掉并确认端口释放。注意 `PYZ` 是压缩的，`findstr`/`strings` 在 exe
-  原始字节里搜任何接口名都是 False，只能在解档后查。
+  后验证单实例与标题模板、版本四处一致（`VERSION`/`filevers`/两条字符串/exe 资源）。
+  注意 `PYZ` 是压缩的，`findstr`/`strings` 在 exe 原始字节里搜任何接口名都是 False，只能在解档后查。
+- **两条闸门不因工具缺失而降级**：`git` 先按 PATH 与常见安装路径探测，探不到直接判失败
+  （`PW_GIT_EXE` 可指定；确要跳过必须显式 `--no-git`）；exe 版本资源改用 `ctypes` 直读
+  `VS_VERSIONINFO`，不再依赖 powershell/cmd——工具读不到就等于没验证产物版本。
+- **构建戳 `_build_stamp`**：`build.py` 打包前把 `HEAD 短哈希 + 构建时间` 写进 `app\_build_stamp.py`，
+  随 exe 打进去；自检直接比对 exe 里的戳与当前 HEAD。mtime 只是启发式，`touch` 一下就算不出来，
+  构建戳不怕。`desktop_app` 启动时把它写进 `_boot.log`，现场排查也能看到跑的是哪次提交。
+- **自检分两档跑**：默认只查静态项（打完包你多半正开着程序，跑运行时会撞端口）；
+  运行时检查（隔离实例 + 打 `/api/import_scan`）改成 `--check-runtime` 显式开启，发版前手跑；
+  `--strict` 把 WARN 升级成 FAIL，用于发版前的严格档。端口被占只算 WARN 并跳过——端口被占不等于产物有问题。
+- **`build.py` 打包后自动自检**：生成构建戳 → 打包 → 把最新页面同步进 `dist\PhotoWall\_internal\`
+  （否则 `run` 根目录那份页面一旦丢失，程序会静默回落到旧 UI）→ 跑静态自检，有 FAIL 就让 build 以非 0 退出。
 
 ### 杂项
 - **同时开两份会黑屏，已从源头堵住**：在虚拟桌面里开着一份时，从主桌面双击图标会再起一个实例

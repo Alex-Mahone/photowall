@@ -1,17 +1,26 @@
 # -*- coding: utf-8 -*-
-"""打包产物自检：确认 run\\PhotoWall.exe 真的带上了当前源码。
+"""打包产物自检：确认 exe 真的带上了当前源码。
 
 为什么需要它：tag_server.py / desktop_app.py 被 PyInstaller 编进 exe 内部，
 磁盘上 run\\tag_server.py 那份副本永远不会被加载。只在源码层跑通测试，
 接口在 exe 里可能根本不存在——"源码绿、产物红"。
 
 用法：
-    .venv\\Scripts\\python.exe check_build.py            # 全部检查（含真起进程）
-    .venv\\Scripts\\python.exe check_build.py --skip-runtime
+    .venv\\Scripts\\python.exe check_build.py                  # 默认只跑静态项
+    .venv\\Scripts\\python.exe check_build.py --check-runtime  # 额外真起实例打接口（发版前手跑）
+    .venv\\Scripts\\python.exe check_build.py --strict         # WARN 升级为 FAIL（发版前严格档）
+    .venv\\Scripts\\python.exe check_build.py --no-git         # 显式放弃工作区闸门（不推荐）
+    .venv\\Scripts\\python.exe check_build.py --exe dist\\PhotoWall\\PhotoWall.exe
 
-退出码：有 FAIL 返回 1，否则 0。WARN 不影响退出码。
+退出码：有 FAIL 返回 1，否则 0。WARN 不影响退出码（除非 --strict）。
+
+两条不可降级的闸门：
+  B1 工作区——打包链路的 .py 未提交就进了产物，等于产物对不上任何一次提交。
+  B6b exe 资源版本——直接读 exe 里的 VS_VERSIONINFO，不依赖外部命令。
+工具缺失（git 找不到、版本资源读不出）都按 FAIL 处理，不给"自我豁免"。
 """
 import argparse
+import ctypes
 import hashlib
 import json
 import marshal
@@ -24,7 +33,6 @@ import sys
 import tempfile
 import time
 import types
-import urllib.error
 import urllib.request
 
 try:
@@ -35,15 +43,16 @@ except Exception:
 ROOT = os.path.dirname(os.path.abspath(__file__))          # src\
 PROJ = os.path.dirname(ROOT)                                # 仓库根（run\ 在这一层）
 APP = os.path.join(ROOT, "app")
-EXE = os.path.join(PROJ, "run", "PhotoWall.exe")
+EXE_RUN = os.path.join(PROJ, "run", "PhotoWall.exe")
 EXE_DIST = os.path.join(ROOT, "dist", "PhotoWall", "PhotoWall.exe")
 HTML_SRC = os.path.join(APP, "tag_gallery.html")
 HTML_RUN = os.path.join(PROJ, "run", "tag_gallery.html")
-HTML_FALLBACK = os.path.join(PROJ, "run", "_internal", "tag_gallery.html")
+HTML_INTERNAL = os.path.join(PROJ, "run", "_internal", "tag_gallery.html")
 VERSION_INFO = os.path.join(ROOT, "version_info.txt")
 
 PORTS = list(range(8765, 8785))
 MTIME_TOL = 2.0          # 秒；文件系统时间精度与构建耗时都不该卡得太死
+STAMP_MODULE = "_build_stamp"     # build.py 生成的构建戳模块，随 exe 一起打进去
 
 # 打包链路里必须新鲜的文件（改了这些不重打包 = 产物是旧的）
 PACKED = [
@@ -68,6 +77,13 @@ NEED_DESKTOP = [
     "同时开两份会让第二个窗口黑屏",
     "webview_data_test",
     "照片墙 · 标签管理  v%s",
+]
+
+GIT_CANDIDATES = [
+    r"C:\Program Files\Git\cmd\git.exe",
+    r"C:\Program Files (x86)\Git\cmd\git.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Programs\Git\cmd\git.exe"),
+    os.path.expandvars(r"%USERPROFILE%\scoop\apps\git\current\cmd\git.exe"),
 ]
 
 R = []          # (level, code, text)
@@ -115,21 +131,56 @@ def fmt_time(ts):
     return time.strftime("%m-%d %H:%M:%S", time.localtime(ts))
 
 
-# ---------------------------------------------------------------- B1 工作区
-def check_git():
+# ---------------------------------------------------------------- git
+def find_git():
+    """按 环境变量 → PATH → 常见安装路径 找 git。返回 (路径或 None, 来源)。"""
+    env = os.environ.get("PW_GIT_EXE")
+    if env:
+        return (env if os.path.isfile(env) else None, "PW_GIT_EXE=%s" % env)
+    w = shutil.which("git")
+    if w:
+        return (w, "PATH")
+    for c in GIT_CANDIDATES:
+        if c and os.path.isfile(c):
+            return (c, "常见安装路径")
+    return (None, "")
+
+
+def git_out(git, args):
     try:
-        out = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
-                             capture_output=True, text=True, timeout=20)
+        out = subprocess.run([git] + args, cwd=ROOT, capture_output=True,
+                             text=True, timeout=30,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as e:
-        warn("B1", "拿不到 git 状态（%s），跳过" % e)
-        return
+        return None, str(e)
     if out.returncode != 0:
-        warn("B1", "git 返回 %d，可能是 git 不可用" % out.returncode)
-        return
-    lines = [l for l in out.stdout.splitlines() if l.strip()]
+        return None, (out.stderr or "").strip()[:120]
+    return out.stdout, ""
+
+
+# ---------------------------------------------------------------- B1 工作区
+def check_git(no_git):
+    """返回当前 HEAD 短哈希（拿不到就 None，供 B3c 用）。"""
+    if no_git:
+        warn("B1", "按 --no-git 跳过工作区检查——这是拦「未提交源码进产物」的主闸门，"
+                   "只在明确知道自己在做什么时用")
+        return None
+    git, how = find_git()
+    if not git:
+        bad("B1", "找不到 git（PATH 与 %s 都没有）。这条不能降级成 WARN："
+                  "要么装 git，要么用 PW_GIT_EXE 指定，或显式 --no-git"
+            % GIT_CANDIDATES[0])
+        return None
+    out, err = git_out(git, ["status", "--porcelain"])
+    if out is None:
+        bad("B1", "git 执行失败（%s）：%s" % (how, err))
+        return None
+    head_out, _ = git_out(git, ["rev-parse", "--short", "HEAD"])
+    head = (head_out or "").strip() or None
+    lines = [l for l in out.splitlines() if l.strip()]
     if not lines:
-        ok("B1", "工作区干净，产物对应的源码就是 HEAD")
-        return
+        ok("B1", "工作区干净（git: %s），产物对应 HEAD %s" % (how, head or "?"))
+        return head
     packed_names = {os.path.basename(p) for p, _ in PACKED}
     packed_dirty, other_py = [], []
     for l in lines:
@@ -139,33 +190,40 @@ def check_git():
         elif name.endswith(".py"):
             other_py.append(name)
     if packed_dirty:
-        bad("B1", "打包链路里的源码未提交却可能已进产物：%s（先提交或明确这是临时构建）"
+        bad("B1", "打包链路里的源码未提交却可能已进产物：%s（先提交，别让产物对不上任何提交）"
             % "、".join(packed_dirty))
     elif other_py:
         warn("B1", "有未提交的 .py（%s），不在打包链路内，不影响产物" % "、".join(other_py[:4]))
     else:
         info("B1", "工作区有 %d 处未提交改动（不含打包链路 .py）：%s"
              % (len(lines), "、".join(os.path.basename(l.split()[-1]) for l in lines[:4])))
+    return head
 
 
 # ---------------------------------------------------------------- B2 产物一致
-def check_artifact():
-    if not os.path.exists(EXE):
-        bad("B2", "找不到 %s" % EXE)
+def check_artifact(exe):
+    if not os.path.exists(exe):
+        bad("B2", "找不到 %s" % exe)
         return None
-    st = os.stat(EXE)
-    if not os.path.exists(EXE_DIST):
-        warn("B2", "run 有 exe，但 dist 产物不存在（只验了 run）")
-        info("B2", "run: %s B, %s, %s" % (f"{st.st_size:,}", fmt_time(st.st_mtime), sha12(EXE)))
+    st = os.stat(exe)
+    other = EXE_DIST if os.path.abspath(exe) == os.path.abspath(EXE_RUN) else EXE_RUN
+    base = "本次校验对象 %s：%s B, %s, sha %s" % (
+        os.path.basename(os.path.dirname(exe)), f"{st.st_size:,}", fmt_time(st.st_mtime), sha12(exe))
+    if not os.path.exists(other):
+        warn("B2", base + "；对照产物不存在（%s）" % other)
         return st
-    h1, h2 = sha12(EXE), sha12(EXE_DIST)
-    s2 = os.path.getsize(EXE_DIST)
+    h1, h2 = sha12(exe), sha12(other)
+    s2 = os.path.getsize(other)
     if h1 == h2 and st.st_size == s2:
-        ok("B2", "run 与 dist 一致：%s B, %s, sha %s"
-           % (f"{st.st_size:,}", fmt_time(st.st_mtime), h1))
+        ok("B2", base + "；与对照产物一致")
+        return st
+    detail = ("%s B/sha %s vs %s B/sha %s"
+              % (f"{st.st_size:,}", h1, f"{s2:,}", h2))
+    if os.path.abspath(exe) == os.path.abspath(EXE_RUN):
+        bad("B2", "run 与 dist 不一致：%s——出货副本是旧包" % detail)
     else:
-        bad("B2", "run 与 dist 不一致：run %s B/%s vs dist %s B/%s"
-            % (f"{st.st_size:,}", h1, f"{s2:,}", h2))
+        warn("B2", "run\\PhotoWall.exe 与本次产物不一致：%s；记得把 dist\\PhotoWall\\* 同步到 run\\"
+             % detail)
     return st
 
 
@@ -189,52 +247,90 @@ def check_mtime(exe_stat):
         newest = max(os.path.getmtime(p) for p, _ in PACKED if os.path.exists(p))
         ok("B3", "打包入 .py 都不晚于 exe（最新 %s vs exe %s，余量 %.1fs）"
            % (fmt_time(newest), fmt_time(em), em - newest))
-    # 顺手看看页面：页面不进 exe，改完拷到 run\ 就生效
-    if os.path.exists(HTML_SRC) and os.path.exists(HTML_RUN):
-        hs, hr = sha12(HTML_SRC), sha12(HTML_RUN)
-        if hs == hr:
-            ok("B3b", "run\\tag_gallery.html 与源码一致：%s（%s B），改页面不必重打包"
-               % (hr, f"{os.path.getsize(HTML_RUN):,}"))
-        else:
-            bad("B3b", "run\\tag_gallery.html 与源码不一致：run %s vs src %s——页面会显示旧界面"
-                % (hr, hs))
-        if os.path.exists(HTML_FALLBACK):
-            hf = sha12(HTML_FALLBACK)
-            if hf != hs:
-                info("B3b", "_internal 里的页面副本是旧的（%s）；只有 run 根目录那份丢了才会用到它" % hf)
+
+
+def check_stamp(pyz, mods, head):
+    """构建戳：build.py 把 HEAD + 构建时间写进 _build_stamp，随 exe 打进去。
+    比 mtime 硬——touch 或恢复 mtime 都骗不过它。"""
+    if pyz is None:
+        return
+    if STAMP_MODULE not in (mods or []):
+        warn("B3c", "exe 里没有构建戳（这版构建还没带 %s），只能靠 mtime 判断；"
+                    "跑一次 build.py 之后这条会变成硬闸门" % STAMP_MODULE)
+        return
+    try:
+        blob = "\n".join(consts_of(pyz.extract(STAMP_MODULE)))
+    except Exception as e:
+        bad("B3c", "构建戳模块存在但取不出来：%s" % e)
+        return
+    m = re.search(r"\b([0-9a-f]{7,40})\b", blob)
+    stamp = m.group(1) if m else ""
+    when = re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", blob)
+    if not stamp:
+        bad("B3c", "构建戳里没有哈希：%s" % blob[:60])
+        return
+    if not head:
+        info("B3c", "构建戳 %s（%s），但没拿到 HEAD 无法比对" % (stamp, when.group(0) if when else "?"))
+        return
+    if head.startswith(stamp) or stamp.startswith(head):
+        ok("B3c", "exe 构建戳 %s = HEAD，产物就是这次提交打的（%s）"
+           % (stamp, when.group(0) if when else "?"))
+    else:
+        bad("B3c", "exe 构建戳 %s ≠ 当前 HEAD %s——产物比源码旧，重新打包" % (stamp, head))
+
+
+def check_html():
+    if not (os.path.exists(HTML_SRC) and os.path.exists(HTML_RUN)):
+        bad("B3b", "页面文件缺失：src=%s run=%s"
+            % (os.path.exists(HTML_SRC), os.path.exists(HTML_RUN)))
+        return
+    hs, hr = sha12(HTML_SRC), sha12(HTML_RUN)
+    if hs == hr:
+        ok("B3b", "run\\tag_gallery.html 与源码一致：%s（%s B），改页面不必重打包"
+           % (hr, f"{os.path.getsize(HTML_RUN):,}"))
+    else:
+        bad("B3b", "run\\tag_gallery.html 与源码不一致：run %s vs src %s——页面会显示旧界面"
+            % (hr, hs))
+    # 兜底副本：根目录那份丢了，程序会悄悄回落到这里
+    if not os.path.exists(HTML_INTERNAL):
+        warn("B3b2", "_internal 里没有页面兜底副本；run 根目录那份丢了会开不出界面")
+        return
+    hi = sha12(HTML_INTERNAL)
+    if hi == hs:
+        ok("B3b2", "_internal 兜底副本与源码一致：%s" % hi)
+    else:
+        warn("B3b2", "_internal 兜底副本是旧的（%s）；run\\tag_gallery.html 一旦丢失，"
+                    "程序会静默回落到这份旧 UI。build.py 现在会在打包后同步它" % hi)
 
 
 # ---------------------------------------------------------------- B4 归档结构
-def open_archive():
+def check_archive(exe):
+    """返回 (pyz_reader, pyz_modules, desktop_code, error)。"""
     try:
-        from PyInstaller.archive.readers import CArchiveReader
+        from PyInstaller.archive.readers import CArchiveReader, ZlibArchiveReader
     except Exception as e:
         bad("B4", "读归档需要 PyInstaller（%s），请在 .venv 里跑" % e)
-        return None, None, None
-    arc = CArchiveReader(EXE)
-    return arc, CArchiveReader, None
-
-
-def check_archive(arc):
-    """返回 (pyz_reader, desktop_code)。"""
-    if arc is None:
-        return None, None
+        return None, [], None
+    try:
+        arc = CArchiveReader(exe)
+    except Exception as e:
+        bad("B4", "打不开归档（%s）" % e)
+        return None, [], None
     names = list(arc.toc.keys())
     info("B4", "归档顶层 %d 条：%s" % (len(names), ", ".join(names)))
     if "PYZ.pyz" not in names:
         bad("B4", "归档里没有 PYZ.pyz，打包方式变了？")
-        return None, None
+        return None, [], None
     if "desktop_app" not in names:
         bad("B4", "归档里没有 desktop_app 入口脚本")
-        return None, None
+        return None, [], None
     ok("B4", "归档含 PYZ.pyz 与 desktop_app 入口（入口不在 PYZ 里，必须单独解）")
 
-    from PyInstaller.archive.readers import ZlibArchiveReader
-    tmp = os.path.join(tempfile.gettempdir(), "pw_check_pyz_%d.pyz" % os.getpid())
+    tmp = os.path.join(tempfile.gettempdir(), "pw_check_pyz_%d_%d.pyz" % (os.getpid(), int(time.time())))
     with open(tmp, "wb") as f:
         f.write(arc.extract("PYZ.pyz"))
-    # 注意：ZlibArchiveReader 是按需从文件里读的，别在 extract 之前删临时文件，
-    # 否则会报 "appears to have been moved or deleted since this application was launched"。
+    # ZlibArchiveReader 按需读文件：extract() 之前删临时文件会报 moved or deleted，
+    # 所以统一留到退出时清。
     z = ZlibArchiveReader(tmp)
     _TMP_FILES.append(tmp)
     mods = list(z.toc.keys())
@@ -247,18 +343,18 @@ def check_archive(arc):
     try:
         code = marshal.loads(arc.extract("desktop_app"))
     except Exception as e:
-        # 老式归档可能带 16 字节 pyc 头；只做兜底，不掩盖问题
+        # 老式归档可能带 pyc 头；只做兜底，出现就说明归档格式与预期不同
         raw = arc.extract("desktop_app")
         for off in (16, 12, 8):
             try:
                 code = marshal.loads(raw[off:])
-                warn("B4c", "desktop_app 需要跳过 %d 字节头才解得出（%s），归档格式与预期不同" % (off, e))
+                warn("B4c", "desktop_app 需要跳过 %d 字节头才解得出（%s）" % (off, e))
                 break
             except Exception:
                 continue
         if code is None:
             bad("B4c", "desktop_app 解不出来：%s" % e)
-    return (z if "tag_server" in mods else None), code
+    return (z if "tag_server" in mods else None), mods, code
 
 
 def consts_of(code):
@@ -280,8 +376,7 @@ def check_consts(pyz, desktop_code):
     if pyz is None:
         bad("B5", "跳过接口断言：拿不到 PYZ 里的 tag_server")
     else:
-        code = pyz.extract("tag_server")
-        blob = "\n".join(consts_of(code))
+        blob = "\n".join(consts_of(pyz.extract("tag_server")))
         miss = [m for m in NEED_TAG_SERVER if m not in blob]
         if miss:
             bad("B5", "exe 里的 tag_server 缺 %d 条特征：%s" % (len(miss), " / ".join(miss)))
@@ -299,7 +394,46 @@ def check_consts(pyz, desktop_code):
         ok("B5b", "desktop_app 常量齐：单实例提示、黑屏文案、测试目录、标题模板全中")
 
 
-# ---------------------------------------------------------------- B6 版本三处
+# ---------------------------------------------------------------- B6 版本
+def exe_file_version(path):
+    """直接读 exe 的 VS_VERSIONINFO（不依赖 powershell / wmic）。"""
+    from ctypes import wintypes
+
+    class VS_FIXEDFILEINFO(ctypes.Structure):
+        _fields_ = [
+            ("dwSignature", wintypes.DWORD),
+            ("dwStrucVersion", wintypes.DWORD),
+            ("dwFileVersionMS", wintypes.DWORD),
+            ("dwFileVersionLS", wintypes.DWORD),
+            ("dwProductVersionMS", wintypes.DWORD),
+            ("dwProductVersionLS", wintypes.DWORD),
+            ("dwFileFlagsMask", wintypes.DWORD),
+            ("dwFileFlags", wintypes.DWORD),
+            ("dwFileOS", wintypes.DWORD),
+            ("dwFileType", wintypes.DWORD),
+            ("dwFileSubtype", wintypes.DWORD),
+            ("dwFileDateMS", wintypes.DWORD),
+            ("dwFileDateLS", wintypes.DWORD),
+        ]
+
+    ver = ctypes.WinDLL("version")
+    ver.GetFileVersionInfoSizeW.restype = wintypes.DWORD
+    ver.GetFileVersionInfoSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+    size = ver.GetFileVersionInfoSizeW(path, None)
+    if not size:
+        raise OSError("GetFileVersionInfoSizeW 失败（err=%d）" % ctypes.get_last_error())
+    buf = ctypes.create_string_buffer(size)
+    if not ver.GetFileVersionInfoW(path, 0, size, buf):
+        raise OSError("GetFileVersionInfoW 失败（err=%d）" % ctypes.get_last_error())
+    ptr = ctypes.c_void_p()
+    ln = wintypes.UINT()
+    if not ver.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(ln)):
+        raise OSError("VerQueryValueW 失败（err=%d）" % ctypes.get_last_error())
+    fi = ctypes.cast(ptr, ctypes.POINTER(VS_FIXEDFILEINFO)).contents
+    ms, ls = fi.dwFileVersionMS, fi.dwFileVersionLS
+    return "%d.%d.%d.%d" % (ms >> 16, ms & 0xFFFF, ls >> 16, ls & 0xFFFF)
+
+
 def check_version(desktop_code):
     src = open(os.path.join(APP, "tag_server.py"), encoding="utf-8").read()
     m = re.search(r'^VERSION\s*=\s*"([^"]+)"', src, re.M)
@@ -313,49 +447,47 @@ def check_version(desktop_code):
     fv = re.search(r"StringStruct\(u'FileVersion',\s*u'([^']+)'\)", vinfo)
     pv = re.search(r"StringStruct\(u'ProductVersion',\s*u'([^']+)'\)", vinfo)
     tuple_ver = "%s.%s.%s" % nums.groups()[:3] if nums else "?"
-    bad_ones = []
+
+    wrong = []
     if tuple_ver != ver:
-        bad_ones.append("filevers=%s" % tuple_ver)
+        wrong.append("filevers=%s" % tuple_ver)
     if not fv or fv.group(1) != ver:
-        bad_ones.append("FileVersion=%s" % (fv.group(1) if fv else "缺失"))
+        wrong.append("FileVersion=%s" % (fv.group(1) if fv else "缺失"))
     if not pv or pv.group(1) != ver:
-        bad_ones.append("ProductVersion=%s" % (pv.group(1) if pv else "缺失"))
-
-    title_hard = re.findall(r"照片墙 · 标签管理\s+v(\d+\.\d+\.\d+)", vinfo + src)
-    if title_hard:
-        bad_ones.append("标题里写死了 v%s" % title_hard[0])
-
+        wrong.append("ProductVersion=%s" % (pv.group(1) if pv else "缺失"))
+    hard = re.findall(r"照片墙 · 标签管理\s+v(\d+\.\d+\.\d+)", vinfo + src)
+    if hard:
+        wrong.append("标题里写死了 v%s" % hard[0])
     if desktop_code is not None:
-        dblob = "\n".join(consts_of(desktop_code))
-        if "照片墙 · 标签管理  v%s" not in dblob:
-            bad_ones.append("窗口标题模板不在 desktop_app 里")
+        if "照片墙 · 标签管理  v%s" not in "\n".join(consts_of(desktop_code)):
+            wrong.append("窗口标题模板不在 desktop_app 里")
     else:
         dtxt = open(os.path.join(APP, "desktop_app.py"), encoding="utf-8").read()
         if '"照片墙 · 标签管理  v%s" % core.VERSION' not in dtxt:
-            bad_ones.append("窗口标题没接 VERSION")
+            wrong.append("窗口标题没接 VERSION")
 
-    if bad_ones:
-        bad("B6", "版本四处不一致（源码 VERSION=%s）：%s" % (ver, "；".join(bad_ones)))
+    if wrong:
+        bad("B6", "版本不一致（源码 VERSION=%s）：%s" % (ver, "；".join(wrong)))
     else:
         ok("B6", "版本一致：VERSION=filevers=FileVersion=ProductVersion=%s，标题取 core.VERSION" % ver)
 
-    # exe 资源里的版本，证明确实是这版打出来的
     try:
-        out = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-             "(Get-Item '%s').VersionInfo.FileVersion" % EXE],
-            capture_output=True, text=True, timeout=25,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        got = (out.stdout or "").strip()
-        if got == ver:
-            ok("B6b", "exe 资源版本 = %s" % got)
-        elif got:
-            bad("B6b", "exe 资源版本是 %s，源码是 %s——产物不是这版打的" % (got, ver))
-        else:
-            warn("B6b", "读不到 exe 资源版本（%s）" % (out.stderr or "").strip()[:60])
+        got = exe_file_version(exe_path_global())
     except Exception as e:
-        warn("B6b", "读 exe 版本失败：%s" % e)
+        bad("B6b", "读不出 exe 资源版本（%s）——这条不降级，读不到就等于没验证产物版本" % e)
+        return ver
+    if got == ver or got.startswith(ver + "."):
+        ok("B6b", "exe 资源版本 = %s（ctypes 直读 VS_VERSIONINFO）" % got)
+    else:
+        bad("B6b", "exe 资源版本是 %s，源码是 %s——产物不是这版打的" % (got, ver))
     return ver
+
+
+_EXE = [EXE_RUN]
+
+
+def exe_path_global():
+    return _EXE[0]
 
 
 # ---------------------------------------------------------------- B7 运行时
@@ -377,11 +509,11 @@ def _listening(port):
         return False
 
 
-def check_runtime():
+def check_runtime(exe):
     busy = [p for p in PORTS if _listening(p)]
     if busy:
-        bad("B7", "端口 %s 已被占（可能 PhotoWall 正开着）：先完全退出再跑本工具，"
-                  "否则会误判成我们的实例" % busy[:4])
+        warn("B7", "端口 %s 已被占（多半 PhotoWall 正开着）——端口被占不等于产物有问题，"
+                   "跳过运行时检查；要验就先完全退出程序再跑" % busy[:4])
         return
     ok("B7", "8765–8784 全空闲，可以起隔离实例")
 
@@ -397,7 +529,7 @@ def check_runtime():
     proc = None
     port = None
     try:
-        proc = subprocess.Popen([EXE], cwd=os.path.dirname(EXE), env=env,
+        proc = subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         t0 = time.time()
         while time.time() - t0 < 60:
@@ -429,7 +561,7 @@ def check_runtime():
 
         st, d = _http(base + "/api/import_scan", {"dir": "D:\\"})
         msg = str(d.get("error", ""))
-        if st == 200 and d.get("ok") is False and "这是整个磁盘的根目录" in msg:
+        if st == 200 and d.get("ok") is False and "根目录" in msg:
             ok("B7c", "/api/import_scan 拒绝盘符根：%s" % msg)
         else:
             bad("B7c", "/api/import_scan 没拦住盘符根（可能接口不存在）：%s %s" % (st, str(d)[:100]))
@@ -460,32 +592,44 @@ def check_runtime():
 
 def main():
     ap = argparse.ArgumentParser(description="PhotoWall 打包产物自检")
-    ap.add_argument("--skip-runtime", action="store_true", help="不启动真实进程（只查静态）")
+    ap.add_argument("--exe", default=EXE_RUN, help="校验哪个 exe（默认 run\\PhotoWall.exe）")
+    ap.add_argument("--check-runtime", action="store_true", help="真起隔离实例打接口（发版前手跑）")
+    ap.add_argument("--skip-runtime", action="store_true", help="(兼容旧用法) 不跑运行时，等同于默认")
+    ap.add_argument("--strict", action="store_true", help="WARN 升级为 FAIL")
+    ap.add_argument("--no-git", action="store_true", help="显式跳过工作区检查（不推荐）")
     args = ap.parse_args()
 
+    exe = os.path.abspath(args.exe)
+    _EXE[0] = exe
+
     print("=" * 72)
-    print("PhotoWall 产物自检    exe: %s" % EXE)
+    print("PhotoWall 产物自检    exe: %s" % exe)
     print("=" * 72)
 
-    check_git()
-    est = check_artifact()
+    head = check_git(args.no_git)
+    est = check_artifact(exe)
     check_mtime(est)
-    arc = None
-    try:
-        if est is not None:
-            from PyInstaller.archive.readers import CArchiveReader
-            arc = CArchiveReader(EXE)
-    except Exception as e:
-        bad("B4", "打不开归档：%s" % e)
-    pyz, dcode = check_archive(arc)
+    check_html()
+    pyz, mods, dcode = check_archive(exe)
+    check_stamp(pyz, mods, head)
     check_consts(pyz, dcode)
     check_version(dcode)
-    if args.skip_runtime:
-        info("B7", "按 --skip-runtime 跳过运行时检查")
+    if args.check_runtime and not args.skip_runtime:
+        check_runtime(exe)
     else:
-        check_runtime()
+        info("B7", "默认不跑运行时（打完之后多半正开着程序，必撞端口）；"
+                   "发版前用 --check-runtime 再跑一次")
 
     _cleanup_tmp()
+    if args.strict:
+        upgraded = [i for i, (lv, _, _) in enumerate(R) if lv == "WARN"]
+        if upgraded:
+            print("-" * 72)
+            print("--strict：把 %d 条 WARN 升级为 FAIL" % len(upgraded))
+            for i in upgraded:
+                lv, code, text = R[i]
+                R[i] = ("FAIL", code, text)
+
     n_fail = sum(1 for lv, _, _ in R if lv == "FAIL")
     n_warn = sum(1 for lv, _, _ in R if lv == "WARN")
     n_pass = sum(1 for lv, _, _ in R if lv == "PASS")

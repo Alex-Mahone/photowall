@@ -45,6 +45,13 @@ os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
 
 import tag_server as core
 
+# build.py 生成：HEAD 短哈希 + 构建时间。check_build.py 拿它当"产物对应哪个提交"的硬锚，
+# 不依赖文件时间（touch / 恢复 mtime 都骗不过）。源码直跑时没有这个模块，回落成 dev。
+try:
+    from _build_stamp import STAMP as BUILD_STAMP
+except Exception:
+    BUILD_STAMP = "dev"
+
 DB_PATH = os.path.join(DATA_DIR, "tags.db")
 THUMB_DIR = os.path.join(DATA_DIR, "thumbs")
 
@@ -1788,7 +1795,7 @@ def acquire_single_instance():
 
 
 def _main_inner():
-    _boot_log("main: begin")
+    _boot_log("main: begin, build stamp %s" % BUILD_STAMP)
     # 先跨会话查一遍：另一个桌面里开着的实例，命名互斥量看不见，会把这里放过去。
     if os.environ.get("PHOTOWALL_TEST_MODE") != "1":
         other = _find_running_instance()

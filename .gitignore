@@ -30,6 +30,8 @@ build_*/
 dist/
 dist_*/
 release/*.zip
+# 打包时由 build.py 生成的构建戳（HEAD + 构建时间），随 exe 打进去，不进仓库
+app/_build_stamp.py
 
 # 本地备份/探针产物（不进仓库）
 _local/
