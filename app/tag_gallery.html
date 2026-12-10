@@ -246,6 +246,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
  border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.16);overflow:visible}
 .dayband.ov b{font-size:11.5px}
 .dayband.ov span{font-size:10.5px}
+/* 开发者面板里关掉「外框」后只剩文字（html.band-plain） */
+html.band-plain .dayband.ov{background:none;border:0;box-shadow:none;padding:1px 0;color:var(--sub)}
 .card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
 .card:hover{box-shadow:none}
 /* 图片框：裁切只发生在这里，下方的信息行不会被裁掉 */
@@ -1192,6 +1194,8 @@ body.devdrag *{cursor:move!important}
     <div class="dv-sec">图片间距</div>
     <div class="dv-row"><span class="dv-k">宽敞 <b id="devGapCozyVal">18px</b></span><input type="range" id="devGapCozy" min="0" max="40" step="1" value="18"></div>
     <div class="dv-row"><span class="dv-k">紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
+    <div class="dv-sec">内联日期</div>
+    <div class="dv-row"><span class="dv-k">外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -1642,10 +1646,10 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
- imgRound:true,imgR:8,gapCozy:18,gapCompact:6};
+ imgRound:true,imgR:8,gapCozy:18,gapCompact:6,bandPill:true};
  /* 开发者面板「重置默认」用的那套值：圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={imgRound:true,imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2};
+  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,bandPill:true};
  /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
     imgRound=false 就是方角（--thumb-r 归零，但角度值保留，切回圆角还是原角度）；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -1794,6 +1798,10 @@ function applySettings(){
   $('devSelW').value=dw;$('devSelWVal').textContent=dw+'px';
   $('devFilmW').value=fw;$('devFilmWVal').textContent=fw+'px';
  }
+ /* 内联日期的胶囊外框：关掉就只剩文字，贴着图片上方那条窄带写 */
+ const pill=settings.bandPill!==false;
+ document.documentElement.classList.toggle('band-plain',!pill);
+ if($('devBandSeg'))[...$('devBandSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.b==='1')===pill));
  placeDevPanel();
  $('hiddenTagName').textContent=hiddenName()||'隐藏';
  settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
@@ -4433,6 +4441,11 @@ $('devRadSeg').onclick=e=>{
  settings.imgRound=(b.dataset.r==='1');saveSettings();applySettings();
 };
 $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
+/* 内联日期要不要外框：只切一个 class，不动排布，所以不用重排 */
+$('devBandSeg').onclick=e=>{
+ const b=e.target.closest('button[data-b]');if(!b)return;
+ settings.bandPill=(b.dataset.b==='1');saveSettings();applySettings();
+};
 /* 间距：拖动时先改数值（标签即时变），停手 220ms 再重排一次——
    瀑布流/自适应是 JS 算的绝对位置，光改变量不重排不动 */
 let __gapT=null;
