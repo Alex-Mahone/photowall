@@ -836,14 +836,17 @@ body.devdrag *{cursor:move!important}
 .panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw}
-/* 删除确认：只留「取消 / 确定删除N张」两个按钮，浮在删除按钮正上方。
-   位置由 confirmDelete 量 #batchDel 后写进 --dcx/--dcy；没有批量栏时回退到屏幕底部中间。
-   遮罩保留但全透明：仍能点空白处取消、Esc 取消，只是不再挡住背后的图片。 */
+/* 删除确认：浮在「触发删除的那个按钮」旁边，不挡图片。
+   灯箱顶栏右上角的删除 → 落在它正下方（.below，用 top 定位）；
+   批量栏的「删除所选」→ 落在它正上方；都没有时回退到屏幕底部中间。
+   位置由 confirmDelete 量按钮后写进 --dcx / --dcy（或 --dctop）；遮罩保留但全透明，
+   仍能点空白处取消、Esc 取消。 */
 .dlgmask{position:fixed;inset:0;z-index:210;display:none;background:transparent}
 .dlgmask.show{display:block}
 .dlgbox{position:absolute;left:var(--dcx,50%);bottom:var(--dcy,76px);transform:translateX(-50%);
   display:flex;gap:7px;align-items:center;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;
   padding:6px 8px;background:var(--card);border:1px solid var(--border);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.dlgbox.below{bottom:auto;top:var(--dctop,64px)}
 .dlgicon,.dlgbody{display:none}   /* 文案全收进确认按钮，横条里不再摆图标和长句 */
 .dlgtitle,.dlgmsg{display:none}
 .dlgact{display:flex;gap:8px;justify-content:flex-end;margin-top:0;flex:0 0 auto}
@@ -1782,17 +1785,40 @@ function confirmDelete(msg,n){
   $('dcMsg').textContent=String(msg||'').replace(/\n+/g,' · ');   /* 隐藏但保留给读屏/调试 */
   $('dcOk').textContent=n>0?('确定删除'+n+'张'):'确定删除';
   const m=$('delConfirm');
-  /* 贴到「删除所选」按钮正上方：量按钮中心 X 和上边缘，写进 CSS 变量。
-     灯箱里删单张时批量栏没显示，退回屏幕底部中间。 */
-  const btn=$('batchDel');
-  if(btn&&btn.offsetParent){
-   const r=btn.getBoundingClientRect();
-   m.style.setProperty('--dcx',(r.left+r.width/2)+'px');
-   m.style.setProperty('--dcy',(innerHeight-r.top+16)+'px');
-  }else{
-   m.style.setProperty('--dcx','50%');m.style.setProperty('--dcy','76px');
+  const box=m.querySelector('.dlgbox');
+  /* 跟着“点的是哪个删除键”走：
+     ① 灯箱顶栏右上角的删除 → 正下方（top 定位，.below）
+     ② 批量栏「删除所选」→ 正上方（bottom 定位）
+     ③ 都没有（比如引用在别处）→ 屏幕底部中间
+     可见性用 getClientRects 判断：固定定位元素的 offsetParent 恒为 null，不能用它 */
+  const lbDel=$('btnDel'),batch=$('batchDel');
+  const vis=el=>!!el&&el.getClientRects().length>0;
+  let ax=null,below=null,above=null;
+  if(vis(lbDel)){
+   const r=lbDel.getBoundingClientRect();
+   ax=r.left+r.width/2;below=r.bottom+10;
+  }else if(vis(batch)){
+   const r=batch.getBoundingClientRect();
+   ax=r.left+r.width/2;above=r.top-16;
   }
+  box.classList.toggle('below',below!=null);
+  if(ax!=null&&below!=null){
+   m.style.setProperty('--dctop',below+'px');
+  }else if(ax!=null&&above!=null){
+   m.style.setProperty('--dcy',(innerHeight-above)+'px');
+  }else{
+   m.style.removeProperty('--dctop');
+   ax=innerWidth/2;
+   m.style.setProperty('--dcy','76px');
+  }
+  /* 先按按钮中心摆，再把超出窗口的往回收（横条宽度不定，得等它渲染完才知道） */
+  m.style.setProperty('--dcx',ax+'px');
   m.classList.add('show');m.setAttribute('aria-hidden','false');
+  const bw=box.offsetWidth,half=Math.round(bw/2)+8;
+  if(bw&&ax!=null){
+   const cx=Math.max(half,Math.min(innerWidth-half,ax));
+   if(cx!==ax)m.style.setProperty('--dcx',cx+'px');
+  }
   setTimeout(()=>$('dcOk').focus(),0);   /* 默认落确认键，回车即可 */
  });
 }
