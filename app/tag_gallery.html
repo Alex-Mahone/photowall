@@ -114,8 +114,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .filters.show{display:flex}
 .fitem{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-left:1px solid var(--border);min-height:26px}
 .fitem:first-child{border-left:0;padding-left:0}
-.fk{font-size:11.5px;color:var(--sub);white-space:nowrap}
-.filters .ratebtn,.filters .selbtn{border:0;background:transparent;padding:2px 3px;border-radius:6px;color:var(--fg);opacity:.82;font-size:12px;font-weight:400;min-width:0;max-width:180px}
+.fk{font-size:12px;line-height:16px;color:var(--sub);white-space:nowrap}
+/* 键、值、重置按钮统一 12px / 16px 行高：之前键是 11.5px、值是 12px，同一行里基线差一两像素，
+   看着就是"文字高低不统一"。★ 这类符号也靠同一行高兜住。 */
+.filters .ratebtn,.filters .selbtn{border:0;background:transparent;padding:0 3px;border-radius:6px;color:var(--fg);opacity:.82;font-size:12px;line-height:16px;font-weight:400;min-width:0;max-width:180px}
 .filters .ratebtn svg,.filters .selbtn svg{color:var(--sub)}
 .filters .ratebtn:hover,.filters .selbtn:hover{background:var(--accent-soft);color:var(--accent);opacity:1}
 .filters .ratebtn:hover svg,.filters .selbtn:hover svg{color:var(--accent)}
@@ -127,7 +129,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fNoTag{display:none}
 #fNoTag:checked+.fdot{background:var(--accent);border-color:var(--accent)}
 #fNoTag:checked+.fdot::after{content:"";position:absolute;left:3px;top:-1px;width:4px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.freset{display:none;margin-left:8px;background:transparent;border:0;padding:2px 6px;color:var(--sub);font-size:11.5px;border-radius:6px}
+.freset{display:none;margin-left:8px;background:transparent;border:0;padding:0 6px;color:var(--sub);font-size:12px;line-height:16px;border-radius:6px}
 .freset.show{display:inline-block}
 .freset:hover{color:var(--accent);background:var(--accent-soft);border:0}
 .filters select{padding:5px 10px;font-size:12px;border-radius:18px} /* 原生的留着存值，界面用自定义按钮 */
@@ -1165,6 +1167,11 @@ body.devdrag *{cursor:move!important}
     <div class="desc">带「<b id="hiddenTagName">隐藏</b>」标签的图片默认不显示，不会删除原片。这里是唯一入口：打开后它们会重新出现并带「隐藏」标记，关闭即恢复隐藏；大图里点「隐藏此图」或批量栏可一键打标/取消。</div>
   </div>
   <div class="set-item">
+    <span class="title">启动时默认展示</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setStartFolderVal">全部文件夹</b></span><button id="btnStartFolderNow">设为当前文件夹</button><button id="btnStartFolderClear">全部</button></div>
+    <div class="desc">先在左栏点一个文件夹，再按「设为当前文件夹」，下次打开就直接停在那儿；点「全部」回到整库。只记文件夹，不记相册/标签筛选。</div>
+  </div>
+  <div class="set-item">
     <span class="title">图库位置</span>
     <div class="set-line"><span class="selwrap libsel"><select id="setLibSelect" hidden></select><button type="button" class="setsel" id="setLibBtn" aria-haspopup="true" aria-expanded="false"><span id="setLibText">读取中…</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setLibPop"></div></span><button id="btnLibSwitch">切换</button></div>
     <div class="set-line" style="margin-top:8px"><input type="text" id="setLibPath" placeholder="D:\照片\整理库"><button id="btnLibAdd">添加并切换</button></div>
@@ -1646,7 +1653,7 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
- imgRound:true,imgR:8,gapCozy:18,gapCompact:6,bandPill:true};
+ imgRound:true,imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
  /* 开发者面板「重置默认」用的那套值：圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={imgRound:true,imgR:8,gapCozy:22,gapCompact:7,
   selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,bandPill:true};
@@ -1750,6 +1757,11 @@ function applySettings(){
  $('popSizeVal').textContent=s+'px';$('setSizeVal').textContent=s+'px';
  $('setConfirmDelete').checked=!!settings.confirmDelete;
  $('setShowHidden').checked=!!settings.showHidden;
+ /* 「启动时默认展示」的名字：只显示末级目录名，没设就是整库 */
+ if($('setStartFolderVal')){
+  const sf=String(settings.startFolder||'').trim();
+  $('setStartFolderVal').textContent=sf?sf.split('/').pop():'全部文件夹';
+ }
  $('setMoreMotion').checked=!!settings.moreMotion;
  /* 样式全挂在 .more-motion 下：关掉后选中只剩静止蓝灰边框、删除也不再播动画 */
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
@@ -4536,6 +4548,16 @@ document.addEventListener('keydown',e=>{
  toast(settings.devMode?'开发者面板已打开（Ctrl+Alt+D 收起）':'开发者面板已关闭');
 });
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
+/* 启动时默认展示的文件夹：记的是树里的相对路径（如 01_拍摄照片/2025/2025-01） */
+$('btnStartFolderNow').onclick=()=>{
+ if(!folderFilter){toast('先在左栏选一个文件夹，再来设默认');return}
+ settings.startFolder=folderFilter;saveSettings();applySettings();
+ toast('下次打开停在「'+folderFilter.split('/').pop()+'」');
+};
+$('btnStartFolderClear').onclick=()=>{
+ settings.startFolder='';saveSettings();applySettings();
+ toast('以后打开显示整库');
+};
 $('setTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applySettings()};
 $('setThemeBtn').onclick=e=>{e.stopPropagation();togglePop('setThemePop','setThemeBtn')};
 $('setLibBtn').onclick=e=>{e.stopPropagation();togglePop('setLibPop','setLibBtn')};
@@ -4593,7 +4615,20 @@ async function bootLoad(){
   await new Promise(r=>setTimeout(r,350*n));
  }
  BOOT_LOADING=false;
- render();
+ render();applyStartFolder();
+}
+/* 开机落到设置里那个文件夹：load() 每次都会把 folderFilter 清空（换库、删除后重载都走它），
+   所以这里单独补一次，只在首次启动调。目录不存在就安静地留在整库。 */
+function applyStartFolder(){
+ const f=String(settings.startFolder||'').trim();
+ if(!f)return;
+ const hit=DATA.some(x=>x.rel===f||String(x.rel||'').startsWith(f+'/'));
+ if(!hit)return;
+ folderFilter=f;
+ let p='';treeOpen.add('');
+ f.split('/').forEach(part=>{p=p?p+'/'+part:part;treeOpen.add(p)});
+ if(TREE)renderTree(TREE);else openTree();
+ render();syncTreeSel();updateScopeInfo();
 }
 bootLoad();
 /* 首屏 3 秒还没落地的图补一次（个别机器上 WebView2 首批图会卡住不请求） */
