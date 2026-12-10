@@ -139,8 +139,11 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .setsel:hover,.setsel.on{border-color:var(--accent)}
 /* 设置面板里两个自绘下拉共用的菜单层：面板 z-index 120，菜单要压在它上面 */
 /* 这两个菜单要像按钮"长出来"的：圆角、宽度都跟 .setsel 对齐（9px / 按钮同宽） */
-#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:5px;border-radius:9px}
-#setThemePop .opt,#setLibPop .opt{border-radius:8px}
+#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:6px;border-radius:9px}
+/* 菜单上下留白要一样：用 flex gap 控制项间距，不靠 .opt 自带的 margin-bottom
+   （通用 .opt 有 margin-bottom:6px，最后一项不去掉会让下方空白比上方多 6px） */
+#setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:4px}
+#setThemePop .opt,#setLibPop .opt{border-radius:8px;margin:0}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
