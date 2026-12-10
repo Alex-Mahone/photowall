@@ -666,6 +666,9 @@ body.filmdrag *{cursor:ns-resize!important}
 #btnLayout.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .pop.fixed{position:fixed;top:auto;right:auto;bottom:92px;left:50%;transform:translateX(-50%);width:330px;max-height:62vh;overflow:auto;z-index:130}
 .pop.fixed.show{display:block;animation:popFixedIn .16s ease-out}
+/* 加入相册弹层不居中了：跟着「加入相册」按钮走，压在按钮正上方（位置由 placeAlbumPop 写 left/top） */
+#albumPop{left:0;top:0;bottom:auto;transform:none;z-index:130}
+#albumPop.show{animation:popIn .16s ease-out}
 @keyframes popFixedIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 .pop .grp{margin-bottom:12px}
 .pop .grp:last-child{margin-bottom:0}
@@ -2023,7 +2026,25 @@ function layoutJustified(wrapW,gp){
  /* 这一行第一张图和上一行末张不是同一组，就先给整行让出一条日期带 */
  const gRow=groupOf(row[0]);
  if(gRow.label&&view.dateMode==='inline'&&gRow.key!==prevRowGroup){
-  POS.push({key:'band:'+gRow.key,band:1,x:0,y:y,w:wrapW,h:LABH,label:gRow.label,count:cnt[gRow.key]||0});
+  /* 自适应一行可能横跨好几个月（某个月只剩一两张时最容易）：这时候只写第一个月的名字、
+    张数却按"整个月"算，就会把三张图说成「2015年6月 · 1 张」。
+     跨组时把带子改成覆盖整行的说法：同年只写「2015年」，跨年写「2015年12月 – 2016年1月」，
+     张数按这一行实际的张数。单组行照旧用整月张数（一个月的图可能跨好几行）。 */
+  let bl=gRow.label,bc=cnt[gRow.key]||0;
+  const gEnd=groupOf(row[row.length-1]);
+  if(gEnd.key!==gRow.key){
+   const y1=gRow.year||'';
+   if(y1&&gEnd.year===y1){
+    bl=y1+'年';
+   }else{
+    /* 跨年份时按时间先后写区间（墙是倒序排的，先出现的是新的那端） */
+    const A=((gRow.sort||'')<=(gEnd.sort||''))?gRow:gEnd;
+    const B=(A===gRow)?gEnd:gRow;
+    bl=A.label+' – '+B.label;
+   }
+   bc=row.length;
+  }
+  POS.push({key:'band:'+gRow.key,band:1,x:0,y:y,w:wrapW,h:LABH,label:bl,count:bc});
   y+=LABH+gp;
  }
  let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
@@ -2802,8 +2823,9 @@ function renderAlbums(){
   box.appendChild(bar);
  }
 }
-function openAlbumPicker(mode){
+function openAlbumPicker(mode,btn){
  albumTarget={mode:mode};
+ albumAnchor=btn||null;
  $('albumPopTitle').textContent=mode==='batch'?('把所选 '+selected.size+' 张加入相册'):'把这张加入相册';
  const box=$('albumPopList');box.innerHTML='';
  if(!albums.length){
@@ -2827,6 +2849,20 @@ function openAlbumPicker(mode){
  }
  $('albumPop').classList.add('show');
  $('albumPopNew').value='';$('albumPopNew').focus();
+ placeAlbumPop();
+}
+/* 弹层贴在触发按钮正上方；上面放不下就翻到按钮下方，左右夹在窗口里 */
+let albumAnchor=null;
+function placeAlbumPop(){
+ const pop=$('albumPop');if(!pop||!pop.classList.contains('show'))return;
+ const r=albumAnchor&&albumAnchor.getBoundingClientRect?albumAnchor.getBoundingClientRect():null;
+ const pr=pop.getBoundingClientRect();
+ let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
+ let top=r?r.top-pr.height-10:innerHeight-pr.height-92;
+ if(top<10)top=r?r.bottom+10:10;
+ left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
+ pop.style.left=Math.round(left)+'px';
+ pop.style.top=Math.round(top)+'px';
 }
 function albumPickPaths(){
  if(albumTarget.mode==='batch')return [...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
@@ -3883,6 +3919,8 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 加入相册弹层开着时，Esc 先关它（别顺手把选中的图也清了） */
+ if(e.key==='Escape'&&$('albumPop').classList.contains('show')){e.preventDefault();$('albumPop').classList.remove('show');return}
  /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
     没字时行为不变，继续走下面的清选择/关灯箱 */
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
@@ -3960,8 +3998,8 @@ $('batchTag').onkeydown=e=>{
  if(e.key==='Enter')$('batchAdd').click();
 };
 $('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
-$('batchAlbum').onclick=()=>{if(!selected.size){toast('先选中图片');return}openAlbumPicker('batch')};
-$('btnAddAlbum').onclick=()=>{if(!shown[cur])return;openAlbumPicker('one')};
+$('batchAlbum').onclick=()=>{if(!selected.size){toast('先选中图片');return}openAlbumPicker('batch',$('batchAlbum'))};
+$('btnAddAlbum').onclick=()=>{if(!shown[cur])return;openAlbumPicker('one',$('btnAddAlbum'))};
 $('albumPopCreate').onclick=async()=>{
  const name=$('albumPopNew').value.trim();
  if(!name){toast('先填相册名');return}
@@ -4311,7 +4349,7 @@ function replacePops(){
  POP_PAIRS.forEach(([p,b])=>{if($(p).classList.contains('show'))placePop($(p),$(b))});
 }
 window.addEventListener('scroll',replacePops,{passive:true});
-window.addEventListener('resize',replacePops);
+window.addEventListener('resize',()=>{replacePops();placeAlbumPop()});
 document.addEventListener('click',e=>{
  const openPair=POP_PAIRS.find(([p])=>$(p).classList.contains('show'));
  if(!openPair)return;
