@@ -82,7 +82,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .icon-btn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:16px}
 .icon-btn svg{display:block}
 /* 搜索框并入顶栏按钮组，紧挨「筛选」左侧；窄窗口自动收缩让整行放得下 */
-#q{flex:1 1 110px;min-width:110px;max-width:340px;background:var(--card);border-radius:var(--btn-radius)}
+.searchbox{position:relative;flex:1 1 110px;min-width:110px;max-width:340px;display:flex;align-items:center}
+#q{width:100%;min-width:0;padding-right:34px;background:var(--card);border-radius:var(--btn-radius)}
+/* 清除按钮：只在搜索框里有字时出现，贴右侧，不额外占一行 */
+.qclear{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;
+  align-items:center;justify-content:center;width:23px;height:23px;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--sub);cursor:pointer}
+.qclear:hover{background:var(--accent-soft);color:var(--accent)}
+.searchbox.has-q .qclear{display:flex}
 .segmented{display:inline-flex;border:1px solid var(--border);border-radius:var(--btn-radius);overflow:hidden;background:var(--card)}
 .segmented button{border:0;border-radius:0;padding:7px 14px;color:var(--sub)}
 .segmented button+button{border-left:1px solid var(--border)}
@@ -824,7 +831,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
   <div class="title-row">
     <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
     <div class="actions">
-      <input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…">
+      <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <button id="btnFilter">筛选</button>
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
@@ -3450,6 +3457,9 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
+    没字时行为不变，继续走下面的清选择/关灯箱 */
+ if(e.key==='Escape'&&$('q').value){clearSearch();return}
  if(e.key==='Escape'){
   closeAllPops();
   /* 复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
@@ -3486,7 +3496,17 @@ document.onkeydown=e=>{
    连着敲就是连着卡。改成停下 120ms 再画一次；期间只保留最后一次输入，
    不会丢字符，也不会像节流那样"敲三下画三下"。 */
 let qTimer=null;
+function clearSearch(){
+ const qi=$('q');
+ clearTimeout(qTimer);qTimer=null;
+ qi.value='';
+ $('qbox').classList.remove('has-q');
+ render();       /* 立刻恢复全量，不等输入防抖 */
+ qi.blur();      /* 退出搜索状态 */
+}
+$('qClear').onclick=()=>{clearSearch()};
 $('q').oninput=()=>{
+ $('qbox').classList.toggle('has-q',!!$('q').value);
  clearTimeout(qTimer);
  qTimer=setTimeout(()=>{qTimer=null;render()},120);
 };
