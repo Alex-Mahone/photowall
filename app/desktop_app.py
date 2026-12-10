@@ -220,14 +220,16 @@ def _find_webview2(ctrl):
 
 
 def _enable_native_context_menu(form):
-    """把 WebView2 的原生右键菜单重新打开。
+    """WebView2 这边要做两件事，跟页面的右键菜单配合。
 
-    pywebview 在非 debug 模式下会把它关掉：
-        webview/platforms/edgechromium.py: settings.AreDefaultContextMenusEnabled = _state['debug']
-    后果是输入框里右键没有「剪切 / 复制 / 粘贴」，用户只能靠快捷键。
-    这里等 CoreWebView2 就绪后写回 True（就绪前赋值会拿不到对象，所以用 Timer 轮询几次）。
-    页面那边只在 input / textarea / contenteditable 上放行原生菜单，其余控件仍然 preventDefault，
-    图库区域不会冒出浏览器菜单。
+    1. 关掉自动填充（IsGeneralAutofillEnabled）。它会在输入框下面弹一个原生下拉，
+       是独立窗口、永远盖在页面元素之上——用户右键时那个「剪切 / 复制 / 粘贴」就被它压住了。
+       桌面程序里的路径框也不该有浏览器那套输入历史。
+    2. 打开原生菜单（AreDefaultContextMenusEnabled）。pywebview 在非 debug 模式下会把它关掉
+       （webview/platforms/edgechromium.py: settings.AreDefaultContextMenusEnabled = _state['debug']）。
+       页面现在自己画菜单，这里留着只是兜底：万一页面脚本出错，右键不至于完全没反应。
+
+    就绪前赋值拿不到对象，所以用 Timer 轮询几次。
     """
     try:
         import clr  # noqa: F401
@@ -250,7 +252,9 @@ def _enable_native_context_menu(form):
         if core is not None:
             try:
                 core.Settings.AreDefaultContextMenusEnabled = True
-                _boot_log("contextmenu: native menus enabled")
+                core.Settings.IsGeneralAutofillEnabled = False
+                core.Settings.IsPasswordAutosaveEnabled = False
+                _boot_log("contextmenu: native menus enabled, autofill off")
             except Exception:
                 _boot_log("contextmenu: set failed\n" + traceback.format_exc())
             try:

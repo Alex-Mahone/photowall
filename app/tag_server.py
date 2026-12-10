@@ -949,6 +949,46 @@ def _load_files_disk():
         return False
 
 
+def _clipboard_set(text):
+    """把文字写进系统剪贴板（右键菜单的「复制 / 剪切」用）。
+
+    页面里 navigator.clipboard 在非用户手势下会被拒、execCommand('copy') 也可能返回 false，
+    走外壳最稳。SetClipboardData 把数据所有权交给系统，程序关掉后剪贴板里那份还在。
+    """
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        CF_UNICODETEXT = 13
+        data = (text + "\0").encode("utf-16-le")
+        k.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+        k.GlobalAlloc.restype = ctypes.c_void_p
+        k.GlobalLock.argtypes = [ctypes.c_void_p]
+        k.GlobalLock.restype = ctypes.c_void_p
+        k.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        u.OpenClipboard.argtypes = [wintypes.HWND]
+        u.OpenClipboard.restype = wintypes.BOOL
+        u.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+        u.SetClipboardData.restype = ctypes.c_void_p
+        h = k.GlobalAlloc(0x0002, len(data))          # GMEM_MOVEABLE
+        if not h:
+            return False
+        p = k.GlobalLock(h)
+        if not p:
+            return False
+        ctypes.memmove(p, data, len(data))
+        k.GlobalUnlock(h)
+        if not u.OpenClipboard(None):
+            return False
+        try:
+            u.EmptyClipboard()
+            return bool(u.SetClipboardData(CF_UNICODETEXT, h))
+        finally:
+            u.CloseClipboard()
+    except Exception:
+        return False
+
+
 def _clipboard_json():
     """读系统剪贴板给页面用（输入框右键的「粘贴」）。
 
@@ -2854,6 +2894,11 @@ class Handler(BaseHTTPRequestHandler):
             d = json.loads(body)
             ok, msg = copy_files_to_clipboard([d.get("path", "")])
             self.send_json({"ok": ok, "msg": msg, "error": "" if ok else msg})
+            return
+        if u.path == "/api/clipboard":
+            d = json.loads(body)
+            ok = _clipboard_set(str(d.get("text") or ""))
+            self.send_json({"ok": ok})
             return
         if u.path == "/api/reveal":
             d = json.loads(body)

@@ -864,6 +864,14 @@ body.devdrag *{cursor:move!important}
 .ctxmenu button.danger{color:var(--danger)}
 .ctxmenu button.danger:hover{background:rgba(196,43,28,.12);color:var(--danger)}
 .ctxmenu hr{border:0;border-top:1px solid var(--border);margin:4px 6px}
+/* 输入框 / 信息字段的右键菜单：两字一项，宽度贴内容，前面带图标，别占一大块 */
+#editMenu{min-width:0;padding:4px;z-index:260}
+#editMenu button{gap:7px;align-items:center;padding:5px 14px 5px 8px;font-size:12.5px}
+#editMenu button svg{width:13px;height:13px;flex:0 0 auto;opacity:.72}
+#editMenu button:hover svg{opacity:1}
+#editMenu button:disabled{opacity:.42;cursor:default}
+#editMenu button:disabled:hover{background:transparent;color:var(--fg)}
+#editMenu button:disabled svg{opacity:.42}
 /* 导入照片：居中对话框，三页（选目录 → 浏览 → 进度）共用一块固定尺寸的框 */
 .imp{position:fixed;inset:0;z-index:215;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.42)}
 .imp.show{display:flex}
@@ -3689,27 +3697,70 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x
   e.preventDefault();e.stopPropagation();
   openMenu(e,x);
  });
-/* 输入框右键菜单自己画一份。
-   WebView2 自带的那个菜单在这里「粘贴」常年是灰的——它只认文本格式，从资源管理器
-   复制的文件夹是文件列表（CF_HDROP）根本不算文本，而且这台机器上连纯文本也不给点。
-   所以改成：右键输入框 → 弹出「剪切 / 复制 / 粘贴 / 全选」，粘贴时让外壳去读系统
-   剪贴板（/api/clipboard，文本和文件列表都认，文件取路径），页面只负责插进去。
-   图库、卡片、按钮上照旧不弹任何菜单，保持界面干净。 */
+/* 右键小菜单：输入框给「剪切 / 复制 / 粘贴」，灯箱的信息字段给「复制」。
+   为什么要自己画：WebView2 自带的那个菜单「粘贴」常年是灰的——它只认纯文本，
+   从资源管理器复制的文件夹是文件列表（CF_HDROP）根本不算文本；WebView2 的自动填充下拉
+   又是独立原生窗口，会把这个菜单压住（外壳那边已经把它关了）。
+   所以粘贴时让外壳读系统剪贴板（/api/clipboard，文本和文件列表都认，文件取路径），
+   页面只负责插进去。图库、卡片、按钮上照旧不弹任何菜单。 */
 const editMenu=$('editMenu');
+const EICO={
+ cut:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="4.1" cy="12" r="1.8"/><circle cx="11.9" cy="12" r="1.8"/><path d="M5.4 10.6 11.2 2.2M10.6 10.6 4.8 2.2"/></svg>',
+ copy:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="5.6" y="5.4" width="7.6" height="8.2" rx="1.7"/><path d="M10.4 3.1H4.3a1.7 1.7 0 0 0-1.7 1.7v6.4"/></svg>',
+ paste:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="3.3" y="3.5" width="9.4" height="10.2" rx="1.8"/><path d="M5.9 3.5v-1h4.2v1"/><path d="M5.9 7.9h4.2M5.9 10.5h2.6"/></svg>'
+};
 function closeEditMenu(){editMenu.classList.remove('show');editMenu.setAttribute('aria-hidden','true');}
-function edItem(label,fn,dis){
+function edItem(ico,label,fn,dis){
  const b=document.createElement('button');
- b.textContent=label;b.disabled=!!dis;
+ b.innerHTML=ico+'<span>'+label+'</span>';b.disabled=!!dis;
  b.addEventListener('click',ev=>{ev.preventDefault();closeEditMenu();fn();});
  editMenu.appendChild(b);return b;
 }
-function edHasSel(el){
- if(el.isContentEditable)return !!(window.getSelection()&&String(window.getSelection()));
- const a=el.selectionStart,b=el.selectionEnd;
- return typeof a==='number'&&typeof b==='number'&&a!==b;
+function edSelText(el){
+ if(el.isContentEditable)return String(window.getSelection()||'');
+ if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'){
+  const a=el.selectionStart,b=el.selectionEnd;
+  return (typeof a==='number'&&typeof b==='number'&&b>a)?el.value.slice(a,b):'';
+ }
+ /* 普通文字（信息字段）：只有选中的内容确实落在这个字段里才算 */
+ const s=window.getSelection&&window.getSelection();
+ const t=s?String(s):'';
+ if(t&&s.anchorNode&&s.focusNode&&el.contains(s.anchorNode)&&el.contains(s.focusNode))return t;
+ return '';
 }
-function edCanPaste(el){return !(el.readOnly||el.disabled);}
+/* 写剪贴板：交给外壳（POST /api/clipboard）——不受"用户手势"限制，也不会像
+   navigator.clipboard 那样在没授权时挂住不返回（实测会一直 pending，导致整段复制没反应）。
+   外壳那条路再失败，才退回页面的 Clipboard API。 */
+async function edWrite(s){
+ if(!s)return false;
+ try{
+  const j=await fetch('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({text:s})}).then(r=>r.json());
+  if(j&&j.ok)return true;
+ }catch(e){}
+ try{await navigator.clipboard.writeText(s);return true}catch(e){return false}
+}
+async function edCopy(el){
+ /* 有选中就复制选中，没有就复制整段（输入框 = 全部内容，信息字段 = 这个字段的文字） */
+ let s=edSelText(el);
+ if(!s)s=(el.value!=null?el.value:(el.textContent||''));
+ s=String(s).trim();
+ if(!s){toast('这里没有可复制的文字');return}
+ toast(await edWrite(s)?'已复制':'复制失败');
+}
+async function edCut(el){
+ const s=edSelText(el);
+ if(!s)return;
+ if(!await edWrite(s)){toast('剪切失败');return}
+ if(el.isContentEditable){document.execCommand('delete');}else{
+  const a=el.selectionStart,b=el.selectionEnd;
+  el.setRangeText('',a,b,'end');
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ toast('已剪切');
+}
 async function edPaste(el){
+ if(el.readOnly||el.disabled){toast('这个框不能改');return}
  try{
   const r=await fetch('/api/clipboard',{cache:'no-store'}).then(r=>r.json());
   let s='';
@@ -3729,11 +3780,15 @@ async function edPaste(el){
 }
 function openEditMenu(e,el){
  editMenu.innerHTML='';
- const hasSel=edHasSel(el);
- edItem('剪切',()=>{el.focus();document.execCommand('cut');},!hasSel||el.readOnly||el.disabled);
- edItem('复制',()=>{el.focus();document.execCommand('copy');},!hasSel);
- edItem('粘贴',()=>edPaste(el),!edCanPaste(el));
- edItem('全选',()=>{el.focus();if(el.isContentEditable)document.execCommand('selectAll');else el.select();});
+ const editable=(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.isContentEditable);
+ if(editable){
+  const hasSel=!!edSelText(el),locked=!!(el.readOnly||el.disabled);
+  edItem(EICO.cut,'剪切',()=>edCut(el),!hasSel||locked);
+  edItem(EICO.copy,'复制',()=>edCopy(el));
+  edItem(EICO.paste,'粘贴',()=>edPaste(el),locked);
+ }else{
+  edItem(EICO.copy,'复制',()=>edCopy(el));
+ }
  editMenu.style.left='0px';editMenu.style.top='0px';
  editMenu.classList.add('show');editMenu.setAttribute('aria-hidden','false');
  const mw=editMenu.offsetWidth,mh=editMenu.offsetHeight;
@@ -3744,9 +3799,13 @@ function openEditMenu(e,el){
 }
 document.addEventListener('contextmenu',e=>{
  const t=e.target;
- const editable=!!t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
- if(editable&&!(t.readOnly&&t.type==='checkbox')){e.preventDefault();openEditMenu(e,t);return;}
- e.preventDefault();
+ e.preventDefault();                 /* 其余地方一律不弹浏览器菜单 */
+ if(!t)return;
+ const editable=(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
+ if(editable){closeMenu();openEditMenu(e,t);return}
+ /* 灯箱右侧的信息字段（尺寸/相机/曝光/位置…）：给「复制」，文本字段本来就能选中，这里补一键复制 */
+ const field=t.closest?t.closest('.exifv'):null;
+ if(field){closeMenu();openEditMenu(e,field);return}
 },true);
 document.addEventListener('mousedown',e=>{
  if(editMenu.classList.contains('show')&&!editMenu.contains(e.target))closeEditMenu();
