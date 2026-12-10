@@ -358,8 +358,8 @@ html.rz-nofx .card img{transition:none!important}
 .libwarn span{color:var(--sub);word-break:break-all;flex:1;min-width:0}
 .libwarn button{flex:none}
 
-/* 右侧年份滑轨：按拍摄时间排序时贴着滚动条左侧显示，一根竖线 + 年份刻度，
-   当前年份放大成气泡。原来的 right:2px 正压在滚动条上，几乎看不见 */
+/* 右侧年份滑轨：按拍摄时间排序时贴着滚动条左侧显示，只有一列短横刻度，
+   当前年份放大成气泡。不画竖线，跟列表右侧的标记一样。 */
 .yearrail{position:fixed;right:calc(var(--sbw,0px) + 8px);top:50%;
   transform:translateY(-50%) translateX(8px);opacity:0;pointer-events:none;
   display:none;flex-direction:column;align-items:flex-end;gap:2px;z-index:18;
@@ -367,8 +367,6 @@ html.rz-nofx .card img{transition:none!important}
   transition:opacity .18s ease,transform .18s ease}
 .yearrail.show{display:flex}
 .yearrail.show.near{opacity:1;pointer-events:auto;transform:translateY(-50%)}
-.yearrail:before{content:"";position:absolute;right:5px;top:8px;bottom:8px;width:2px;
-  border-radius:2px;background:var(--rail-tick)}
 .yearrail .y{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;
   height:20px;padding:0;border-radius:8px;font-size:0;color:var(--sub);
   cursor:pointer;font-variant-numeric:tabular-nums;transition:color .14s,background .14s,font-size .14s}
