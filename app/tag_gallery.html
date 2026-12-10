@@ -13,10 +13,6 @@
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
-  /* 两处拖动条共用一套外观参数。光标用系统自带的 col-resize / ns-resize，别自绘
-     ——自绘的 SVG 光标和系统箭头长得不一样，用户一眼就看出来了 */
-  --grip-light:2px;
-  --grip-alpha:.6;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme]){
@@ -601,11 +597,8 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 胶片条只占预览区宽度：右边让开 300px 信息栏，隐藏信息栏时再铺满 */
 .filmwrap{position:relative;flex:0 0 auto;margin-right:300px}
 #lb.noside .filmwrap{margin-right:0}
-/* 顶边整条可拖：和左栏分隔条同一套反馈——同款抓手光标 + 一条 2px 主题色光带（hover/拖动时出现） */
+/* 顶边整条可拖：不加任何高亮/光带，只保留系统光标与拖动期间的鼠标锁定 */
 .filmgrip{position:absolute;top:0;left:0;right:0;height:10px;z-index:6;cursor:ns-resize}
-.filmgrip::after{content:"";position:absolute;left:0;right:0;top:0;height:var(--grip-light);background:var(--accent);
-  opacity:0;border-radius:var(--grip-light);transition:opacity .12s;box-shadow:0 0 6px var(--accent)}
-.filmgrip:hover::after,.filmgrip.dragging::after{opacity:var(--grip-alpha)}
 body.filmdrag{cursor:ns-resize!important;user-select:none!important}
 body.filmdrag *{cursor:ns-resize!important}
 .filmnav{position:absolute;top:50%;translate:0 -50%;width:26px;height:26px;box-sizing:border-box;
@@ -721,10 +714,7 @@ body.filmdrag *{cursor:ns-resize!important}
 body.pinleft:not(.notree) #splitL{display:block}
 /* 大图（灯箱）里没有左栏，这条拖拽线不该浮在图片上（清单第 24 条） */
 html.lbopen #splitL{display:none!important}
-/* 光带：2px 宽、半透明 + 一圈 6px 柔光，别做成 1px 实线（那样又硬又细） */
-#splitL::after{content:"";position:absolute;top:0;bottom:0;left:50%;translate:-50% 0;width:var(--grip-light);border-radius:var(--grip-light);
-  background:transparent;opacity:0;transition:opacity .12s,background .12s;box-shadow:0 0 6px transparent}
-#splitL:hover::after,#splitL.dragging::after{background:var(--accent);opacity:var(--grip-alpha);box-shadow:0 0 6px var(--accent)}
+/* 不加蓝色光带（用户明确不要），只保留系统 col-resize 光标 */
 body.splitdrag{cursor:col-resize!important;user-select:none!important}
 body.splitdrag *{cursor:col-resize!important}
 .panelL.show{box-shadow:14px 0 42px rgba(0,0,0,.2)}
@@ -2910,9 +2900,9 @@ function updateFilmArrows(){
   const move=ev=>{const h=Math.max(56,Math.min(240,h0+y0-ev.clientY));
     el.style.setProperty('--film-h',h+'px');updateFilmArrows()};
   const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);
-    grip.classList.remove('dragging');document.body.classList.remove('filmdrag');
+    document.body.classList.remove('filmdrag');
     document.body.style.userSelect='';document.body.style.cursor=''};
-  grip.classList.add('dragging');document.body.classList.add('filmdrag');
+  document.body.classList.add('filmdrag');
   document.body.style.userSelect='none';document.body.style.cursor='ns-resize';
   document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
  });
