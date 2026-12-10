@@ -2622,8 +2622,10 @@ function applyPin(){
  pl.classList.toggle('pinned',on);
  if(on){pl.classList.add('show');$('maskL').classList.remove('show')}
 }
-/* 左上角「库」= 文件夹栏开关：整栏收起/展开，中间不留窄条。
-   状态只在本次会话里，不写进设置文件——省得为此重打 exe。 */
+/* 左上角「库」= 文件夹栏开关。
+   锁定模式：整栏收起/展开（body.notree），中间不留窄条，状态只在本次会话里；
+   抽屉模式：这个按钮就是抽屉的开关本身——以前只切 pinned 的收起态，
+   没锁定时点它什么都不发生，于是"点进一个空相册 → 左栏已收 → 再点库也出不来"。 */
 let treeCollapsed=false;
 function applyTreeVisibility(){
  const on=!!treeCollapsed;
@@ -2633,7 +2635,12 @@ function applyTreeVisibility(){
   b.title=on?'显示文件夹栏':'隐藏文件夹栏';
   b.setAttribute('aria-label',b.title)}
 }
-function toggleTreeVisibility(){treeCollapsed=!treeCollapsed;applyTreeVisibility()}
+function toggleTreeVisibility(){
+ if(settings.pinTree){treeCollapsed=!treeCollapsed;applyTreeVisibility();return}
+ const pl=$('panelL');
+ if(pl.classList.contains('show'))closeTree();
+ else{treeCollapsed=false;applyTreeVisibility();openTree()}
+}
 function togglePin(){
  settings.pinTree=!settings.pinTree;
  saveSettings();
@@ -2757,7 +2764,8 @@ function renderAlbums(){
    }
   };
   row.append(nm,ct,del);
-  row.onclick=()=>{albumFilter=albumFilter===a.id?0:a.id;renderAlbums();render();if(albumFilter)closeTree()};
+ /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
+  row.onclick=()=>{albumFilter=albumFilter===a.id?0:a.id;renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()};
   box.appendChild(row);
  });
 }
