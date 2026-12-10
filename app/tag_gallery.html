@@ -1145,11 +1145,6 @@ body.devdrag *{cursor:move!important}
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
   <div class="set-item">
-    <span class="title">缩略图大小</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">当前 <b id="setSizeVal">180px</b></span><button id="btnOpenLayout">调整…</button></div>
-    <div class="desc">只在「布局」面板里一处调整，主界面不再挂第二个滑杆。</div>
-  </div>
-  <div class="set-item">
     <span class="title">删除前二次确认</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
     <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
@@ -1752,7 +1747,9 @@ function applySettings(){
  $('setTheme').value=settings.theme;
  buildThemeSel();
  $('popZoom').value=s;
- $('popSizeVal').textContent=s+'px';$('setSizeVal').textContent=s+'px';
+ $('popSizeVal').textContent=s+'px';
+ /* 设置里已撤掉「缩略图大小」，只有布局面板里那一个滑杆；元素不在就跳过 */
+ if($('setSizeVal'))$('setSizeVal').textContent=s+'px';
  $('setConfirmDelete').checked=!!settings.confirmDelete;
  $('setShowHidden').checked=!!settings.showHidden;
  /* 「启动时默认展示」的名字：只显示末级目录名，没设就是整库 */
@@ -4490,7 +4487,7 @@ $('popZoomIn').onclick=()=>setThumb((+settings.thumbSize||180)+20);
 $('btnSettings').onclick=openSettings;
 $('btnCloseSettings').onclick=closeSettings;
 $('mask').onclick=closeSettings;
-$('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
+if($('btnOpenLayout'))$('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
 $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
 /* 开发者面板：两组框线 + 图片圆角，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
