@@ -3773,14 +3773,16 @@ function openImport(){
  $('impBar').style.width='0%';$('impPctNum').textContent='';$('impPctText').textContent='';
  [...$('impMode').children].forEach(b=>b.classList.toggle('on',b.dataset.mode==='new'));
  impStep(1);
- if(last)impScan(last);else $('impScan').innerHTML='还没有选择文件夹。';
+ /* 记着的路径可能已经没了（临时目录被清、移动盘拔了）：这种情况不算用户填错，
+    静默换成一句中性提示并把记忆清掉，不要一打开就顶一行红字 */
+ if(last)impScan(last,true);else $('impScan').innerHTML='还没有选择文件夹。';
 }
 function closeImport(){
  if(IMP.running)return;
  if(IMP.timer){clearInterval(IMP.timer);IMP.timer=null}
  $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');
 }
-async function impScan(dir){
+async function impScan(dir,auto){
  dir=String(dir||'').trim();IMP.path=dir;IMP.found=null;
  if(!dir){$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
  $('impScan').innerHTML='正在统计这个文件夹（含子文件夹）里的图片和视频…';
@@ -3790,7 +3792,16 @@ async function impScan(dir){
    body:JSON.stringify({dir:dir,only_new:IMP.onlyNew})});
   const j=await r.json();
   if(IMP.path!==dir)return;              /* 统计期间路径又变了，这次结果作废 */
-  if(!j.ok){$('impScan').innerHTML='<b style="color:var(--danger)">'+esc(j.error)+'</b>';$('impGo').disabled=true;return}
+  if(!j.ok){
+   $('impGo').disabled=true;
+   if(auto){
+    /* 打开对话框时自动回填的那条已经不在了：清掉记忆和输入框，留一句中性提示 */
+    localStorage.removeItem('implast');IMP.path='';$('impPath').value='';
+    $('impScan').innerHTML='上次用的文件夹现在打不开了（'+esc(j.error)+'），重新选一个。';
+    return;
+   }
+   $('impScan').innerHTML='<b style="color:var(--danger)">'+esc(j.error)+'</b>';return;
+  }
   IMP.found=j;
   const skip=j.skipped?('其中 <b>'+j.skipped+'</b> 个按「文件名+大小」判断已在整理库里，会跳过'):'';
   /* 没有相机信息的图会进 03_网络素材。图片多时服务端只抽查前 200 个，这里照实说「抽查」 */
