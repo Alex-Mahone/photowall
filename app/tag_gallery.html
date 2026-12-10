@@ -36,7 +36,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* 滚动条：细、轨道透明、滑块半透明圆角（不再是一条占满宽度的灰槽） */
-::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border:3px solid transparent;background-clip:content-box;border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.3);background-clip:content-box}
@@ -539,7 +539,7 @@ html.lbopen,html.lbopen body,html.setopen,html.setopen body{overflow:hidden}
 /* 灯箱里整页本来就不滚了：scrollbar-gutter:stable 还会白留一条 10px 槽，
    在 WebView2 里漏在信息栏右边变成灰色竖带。灯箱期间关掉预留，底色铺到窗口边缘；
    关闭灯箱自动恢复网格页的稳定槽位，不会看到页面缩放。 */
-html.lbopen{scrollbar-gutter:auto}
+html.lbopen,html.setopen{scrollbar-gutter:auto}
 /* 打开设置/大图时锁滚动会撤销经典滚动条，补等量右内边距，避免整页突然变宽像缩放 */
 html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 信息栏贴边、和顶栏同色，不再是一块浮起来的圆角卡片 */
@@ -664,6 +664,7 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .pop .sep{height:1px;background:var(--border);margin:6px 6px}
 #btnSort.on,#btnInfo.on,#btnLayout.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .opt svg{width:15px;height:15px;flex:none}
+.opt:disabled{opacity:.4;cursor:default;pointer-events:none}
 .opt:hover{border-color:var(--accent);color:var(--accent)}
 .opt.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
 .pop .zoom2{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 10px}
@@ -1538,9 +1539,13 @@ function applyView(){
  });
  $('popCozy').classList.toggle('on',view.density==='cozy');
  $('popCompact').classList.toggle('on',view.density==='compact');
- $('popInline').classList.toggle('on',view.dateMode==='inline');
- $('popDynamic').classList.toggle('on',view.dateMode==='dynamic');
- $('dateFloat').classList.toggle('show',view.dateMode==='dynamic'&&view.layout!=='list');
+ /* 瀑布流里不画墙内日期带（要在组间拉齐各列，稀疏月份会留出大片空白），
+    所以"内联"在这两种布局下才有意义：网格、自适应。瀑布流时按钮置灰、顶部照常显示动态条。 */
+ const inlineOK=view.layout!=='waterfall';
+ $('popInline').disabled=!inlineOK;
+ $('popInline').classList.toggle('on',view.dateMode==='inline'&&inlineOK);
+ $('popDynamic').classList.toggle('on',view.dateMode==='dynamic'||!inlineOK);
+ $('dateFloat').classList.toggle('show',view.layout!=='list'&&(view.dateMode==='dynamic'||!inlineOK));
  /* 只有按拍摄时间排序才有"月"这个概念；列表自带日期列，也不需要这组开关 */
  if($('grpDate'))$('grpDate').style.display=(view.sortKey==='shot'&&view.layout!=='list')?'':'none';
  syncSortUI();syncInfoUI();
@@ -1687,7 +1692,7 @@ function layoutMasonry(wrapW,gp){
   let rowY=Math.min(...colH);
   /* 分组日期带横跨整行：插之前先把各列拉平到最低点，否则带子只能盖住最短那列，
      别的列会从带子上方冒出来（这也是当初"占一格"方案首行参差的根因） */
-  if(grp.label&&view.dateMode==='inline'&&grp.items.length){
+  if(grp.label&&view.dateMode==='inline'&&view.layout!=='waterfall'&&grp.items.length){
    const bandY=Math.max(...colH);
    POS.push({key:'band:'+grp.key,band:1,x:0,y:bandY,w:wrapW,h:LABH,label:grp.label,count:grp.items.length});
    for(let i=0;i<cols;i++)colH[i]=bandY+LABH+gp;
@@ -2143,7 +2148,7 @@ function syncFloat(){
  const f=$('dateFloat');
  if(f.firstChild)f.firstChild.textContent=curLabel+(curCount?' · '+curCount+' 张':'');
  /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
- const canShow=!!curLabel&&view.dateMode==='dynamic'&&view.layout!=='list';
+ const canShow=!!curLabel&&view.layout!=='list'&&(view.dateMode==='dynamic'||view.layout==='waterfall');
  f.classList.toggle('show',canShow);
  document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===curYear));
 }
