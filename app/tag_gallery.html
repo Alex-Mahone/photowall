@@ -353,12 +353,23 @@ html.rz-nofx .card img{transition:none!important}
 .libwarn span{color:var(--sub);word-break:break-all;flex:1;min-width:0}
 .libwarn button{flex:none}
 
-/* 右侧年份 */
-.yearrail{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:10px;z-index:18}
+/* 右侧年份滑轨：按拍摄时间排序时贴着滚动条左侧显示，一根竖线 + 年份刻度，
+   当前年份放大成气泡。原来的 right:2px 正压在滚动条上，几乎看不见 */
+.yearrail{position:fixed;right:calc(var(--sbw,0px) + 8px);top:50%;transform:translateY(-50%);
+  display:none;flex-direction:column;align-items:flex-end;gap:2px;z-index:18;
+  padding:6px 0;user-select:none;touch-action:none}
 .yearrail.show{display:flex}
-.yearrail .y{font-size:11px;color:var(--sub);cursor:pointer;padding:1px 5px;border-radius:5px;text-align:right;transition:.14s;user-select:none}
+.yearrail:before{content:"";position:absolute;right:5px;top:8px;bottom:8px;width:2px;
+  border-radius:2px;background:var(--border)}
+.yearrail .y{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  min-width:56px;height:24px;padding:0 5px;border-radius:8px;font-size:11px;color:var(--sub);
+  cursor:pointer;font-variant-numeric:tabular-nums;transition:color .14s,background .14s,font-size .14s}
+.yearrail .y:after{content:"";width:7px;height:2px;border-radius:2px;background:var(--border);flex:none;transition:width .14s,background .14s}
 .yearrail .y:hover{color:var(--accent);background:var(--accent-soft)}
-.yearrail .y.on{color:var(--accent);font-weight:700}
+.yearrail .y:hover:after{background:var(--accent)}
+.yearrail .y.on{background:var(--card);color:var(--accent);font-size:15px;font-weight:700;
+  box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.yearrail .y.on:after{width:12px;background:var(--accent)}
 .yearrail .y.hide{opacity:.32}
 
 /* 动态日期（固定在顶部信息栏，不压图片） */
@@ -1933,7 +1944,7 @@ function render(opt){
  }
  if(!soft)clearWall();
  buildGroups();
- buildYearRail();          /* 先定年份条占位（会用掉右侧 64px），再算列宽，否则最后一列压到年份条上 */
+ buildYearRail();          /* 先判年份条是否显示，再算列宽；年份条浮在滚动条左边的留白上，不额外占位 */
  computeLayout();
  paint(!soft,soft);
  if(soft){lastShownKey=shownKey();syncFloat();return}
@@ -2120,29 +2131,61 @@ function card(x,p){
  return d;
 }
 /* ---------- 年份条 + 浮动日期 ---------- */
+function jumpToYear(y){
+ const hit=GPOS.find(g=>g.year===y);if(!hit)return;
+ let top=Math.max(0,gridTopDoc()+hit.y-headH()-14);
+ /* 上一年的长图可能一直探到表头下面，往下挪几次直到日期真的变成这一年 */
+ for(let i=0;i<8;i++){
+  window.scrollTo(0,top);
+  const t=topmostGroup();
+  if(!t||t.year===y)break;
+  top+=Math.min(600,Math.max(90,t.h));
+ }
+ syncFloat();paint(false);
+}
 function buildYearRail(){
  const rail=$('yearRail');
  const years=[...new Set(groups.map(g=>g.year).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
  rail.innerHTML='';
  years.forEach(y=>{const s=document.createElement('span');s.className='y';s.textContent=y;s.dataset.year=y;
-  s.onclick=()=>{
-   const hit=GPOS.find(g=>g.year===y);if(!hit)return;
-   let top=Math.max(0,gridTopDoc()+hit.y-headH()-14);
-   /* 上一年的长图可能一直探到表头下面，往下挪几次直到日期真的变成这一年 */
-   for(let i=0;i<8;i++){
-    window.scrollTo(0,top);
-    const t=topmostGroup();
-    if(!t||t.year===y)break;
-    top+=Math.min(600,Math.max(90,t.h));
-   }
-   syncFloat();paint(false);
-  };
+  s.onclick=e=>{e.stopPropagation();jumpToYear(y)};
   rail.appendChild(s)});
- rail.classList.toggle('show',scope==='photos'&&years.length>0);
- /* 右侧边和左栏到网格的边统一成 16px；滚动条槽位由 --sbw 扣掉，
-    年份栏改为浮在留白上，不再额外撑开 38px */
+ /* scope 在 v1.3 里恒为 all，「拍摄照片」只是左侧目录筛选；按原条件这条轨永远不会出现。
+    改成按拍摄时间排序就显示，拖动/点击都能跳年 */
+ rail.classList.toggle('show',view.sortKey==='shot'&&years.length>0);
  syncBodyPad();
 }
+/* 年份滑轨拖动擦洗：按住竖线后按指针最近的年份跳，不另做一套浮层 */
+(function(){
+ const rail=$('yearRail');if(!rail)return;
+ let dragging=false,lastYear='';
+ const nearestY=cy=>{
+  let best=null,bd=Infinity;
+  rail.querySelectorAll('.y').forEach(el=>{
+   const r=el.getBoundingClientRect(),d=Math.abs((r.top+r.bottom)/2-cy);
+   if(d<bd){bd=d;best=el}
+  });
+  return best;
+ };
+ rail.addEventListener('pointerdown',e=>{
+  if(!rail.classList.contains('show')||e.button!==0)return;
+  dragging=true;rail.setPointerCapture(e.pointerId);
+  const el=nearestY(e.clientY);if(el){lastYear=el.dataset.year;jumpToYear(lastYear)}
+  e.preventDefault();
+ });
+ rail.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const el=nearestY(e.clientY);
+  if(el&&el.dataset.year!==lastYear){lastYear=el.dataset.year;jumpToYear(lastYear)}
+ });
+ const end=e=>{
+  if(!dragging)return;
+  dragging=false;lastYear='';
+  try{rail.releasePointerCapture(e.pointerId)}catch(_){}
+ };
+ rail.addEventListener('pointerup',end);
+ rail.addEventListener('pointercancel',end);
+})();
 function headH(){return $('head').offsetHeight}
 let rafPending=false;
 function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();paint(false)})}
