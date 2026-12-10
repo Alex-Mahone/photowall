@@ -865,7 +865,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .imp-done{font-size:12.5px;line-height:1.9}
 .fb-head{display:flex;gap:8px;align-items:center}
 .fb-head button{padding:5px 10px;font-size:12px}
-.fb-path{flex:1;min-width:0;font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-path{flex:1;min-width:0;font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 9px}
 .fb-chips{display:flex;gap:6px;flex-wrap:wrap}
 .fb-chip{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:var(--card);color:var(--sub);cursor:pointer}
 .fb-chip:hover{border-color:var(--accent);color:var(--accent)}
@@ -1135,7 +1135,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
      <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span></div></div>
    </section>
    <section id="impStep2" style="display:none">
-    <div class="fb-head"><button id="fbUp">↑ 上一级</button><span class="fb-path" id="fbPath"></span></div>
+    <div class="fb-head"><button id="fbUp">↑ 上一级</button><input type="text" class="fb-path" id="fbPath" spellcheck="false" placeholder="可以直接粘路径，回车跳过去" title="可以直接改，回车跳过去"></div>
     <div class="fb-chips" id="fbChips"></div>
     <div class="fblist" id="fbList"></div>
    </section>
@@ -3813,7 +3813,7 @@ async function impFs(p){
  try{const r=await fetch('/api/import_fs?path='+encodeURIComponent(p||''));j=await r.json()}catch(e){}
  if(!j){$('fbList').innerHTML='<div class="fb-empty">读取失败，这个目录可能没有权限。</div>';return}
  IMP.fbPath=j.path||'';IMP.fbParent=j.parent||'';
- $('fbPath').textContent=IMP.fbPath;$('fbPath').title=IMP.fbPath;
+ $('fbPath').value=IMP.fbPath;$('fbPath').title=IMP.fbPath;
  $('fbUp').disabled=!IMP.fbParent;
  $('fbChips').innerHTML=(j.quick||[]).concat(j.drives||[])
   .map(c=>'<button type="button" class="fb-chip" data-p="'+esc(c.path)+'">'+esc(c.name)+'</button>').join('');
@@ -3913,6 +3913,22 @@ $('impGo').onclick=()=>{
  impStartImport();
 };
 $('fbUp').onclick=()=>{if(IMP.fbParent)impFs(IMP.fbParent)};
+/* 地址栏可以直接编辑：粘一段路径回车就跳过去（逐级点太慢）；
+   Esc 放弃这次修改、退回当前所在目录 —— 要 stopPropagation，否则会冒到
+   文档上的 Esc 处理里，把浏览页直接退回第一步。 */
+$('fbPath').onkeydown=e=>{
+ if(e.key==='Enter'){
+  e.preventDefault();e.stopPropagation();
+  const p=($('fbPath').value||'').trim();
+  if(p)impFs(p);else $('fbPath').value=IMP.fbPath;
+ }else if(e.key==='Escape'){
+  e.preventDefault();e.stopPropagation();
+  $('fbPath').value=IMP.fbPath;$('fbPath').blur();
+ }
+};
+$('fbPath').addEventListener('blur',()=>{
+ if(IMP.step===2&&!($('fbPath').value||'').trim())$('fbPath').value=IMP.fbPath;
+});
 $('fbChips').onclick=e=>{const b=e.target.closest('.fb-chip');if(b)impFs(b.dataset.p)};
 $('fbList').onclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
 $('impDlg').onclick=e=>{if(e.target===$('impDlg'))closeImport()};

@@ -5,6 +5,7 @@
 """
 import os
 import sys
+import json
 import time
 import socket
 import threading
@@ -1650,6 +1651,54 @@ def _boot_log(msg):
 _SINGLE_INSTANCE_NAME = "Local\\PhotoWall.SingleInstance"
 
 
+def _find_running_instance():
+    """跨会话找一个已经开着的实例，返回它监听的端口（没有就返回 0）。
+
+    为什么不能只靠命名互斥量：`Local\\` 只在同一个会话/桌面里可见。程序在另一个
+    桌面（比如虚拟桌面）里跑着时，这边双击图标会以为"没有实例"，于是起了第二个。
+    两个实例共用 data\\webview_data，WebView2 的浏览器进程起不来，用户看到的就是
+    **窗口一片黑**（服务端其实正常，端口也能访问）。所以先用端口探一遍。
+    """
+    import socket as _s
+    import urllib.request as _u
+    for port in range(8765, 8785):
+        # 先花几十微秒试连一下：直接 urlopen 一个没人听的端口，在没有实例时
+        # 20 个端口串起来能拖好几秒，双击下去就是"没反应"。
+        try:
+            with _s.socket() as c:
+                c.settimeout(0.05)
+                if c.connect_ex(("127.0.0.1", port)) != 0:
+                    continue
+        except Exception:
+            continue
+        try:
+            with _u.urlopen("http://127.0.0.1:%d/api/settings" % port, timeout=0.6) as r:
+                if r.status != 200:
+                    continue
+                body = r.read(2048)
+            d = json.loads(body.decode("utf-8", "ignore"))
+            # 认一下是不是自己人：这条接口返回的就是设置字典
+            if isinstance(d, dict) and ("theme" in d or "thumbSize" in d):
+                return port
+        except Exception:
+            continue
+    return 0
+
+
+def _show_already_running():
+    """另一个桌面里开着一份、又没法把它的窗口叫到前面时，至少给个可读的提示，
+    而不是让用户对着黑窗口发呆。"""
+    import ctypes
+    try:
+        ctypes.windll.user32.MessageBoxW(
+            None,
+            "照片墙已经在运行了（可能在另一个桌面或虚拟桌面里）。\n"
+            "请先关掉那一份，再重新打开；同时开两份会让第二个窗口黑屏。",
+            "照片墙", 0x00000040)      # MB_ICONINFORMATION
+    except Exception:
+        pass
+
+
 def _wait_mutex_gone(name, timeout=15.0):
     """等旧实例彻底退出（同名的互斥量对象消失），返回 True 表示可以接管。
 
@@ -1740,6 +1789,15 @@ def acquire_single_instance():
 
 def _main_inner():
     _boot_log("main: begin")
+    # 先跨会话查一遍：另一个桌面里开着的实例，命名互斥量看不见，会把这里放过去。
+    if os.environ.get("PHOTOWALL_TEST_MODE") != "1":
+        other = _find_running_instance()
+        if other:
+            _boot_log("main: found instance on port %d" % other)
+            if not _activate_existing_instance(2.0):
+                _boot_log("main: other instance not activatable, notify and exit")
+                _show_already_running()
+            return
     if not acquire_single_instance():
         _boot_log("main: acquire said no, exit")
         return
@@ -1921,10 +1979,13 @@ def _main_inner():
     window.events.shown += on_shown
     window.events.closing += on_closing
     # 固定缓存目录并关闭隐私模式：界面localStorage与设置能跨重启保留，且随程序目录迁移
+    # 测试实例（PHOTOWALL_TEST_MODE）用独立目录：跟用户正在用的那份共用同一个
+    # WebView2 用户目录时，后来的那个会起不来、窗口一片黑。
+    _wv_dir = "webview_data_test" if os.environ.get("PHOTOWALL_TEST_MODE") == "1" else "webview_data"
     _boot_log("main: webview.start")
     try:
         webview.start(private_mode=False,
-                      storage_path=os.path.join(DATA_DIR, "webview_data"))
+                      storage_path=os.path.join(DATA_DIR, _wv_dir))
     except Exception:
         import traceback
         _boot_log("main: webview.start FAILED\n" + traceback.format_exc())
