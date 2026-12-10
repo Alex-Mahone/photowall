@@ -122,6 +122,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .filters .ratebtn:hover,.filters .selbtn:hover{background:var(--accent-soft);color:var(--accent);opacity:1}
 .filters .ratebtn:hover svg,.filters .selbtn:hover svg{color:var(--accent)}
 .filters .ratebtn.on,.filters .selbtn.on{color:var(--accent);opacity:1;font-weight:500;background:transparent;border-color:transparent}
+/* 选中值一定是主题蓝：任何状态下都不许被 hover/暗色主题的降低不透明度染成灰 */
+.filters .selbtn.on,.filters .selbtn.on:hover,.filters .selbtn.on svg,.filters .ratebtn.on,.filters .ratebtn.on:hover,.filters .ratebtn.on svg{color:var(--accent);opacity:1}
 .filters .ratebtn.on svg,.filters .selbtn.on svg{color:var(--accent)}
 .fitem.toggle{cursor:pointer;user-select:none}
 .fdot{width:13px;height:13px;border-radius:4px;border:1.5px solid var(--border);box-sizing:border-box;display:inline-block;position:relative;transition:border-color .12s,background .12s}
@@ -166,7 +168,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fRatingText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* .pop 的通用 width 在后面，同优先级会覆盖，这里用 ID 锁定宽度 */
 #fRatingPop{width:128px;padding:8px}
-#fSizePop,#fExtPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
+#fKindPop,#fSizePop,#fExtPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
 .rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
 .rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
 .rate-link:hover{border:0;background:none;color:var(--accent);opacity:1;text-decoration:underline}
@@ -979,6 +981,7 @@ body.devdrag *{cursor:move!important}
       <div class="rate-foot"><button type="button" class="rate-link" id="rateAll">全选</button><button type="button" class="rate-link" id="rateNone">清空</button></div>
     </div>
     </div>
+    <div class="fitem"><span class="fk">类型</span><span class="selwrap"><select id="fKind" hidden><option value="">全部</option><option value="photo">照片</option><option value="video">视频</option></select><button type="button" class="selbtn" id="fKindBtn" aria-haspopup="true" aria-expanded="false"><span id="fKindText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fKindPop"></div></span></div>
     <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" hidden><option value="">全部</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
     <div class="fitem"><span class="fk">格式</span><span class="selwrap"><select id="fExt" hidden><option value="">全部</option></select><button type="button" class="selbtn" id="fExtBtn" aria-haspopup="true" aria-expanded="false"><span id="fExtText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fExtPop"></div></span></div>
     <div class="fitem"><span class="fk">备注</span><span class="selwrap"><select id="fNote" hidden><option value="">全部</option><option value="yes">有备注</option><option value="no">无备注</option></select><button type="button" class="selbtn" id="fNoteBtn" aria-haspopup="true" aria-expanded="false"><span id="fNoteText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fNotePop"></div></span></div>
@@ -2626,17 +2629,26 @@ function buildLibSelPop(){
   pop.appendChild(b);
  });
 }
-function syncSelLabels(){['fSize','fExt','fNote'].forEach(buildSelPop)}
+function syncSelLabels(){['fKind','fSize','fExt','fNote'].forEach(buildSelPop)}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
  const el=id=>document.getElementById(id);
  const rn=document.querySelectorAll('#fRatingPop [data-rate]:checked').length;
- return !!(el('fSize')&&el('fSize').value)||!!(el('fExt')&&el('fExt').value)||
+ return !!(el('fKind')&&el('fKind').value)||
+        !!(el('fSize')&&el('fSize').value)||!!(el('fExt')&&el('fExt').value)||
         !!(el('fNote')&&el('fNote').value)||!!(el('fNoTag')&&el('fNoTag').checked)||rn<6;
 }
 function syncFilterState(){
  const r=$('fReset');if(r)r.classList.toggle('show',filterActive());
  const rb=$('fRatingBtn');if(rb)rb.classList.toggle('on',RATE_SEL.size<6);
+ /* 每回都按 select 的真实值刷一遍按钮状态：以前只在 buildSelPop 里刷，
+     程序化设值（恢复筛选、重置、切库）时会漏，选中的值就变回灰字。
+     选中 = 主题蓝（.on），未选 = 灰。 */
+ ['fKind','fSize','fExt','fNote'].forEach(id=>{
+  const s=$(id),b=$(id+'Btn');if(!s||!b)return;
+  const on=!!s.value;b.classList.toggle('on',on);
+  const f=s.closest('.fitem');if(f)f.classList.toggle('on',on);
+ });
 }
 function buildExts(){const exts=[...new Set(DATA.map(x=>x.ext))].sort();const s=$('fExt');const v=s.value;s.innerHTML='<option value="">全部</option>'+exts.map(e=>'<option value="'+e+'">'+e+'</option>').join('');s.value=v;syncSelLabels()}
 /* 顶部文件夹条已移除：文件夹筛选统一走左侧目录树（树根＝全部），
@@ -3007,6 +3019,9 @@ function passFilter(x){
  if(sv==='lg'&&!(x.mb>5&&x.mb<=20))return false;
  if(sv==='xl'&&!(x.mb>20))return false;
  const ev=$('fExt').value;if(ev&&x.ext!==ev)return false;
+ const kv=$('fKind').value;
+ if(kv==='photo'&&isVideo(x))return false;
+ if(kv==='video'&&!isVideo(x))return false;
  const nv=$('fNote').value;
  if(nv==='yes'&&!x.note)return false;
  if(nv==='no'&&x.note)return false;
@@ -4053,7 +4068,7 @@ $('q').oninput=()=>{
  clearTimeout(qTimer);
  qTimer=setTimeout(()=>{qTimer=null;render()},120);
 };
-['fSize','fExt','fNote'].forEach(id=>{
+['fKind','fSize','fExt','fNote'].forEach(id=>{
  $(id).onchange=()=>{syncSelLabels();render()};
  $(id+'Btn').onclick=e=>{e.stopPropagation();buildSelPop(id);togglePop(id+'Pop',id+'Btn')};
 });
@@ -4065,7 +4080,7 @@ document.querySelectorAll('#fRatingPop [data-rate]').forEach(b=>{
 $('rateAll').onclick=e=>{e.stopPropagation();setRates([0,1,2,3,4,5])};
 $('rateNone').onclick=e=>{e.stopPropagation();setRates([])};
 syncRateUI();
-$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fSize').value='';$('fExt').value='';$('fNote').value='';$('fNoTag').checked=false;syncSelLabels();syncFilterState();render()};
+$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';$('fSize').value='';$('fExt').value='';$('fNote').value='';$('fNoTag').checked=false;syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
 $('batchAdd').onclick=async()=>{const v=$('batchTag').value.trim();if(!v||!selected.size)return;
  for(const id of selected){const x=byId(id);if(x&&!(x.tags||[]).includes(v))await saveMeta(x,{tags:[...(x.tags||[]),v]},true)}
@@ -4394,8 +4409,8 @@ $('impDlg').onclick=e=>{if(e.target===$('impDlg'))closeImport()};
 /* 布局 / 排序 / 信息 三个弹层 */
 function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
- ['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
-const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop','setThemePop','setLibPop']);
+ ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fNotePop','setThemePop','setLibPop']);
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
