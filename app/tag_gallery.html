@@ -138,7 +138,9 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .setsel svg{flex:none;color:var(--sub)}
 .setsel:hover,.setsel.on{border-color:var(--accent)}
 /* 设置面板里两个自绘下拉共用的菜单层：面板 z-index 120，菜单要压在它上面 */
-#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:5px}
+/* 这两个菜单要像按钮"长出来"的：圆角、宽度都跟 .setsel 对齐（9px / 按钮同宽） */
+#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:5px;border-radius:9px}
+#setThemePop .opt,#setLibPop .opt{border-radius:8px}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
@@ -3629,6 +3631,8 @@ const POP_ALIGN_LEFT=new Set(['fRatingPop','fSizePop','fExtPop','fNotePop','setT
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
+ /* 设置面板两个下拉：菜单宽度跟按钮一致，不然展开后内外两个框宽窄不一 */
+ if(pop.id==='setThemePop'||pop.id==='setLibPop')pop.style.width=Math.max(120,Math.round(r.width))+'px';
  const w=pop.offsetWidth||240,h=pop.offsetHeight||320;
  const vw=window.innerWidth,vh=window.innerHeight;
  /* 左栏常驻时要避开它，否则弹层左半截被 panelL 盖住点不到 */
