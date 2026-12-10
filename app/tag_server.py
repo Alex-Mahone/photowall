@@ -1276,7 +1276,7 @@ def album_list():
 
 
 def album_action(d):
-    """create / rename / delete / add / remove / cover 六个动作。"""
+    """create / rename / delete / add / remove / cover / purge_empty 七个动作。"""
     a = str(d.get("action") or "")
     ts = datetime.now().isoformat(timespec="seconds")
     con = sqlite3.connect(DB)
@@ -1295,6 +1295,16 @@ def album_action(d):
                 con.execute("update albums set cover=? where id=?", (paths[0], aid))
             con.commit()
             return {"ok": True, "id": aid, "added": len(paths)}
+        if a == "purge_empty":
+            # 清掉「一张图都没有」的相册：删图/移出后留下的空壳，只删分组，不碰文件
+            rows = con.execute(
+                "select id from albums where id not in "
+                "(select distinct album_id from album_items)").fetchall()
+            ids = [int(r[0]) for r in rows]
+            if ids:
+                con.executemany("delete from albums where id=?", [(i,) for i in ids])
+                con.commit()
+            return {"ok": True, "removed": ids}
         aid = int(d.get("id") or 0)
         if not aid:
             return {"ok": False, "error": "缺少相册 id"}

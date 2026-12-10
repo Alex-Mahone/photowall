@@ -772,6 +772,10 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .arow .adel{flex:none;border:none;background:transparent;color:var(--sub);font-size:13px;cursor:pointer;padding:0 2px;opacity:0}
 .arow:hover .adel{opacity:1}
 .arow .adel:hover{color:var(--danger)}
+/* 「清理 N 个空相册」：列表底部一条低调的文字按钮，平时不打扰，有空的才出现 */
+.albclean{display:block;width:100%;margin:6px 0 0;padding:5px 6px;border:0;background:transparent;
+ color:var(--sub);font:inherit;font-size:11.5px;text-align:left;border-radius:7px;cursor:pointer}
+.albclean:hover{background:var(--accent-soft);color:var(--accent)}
 .tkids{margin-left:11px;padding-left:5px;border-left:1px solid var(--border);display:none}
 .tkids.open{display:block}
 /* 大图右侧拍摄参数 */
@@ -2768,6 +2772,24 @@ function renderAlbums(){
   row.onclick=()=>{albumFilter=albumFilter===a.id?0:a.id;renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()};
   box.appendChild(row);
  });
+ /* 删图/移出后留下的空壳：列表底部给一条清理入口，只删空分组，不碰图片 */
+ const empties=albums.filter(a=>!a.count);
+ if(empties.length){
+  const bar=document.createElement('button');
+  bar.type='button';bar.className='albclean';
+  bar.textContent='清理 '+empties.length+' 个空相册';
+  bar.title='只删除没有图片的分组，图片本身不动';
+  bar.onclick=async e=>{
+   e.stopPropagation();
+   if(!await confirmDelete('删除 '+empties.length+' 个空相册？\n\n只删空的分组，图片本身不动。',0))return;
+   const j=await postAlbum({action:'purge_empty'});
+   if(!j)return;
+   if(albumFilter&&empties.some(a=>a.id===albumFilter))albumFilter=0;
+   renderAlbums();render();
+   toast('已清理 '+((j.removed||[]).length)+' 个空相册');
+  };
+  box.appendChild(bar);
+ }
 }
 function openAlbumPicker(mode){
  albumTarget={mode:mode};
