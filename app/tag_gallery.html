@@ -312,6 +312,8 @@ html.rz-nofx .card img{transition:none!important}
 /* 选择框：20px 圆角矩形 + 直角尖勾，和 #btnLbPick 同一套语言；未选中空心、选中蓝底白勾 */
 .card .pick{position:absolute;top:7px;right:7px;left:auto;width:20px;height:20px;box-sizing:border-box;border-radius:6px;background:rgba(255,255,255,.6);color:#444;border:1px solid rgba(0,0,0,.38);display:grid;place-items:center;cursor:pointer;z-index:3;padding:0;opacity:0;transform:scale(.9);transition:.14s;box-shadow:0 1px 3px rgba(0,0,0,.16)}   /* 清单第29条：勾选框从左上都挪到右上角 */
 .card:hover .pick,.card.sel .pick{opacity:1;transform:none}
+/* 年份滑轨唤出时，最右一列卡片的勾选框会压在刻度上，直接收掉 */
+html.railnear .card.edge-pick .pick{opacity:0!important;pointer-events:none!important}
 .card.sel .pick{background:var(--accent);color:#fff;border-color:var(--accent)}
 /* 更多动效开启：选中卡是黄黑条纹，勾选框同步改成黄底黑勾呼应；关掉自动回蓝底白勾 */
 .more-motion .card.sel .pick{background:var(--warn1);color:var(--warn2);border-color:var(--warn1)}
@@ -1692,6 +1694,7 @@ function colsNow(){const g=$('grid');const w=g.clientWidth||1200;const cw=colW()
    留下整片空白。现在改成一张连续的画布：按真实宽高算好每张图的位置，谁短就往
    谁那儿放，月份标签只占一个格子位，不再横跨整行截断。 */
 let POS=[],WALLH=0,GPOS=[],rendered=new Map();
+let EDGE_RIGHT=0;   /* 网格内容区右缘，用来标记最右一列卡片（滑轨唤出时收掉它的勾选框） */
 const LABH=26;                 /* 内联日期标签的格子高 */
 
 /* 比例：宽/高。没量过的先按 4:3 排，量完再重排 */
@@ -1716,6 +1719,7 @@ function computeLayout(){
  POS=[];GPOS=[];
  if(!shown.length){WALLH=0;dropListHead();$('grid').style.height='0px';return}
  const gp=gapPx(),wrapW=Math.max(200,$('grid').clientWidth||1200);
+ EDGE_RIGHT=wrapW;
  if(view.layout==='list')layoutList(wrapW);
  else if(view.layout==='justified'){dropListHead();layoutJustified(wrapW,gp)}
  else {dropListHead();layoutMasonry(wrapW,gp)}
@@ -1978,6 +1982,7 @@ function bandEl(p){
    top/left 过渡 = 平滑上移），而不是拆掉重建。删除后只有被删图之后的卡片坐标会变，
    前面的卡片坐标没变，赋同样的值不会触发过渡，所以它们完全不动。 */
 function placeCard(el,p){
+ el.classList.toggle('edge-pick',p.x+p.w>=EDGE_RIGHT-72);
  el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.width=p.w+'px';
  /* 条纹相位跟着卡片在墙上的坐标走：相邻两张卡的条纹在接缝处能接上，
     不会各画各的像两块断开的警示带（取模 17 = 一个条纹 tile） */
@@ -2162,18 +2167,27 @@ function buildYearRail(){
     改成按拍摄时间排序就显示，拖动/点击都能跳年 */
  const eligible=view.sortKey==='shot'&&years.length>0;
  rail.classList.toggle('show',eligible);
- if(!eligible)rail.classList.remove('near');
+ if(!eligible){rail.classList.remove('near');document.documentElement.classList.remove('railnear')}
  syncBodyPad();
 }
 /* 年份滑轨：平时藏在右边缘，鼠标靠近才淡入；按住刻度拖动擦洗年份 */
 (function(){
  const rail=$('yearRail');if(!rail)return;
  let dragging=false,lastYear='',hideTimer=null;
- const showRail=()=>{clearTimeout(hideTimer);if(rail.classList.contains('show'))rail.classList.add('near')};
+ const showRail=()=>{
+  clearTimeout(hideTimer);
+  if(rail.classList.contains('show')){
+   rail.classList.add('near');
+   document.documentElement.classList.add('railnear');   /* 收掉最右一列卡片的勾选框 */
+  }
+ };
  const hideRail=()=>{
   if(dragging)return;
   clearTimeout(hideTimer);
-  hideTimer=setTimeout(()=>rail.classList.remove('near'),280);
+  hideTimer=setTimeout(()=>{
+   rail.classList.remove('near');
+   document.documentElement.classList.remove('railnear');
+  },280);
  };
  /* 右边缘 66px 内唤出（含滚动条槽），不铺一层会挡住图片的透明 div */
  window.addEventListener('pointermove',e=>{
