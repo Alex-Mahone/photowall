@@ -3688,6 +3688,15 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x
   e.preventDefault();e.stopPropagation();
   openMenu(e,x);
  });
+/* 原生右键菜单只在文本输入里放行：外壳那边把 WebView2 的 AreDefaultContextMenusEnabled 打开了，
+   否则 pywebview 默认全关，输入框里右键没有「剪切 / 复制 / 粘贴」。
+   图库、按钮、卡片上仍然 preventDefault，保持原来的干净界面；灯箱图片走上面那套自绘菜单。
+   捕获阶段只 preventDefault、不 stopPropagation，不会挡掉别处的自定义菜单。 */
+document.addEventListener('contextmenu',e=>{
+ const t=e.target;
+ const editable=!!t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);
+ if(!editable)e.preventDefault();
+},true);
  document.addEventListener('mousedown',e=>{
   if(!menu.classList.contains('show'))return;
   if(!menu.contains(e.target))closeMenu();

@@ -219,6 +219,59 @@ def _find_webview2(ctrl):
     return None
 
 
+def _enable_native_context_menu(form):
+    """把 WebView2 的原生右键菜单重新打开。
+
+    pywebview 在非 debug 模式下会把它关掉：
+        webview/platforms/edgechromium.py: settings.AreDefaultContextMenusEnabled = _state['debug']
+    后果是输入框里右键没有「剪切 / 复制 / 粘贴」，用户只能靠快捷键。
+    这里等 CoreWebView2 就绪后写回 True（就绪前赋值会拿不到对象，所以用 Timer 轮询几次）。
+    页面那边只在 input / textarea / contenteditable 上放行原生菜单，其余控件仍然 preventDefault，
+    图库区域不会冒出浏览器菜单。
+    """
+    try:
+        import clr  # noqa: F401
+        from System.Windows.Forms import Timer
+    except Exception:
+        return
+    wv = _find_webview2(form)
+    if wv is None:
+        _boot_log("contextmenu: webview2 control not found")
+        return
+    tries = {"n": 0}
+
+    def tick(sender, args):
+        tries["n"] += 1
+        core = None
+        try:
+            core = wv.CoreWebView2
+        except Exception:
+            core = None
+        if core is not None:
+            try:
+                core.Settings.AreDefaultContextMenusEnabled = True
+                _boot_log("contextmenu: native menus enabled")
+            except Exception:
+                _boot_log("contextmenu: set failed\n" + traceback.format_exc())
+            try:
+                sender.Stop()
+                sender.Dispose()
+            except Exception:
+                pass
+        elif tries["n"] > 150:      # 15 秒还没就绪就放弃，不常驻轮询
+            _boot_log("contextmenu: core webview2 not ready, give up")
+            try:
+                sender.Stop()
+                sender.Dispose()
+            except Exception:
+                pass
+
+    t = Timer()
+    t.Interval = 100
+    t.Tick += tick
+    t.Start()
+
+
 class MpvHost:
     """在照片墙主窗口里放一块 WinForms 面板，mpv 通过 --wid 把画面渲染到这里。
 
@@ -1884,6 +1937,11 @@ def _main_inner():
         def build():
             try:
                 core.MPV_HOST = MpvHost(window.native)
+                # 输入框要能右键复制/粘贴（pywebview 非 debug 下把原生右键菜单关了）
+                try:
+                    _enable_native_context_menu(window.native)
+                except Exception:
+                    _boot_log("contextmenu: hook failed\n" + traceback.format_exc())
 
                 def on_vol(v):
                     # 原生浮层拖动：写回 mpv + 通知前端同步喇叭图标/数字
