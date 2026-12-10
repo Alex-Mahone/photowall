@@ -36,17 +36,18 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* 滚动条：细、轨道透明、滑块半透明圆角（不再是一条占满宽度的灰槽） */
-::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar{width:12px;height:12px}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border:3px solid transparent;background-clip:content-box;border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.3);background-clip:content-box}
 ::-webkit-scrollbar-thumb:active{background:rgba(0,0,0,.42);background-clip:content-box}
 @media (prefers-color-scheme:dark){
-  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);background-clip:content-box}
-  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32);background-clip:content-box}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.34);background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.5);background-clip:content-box}
 }
-:root[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);background-clip:content-box}
-:root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32);background-clip:content-box}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.34);background-clip:content-box}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.5);background-clip:content-box}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb:active{background:rgba(255,255,255,.66);background-clip:content-box}
 :root[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);background-clip:content-box}
 /* 固定滚动条占位：打开设置/大图时 overflow:hidden 撤销滚动条，经典滚动条下整页会突然变宽像缩放 */
 html{scroll-behavior:auto;scrollbar-gutter:stable}
@@ -161,7 +162,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   .more-motion .card.sel .ph::before{animation:none}
   .more-motion .card.deleting,.more-motion .card.deleting .ph::before,
   .more-motion .card.deleting img{animation:none}
-  .more-motion .card,.more-motion .daylab{transition:none}}
+  .more-motion .card,.more-motion .dayband{transition:none}}
 .batch>*{flex:0 0 auto} /* 条带是 max-content 布局，任何子项都不许被压缩（否则「已选」会被裁掉） */
 .batch .bcount{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
 .batch .bgrow{display:none}
@@ -207,8 +208,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .day-head{display:flex;align-items:baseline;gap:8px;margin:16px 0 10px;color:var(--sub);font-size:11px}
 .day-head b{font-size:13px;color:var(--fg);font-weight:650;letter-spacing:.2px}
 .wall.dynamic .day-head{display:none}
-.daylab{display:flex;align-items:baseline;gap:6px;padding-top:8px;color:var(--sub);font-size:11px;line-height:1.2;pointer-events:none;overflow:hidden}
-.daylab b{font-size:12.5px;color:var(--fg);font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.dayband{display:flex;align-items:baseline;gap:8px;padding-top:6px;color:var(--sub);font-size:11px;line-height:1.2;pointer-events:none;overflow:hidden}
+/* 动态模式下不画墙内带子（POS 也不生成，这里是双保险） */
+.wall.dynamic .dayband{display:none}
+.dayband b{font-size:12.5px;color:var(--fg);font-weight:650;letter-spacing:.2px;white-space:nowrap}
 .card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
 .card:hover{box-shadow:none}
 /* 图片框：裁切只发生在这里，下方的信息行不会被裁掉 */
@@ -283,10 +286,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 @keyframes delCard{0%,80%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}
 /* 删除后只让「后面的图」上移让位：卡片位置是用 inline left/top 排的，
    给位移动画就能平滑滑动；前面那些的 top 本来就不变，所以完全不动 */
-.more-motion .card,.more-motion .daylab{transition:top .3s cubic-bezier(.2,.75,.3,1),left .3s cubic-bezier(.2,.75,.3,1),width .3s,height .3s}
+.more-motion .card,.more-motion .dayband{transition:top .3s cubic-bezier(.2,.75,.3,1),left .3s cubic-bezier(.2,.75,.3,1),width .3s,height .3s}
 /* 窗口尺寸变化时的原地重排：这一次不要任何位移动画，直接落到最终坐标。
    否则卡片会从旧位置"滑"到新位置，看起来就是最大化之后图片抖一下。 */
-html.rz-nofx .card,html.rz-nofx .daylab,
+html.rz-nofx .card,html.rz-nofx .dayband,
 html.rz-nofx .card img{transition:none!important}
 .card.is-hidden img{opacity:.4}
 /* 选择框：20px 圆角矩形 + 直角尖勾，和 #btnLbPick 同一套语言；未选中空心、选中蓝底白勾 */
@@ -861,7 +864,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
     <button class="opt on" id="popCozy">宽敞</button>
     <button class="opt" id="popCompact">紧凑</button>
   </div>
-  <div class="grp"><label>日期（仅瀑布流）</label>
+  <div class="grp" id="grpDate"><label>日期</label>
     <button class="opt" id="popInline">内联</button>
     <button class="opt on" id="popDynamic">动态</button>
   </div>
@@ -1537,7 +1540,9 @@ function applyView(){
  $('popCompact').classList.toggle('on',view.density==='compact');
  $('popInline').classList.toggle('on',view.dateMode==='inline');
  $('popDynamic').classList.toggle('on',view.dateMode==='dynamic');
- $('dateFloat').classList.toggle('show',view.dateMode==='dynamic'&&view.layout==='waterfall');
+ $('dateFloat').classList.toggle('show',view.dateMode==='dynamic'&&view.layout!=='list');
+ /* 只有按拍摄时间排序才有"月"这个概念；列表自带日期列，也不需要这组开关 */
+ if($('grpDate'))$('grpDate').style.display=(view.sortKey==='shot'&&view.layout!=='list')?'':'none';
  syncSortUI();syncInfoUI();
  $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
 }
@@ -1621,7 +1626,18 @@ function groupOfCalc(x){
   if(/^\d{4}$/.test(y)){const mo=/^\d{4}-(\d{1,2})$/.test(m)?('年'+(+m.slice(5))+'月'):'年';return{key:y+(m||''),label:y+mo,year:y,sort:y+(m?m.slice(4):'00')}}
   return{key:'zz_unknown',label:'未标日期',year:'',sort:'0000'};
  }
- return{key:'c_'+x.cat,label:x.cat.split('/').pop(),year:'',sort:x.cat};
+ /* 拍摄照片/视频的目录只有"年"这一层（01_拍摄照片/2025/…），按分类分组时整墙就
+    只剩两个日期带，内联看着像没用。组名是纯年份时改按拍摄时间细到月：
+    先找路径里的 2025-03 这种月目录，没有再退回文件修改时间。 */
+ const lbl=x.cat.split('/').pop();
+ if(/^\d{4}$/.test(lbl)){
+  const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(x.path);
+  let y=lbl,mo='';
+  if(m){y=m[1];mo=('0'+m[2]).slice(-2)}
+  else if(x.mt){const d=new Date(x.mt*1000);y=String(d.getFullYear());mo=('0'+(d.getMonth()+1)).slice(-2)}
+  if(mo)return{key:'c_'+x.cat+'-'+mo,label:y+'年'+(+mo)+'月',year:y,sort:y+'-'+mo};
+ }
+ return{key:'c_'+x.cat,label:lbl,year:'',sort:x.cat};
 }
 function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}function gapPx(){return view.density==='compact'?6:view.density==='cozy'?18:16}
 function colsNow(){const g=$('grid');const w=g.clientWidth||1200;const cw=colW(),gp=gapPx();return Math.max(1,Math.floor((w+gp)/(cw+gp)))}
@@ -1668,9 +1684,16 @@ function layoutMasonry(wrapW,gp){
  const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
  const colH=new Array(cols).fill(0);
  groups.forEach(grp=>{
-  const rowY=Math.min(...colH);
+  let rowY=Math.min(...colH);
+  /* 分组日期带横跨整行：插之前先把各列拉平到最低点，否则带子只能盖住最短那列，
+     别的列会从带子上方冒出来（这也是当初"占一格"方案首行参差的根因） */
+  if(grp.label&&view.dateMode==='inline'&&grp.items.length){
+   const bandY=Math.max(...colH);
+   POS.push({key:'band:'+grp.key,band:1,x:0,y:bandY,w:wrapW,h:LABH,label:grp.label,count:grp.items.length});
+   for(let i=0;i<cols;i++)colH[i]=bandY+LABH+gp;
+   rowY=bandY+LABH+gp;
+  }
   if(grp.label)GPOS.push({label:grp.label,count:grp.items.length,year:grp.year||'',y:rowY});
-  /* 不再往网格里插分组标签：标签会占一个格子位，把该列首图整体压下，造成首行参差 */
   grp.items.forEach(x=>{
    const c=minCol(colH);
    const ih=square?cw:Math.max(40,Math.round(cw/ratioOf(x)));
@@ -1686,7 +1709,7 @@ const JMINW=64;              /* 自适应布局里一张图的最小宽度：再
 function layoutJustified(wrapW,gp){
  const target=colW(),ch=capH();
  const cnt={};shown.forEach(x=>{const k=groupOf(x).key;cnt[k]=(cnt[k]||0)+1});
- let y=0,i=0,lastGroup=null;
+ let y=0,i=0,lastGroup=null,prevRowGroup=null;
  while(i<shown.length){
   const row=[],rs=[];let sum=0;
   while(i<shown.length){
@@ -1695,6 +1718,12 @@ function layoutJustified(wrapW,gp){
    row.push(shown[i]);rs.push(r);sum+=r;i++;
    if(nh<=target*0.94)break;
   }
+ /* 这一行第一张图和上一行末张不是同一组，就先给整行让出一条日期带 */
+ const gRow=groupOf(row[0]);
+ if(gRow.label&&view.dateMode==='inline'&&gRow.key!==prevRowGroup){
+  POS.push({key:'band:'+gRow.key,band:1,x:0,y:y,w:wrapW,h:LABH,label:gRow.label,count:cnt[gRow.key]||0});
+  y+=LABH+gp;
+ }
  let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
  const isLast=i>=shown.length;
  if(isLast&&h>target*1.7)h=target*1.7;   /* 末行不强行拉高 */
@@ -1734,6 +1763,7 @@ function layoutJustified(wrapW,gp){
   POS.push({key:it.id,x:x,y:y,w:w,h:hRow+ch,iH:hRow,item:it,year:g0.year||'',label:g0.label,count:cnt[g0.key]||0});
   x=edge+gp;
  });
+ prevRowGroup=groupOf(row[row.length-1]).key;
  y+=hRow+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -1889,12 +1919,12 @@ function clearWall(){
  const g=$('grid');
  rendered.forEach(el=>el.remove());
  rendered.clear();
- g.querySelectorAll('.card,.daylab').forEach(el=>el.remove());
+ g.querySelectorAll('.card,.dayband').forEach(el=>el.remove());
  if(g.querySelector('.empty'))g.innerHTML='';
 }
-function labelEl(p){
+function bandEl(p){
  const d=document.createElement('div');
- d.className='daylab';
+ d.className='dayband';
  d.innerHTML='<b>'+esc(p.label)+'</b>'+(p.count?'<span>'+p.count+' 张</span>':'');
  return d;
 }
@@ -1907,8 +1937,7 @@ function placeCard(el,p){
     不会各画各的像两块断开的警示带（取模 17 = 一个条纹 tile） */
  el.style.setProperty('--sx',((p.x%17)+17)%17+'px');
  el.style.setProperty('--sy',((p.y%17)+17)%17+'px');
- if(p.lbl){if(el.style.height)el.style.height=''}
- else el.style.height=p.h+'px';
+ el.style.height=p.h+'px';
 }
 function paint(force,morph){
  if(!POS.length)return;
@@ -1925,7 +1954,7 @@ function paint(force,morph){
    if(morph)placeCard(rendered.get(p.key),p);
    continue;
   }
-  const el=p.lbl?labelEl(p):card(p.item,p);
+  const el=p.band?bandEl(p):card(p.item,p);
   el.style.position='absolute';
   placeCard(el,p);
   g.appendChild(el);
@@ -2095,7 +2124,7 @@ function topmostGroup(){
  const y0=headH()+4-gridTopDoc()+window.scrollY, y1=y0+window.innerHeight;
  let best=null;
  for(const p of POS){
-  if(p.lbl||p.y+p.h<=y0||p.y>=y1)continue;
+  if(p.band||p.y+p.h<=y0||p.y>=y1)continue;
   if(!best||p.y<best.y)best=p;
  }
  return best;
@@ -2114,7 +2143,7 @@ function syncFloat(){
  const f=$('dateFloat');
  if(f.firstChild)f.firstChild.textContent=curLabel+(curCount?' · '+curCount+' 张':'');
  /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
- const canShow=!!curLabel&&view.dateMode==='dynamic'&&view.layout==='waterfall';
+ const canShow=!!curLabel&&view.dateMode==='dynamic'&&view.layout!=='list';
  f.classList.toggle('show',canShow);
  document.querySelectorAll('.yearrail .y').forEach(el=>el.classList.toggle('on',el.dataset.year===curYear));
 }
