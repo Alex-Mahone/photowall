@@ -840,7 +840,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .imp-foot .hint{font-size:11px;color:var(--sub);line-height:1.6;min-width:0;overflow:hidden}
 .imp-foot .acts{display:flex;gap:8px;flex:none}
 .imp-row{display:flex;gap:8px;align-items:center}
-.imp-row input[type=text]{flex:1;min-width:0;font-size:12.5px;padding:8px 11px}
+/* 路径框跟旁边的按钮同一套胶囊圆角与内边距，并排时不一边方一边圆 */
+.imp-row input[type=text]{flex:1;min-width:0;font-size:12.5px;padding:7px 14px;border-radius:var(--btn-radius)}
 .imp-scan{font-size:12px;color:var(--sub);line-height:1.7;min-height:20px}
 .imp-scan b{color:var(--fg)}
 .imp-line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--fg)}
@@ -865,7 +866,7 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .imp-done{font-size:12.5px;line-height:1.9}
 .fb-head{display:flex;gap:8px;align-items:center}
 .fb-head button{padding:5px 10px;font-size:12px}
-.fb-path{flex:1;min-width:0;font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 9px}
+.fb-path{flex:1;min-width:0;font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 12px;border-radius:var(--btn-radius)}
 .fb-chips{display:flex;gap:6px;flex-wrap:wrap}
 .fb-chip{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:var(--card);color:var(--sub);cursor:pointer}
 .fb-chip:hover{border-color:var(--accent);color:var(--accent)}
