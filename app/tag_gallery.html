@@ -355,21 +355,25 @@ html.rz-nofx .card img{transition:none!important}
 
 /* 右侧年份滑轨：按拍摄时间排序时贴着滚动条左侧显示，一根竖线 + 年份刻度，
    当前年份放大成气泡。原来的 right:2px 正压在滚动条上，几乎看不见 */
-.yearrail{position:fixed;right:calc(var(--sbw,0px) + 8px);top:50%;transform:translateY(-50%);
+.yearrail{position:fixed;right:calc(var(--sbw,0px) + 8px);top:50%;
+  transform:translateY(-50%) translateX(8px);opacity:0;pointer-events:none;
   display:none;flex-direction:column;align-items:flex-end;gap:2px;z-index:18;
-  padding:6px 0;user-select:none;touch-action:none}
+  padding:6px 0;user-select:none;touch-action:none;
+  transition:opacity .18s ease,transform .18s ease}
 .yearrail.show{display:flex}
+.yearrail.show.near{opacity:1;pointer-events:auto;transform:translateY(-50%)}
 .yearrail:before{content:"";position:absolute;right:5px;top:8px;bottom:8px;width:2px;
   border-radius:2px;background:var(--border)}
 .yearrail .y{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;
-  min-width:56px;height:24px;padding:0 5px;border-radius:8px;font-size:11px;color:var(--sub);
+  height:20px;padding:0;border-radius:8px;font-size:0;color:var(--sub);
   cursor:pointer;font-variant-numeric:tabular-nums;transition:color .14s,background .14s,font-size .14s}
-.yearrail .y:after{content:"";width:7px;height:2px;border-radius:2px;background:var(--border);flex:none;transition:width .14s,background .14s}
-.yearrail .y:hover{color:var(--accent);background:var(--accent-soft)}
-.yearrail .y:hover:after{background:var(--accent)}
-.yearrail .y.on{background:var(--card);color:var(--accent);font-size:15px;font-weight:700;
-  box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.yearrail .y.on:after{width:12px;background:var(--accent)}
+.yearrail .y:after{content:"";width:8px;height:2px;border-radius:2px;background:var(--accent);opacity:.5;flex:none;transition:width .14s,opacity .14s,background .14s}
+/* 平时只有刻度；鼠标停到某一年才显示年份数字 */
+.yearrail .y:hover{font-size:11px;min-width:46px;padding:0 4px;color:var(--accent);background:var(--accent-soft)}
+.yearrail .y:hover:after{opacity:1}
+.yearrail .y.on{font-size:15px;font-weight:700;min-width:56px;padding:0 6px;
+  background:var(--card);color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.yearrail .y.on:after{width:12px;opacity:1}
 .yearrail .y.hide{opacity:.32}
 
 /* 动态日期（固定在顶部信息栏，不压图片） */
@@ -2152,13 +2156,29 @@ function buildYearRail(){
   rail.appendChild(s)});
  /* scope 在 v1.3 里恒为 all，「拍摄照片」只是左侧目录筛选；按原条件这条轨永远不会出现。
     改成按拍摄时间排序就显示，拖动/点击都能跳年 */
- rail.classList.toggle('show',view.sortKey==='shot'&&years.length>0);
+ const eligible=view.sortKey==='shot'&&years.length>0;
+ rail.classList.toggle('show',eligible);
+ if(!eligible)rail.classList.remove('near');
  syncBodyPad();
 }
-/* 年份滑轨拖动擦洗：按住竖线后按指针最近的年份跳，不另做一套浮层 */
+/* 年份滑轨：平时藏在右边缘，鼠标靠近才淡入；按住刻度拖动擦洗年份 */
 (function(){
  const rail=$('yearRail');if(!rail)return;
- let dragging=false,lastYear='';
+ let dragging=false,lastYear='',hideTimer=null;
+ const showRail=()=>{clearTimeout(hideTimer);if(rail.classList.contains('show'))rail.classList.add('near')};
+ const hideRail=()=>{
+  if(dragging)return;
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(()=>rail.classList.remove('near'),280);
+ };
+ /* 右边缘 66px 内唤出（含滚动条槽），不铺一层会挡住图片的透明 div */
+ window.addEventListener('pointermove',e=>{
+  if(!rail.classList.contains('show'))return;
+  if(dragging||e.clientX>=window.innerWidth-66||rail.contains(e.target))showRail();
+  else hideRail();
+ },{passive:true});
+ rail.addEventListener('pointerenter',showRail);
+ rail.addEventListener('pointerleave',hideRail);
  const nearestY=cy=>{
   let best=null,bd=Infinity;
   rail.querySelectorAll('.y').forEach(el=>{
@@ -2182,6 +2202,7 @@ function buildYearRail(){
   if(!dragging)return;
   dragging=false;lastYear='';
   try{rail.releasePointerCapture(e.pointerId)}catch(_){}
+  hideRail();   /* 松手时指针可能已经离开热区，补一次收起 */
  };
  rail.addEventListener('pointerup',end);
  rail.addEventListener('pointercancel',end);
@@ -2209,6 +2230,8 @@ function syncFloat(){
  const best=topmostGroup();
  let curLabel=best?best.label:(GPOS.length?GPOS[0].label:'');
  let curYear=best?best.year:'';
+ /* 顶部可能先落在没有年份的分类组上，气泡就取墙上第一个有年份的组，别空着 */
+ if(!curYear){const g=GPOS.find(g=>g.year);if(g)curYear=g.year}
  let curCount=best?best.count:0;
  const f=$('dateFloat');
  if(f.firstChild)f.firstChild.textContent=curLabel+(curCount?' · '+curCount+' 张':'');
