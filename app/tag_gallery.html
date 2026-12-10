@@ -242,7 +242,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
 .card:hover{box-shadow:none}
 /* 图片框：裁切只发生在这里，下方的信息行不会被裁掉 */
-.card .ph{position:relative;flex:1;min-height:0;border-radius:var(--radius);overflow:hidden;background:var(--card);transition:box-shadow .16s}
+.card .ph{position:relative;flex:1;min-height:0;border-radius:var(--thumb-r,var(--radius));overflow:hidden;background:var(--card);transition:box-shadow .16s}
 /* 悬停只用极轻的贴边阴影：24px 的大阴影会被 .wall 的 overflow-x:clip 在最右一列硬切出一条竖带 */
 .card:hover .ph{box-shadow:0 0 0 1px rgba(0,0,0,.05),0 2px 6px rgba(0,0,0,.1)}
 /* 绝对定位 + 100%：图片永远铺满 ph，任何比例/取整缝隙都不会露出底色 */
@@ -258,14 +258,17 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    图片盖住中间，只剩四周那一圈露出来。 */
 /* 清单第29条：选中不要外围那圈蓝线（outline 已移除），只把内缩露出的单色底加深一档，
    卡片再带一点投影，选中就有分量了；内缩量 --selframe 仍是定稿 3px，不动 */
-.card.sel{background:transparent;box-shadow:0 2px 8px rgba(0,0,0,.13);border-radius:var(--radius)}
-.card.sel .ph{margin:0;border-radius:var(--radius);background:var(--seldeep);
+/* 图片圆角由 --thumb-r 控制（开发者面板里可切方角/圆角并调角度）；选中态的内圈用
+   外圈半径减掉内缩宽度，保持视觉同心，半径不够时用 max() 兜到 0 */
+.card.sel{background:transparent;box-shadow:0 2px 8px rgba(0,0,0,.13);border-radius:var(--thumb-r,var(--radius))}
+.card.sel .ph{margin:0;border-radius:var(--thumb-r,var(--radius));background:var(--seldeep);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);
   transition:background .18s ease,box-shadow .16s}
 .card.sel .ph::before{content:"";position:absolute;inset:0;z-index:0;background:var(--seldeep)}
 /* 选中态尺寸固定：hover 也不再放大，避免“内缩”与“放大”互相拉扯 */
 .card.sel img,.card.sel:hover img{top:var(--selframe);left:var(--selframe);z-index:1;
-  width:calc(100% - var(--selframe) * 2);height:calc(100% - var(--selframe) * 2);border-radius:4px;
+  width:calc(100% - var(--selframe) * 2);height:calc(100% - var(--selframe) * 2);
+  border-radius:max(0px,calc(var(--thumb-r,var(--radius)) - var(--selframe)));
   transition:none}   /* 选中内缩不做过渡：0.18s 的宽高补间就是用户说的「收缩动画」，直接到位就没有缩一下的感觉 */
 /* ---- 更多动效（设置里可关）----
    ① 选中：黄黑警示条纹 + 缓慢流动；② 删除：条纹伸开吞图 + 整卡淡出；
@@ -810,7 +813,7 @@ html.devmode #devPanel{display:block}
 .dv-body{padding:9px 10px 10px;display:flex;flex-direction:column;gap:7px}
 .dv-sec{font-size:11px;color:var(--sub)}
 .dv-row{display:flex;align-items:center;gap:8px}
-.dv-k{flex:0 0 66px;color:var(--fg)}
+.dv-k{flex:0 0 82px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-k b{font-weight:600;color:var(--sub)}
 .dv-row input[type=range]{flex:1;min-width:0}
 .dv-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer}
@@ -818,6 +821,10 @@ html.devmode #devPanel{display:block}
   font-size:11px;padding:2px 6px;cursor:pointer}
 .dv-reset:hover{color:var(--fg);border-color:var(--sub)}
 .dv-tip{font-size:10px;color:var(--sub);line-height:1.5;margin-top:1px}
+#devPanel .segmented{flex:1}
+#devPanel .segmented button{flex:1;padding:4px 0;font-size:11px;cursor:pointer;background:none}
+#devPanel .segmented button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#devPanel input[type=range]:disabled{opacity:.45;cursor:default}
 body.devdrag{cursor:move!important;user-select:none!important}
 body.devdrag *{cursor:move!important}
 .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
@@ -1147,6 +1154,9 @@ body.devdrag *{cursor:move!important}
 <div id="devPanel" aria-hidden="true">
   <div class="dv-head" id="dvHead"><span>开发者 · 框线</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
   <div class="dv-body">
+    <div class="dv-sec">图片圆角</div>
+    <div class="dv-row"><span class="dv-k">形状</span><div class="segmented" id="devRadSeg" style="flex:1"><button type="button" data-r="0">方角</button><button type="button" data-r="1">圆角</button></div></div>
+    <div class="dv-row"><span class="dv-k">半径 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -1594,8 +1604,10 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null};
+ devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
+ imgRound:true,imgR:8};
  /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
+    imgRound=false 就是方角（--thumb-r 归零，但角度值保留，切回圆角还是原角度）；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
@@ -1708,6 +1720,15 @@ function applySettings(){
  const fc=String(settings.filmColor||'').trim();
  const fw=Math.max(0,Math.min(16,settings.filmW==null?2:+settings.filmW||0));
  const hexOK=v=>/^#[0-9a-fA-F]{6}$/.test(v);
+ /* 图片圆角：--thumb-r 同时喂给卡片、内层 .ph 与选中内圈（内圈自动减掉内缩宽度） */
+ const round=settings.imgRound!==false;
+ const ir=Math.max(0,Math.min(28,settings.imgR==null?8:+settings.imgR||0));
+ document.documentElement.style.setProperty('--thumb-r',(round?ir:0)+'px');
+ if($('devRad')){
+  [...$('devRadSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===round));
+  $('devRad').value=ir;$('devRad').disabled=!round;
+  $('devRadVal').textContent=round?(ir+'px'):'方角';
+ }
  if(hexOK(dc))document.documentElement.style.setProperty('--seldeep',dc);
  else document.documentElement.style.removeProperty('--seldeep');
  document.documentElement.style.setProperty('--selframe',dw+'px');
@@ -4127,7 +4148,12 @@ $('mask').onclick=closeSettings;
 $('btnOpenLayout').onclick=()=>{closeSettings();toggleLayoutPop(true)};
 $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveSettings()};
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
-/* 开发者面板：两组框线，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
+/* 开发者面板：两组框线 + 图片圆角，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
+$('devRadSeg').onclick=e=>{
+ const b=e.target.closest('button[data-r]');if(!b)return;
+ settings.imgRound=(b.dataset.r==='1');saveSettings();applySettings();
+};
+$('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
 $('devSelColor').oninput=e=>{settings.selColor=e.target.value;saveSettings();applySettings()};
 $('devSelColorReset').onclick=()=>{settings.selColor='';saveSettings();applySettings()};
 $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySettings()};
