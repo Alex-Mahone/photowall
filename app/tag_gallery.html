@@ -320,8 +320,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .dayband.ov{width:auto!important;height:auto!important;z-index:4;align-items:center;gap:6px;
  padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--card) 88%,transparent);
  border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.16);overflow:visible}
-.dayband.ov b{font-size:11.5px}
-.dayband.ov span{font-size:10.5px}
+.dayband.ov b{font-size:11.5px}.dayband.ov span{font-size:10.5px}
+/* 可点的分组标签：悬停变强调色，正在按它筛的时候保持高亮 */
+.dayband.pick{pointer-events:auto;cursor:pointer}
+.dayband.pick:hover b,.dayband.pick:hover span{color:var(--accent)}
+.dayband.pick.cur b,.dayband.pick.cur span{color:var(--accent)}
+.dayband.pick.cur{border-color:var(--accent)}
+.date-float.pick{cursor:pointer}
+.date-float.pick:hover span{color:var(--accent)}
 /* 开发者面板里关掉「外框」后只剩文字（html.band-plain） */
 html.band-plain .dayband.ov{background:none;border:0;box-shadow:none;padding:1px 0;color:var(--sub)}
 .card{position:absolute;cursor:pointer;display:flex;flex-direction:column;line-height:0;box-sizing:border-box;transition:box-shadow .16s}
@@ -1121,6 +1127,7 @@ body.devdrag *{cursor:move!important}
   </div>
   <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 3.9h8.4a2.5 2.5 0 0 1 2.5 2.5v7.2"/><rect x="3.1" y="7.3" width="13.4" height="13.4" rx="2.7"/><path d="M5.7 17.4 8.6 13.8l2.2 2.5 1.7-1.9 2.4 2.8"/><circle cx="7.4" cy="11" r="1.15"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.1 6.5A1.9 1.9 0 0 1 5 4.6h3.7l2.2 2.7h7a1.9 1.9 0 0 1 1.9 1.9v8.1a1.9 1.9 0 0 1-1.9 1.9H5a1.9 1.9 0 0 1-1.9-1.9z"/><path d="M8.9 13.6h5.9M12.3 11l2.5 2.6-2.5 2.6"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
+  <div class="chips-row" id="groupRow" style="display:none"><span class="row-label">分组</span><div class="chips"><button class="chip on" id="groupChip"></button></div></div>
   <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
@@ -2313,7 +2320,7 @@ function layoutGridRows(wrapW,gp){
   const starts=[];
   if(indate)row.forEach((x,j)=>{
    const l=groupOf(x).label,prev=j?groupOf(row[j-1]).label:prevLabel;
-   if(l&&l!==prev)starts.push({j:j,label:l});
+   if(l&&l!==prev)starts.push({j:j,label:l,gkey:groupOf(x).key});
   });
   const bandY=y;
   if(starts.length)y+=BANDH;
@@ -2324,7 +2331,7 @@ function layoutGridRows(wrapW,gp){
    const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+cw);
    const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
    POS.push({key:'band:'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-    label:s.label,count:cntL[s.label]||0});
+    label:s.label,count:cntL[s.label]||0,gkey:s.gkey});
   });
   row.forEach((x,j)=>{
    const l=groupOf(x).label;
@@ -2441,7 +2448,7 @@ function layoutJustified(wrapW,gp){
  /* 胶囊按内容自适应宽度，靠右边那组起头时容易顶出墙外被裁掉，先往左收一点 */
  const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
   POS.push({key:'band:'+s.g.key+':'+rowY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-   label:s.g.label,count:cntL[s.g.label]||0});
+   label:s.g.label,count:cntL[s.g.label]||0,gkey:s.g.key});
  });
  prevRowGroup=groupOf(row[row.length-1]).key;
  prevRowLabel=groupOf(row[row.length-1]).label;
@@ -2557,7 +2564,7 @@ function updateScopeInfo(){
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,tagFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),$('fNote').value,$('fNoTag').checked,rates].join('|');
+ return [folderFilter,albumFilter,tagFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),$('fNote').value,$('fNoTag').checked,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -2585,12 +2592,15 @@ function render(opt){
  if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
+ const gc=$('groupChip'),gr=$('groupRow');
+ if(gc){if(groupFilter){gc.textContent='只看：'+groupFilterLabel+' ×';gc.title='取消「只看这一组」';if(gr)gr.style.display=''}
+  else{if(gr)gr.style.display='none'}}
  const g=$('grid');
  if(!shown.length){
   groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
   clearWall();
   syncBodyPad();
-  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':'没有匹配的图片')))+'</div>';
+  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':(groupFilter?'这一组里没有匹配的图片。点上面那个「只看：'+groupFilterLabel+' ×」取消。':'没有匹配的图片'))))+'</div>';
   syncFloat();return;
  }
  if(!soft)clearWall();
@@ -2610,11 +2620,28 @@ function clearWall(){
  g.querySelectorAll('.card,.dayband').forEach(el=>el.remove());
  if(g.querySelector('.empty'))g.innerHTML='';
 }
+/* 分组标签（「导入 2025年5月 · 3 张」这种）点一下 = 只看这一组，再点一下取消。
+   标签本来就写着这组是什么、多少张，点它去筛是最直接的动作。 */
 function bandEl(p){
  const d=document.createElement('div');
- d.className='dayband'+(p.ov?' ov':'');
+ const on=!!p.gkey&&p.gkey===groupFilter;
+ d.className='dayband'+(p.ov?' ov':'')+(p.gkey?' pick':'')+(on?' cur':'');
  d.innerHTML='<b>'+esc(p.label)+'</b>'+(p.count?'<span>'+p.count+' 张</span>':'');
+ if(p.gkey){
+  d.title=on?'取消「只看这一组」':'只看这一组（'+p.label+'）';
+  d.onclick=e=>{e.stopPropagation();setGroupFilter(p.gkey,p.label)};
+ }
  return d;
+}
+/* 组筛选：只保留 groupOf(x).key === groupFilter 的图。空串表示不筛。
+   换排序依据等于换了分组维度，旧键就没意义了，setView 里会一并清掉。 */
+var groupFilter='',groupFilterLabel='';
+function setGroupFilter(key,label){
+ if(groupFilter===key){groupFilter='';groupFilterLabel=''}else{groupFilter=key||'';groupFilterLabel=label||''}
+ render();
+ window.scrollTo(0,0);
+ const c=$('groupChip');
+ if(c&&groupFilter)c.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 /* morph=true：布局重算后把「已经挂在墙上」的卡片挪到新坐标（配合 .more-motion 的
    top/left 过渡 = 平滑上移），而不是拆掉重建。删除后只有被删图之后的卡片坐标会变，
@@ -2812,6 +2839,10 @@ function syncFloat(){
  let curCount=best?best.count:0;
  const f=$('dateFloat');
  if(f.firstChild)f.firstChild.textContent=curLabel+(curCount?' · '+curCount+' 张':'');
+ /* 浮条也能点：滚到哪一组就只看哪一组，和墙上那条分组标签同一个动作 */
+ const fg=best?groups.find(g=>g.label===curLabel):null;
+ if(fg){f.classList.add('pick');f.title='只看「'+curLabel+'」这一组';f.onclick=()=>setGroupFilter(fg.key,fg.label)}
+ else {f.classList.remove('pick');f.removeAttribute('title');f.onclick=null}
  /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
  const canShow=!!curLabel&&view.layout!=='list'&&(view.dateMode==='dynamic'||view.layout==='waterfall');
  f.classList.toggle('show',canShow);
@@ -3603,6 +3634,7 @@ function syncRateUI(){
 function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
 function passFilter(x){
  if(!settings.showHidden&&isHidden(x))return false;
+ if(groupFilter&&groupOf(x).key!==groupFilter)return false;
  if(RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
  const svs=MULTI_SEL.fSize;
  if(svs.size){const hit=(svs.has('sm')&&x.mb<1)||(svs.has('md')&&x.mb>=1&&x.mb<=5)||
@@ -5205,7 +5237,11 @@ $('fbChips').onclick=e=>{const b=e.target.closest('.fb-chip');if(b)impFs(b.datas
 $('fbList').onclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
 $('impDlg').onclick=e=>{if(e.target===$('impDlg'))closeImport()};
 /* 布局 / 排序 / 信息 三个弹层 */
-function setView(patch){Object.assign(view,patch);saveView();applyView();render()}
+function setView(patch){
+ /* 换排序依据＝换分组维度：上一个维度里的组键在这边没有对应物，
+    留着会让墙上一张不剩，看起来像"图没了"。 */
+ if('sortKey' in patch&&patch.sortKey!==view.sortKey){groupFilter='';groupFilterLabel=''}
+ Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
  ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fDevPop','fDevBtn'],['fNotePop','fNoteBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
 const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDevPop','fNotePop','setThemePop','setLibPop']);
@@ -5508,6 +5544,7 @@ $('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').
 $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
+$('groupChip').onclick=()=>{if(groupFilter)setGroupFilter(groupFilter,groupFilterLabel)};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
