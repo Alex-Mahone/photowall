@@ -1070,6 +1070,9 @@ body.devdrag *{cursor:move!important}
 .imp-rule .rc{flex:0 0 116px;color:var(--sub)}
 .imp-rule .ar{flex:0 0 18px;text-align:center;color:var(--accent)}
 .imp-rule .rv{flex:1;min-width:0;color:var(--fg)}
+/* 每类落多少张：跟着后台逐张核对实时往上走，核对完就定住 */
+.imp-rule .rn{flex:0 0 auto;min-width:58px;text-align:right;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+.imp-rule .rn:empty::before{content:'—';color:var(--sub);font-weight:400}
 .impbar{height:7px;border-radius:99px;background:var(--border);overflow:hidden}
 .impbar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s ease}
 .imp-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub)}
@@ -1411,11 +1414,13 @@ body.devdrag *{cursor:move!important}
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-line"><span class="fk" style="font-size:12px;color:var(--sub)">导入范围</span><div class="segmented" id="impMode"><button type="button" class="on" data-mode="new">只导入未导入的</button><button type="button" data-mode="all">全部导入</button></div></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
-    <div class="imp-rule"><div class="rt">归类规则<span>按文件自身的信息判断，不看文件夹名</span></div>
-     <div class="rr"><span class="rc">带相机信息的照片</span><span class="ar">→</span><span class="rv">01_拍摄照片 / 年</span></div>
-     <div class="rr"><span class="rc">其他图片</span><span class="ar">→</span><span class="rv">03_网络素材 / GIF动图 · 表情与段子图 · 网络图片</span></div>
-     <div class="rr"><span class="rc">有拍摄时间的视频</span><span class="ar">→</span><span class="rv">02_拍摄视频 / 年</span></div>
-     <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span></div></div>
+    <div class="imp-rule"><div class="rt">归类规则<span id="impRuleSub">按文件自身的信息逐张判断，不看文件夹名</span></div>
+     <div class="rr"><span class="rc">带相机信息的照片</span><span class="ar">→</span><span class="rv">01_拍摄照片 / 年</span><b class="rn" id="rn01"></b></div>
+     <div class="rr"><span class="rc">其他图片</span><span class="ar">→</span><span class="rv">03_网络素材 / GIF动图 · 表情与段子图 · 网络图片</span><b class="rn" id="rn03"></b></div>
+     <div class="rr"><span class="rc">有拍摄时间的视频</span><span class="ar">→</span><span class="rv">02_拍摄视频 / 年</span><b class="rn" id="rn02"></b></div>
+     <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span><b class="rn" id="rn04"></b></div>
+     <div class="rr"><span class="rc">已在整理库中，不导入</span><span class="ar">·</span><span class="rv">跳过（按文件名+大小、或内容指纹判定）</span><b class="rn" id="rnSkip"></b></div>
+     <div class="rr"><span class="rc">读不到元数据，按普通照片处理</span><span class="ar">·</span><span class="rv">云文件未下载（iCloud / OneDrive），归入 03_网络素材</span><b class="rn" id="rnStub"></b></div></div>
    </section>
    <section id="impStep2" style="display:none">
     <div class="fb-head"><button id="fbUp">↑ 上一级</button><input type="text" class="fb-path" id="fbPath" spellcheck="false" placeholder="可以直接粘路径，回车跳过去" title="可以直接改，回车跳过去"></div>
@@ -5091,8 +5096,10 @@ function closeImport(){
 }
 async function impScan(dir,auto){
  dir=String(dir||'').trim();IMP.path=dir;IMP.found=null;
- if(!dir){$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
+ if(!dir){$('impScan').style.display='';$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
+ $('impScan').style.display='';
  $('impScan').innerHTML='正在统计这个文件夹（含子文件夹）里的图片和视频…';
+ setRuleCounts(null,{skipped:0,cam_stub:0});
  impStep(1);
  try{
   const r=await fetch('/api/import_scan',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -5110,33 +5117,48 @@ async function impScan(dir,auto){
    $('impScan').innerHTML='<b style="color:var(--danger)">'+esc(j.error)+'</b>';return;
   }
   IMP.found=j;
-  const skip=j.skipped?('其中 <b>'+j.skipped+'</b> 个按「文件名+大小」判断已在整理库里，会跳过'):'';
-  /* 归类是逐张读 EXIF：带相机信息的进 01_拍摄照片/年，没有的进 03_网络素材。
-     这里给的是抽样初值，随后在 impScan 里挂一个「逐张核对中 x/y」的进度，跑完替换成准确数。 */
-  const cam=(j.images&&j.nocam!==undefined)
-   ?('；图片按每张自身的 EXIF 归类：带相机信息的进 <b>01_拍摄照片/年</b>，没有的进 <b>03_网络素材</b>'+
-     (j.cam_sampled?('（先抽 <b>'+j.cam_checked+'</b> 张估个大概：<b>'+j.nocam+'</b> 张没有相机信息）'):'')+
-     (j.cam_stub?('；另有 <b>'+j.cam_stub+'</b> 个云文件（iCloud 未下载）读不到元数据，归类时按普通图片处理'):''))
-   :'';
-  $('impScan').innerHTML=j.total
-   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+cam+'。'+
-     (j.cam_total?('<div id="impCamProg" style="margin-top:4px;color:var(--sub)">逐张核对 EXIF 中…</div>'):''))
-   :('这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已在库里'):'没有找到图片或视频')+'。');
-  $('impGo').disabled=!j.total;
-  if(j.cam_total)pollImpCam(0);
+  /* 不要再单独写一段总数说明：数量直接挂在下面「归类规则」每一行右边，
+     后台逐张跑的时候数字会往上走，跑完就是准确值。
+     核对期间「开始导入」先禁用，核对完再放开——避免数字还在变就点着导。 */
+  $('impScan').style.display='none';$('impScan').textContent='';
+  $('impGo').disabled=!!j.total;
+  $('impGo').title=j.total?'先等下面的归类核对跑完':'';
+  setRuleCounts(null,j);
+  if(!j.total){
+   $('impScan').style.display='';
+   $('impScan').innerHTML='这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已在库里'):'没有找到图片或视频')+'。';
+  }
+  if(j.total)pollImpPlan();
  }catch(e){
+  $('impScan').style.display='';
   $('impScan').innerHTML='<b style="color:var(--danger)">统计失败：'+esc(String(e))+'</b>';$('impGo').disabled=true;
  }
 }
-/* 后台逐张读 EXIF 的进度：跑完就把「共 N 张里 A 张带相机信息、B 张没有」写死在那儿 */
-function pollImpCam(seq){
- const el=$('impCamProg');if(!el)return;
- fetch('/api/import_cam').then(r=>r.json()).then(j=>{
-  const el2=$('impCamProg');if(!el2)return;
-  if(j.running){el2.textContent='逐张核对 EXIF 中：'+j.done+' / '+j.total+'…';setTimeout(()=>pollImpCam(seq),1200);return}
-  el2.innerHTML='逐张核对完 <b>'+j.total+'</b> 张：<b>'+j.withcam+'</b> 张带相机信息、'+j.nocam+' 张没有'+
-   (j.nocam?'（这些会进 03_网络素材）':'');
- }).catch(()=>{setTimeout(()=>pollImpCam(seq),2500)});
+/* 归类规则右边那几个数字：job 为空时先摆「—」和各种静态数（跳过数、云文件数） */
+function setRuleCounts(job,j){
+ const put=(id,v)=>{const el=$(id);if(el)el.textContent=(v===undefined||v===null||v==='')?'':(v+' 张')};
+ const scan=j||IMP.found||{};
+ put('rnSkip',scan.skipped);
+  if(job){
+  put('rn01',job.c01);put('rn02',job.c02);put('rn03',job.c03);put('rn04',job.c04);put('rnStub',job.stub);
+  const sub=$('impRuleSub');
+  if(sub)sub.textContent=job.running?('逐张核对中：'+job.done+' / '+job.total+'…'):('核对完成：共 '+job.total+' 个');
+ }else{
+  put('rnStub',scan.cam_stub);
+  const sub=$('impRuleSub');
+  if(sub)sub.textContent='按文件自身的信息逐张判断，不看文件夹名';
+ }
+}
+/* 轮询后台「按归类规则逐张跑一遍」的进度，边跑边更新每一行的张数 */
+function pollImpPlan(){
+ fetch('/api/import_plan').then(r=>r.json()).then(j=>{
+  if(!IMP.found)return;
+  setRuleCounts(j);
+  if(j.running){setTimeout(pollImpPlan,1200);return}
+  /* 核对完：按钮放开，标题也清掉，用户可以放心点「开始导入」 */
+  const go=$('impGo');
+  if(go){go.disabled=!(IMP.found&&IMP.found.total);go.title=''}
+ }).catch(()=>{setTimeout(pollImpPlan,2500)});
 }
 async function impFs(p){
  impStep(2);

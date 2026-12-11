@@ -3372,31 +3372,40 @@ def _is_cloud_stub(path):
         return False
 
 
-def _cam_scan_start(paths):
-    """后台逐张读 EXIF，数清「带相机信息 / 没有」各多少张。
-    打开对话框不能等这个：实测单张 5.4ms，1.6 万张要近 90 秒，所以先给抽样初值再刷准确值。"""
+def _cam_scan_start(items, skip=0):
+    """后台逐张按「导入时真正用的那个判定」跑一遍（`_import_target`），把每一类会落多少张数清。
+    打开对话框不能等这个：单张 5ms 起、视频还要 ffprobe，整批几分钟，所以先给个总览再刷数字。"""
+    # 图片先跑、视频后跑：前者的数字十几秒就能出来，后者要等 ffprobe
+    ordered = sorted(items, key=lambda p: 0 if os.path.splitext(p)[1].lower() in IMAGE_EXT else 1)
     with _CAMSCAN_LOCK:
         tok = int(_CAMSCAN.get("tok") or 0) + 1
-        _CAMSCAN.update({"tok": tok, "running": True, "done": 0, "total": len(paths),
-                         "nocam": 0, "withcam": 0,
+        _CAMSCAN.update({"tok": tok, "running": True, "done": 0, "total": len(ordered),
+                         "c01": 0, "c02": 0, "c03": 0, "c04": 0, "stub": 0, "skip": int(skip or 0),
                          "at": datetime.now().isoformat(timespec="seconds")})
 
     def work():
-        nocam = withcam = 0
-        for i, p in enumerate(paths, 1):
+        tally = {"c01": 0, "c02": 0, "c03": 0, "c04": 0, "stub": 0}
+        for i, p in enumerate(ordered, 1):
             if _CAMSCAN.get("tok") != tok:      # 又点了一次浏览，这一轮作废
                 return
             try:
-                cam, _shot = _image_cam_shot(p)
+                if _is_cloud_stub(p):
+                    # 云占位读不到元数据，导入时会按普通图片落到 03
+                    tally["stub"] += 1
+                    tally["c03"] += 1
+                else:
+                    _rel, cat = _import_target(p)
+                    k = "c" + str(cat)
+                    tally[k] = tally.get(k, 0) + 1
             except Exception:
-                cam = ""
-            if cam:
-                withcam += 1
-            else:
-                nocam += 1
-            if i % 25 == 0 or i == len(paths):
-                _CAMSCAN.update({"done": i, "nocam": nocam, "withcam": withcam})
-        _CAMSCAN.update({"running": False, "done": len(paths), "nocam": nocam, "withcam": withcam})
+                tally["c03"] += 1
+            if i % 20 == 0 or i == len(ordered):
+                upd = {"done": i}
+                upd.update(tally)
+                _CAMSCAN.update(upd)
+        upd = {"running": False, "done": len(ordered)}
+        upd.update(tally)
+        _CAMSCAN.update(upd)
 
     try:
         threading.Thread(target=work, daemon=True).start()
@@ -3414,31 +3423,12 @@ def imp_scan(root, only_new):
         return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
     items, skip = _media_walk(root, only_new=bool(only_new))
     imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
-    local = [p for p in imgs if not _is_cloud_stub(p)]
-    stub = len(imgs) - len(local)
-    # 抽样只用来给个初值：从「本地能读的」里随机取，不再按遍历顺序取前 200
-    #（之前按顺序取，整批都是 iCloud 占位时会出现"200 个里 200 个没有相机信息"的假象）
-    pool = list(local)
-    try:
-        random.shuffle(pool)
-    except Exception:
-        pass
-    checked = pool[:CAM_SAMPLE_MAX]
-    nocam = 0
-    for p in checked:
-        try:
-            cam, _shot = _image_cam_shot(p)
-        except Exception:
-            cam = ""
-        if not cam:
-            nocam += 1
-    if local:
-        _cam_scan_start(local)
+    stub = sum(1 for p in imgs if _is_cloud_stub(p))
+    if items:
+        _cam_scan_start(items, skip=skip)
     return {"ok": True, "total": len(items), "images": len(imgs),
             "videos": len(items) - len(imgs), "skipped": skip,
-            "nocam": nocam, "cam_checked": len(checked),
-            "cam_sampled": len(checked) < len(local),
-            "cam_total": len(local), "cam_stub": stub}
+            "cam_stub": stub}
 
 
 def _quick_dirs():
@@ -3585,7 +3575,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/ident":
             self.send_json(ident_status())
             return
-        if path == "/api/import_cam":      # 导入对话框轮询「逐张读 EXIF」的后台进度
+        if path == "/api/import_plan":     # 导入对话框轮询「逐张按归类规则跑一遍」的后台进度
             self.send_json(dict(_CAMSCAN))
             return
         if path == "/api/clipboard":
@@ -4132,7 +4122,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = {}
             self.send_json(imp_scan(d.get("dir", ""), d.get("only_new", True)))
             return
-        if u.path == "/api/import_cam":
+        if u.path == "/api/import_plan":
             self.send_json(dict(_CAMSCAN))
             return
         if u.path == "/api/import_start":
