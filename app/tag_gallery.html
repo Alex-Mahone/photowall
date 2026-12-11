@@ -1129,8 +1129,7 @@ body.devdrag *{cursor:move!important}
   </div>
   <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
-  <div class="chips-row" id="groupRow" style="display:none"><span class="row-label">分组</span><div class="chips"><button class="chip on" id="groupChip"></button></div></div>
-  <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
+   <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
 
@@ -2594,15 +2593,18 @@ function render(opt){
  if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
- const gc=$('groupChip'),gr=$('groupRow');
- if(gc){if(groupFilter){gc.textContent='只看：'+groupFilterLabel+' ×';gc.title='取消「只看这一组」';if(gr)gr.style.display=''}
-  else{if(gr)gr.style.display='none'}}
  const g=$('grid');
  if(!shown.length){
   groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
   clearWall();
   syncBodyPad();
-  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':(groupFilter?'这一组里没有匹配的图片。点上面那个「只看：'+groupFilterLabel+' ×」取消。':'没有匹配的图片'))))+'</div>';
+  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':(groupFilter?'这一组里没有匹配的图片。':'没有匹配的图片'))))+'</div>';
+  /* 这一组一张都没剩下时，墙上那条可点的分组带也不存在了，这里补一个明确出口，不然就卡死在这一组里 */
+  if(groupFilter){
+   const b=document.createElement('button');b.className='chip on';b.textContent='取消只看：'+groupFilterLabel;
+   b.onclick=()=>setGroupFilter(groupFilter,groupFilterLabel);
+   g.querySelector('.empty').appendChild(b);
+  }
   syncFloat();return;
  }
  if(!soft)clearWall();
@@ -2649,8 +2651,6 @@ function setGroupFilter(key,label){
  if(groupFilter===key){groupFilter='';groupFilterLabel=''}else{groupFilter=key||'';groupFilterLabel=groupDesc(key,label)}
  render();
  window.scrollTo(0,0);
- const c=$('groupChip');
- if(c&&groupFilter)c.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 /* morph=true：布局重算后把「已经挂在墙上」的卡片挪到新坐标（配合 .more-motion 的
    top/left 过渡 = 平滑上移），而不是拆掉重建。删除后只有被删图之后的卡片坐标会变，
@@ -5553,7 +5553,6 @@ $('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').
 $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
-$('groupChip').onclick=()=>{if(groupFilter)setGroupFilter(groupFilter,groupFilterLabel)};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
