@@ -239,15 +239,9 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch input[type=text]{padding:3px 7px;font-size:12px;width:152px;background:var(--card)}
 /* 批量标签输入框聚焦时上浮常用标签选单（交互与大图侧栏一致，但给所有选中项打标） */
 .batch .btagfield{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;gap:4px}
-/* 先点常用标签把词"选中"（胶囊进这里），再点右边的打标按钮才真正落到图片上 */
-.batch .bchips{display:inline-flex;align-items:center;gap:4px}
-.batch .bchips:empty{display:none}
-.batch .bchips .bchip{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 3px 0 9px;border-radius:12px;
-  background:var(--accent);color:#fff;font-size:11.5px;line-height:1;white-space:nowrap;max-width:180px}
-.batch .bchips .bchip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.batch .bchips .bchip i{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-style:normal;font-size:12px;cursor:pointer;opacity:.9}
-.batch .bchips .bchip i:hover{background:rgba(255,255,255,.24);opacity:1}
+/* 先点常用标签把词"选中"，再点右边的打标按钮才真正落到图片上。
+   选中的词不再单独排一排胶囊（那样会把条带撑长、顶到「清空选择」上），
+   改成以文字写进输入框，框宽固定不变，满了就在框里横向滚动。 */
 /* 宽度跟内容走：胶囊排完就收，右边不再留一截空白；JS 每 5 个包一行，最多 5 个/行 */
 .batch .tagquick{top:auto;bottom:calc(100% + 9px);left:0;right:auto;width:max-content;min-width:0;max-width:min(82vw,680px);
   z-index:50;flex-direction:column;align-items:flex-start;flex-wrap:nowrap}
@@ -1125,7 +1119,7 @@ body.devdrag *{cursor:move!important}
     <label class="fitem toggle" id="fNoTagWrap" title="只看没有任何标签的图"><span class="fk">无标签</span><input type="checkbox" id="fNoTag"><span class="fdot" aria-hidden="true"></span></label>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="bchips" id="batchChips"></span><input type="text" id="batchTag" placeholder="批量标签名，回车确认"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 3.9h8.4a2.5 2.5 0 0 1 2.5 2.5v7.2"/><rect x="3.1" y="7.3" width="13.4" height="13.4" rx="2.7"/><path d="M5.7 17.4 8.6 13.8l2.2 2.5 1.7-1.9 2.4 2.8"/><circle cx="7.4" cy="11" r="1.15"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.1 6.5A1.9 1.9 0 0 1 5 4.6h3.7l2.2 2.7h7a1.9 1.9 0 0 1 1.9 1.9v8.1a1.9 1.9 0 0 1-1.9 1.9H5a1.9 1.9 0 0 1-1.9-1.9z"/><path d="M8.9 13.6h5.9M12.3 11l2.5 2.6-2.5 2.6"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
+  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 3.9h8.4a2.5 2.5 0 0 1 2.5 2.5v7.2"/><rect x="3.1" y="7.3" width="13.4" height="13.4" rx="2.7"/><path d="M5.7 17.4 8.6 13.8l2.2 2.5 1.7-1.9 2.4 2.8"/><circle cx="7.4" cy="11" r="1.15"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.1 6.5A1.9 1.9 0 0 1 5 4.6h3.7l2.2 2.7h7a1.9 1.9 0 0 1 1.9 1.9v8.1a1.9 1.9 0 0 1-1.9 1.9H5a1.9 1.9 0 0 1-1.9-1.9z"/><path d="M8.9 13.6h5.9M12.3 11l2.5 2.6-2.5 2.6"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
   <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
@@ -3581,7 +3575,7 @@ var batchPick=new Set();
 function updateBatch(){const b=$('batch'),n=selected.size;b.classList.toggle('show',n>0);b.setAttribute('aria-hidden',n>0?'false':'true');
  $('batchCount').textContent='已选 '+n+' 张';
  /* 选择清空时，还没落盘的待打标词也一起清掉，别留到下一批选图里 */
- if(!n){batchPick.clear();renderBatchChips();hideBatchTagQuick()}
+ if(!n){batchPick.clear();$('batchTag').value='';renderBatchChips();hideBatchTagQuick()}
  /* 隐藏钮：选中项全都已隐藏时，图标和提示切成「取消隐藏所选」 */
  const hb=$('batchHide');
  if(hb){
@@ -3936,24 +3930,25 @@ function renderTagQuick(){
 }
 function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show')}
 function hideTagQuick(){$('tagQuick').classList.remove('show')}
-/* 批量栏常用标签：点一下先"选中"（进输入框左边的胶囊），再点打标按钮才真正打上。
-   这样一次可以攒好几个词、确认无误再落盘（用户要求：先选中标签 → 图上出现选中标签 → 点打标）。 */
+/* 批量栏常用标签：点一下先"选中"，再点打标按钮才真正打上。
+   这样一次可以攒好几个词、确认无误再落盘（用户要求：先选中标签 → 图上出现选中标签 → 点打标）。
+   选中的词**以文字写进输入框**（不另排一排胶囊，条带宽度不变），输入框内容就是唯一真相：
+   空格 / 逗号 / 顿号分隔，打标时一并解析，手敲的词和点选的词天然合流。 */
 let batchTagQuickMore=false;
 batchPick=batchPick||new Set();   /* 待打标的词（选中但还没写进图片），声明在 updateBatch 之前 */
 
+function batchWords(){
+ return [...new Set(String($('batchTag').value||'').split(/[\s,，、]+/).map(s=>s.trim()).filter(Boolean))];
+}
+/* 名字沿用 renderBatchChips：各处只在"待打标集合变了"时调它，这里把集合与输入框对齐 */
 function renderBatchChips(){
- const el=$('batchChips');if(!el)return;
- if(!batchPick.size){el.replaceChildren();return}
- const f=document.createDocumentFragment();
- [...batchPick].forEach(t=>{
-  const c=document.createElement('span');c.className='bchip';
-  const b=document.createElement('b');b.textContent=t;
-  const x=document.createElement('i');x.textContent='×';x.title='取消这个标签';
-  x.onmousedown=e=>e.preventDefault();
-  x.onclick=()=>{batchPick.delete(t);renderBatchChips();renderBatchTagQuick()};
-  c.appendChild(b);c.appendChild(x);f.appendChild(c);
- });
- el.replaceChildren(f);
+ const input=$('batchTag');if(!input)return;
+ batchPick=new Set(batchWords());
+}
+function setBatchWords(words){
+ const input=$('batchTag');if(!input)return;
+ input.value=words.join(' ');
+ renderBatchChips();
 }
 /* 真正落盘：给所有选中项补上这些词（已有的跳过），返回实际改动的张数 */
 async function applyBatchTags(list){
@@ -3971,8 +3966,11 @@ async function applyBatchTags(list){
 }
 function toggleBatchPick(t){
  t=String(t||'').trim();if(!t)return;
- batchPick.has(t)?batchPick.delete(t):batchPick.add(t);
- renderBatchChips();renderBatchTagQuick();
+ const words=batchWords();
+ const i=words.indexOf(t);
+ if(i>=0)words.splice(i,1);else words.push(t);
+ setBatchWords(words);
+ renderBatchTagQuick();
 }
 function renderBatchTagQuick(){
  const el=$('batchTagQuick');if(!el)return;
@@ -4816,20 +4814,19 @@ $('rateNone').onclick=e=>{e.stopPropagation();setRates([])};
 syncRateUI();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';$('fNoTag').checked=false;renderDevPop();syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
-/* 打标按钮：把「选中的常用标签」+ 输入框里手敲的词一起落到所选图片上 */
+/* 打标按钮：输入框里的词（点选的常用标签已经写成文字，和手敲的合在一起）落到所选图片上 */
 $('batchAdd').onclick=async()=>{
- const typed=$('batchTag').value.trim();
- const extra=typed?typed.split(/[,，]/).map(s=>s.trim()).filter(Boolean):[];
- const list=[...new Set([...batchPick,...extra])];
+ const list=batchWords();
  if(!list.length||!selected.size)return;
  const n=await applyBatchTags(list);
- batchPick.clear();renderBatchChips();renderBatchTagQuick();
  $('batchTag').value='';
+ renderBatchChips();renderBatchTagQuick();
  hideBatchTagQuick();
  toast(n?('已给 '+n+' 张打上 '+list.length+' 个标签'):'所选都已带这些标签');
 };
 $('batchTag').onfocus=showBatchTagQuick;
-$('batchTag').onblur=()=>setTimeout(hideBatchTagQuick,120);  /* 延迟收起，让胶囊 onclick 先执行 */
+$('batchTag').oninput=()=>{renderBatchChips();renderBatchTagQuick()};
+$('batchTag').onblur=()=>setTimeout(hideBatchTagQuick,120);  /* 延迟收起，让选单里的词先点得到 */
 $('batchTag').onkeydown=e=>{
  if(e.key==='Escape'){hideBatchTagQuick();e.target.blur();return}
  if(e.key==='Enter')$('batchAdd').click();
