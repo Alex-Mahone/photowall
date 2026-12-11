@@ -799,8 +799,10 @@ body.filmdrag *{cursor:row-resize!important}
 /* 排序 / 信息弹层 */
 #sortPop{width:206px;padding:8px}
 #infoPop{width:196px;padding:8px}
-#sortPop .grp,#infoPop .grp{margin-bottom:0}
-#sortPop .grp>label,#infoPop .grp>label{margin:4px 0 4px 4px}
+/* 行与行之间留 4px：选项本身没有描边、选中/悬停只有一层浅色底，
+   紧贴着排会连成一片（两张截图里"阴影黏在一起"就是这个）。 */
+#sortPop .grp,#infoPop .grp{margin-bottom:0;display:flex;flex-direction:column;gap:4px}
+#sortPop .grp>label,#infoPop .grp>label{margin:4px 0 0 4px}
 #sortPop .opt{justify-content:flex-start;border:0;margin-bottom:0;padding:7px 10px;border-radius:9px}
 #sortPop .opt:hover{background:var(--accent-soft)}
 #sortPop .opt.on{border:0}
