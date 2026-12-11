@@ -1015,6 +1015,86 @@ def move_files(paths, target):
             "target": os.path.relpath(tgt, root)}
 
 
+def move_back(pairs):
+    """撤销一次移动。pairs = [[现在路径, 原路径], ...]（都是绝对路径）。
+    逐个搬回原位：原位置已有同名文件就跳过，绝不覆盖；原来那层文件夹没了也跳过。
+    元数据按 move_files 的反方向同步（tags / album_items / albums.cover / dims / 缩略图 / 内存索引）。"""
+    root = lib_root()
+    if not os.path.isdir(root):
+        return {"ok": False, "error": "图库未连接"}
+    moved, failed = [], []
+    con = sqlite3.connect(DB)
+    try:
+        for item in (pairs or []):
+            try:
+                cur, orig = str(item[0]), str(item[1])
+            except Exception:
+                continue
+            if not _is_under(cur, root) or not _is_under(orig, root):
+                failed.append([cur, "路径不在图库内"])
+                continue
+            if not os.path.isfile(cur):
+                failed.append([cur, "文件不在了"])
+                continue
+            fol = os.path.dirname(os.path.normpath(orig))
+            if not os.path.isdir(fol):
+                failed.append([cur, "原来的文件夹已不存在"])
+                continue
+            if os.path.exists(orig):
+                failed.append([cur, "原位置已有同名文件"])
+                continue
+            ok, err = False, ""
+            for _ in range(4):
+                try:
+                    shutil.move(cur, orig)
+                    ok = True
+                    break
+                except Exception as e:
+                    err = str(e)
+                    time.sleep(0.15)
+            if not ok:
+                failed.append([cur, err])
+                continue
+            try:
+                con.execute("delete from tags where path=?", (orig,))
+                con.execute("update or ignore tags set path=? where path=?", (orig, cur))
+                con.execute("delete from tags where path=?", (cur,))
+                con.execute("delete from album_items where path=?", (orig,))
+                con.execute("update or ignore album_items set path=? where path=?", (orig, cur))
+                con.execute("delete from album_items where path=?", (cur,))
+                con.execute("update albums set cover=? where cover=?", (orig, cur))
+                con.commit()
+            except Exception:
+                pass
+            with _dims_lock:
+                _dims.pop(fid(cur), None)
+            tp = os.path.join(THUMBS, fid(cur) + ".jpg")
+            if os.path.exists(tp):
+                try:
+                    os.remove(tp)
+                except Exception:
+                    pass
+            purge_video_cache(cur)
+            with _lib_lock:
+                try:
+                    FILES[FILES.index(cur)] = orig
+                except ValueError:
+                    FILES.append(orig)
+                PATHSET.discard(cur)
+                PATHSET.add(orig)
+                IDMAP[fid(orig)] = orig
+            moved.append([cur, orig])
+    finally:
+        con.close()
+    if moved:
+        try:
+            save_dims()
+        except Exception:
+            pass
+        _invalidate_files()
+    return {"ok": True, "moved": moved, "failed": failed}
+
+
 def snapshot():
     """取一致的文件索引快照，扫描与请求并发时不会读到半截列表。"""
     with _lib_lock:
@@ -3133,6 +3213,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "bad json"}, code=400)
                 return
             self.send_json(move_files(d.get("paths") or [], d.get("target") or ""))
+            return
+        if u.path == "/api/move_undo":
+            try:
+                d = json.loads(body) if body.strip() else {}
+                if not isinstance(d, dict):
+                    raise ValueError("body 不是 JSON 对象")
+            except Exception:
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
+            self.send_json(move_back(d.get("pairs") or []))
             return
         if u.path == "/api/delete":
             d = json.loads(body)

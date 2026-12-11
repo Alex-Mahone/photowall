@@ -923,7 +923,9 @@ body.devdrag *{cursor:move!important}
 .switch input:checked+.slider:before{transform:translateX(18px)}
 .panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw;align-items:center;gap:12px}
+#toast .tact{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;cursor:pointer;white-space:nowrap}
+#toast .tact:hover{background:rgba(255,255,255,.16)}
 /* 删除确认：浮在「触发删除的那个按钮」旁边，不挡图片。
    灯箱顶栏右上角的删除 → 落在它正下方（.below，用 top 定位）；
    批量栏的「删除所选」→ 落在它正上方；都没有时回退到屏幕底部中间。
@@ -1173,6 +1175,7 @@ body.devdrag *{cursor:move!important}
    <h3>相册</h3><div class="taglist" id="alblist"></div>
    <button class="close" id="btnAddAlbum">加入相册…</button>
    <button class="close" id="btnMoveFile">移动到文件夹…</button>
+   <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
    <h3>信息</h3>
    <div class="exifbox" id="exifbox">
      <div class="exifk">评分</div><div class="exifv"><div class="starpick" id="starpick"></div></div>
@@ -1945,7 +1948,20 @@ function applyView(){
  syncSortUI();syncInfoUI();
  $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
 }
-function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
+/* toast 可以带一个动作按钮（目前只有"撤销上次移动"用）：act={label,fn,keep(ms)} */
+function toast(msg,act){
+ const t=$('toast');
+ t.textContent='';
+ const sp=document.createElement('span');sp.textContent=msg;t.appendChild(sp);
+ if(act&&act.label){
+  const b=document.createElement('button');b.className='tact';b.textContent=act.label;
+  b.onclick=()=>{t.style.display='none';clearTimeout(t._t);act.fn&&act.fn()};
+  t.appendChild(b);
+ }
+ t.style.display='flex';
+ clearTimeout(t._t);
+ t._t=setTimeout(()=>t.style.display='none',(act&&act.keep)||3200);
+}
 /* 删除二次确认：自绘弹框，返回 Promise<boolean>。设置里关掉确认就直接放行。
    原来的 window.confirm 样式跟界面不搭、在 WebView2 里还会被外壳窗口挡住焦点，改用页面内弹层。 */
 let dcResolve=null;
@@ -3157,6 +3173,40 @@ function movePickPaths(){
  if(moveTarget.mode==='batch')return [...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
  const x=shown[cur];return x?[x.path]:[];
 }
+/* 撤销用：只留最近一次移动，成对记 [搬完的路径, 原来的路径]，顺手存一份到 localStorage，
+   这样关掉再开也能撤（文件可能被删/被改名，撤销时后端会逐条校验）。 */
+const MOVE_UNDO_KEY='pw_last_move';
+let lastMove=null;
+function loadLastMove(){
+ try{const s=JSON.parse(localStorage.getItem(MOVE_UNDO_KEY)||'null');if(s&&Array.isArray(s.pairs)&&s.pairs.length)lastMove=s}catch(e){}
+ syncUndoBtn();
+}
+function saveLastMove(m){
+ lastMove=m&&m.pairs&&m.pairs.length?m:null;
+ try{lastMove?localStorage.setItem(MOVE_UNDO_KEY,JSON.stringify(lastMove)):localStorage.removeItem(MOVE_UNDO_KEY)}catch(e){}
+ syncUndoBtn();
+}
+function syncUndoBtn(){
+ const b=$('btnUndoMove');if(!b)return;
+ b.style.display=lastMove?'block':'none';
+ b.title=lastMove?('把 '+lastMove.pairs.length+' 张搬回原来的文件夹'):'';
+}
+async function undoLastMove(){
+ if(!lastMove){toast('没有可撤销的移动');return}
+ const m=lastMove;
+ let j=null;
+ try{
+  j=await (await fetch('/api/move_undo',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({pairs:m.pairs})})).json();
+ }catch(e){toast('撤销失败：'+e);return}
+ if(!j||!j.ok){toast('撤销失败：'+((j&&j.error)||'未知错误'));return}
+ const back=j.moved||[],failed=j.failed||[];
+ /* 有没搬回来的就留着，能再点一次；全回来了就清掉 */
+ saveLastMove(failed.length?{pairs:m.pairs.filter(p=>failed.some(f=>f[0]===p[0])),target:m.target}:null);
+ toast('已撤销 '+back.length+' 张的移动'+(failed.length?('，'+failed.length+' 张没回来：'+failed[0][1]):''));
+ selected.clear();updateBatch();
+ await refreshAfterDelete();
+}
 async function doMove(target){
  const paths=movePickPaths();
  if(!paths.length){toast('先选中图片');return}
@@ -3168,8 +3218,11 @@ async function doMove(target){
  if(!j||!j.ok){toast('移动失败：'+((j&&j.error)||'未知错误'));return}
  $('movePop').classList.remove('show');
  const moved=j.moved||[],failed=j.failed||[];
+ /* 记一笔可撤销的账：pairs 是 [新路径, 老路径] */
+ saveLastMove({pairs:moved.map(([a,b])=>[b,a]),target:j.target});
  toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
-  +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''));
+  +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''),
+  moved.length?{label:'撤销',fn:undoLastMove,keep:8000}:null);
  /* 搬完路径全变了：原地留在灯箱里那张，按新路径重新找回来 */
  const mp=new Map(moved),curPath=(shown[cur]||{}).path;
  selected.clear();updateBatch();
@@ -4440,6 +4493,7 @@ $('albumPopCreate').onclick=async()=>{
 $('albumPopNew').onkeydown=e=>{if(e.key==='Enter')$('albumPopCreate').click()};
 $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}openMovePicker('batch',$('batchMove'))};
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
+$('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
 $('btnNewAlbum').onclick=async()=>{
  const name=$('newAlbumName').value.trim();
@@ -4962,6 +5016,7 @@ $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
 applySettings();
 applyView();
+loadLastMove();   /* 上次移动还能撤的话，把侧栏那颗「撤销上次移动」亮出来 */
 initSettings().then(()=>render());
 /* 首屏加载：先摆"正在载入图库…"，/api/files 失败或回来是空就自己退避重试，
    不让用户去点"重新加载界面"（清单第 26 条）。库确实离线时不瞎重试，直接交给横幅提示。 */
