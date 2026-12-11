@@ -288,6 +288,16 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch #batchAdd{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%}
 .batch #batchAdd svg{width:17px;height:17px}
 .syncbox{display:none;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-top:9px;font-size:12px;line-height:1.7;box-shadow:var(--shadow)}
+/* 图库体检的结果列表：一行一条，左边状态、中间文件名、右边来源/大小 */
+#identbox{display:block}
+#identbox:empty{display:none}
+.idrow{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px dashed var(--border)}
+.idrow:last-child{border-bottom:0}
+.idt{flex:0 0 auto;font-size:11px;padding:0 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);line-height:18px}
+.idt.lost{background:rgba(220,80,60,.14);color:#d0503c}
+.idt.sus{background:rgba(200,150,40,.16);color:#b8862c}
+.idp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.idw{flex:0 0 auto;color:var(--sub);font-size:11px}
 .syncbox.show{display:block}
 
 /* 计数条与缩放 */
@@ -1317,6 +1327,17 @@ body.devdrag *{cursor:move!important}
     <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。</div>
   </div>
   <div class="set-item">
+    <span class="title">图库体检 · 文件身份</span>
+    <div class="set-line"><span id="identStatText" style="font-size:12px;color:var(--sub)">读取中…</span></div>
+    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:8px">
+      <button id="btnIdentBuild">建立文件身份</button>
+      <button id="btnIdentReconcile">对账找回</button>
+      <button id="btnIdentForget">丢弃失联记录</button>
+    </div>
+    <div class="desc">标签、评分、备注是按<b>文件路径</b>存的。在资源管理器里改名、挪目录、换盘符之后，路径对不上，标签就成了无主记录；同一路径换了一张新图，旧标签还会粘上去。这里给每张图记一份身份（NTFS 文件编号 + 大小与头尾内容指纹），对账时能顺着身份把标签搬过去；找不回的列在下面等你决定。</div>
+    <div class="syncbox" id="identbox"></div>
+  </div>
+  <div class="set-item">
     <span class="title">界面主题</span>
     <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
@@ -2136,7 +2157,7 @@ function syncBodyPad(){
  const on=document.documentElement.classList.contains('setopen');
  document.body.style.paddingRight=on?'16px':'calc(16px - var(--sbw,0px))';
 }
-function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();refreshThumbStat()}
+function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();refreshThumbStat();if(typeof refreshIdent==='function')refreshIdent()}
 function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad()}
 
 /* ---------- 分组 ---------- */
@@ -5364,8 +5385,74 @@ $('btnRebuildThumbs').onclick=async()=>{
   refreshThumbStat();
  }catch(e){toast('重建失败：'+e.message)}
 };
-$('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').value});
-$('btnBrand').onclick=toggleTreeVisibility;
+/* 图库体检：给文件记身份 + 对账找回标签（标签是按路径存的，路径一变就断） */
+let identTimer=null,identWasRunning=false;
+const baseName=p=>String(p||'').split(/[\\/]/).pop();
+async function refreshIdent(){
+ try{
+  const j=await fetch('/api/ident').then(r=>r.json());
+  const t=$('identStatText'),box=$('identbox');if(!t)return;
+  const pr=j.prog||{},last=j.last||{},st=last.stats||{},cnt=j.count||{};
+  if(pr.running){
+   identWasRunning=true;
+   t.textContent=(pr.msg||'正在处理…')+(pr.total?('  '+pr.done+'/'+pr.total):'');
+   identTimer=setTimeout(refreshIdent,900);
+  }else{
+   const bits=[];
+   bits.push(cnt.total?('已记身份 '+cnt.total+' 张'):'还没有身份记录，先点「建立文件身份」');
+   if(last.at)bits.push('上次对账 '+String(last.at).replace('T',' '));
+   if(st.moved)bits.push('找回 '+st.moved);
+   if(cnt.lost)bits.push('失联 '+cnt.lost);
+   t.textContent=bits.join(' · ');
+   if(identTimer){clearTimeout(identTimer);identTimer=null}
+   if(identWasRunning){
+    identWasRunning=false;
+    toast(st.moved?('对账完成：找回 '+st.moved+' 张'):'对账完成，没有可找回的记录');
+    loadLastMove&&loadLastMove();
+   }
+  }
+  const rows=[];
+  (last.moved||[]).slice(0,8).forEach(m=>rows.push('<div class="idrow"><span class="idt">找回</span><span class="idp" title="'+esc(m.from)+' → '+esc(m.to)+'">'+esc(baseName(m.from))+' → '+esc(baseName(m.to))+'</span><span class="idw">'+esc(m.how)+'</span></div>'));
+  (last.suspect||[]).slice(0,6).forEach(m=>rows.push('<div class="idrow"><span class="idt sus">疑似</span><span class="idp" title="'+esc(m.from)+' → '+esc(m.to)+'">'+esc(baseName(m.from))+' → '+esc(baseName(m.to))+'</span><span class="idw">同名同大小</span></div>'));
+  (last.lost||[]).slice(0,8).forEach(m=>rows.push('<div class="idrow"><span class="idt lost">失联</span><span class="idp" title="'+esc(m.path)+'">'+esc(baseName(m.path))+'</span><span class="idw">'+(m.size?(m.size/1048576).toFixed(1)+' MB':'')+'</span></div>'));
+  if((last.changed||[]).length)rows.push('<div class="idrow"><span class="idt sus">换图</span><span class="idp">'+last.changed.length+' 张：同一路径换了内容</span><span class="idw">标签待定</span></div>');
+  if(box)box.innerHTML=rows.join('');
+ }catch(e){
+  const t=$('identStatText');if(t)t.textContent='读取失败：'+e.message;
+ }
+}
+async function identPost(path,body){
+ try{
+  const j=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json());
+  if(!j.ok){toast('体检任务正在跑，等它跑完');return false}
+  identWasRunning=true;refreshIdent();
+  return true;
+ }catch(e){toast('操作失败：'+e.message);return false}
+}
+if($('btnIdentBuild'))$('btnIdentBuild').onclick=async()=>{
+ if(await identPost('/api/ident_build'))toast('正在后台给库里的文件记身份');
+};
+if($('btnIdentReconcile'))$('btnIdentReconcile').onclick=async()=>{
+ if(await identPost('/api/ident_reconcile'))toast('开始对账：先在后台核对身份，再顺着身份把标签找回来');
+};
+/* 丢弃失联记录是不可逆的（连标签一起删），但要防误点：第一次点变成「再点一次确认」，3 秒后复位 */
+let forgetArmed=0;
+if($('btnIdentForget'))$('btnIdentForget').onclick=async()=>{
+ const b=$('btnIdentForget');
+ if(Date.now()>forgetArmed){
+  forgetArmed=Date.now()+4000;
+  const old=b.textContent;b.textContent='再点一次：连标签一起删';
+  setTimeout(()=>{b.textContent=old;forgetArmed=0},4000);
+  return;
+ }
+ forgetArmed=0;b.textContent='丢弃失联记录';
+ try{
+  const j=await fetch('/api/ident_forget',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());
+  toast(j.ok?('已丢弃 '+j.forgot+' 条失联记录'):'丢弃失败');
+  refreshIdent();
+ }catch(e){toast('丢弃失败：'+e.message)}
+};
+$('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').value});$('btnBrand').onclick=toggleTreeVisibility;
 $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};

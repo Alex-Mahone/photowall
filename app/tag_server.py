@@ -921,6 +921,21 @@ def init_db():
         PRIMARY KEY (album_id, path)
     )""")
     con.execute("CREATE INDEX IF NOT EXISTS ix_album_items_path ON album_items(path)")
+    # 文件身份：标签/评分/备注的主键是路径，路径一变就成孤儿。这张表记「这个文件是谁」——
+    # NTFS 卷序号 + 文件索引（同卷改名/移动都不变）+ 内容指纹（大小 + 头尾各 64KB 的 sha1，
+    # 跨卷、换盘符、程序外挪目录都能认回来）。path 只是"它现在在哪"。
+    con.execute("""CREATE TABLE IF NOT EXISTS ident (
+        path TEXT PRIMARY KEY,
+        vol  TEXT NOT NULL DEFAULT '',
+        idx  TEXT NOT NULL DEFAULT '',
+        fp   TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0,
+        mtime REAL NOT NULL DEFAULT 0,
+        state TEXT NOT NULL DEFAULT 'ok',
+        updated TEXT NOT NULL DEFAULT ''
+    )""")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_ident_fp ON ident(fp)")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_ident_vidx ON ident(vol, idx)")
     con.commit()
     con.close()
     # 缩略图由程序自己管：版本失效自动清、缺的在后台补齐
@@ -928,6 +943,7 @@ def init_db():
     start_thumb_worker()
     start_dims_worker()
     start_devs_worker()
+    load_ident_last()
 
 
 def fid(path):
@@ -1122,6 +1138,9 @@ def move_files(paths, target):
                 con.execute("update or ignore album_items set path=? where path=?", (dest, p))
                 con.execute("delete from album_items where path=?", (p,))
                 con.execute("update albums set cover=? where cover=?", (dest, p))
+                con.execute("delete from ident where path=?", (dest,))
+                con.execute("update or ignore ident set path=?, state='ok', updated=? where path=?",
+                            (dest, datetime.now().isoformat(timespec="seconds"), p))
                 con.commit()
             except Exception:
                 pass
@@ -1210,6 +1229,9 @@ def move_back(pairs):
                 con.execute("update or ignore album_items set path=? where path=?", (orig, cur))
                 con.execute("delete from album_items where path=?", (cur,))
                 con.execute("update albums set cover=? where cover=?", (orig, cur))
+                con.execute("delete from ident where path=?", (orig,))
+                con.execute("update or ignore ident set path=?, state='ok', updated=? where path=?",
+                            (orig, datetime.now().isoformat(timespec="seconds"), cur))
                 con.commit()
             except Exception:
                 pass
@@ -2472,6 +2494,338 @@ def _file_fp(p, st=None):
         return None
 
 
+# ---------- 文件身份（ident）：让标签跟着文件走，而不是跟着路径走 ----------
+# 背景：tags / album_items 的主键都是路径。程序里搬文件时会成对改路径，但用户在资源管理器
+# 改名、挪目录、换盘符之后路径就断了，标签变成无主的孤儿记录；反过来同一路径换了一张新图，
+# 旧标签还会粘到新文件上。这里给每个文件记两种身份：
+#   · vol + idx：NTFS 卷序号 + 文件索引，同卷改名/移动完全不变（不用读内容，最便宜）
+#   · fp：大小 + 头尾各 64KB 的 sha1，跨卷、换盘符、程序外挪目录都能认回来
+# path 只当"当前位置"的缓存，对不上时把记录标成 lost，交给对账去接，而不是当成新图。
+IDENT_LAST = os.path.join(BASE_DIR, "ident_last.json")
+_ident_lock = threading.Lock()
+_IDENT_BUSY = [False]
+IDENT_PROG = {"running": False, "phase": "", "done": 0, "total": 0, "msg": ""}
+_IDENT_LAST = {"at": "", "moved": [], "lost": [], "changed": [], "suspect": [], "stats": {}}
+
+
+def load_ident_last():
+    global _IDENT_LAST
+    try:
+        with open(IDENT_LAST, encoding="utf-8") as f:
+            raw = json.load(f)
+        if isinstance(raw, dict):
+            d = dict(_IDENT_LAST)
+            d.update(raw)
+            _IDENT_LAST = d
+    except Exception:
+        pass
+
+
+def save_ident_last():
+    try:
+        tmp = IDENT_LAST + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_IDENT_LAST, f, ensure_ascii=False)
+        os.replace(tmp, IDENT_LAST)
+    except Exception:
+        pass
+
+
+if os.name == "nt":
+    try:
+        from ctypes import wintypes as _wt
+
+        class _FILETIME(ctypes.Structure):
+            _fields_ = [("dwLowDateTime", _wt.DWORD), ("dwHighDateTime", _wt.DWORD)]
+
+        class _BY_HANDLE_FILE_INFORMATION(ctypes.Structure):
+            _fields_ = [("dwFileAttributes", _wt.DWORD),
+                        ("ftCreationTime", _FILETIME),
+                        ("ftLastAccessTime", _FILETIME),
+                        ("ftLastWriteTime", _FILETIME),
+                        ("dwVolumeSerialNumber", _wt.DWORD),
+                        ("nFileSizeHigh", _wt.DWORD),
+                        ("nFileSizeLow", _wt.DWORD),
+                        ("nNumberOfLinks", _wt.DWORD),
+                        ("nFileIndexHigh", _wt.DWORD),
+                        ("nFileIndexLow", _wt.DWORD)]
+
+        _K32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        _K32.CreateFileW.restype = _wt.HANDLE
+        _K32.CreateFileW.argtypes = [_wt.LPCWSTR, _wt.DWORD, _wt.DWORD, ctypes.c_void_p,
+                                     _wt.DWORD, _wt.DWORD, _wt.HANDLE]
+        _K32.GetFileInformationByHandle.restype = _wt.BOOL
+        _K32.GetFileInformationByHandle.argtypes = [_wt.HANDLE,
+                                                    ctypes.POINTER(_BY_HANDLE_FILE_INFORMATION)]
+        _K32.CloseHandle.argtypes = [_wt.HANDLE]
+        _NTFS_OK = [True]
+    except Exception:
+        _NTFS_OK = [False]
+else:
+    _NTFS_OK = [False]
+
+
+def _ntfs_id(path):
+    """NTFS 卷序号 + 文件索引，同卷改名/移动不变。拿不到（非 NTFS、网络盘、被独占）返回 ("","")。"""
+    if not _NTFS_OK[0]:
+        return "", ""
+    h = None
+    try:
+        # FILE_READ_ATTRIBUTES=0x80, 共享读/写/删=7, OPEN_EXISTING=3, 不跟随重解析点以外无特殊标志
+        h = _K32.CreateFileW(str(path), 0x80, 7, None, 3, 0, None)
+        if not h or h == ctypes.c_void_p(-1).value:
+            return "", ""
+        info = _BY_HANDLE_FILE_INFORMATION()
+        if not _K32.GetFileInformationByHandle(h, ctypes.byref(info)):
+            return "", ""
+        idx = (int(info.nFileIndexHigh) << 32) | int(info.nFileIndexLow)
+        return "%08x" % int(info.dwVolumeSerialNumber), "%016x" % idx
+    except Exception:
+        return "", ""
+    finally:
+        if h and h != ctypes.c_void_p(-1).value:
+            try:
+                _K32.CloseHandle(h)
+            except Exception:
+                pass
+
+
+def _ident_row(path):
+    try:
+        con = sqlite3.connect(DB, timeout=10)
+        r = con.execute("select vol,idx,fp,size,mtime,state from ident where path=?",
+                        (path,)).fetchone()
+        con.close()
+        return r
+    except Exception:
+        return None
+
+
+def ident_touch(path, st=None, fp=None, state="ok"):
+    """记/更新一个文件的身份。size+mtime 变了也照写（那是"同一路径换了文件"，由调用方先判断）。"""
+    try:
+        if st is None:
+            st = os.stat(path)
+        if fp is None:
+            fp = _file_fp(path, st) or ""
+        vol, idx = _ntfs_id(path)
+        con = sqlite3.connect(DB, timeout=10)
+        con.execute("insert or replace into ident(path,vol,idx,fp,size,mtime,state,updated)"
+                    " values(?,?,?,?,?,?,?,?)",
+                    (path, vol, idx, fp, int(st.st_size), float(st.st_mtime), state,
+                     datetime.now().isoformat(timespec="seconds")))
+        con.commit()
+        con.close()
+        return True
+    except Exception:
+        return False
+
+
+def ident_relocate(old, new):
+    """文件换了位置：把 ident 与 tags / album_items / 相册封面里的路径一起迁过去。"""
+    con = sqlite3.connect(DB, timeout=10)
+    try:
+        con.execute("delete from ident where path=?", (new,))
+        con.execute("update or ignore ident set path=? where path=?", (new, old))
+        con.execute("update ident set state='ok' where path=?", (new,))
+        con.execute("delete from tags where path=?", (new,))
+        con.execute("update or ignore tags set path=? where path=?", (new, old))
+        con.execute("delete from tags where path=?", (old,))
+        con.execute("delete from album_items where path=?", (new,))
+        con.execute("update or ignore album_items set path=? where path=?", (new, old))
+        con.execute("delete from album_items where path=?", (old,))
+        con.execute("update albums set cover=? where cover=?", (new, old))
+        con.commit()
+        return True
+    except Exception:
+        return False
+    finally:
+        con.close()
+
+
+def ident_forget(paths):
+    """失联记录彻底丢弃：ident + tags + 相册归属一起删（文件确实不在了才用）。"""
+    paths = [str(p) for p in (paths or [])]
+    if not paths:
+        return 0
+    con = sqlite3.connect(DB, timeout=10)
+    try:
+        n = 0
+        for p in paths:
+            n += con.execute("delete from ident where path=?", (p,)).rowcount or 0
+            con.execute("delete from tags where path=?", (p,))
+            con.execute("delete from album_items where path=?", (p,))
+        con.commit()
+        return n
+    except Exception:
+        return 0
+    finally:
+        con.close()
+
+
+def _ident_files_build(files, limit=None):
+    """给还没身份记录（或 size+mtime 已变）的文件补 ident；返回 (补齐数, 换文件列表)。"""
+    changed = []
+    todo = []
+    for p in files:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        row = _ident_row(p)
+        if row and int(row[3]) == int(st.st_size) and abs(float(row[4]) - st.st_mtime) < 0.001:
+            continue
+        todo.append((p, st, row))
+    if limit:
+        todo = todo[:limit]
+    done = 0
+    for p, st, row in todo:
+        fp = _file_fp(p, st) or ""
+        if row and row[2] and fp and row[2] != fp:
+            # 同一路径内容换了：文件是新的，旧标签是上一张图的，记下来让人决定
+            changed.append({"path": p, "old_fp": row[2], "new_fp": fp})
+            state = "changed"
+        else:
+            state = "ok"
+        if ident_touch(p, st=st, fp=fp, state=state):
+            done += 1
+        IDENT_PROG["done"] = done
+        IDENT_PROG["total"] = len(todo)
+    return done, changed
+
+
+def _ident_build_job():
+    try:
+        IDENT_PROG.update({"running": True, "phase": "build", "done": 0, "total": 0,
+                           "msg": "正在给库里的文件记身份…"})
+        files, _ = snapshot()
+        IDENT_PROG["total"] = len(files)
+        n, changed = _ident_files_build(files)
+        _IDENT_LAST["changed"] = changed[:200]
+        _IDENT_LAST["at"] = datetime.now().isoformat(timespec="seconds")
+        _IDENT_LAST["stats"] = dict(_IDENT_LAST.get("stats") or {}, built=n)
+        save_ident_last()
+        IDENT_PROG["msg"] = "身份已就绪：%d 张" % n
+    except Exception as e:
+        IDENT_PROG["msg"] = "建立身份失败：%s" % e
+    finally:
+        IDENT_PROG.update({"running": False, "phase": ""})
+        _IDENT_BUSY[0] = False
+
+
+def start_ident_build():
+    if _IDENT_BUSY[0]:
+        return False
+    _IDENT_BUSY[0] = True
+    threading.Thread(target=_ident_build_job, daemon=True).start()
+    return True
+
+
+def _ident_reconcile_job():
+    """对账：库里现在有哪些文件 vs ident 记的位置，靠 vol+idx → fp → 同名同大小 三级匹配找回。"""
+    try:
+        IDENT_PROG.update({"running": True, "phase": "scan", "done": 0, "total": 0,
+                           "msg": "正在重扫图库…"})
+        scan_lib()
+        # 新出现的文件先补身份（老库第一次对账时这一步把整库指纹建起来）
+        files, _ = snapshot()
+        IDENT_PROG.update({"phase": "build", "done": 0, "total": len(files),
+                           "msg": "正在核对文件身份…"})
+        _ident_files_build(files, limit=None)
+        con = sqlite3.connect(DB, timeout=10)
+        rows = con.execute("select path,vol,idx,fp,size,mtime,state from ident").fetchall()
+        con.close()
+        cur = set(PATHSET)
+        rows_by_path = {r[0]: r for r in rows}
+        lost = [r for r in rows if r[0] not in cur]
+        # 目前没有身份记录的文件（新导入、或上次对账之后才出现的），可以做匹配目标
+        fresh = [p for p in files if p not in rows_by_path]
+        fresh_fp = {}
+        for i, p in enumerate(fresh):
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            fresh_fp[p] = (_file_fp(p, st) or "", int(st.st_size), st.st_mtime, _ntfs_id(p))
+            if i % 200 == 0:
+                IDENT_PROG.update({"done": i, "total": len(fresh), "phase": "match",
+                                   "msg": "正在比对 %d 个候选文件…" % len(fresh)})
+        by_vidx, by_fp, by_seen = {}, {}, {}
+        for p, (fp, size, mt, vidx) in fresh_fp.items():
+            if vidx[0] and vidx[1]:
+                by_vidx[vidx] = p
+            if fp:
+                by_fp.setdefault(fp, []).append(p)
+            by_seen.setdefault((os.path.basename(p).lower(), size), []).append(p)
+        moved, unresolved, suspect = [], [], []
+        used = set()
+        for r in lost:
+            p0, vol, idx, fp, size, mt, _state = r
+            hit, how = None, ""
+            if vol and idx and by_vidx.get((vol, idx)):
+                hit, how = by_vidx[(vol, idx)], "文件编号"
+            elif fp and by_fp.get(fp):
+                cand = [p for p in by_fp[fp] if p not in used]
+                if cand:
+                    hit, how = cand[0], "内容指纹"
+            if hit and hit not in used:
+                if ident_relocate(p0, hit):
+                    used.add(hit)
+                    moved.append({"from": p0, "to": hit, "how": how})
+                continue
+            # 弱匹配：同名同大小，内容读不出来时也留个线索，但不自动改
+            cand = [p for p in by_seen.get((os.path.basename(p0).lower(), int(size)), []) if p not in used]
+            if cand:
+                suspect.append({"from": p0, "to": cand[0], "how": "同名同大小"})
+            else:
+                unresolved.append({"path": p0, "size": int(size or 0),
+                                   "mtime": float(mt or 0)})
+        # 落库：找不回的标 lost，下次还能继续接
+        con = sqlite3.connect(DB, timeout=10)
+        try:
+            con.executemany("update ident set state='lost' where path=?",
+                            [(u["path"],) for u in unresolved])
+            con.commit()
+        finally:
+            con.close()
+        _IDENT_LAST.update({"at": datetime.now().isoformat(timespec="seconds"),
+                            "moved": moved[:200], "lost": unresolved[:500],
+                            "suspect": suspect[:200]})
+        _IDENT_LAST["stats"] = dict(_IDENT_LAST.get("stats") or {},
+                                    moved=len(moved), lost=len(unresolved),
+                                    suspect=len(suspect))
+        save_ident_last()
+        IDENT_PROG["msg"] = "对账完成：找回 %d，失联 %d" % (len(moved), len(unresolved))
+        if moved:
+            _invalidate_files()
+    except Exception as e:
+        IDENT_PROG["msg"] = "对账失败：%s" % e
+    finally:
+        IDENT_PROG.update({"running": False, "phase": ""})
+        _IDENT_BUSY[0] = False
+
+
+def start_ident_reconcile():
+    if _IDENT_BUSY[0]:
+        return False
+    _IDENT_BUSY[0] = True
+    threading.Thread(target=_ident_reconcile_job, daemon=True).start()
+    return True
+
+
+def ident_status():
+    with _ident_lock:
+        try:
+            con = sqlite3.connect(DB, timeout=10)
+            total = con.execute("select count(*) from ident").fetchone()[0]
+            lost = con.execute("select count(*) from ident where state='lost'").fetchone()[0]
+            con.close()
+        except Exception:
+            total = lost = 0
+    return {"ok": True, "prog": dict(IDENT_PROG), "last": _IDENT_LAST,
+            "count": {"total": total, "lost": lost}}
+
+
 def _media_walk(root, only_new=False):
     """列出 root 下所有图片/视频，按需过滤掉「库里已经有一份」的。
 
@@ -2982,6 +3336,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/devices":
             self.send_json(devices_json())
             return
+        if path == "/api/ident":
+            self.send_json(ident_status())
+            return
         if path == "/api/clipboard":
             self.send_json(_clipboard_json())
             return
@@ -3450,6 +3807,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 con = sqlite3.connect(DB)
                 con.execute("delete from tags where path=?", (p,))
+                con.execute("delete from ident where path=?", (p,))
                 con.commit()
                 con.close()
             except Exception:
@@ -3481,6 +3839,7 @@ class Handler(BaseHTTPRequestHandler):
                 con = sqlite3.connect(DB)
                 for p in done:
                     con.execute("delete from tags where path=?", (p,))
+                    con.execute("delete from ident where path=?", (p,))
                     tp = os.path.join(THUMBS, fid(p) + ".jpg")
                     if os.path.exists(tp):
                         try:
@@ -3596,11 +3955,38 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_json({"ok": True, "count": len(out), "failed": failed, "busy": busy})
             return
+        if u.path == "/api/ident_build":
+            self.send_json({"ok": start_ident_build()})
+            return
+        if u.path == "/api/ident_reconcile":
+            self.send_json({"ok": start_ident_reconcile()})
+            return
+        if u.path == "/api/ident_forget":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            paths = d.get("paths") if isinstance(d.get("paths"), list) else None
+            if not paths:
+                # 不传就清所有失联记录（文件确实不在了的那批）
+                con = sqlite3.connect(DB, timeout=10)
+                try:
+                    paths = [r[0] for r in con.execute("select path from ident where state='lost'")]
+                finally:
+                    con.close()
+            n = ident_forget(paths)
+            _IDENT_LAST["lost"] = []
+            _IDENT_LAST["stats"] = dict(_IDENT_LAST.get("stats") or {}, lost=0)
+            save_ident_last()
+            self.send_json({"ok": True, "forgot": n})
+            return
         self.send_error(404)
 
 
 if __name__ == "__main__":
     init_db()
+    # 开机后台把还没身份记录的文件补一遍（新导入的、上次退出后加的），不占首屏
+    threading.Timer(3.0, start_ident_build).start()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = "http://127.0.0.1:%d" % PORT
     print("FILES", len(FILES), flush=True)
