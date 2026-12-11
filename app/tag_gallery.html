@@ -149,19 +149,25 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap;margin:0}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
 .selpop .opt.on{background:var(--accent);color:#fff}
-/* 菜单太长就滚动：设备下拉有 20 多项，不限制高度会把弹层拉到顶天立地 */
-.selpop{max-height:min(56vh,420px);overflow-y:auto;overscroll-behavior:contain}
+/* 菜单太长就滚动：设备下拉有 20 多项，不限制高度会把弹层拉到顶天立地。
+   滚动条交给里面那层 .sl：把它放在 padding 之内，滚到底也不会把行切在边框上，
+   上下那 5px 留白和圆角、阴影始终是完整的 */
+.selpop{max-height:min(56vh,420px);overflow:hidden;overscroll-behavior:contain}
+.pop.selpop>.sl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 6px,#000 calc(100% - 6px),rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 6px,#000 calc(100% - 6px),rgba(0,0,0,0) 100%)}
+.pop.selpop>.sl.fits{-webkit-mask-image:none;mask-image:none}
 /* 项间距用 gap：通用 .opt 自带 margin-bottom:6px，最后一项再留一条会让下方空白比左右宽一圈 */
 .pop.selpop.show{display:flex;flex-direction:column;gap:2px}
 .selpop .opt{flex:0 0 auto}
 /* 滚动条的槽必须透明：默认槽是整块卡片底色，贴着右缘就成了一条直角白条，把弹层圆角切掉 */
-.pop.selpop::-webkit-scrollbar{width:8px}
-.pop.selpop::-webkit-scrollbar-track{background:transparent}
-.pop.selpop::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border:2px solid transparent;background-clip:content-box;border-radius:8px}
-.pop.selpop::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
-:root[data-theme="dark"] .pop.selpop::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
+.pop.selpop>.sl::-webkit-scrollbar{width:8px}
+.pop.selpop>.sl::-webkit-scrollbar-track{background:transparent}
+.pop.selpop>.sl::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border:2px solid transparent;background-clip:content-box;border-radius:8px}
+.pop.selpop>.sl::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
+:root[data-theme="dark"] .pop.selpop>.sl::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) .pop.selpop::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
+  :root:not([data-theme="light"]) .pop.selpop>.sl::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
 }
 /* 设置面板的主题下拉：浏览器原生菜单是浅灰高亮+白边框，跟深色面板完全不搭。
    隐藏的 select 只存值，按钮和弹层沿用筛选下拉的自绘观感；面板 z-index 120，弹层要压在它上面。 */
@@ -5362,6 +5368,16 @@ function popBtnsSync(){
  });
  syncFilterState();
 }
+/* 下拉项要滚，就让它们待在内层 .sl 里：滚动区缩在 padding 之内，
+   最后一行不会贴着边框被切，弹层圆角和阴影始终完整 */
+function selPopInner(pop){
+ let sl=pop.firstElementChild;
+ if(sl&&sl.classList.contains('sl'))return sl;
+ sl=document.createElement('div');sl.className='sl';
+ while(pop.firstChild)sl.appendChild(pop.firstChild);
+ pop.appendChild(sl);return sl;
+}
+/* 滚动位置一变不用做别的：上下边缘的渐隐是 .sl 上的 mask，位置固定不跟内容走 */
 function togglePop(id,btnId,force){
  const pop=$(id),btn=$(btnId);
  const open=(typeof force==='boolean')?force:!pop.classList.contains('show');
@@ -5371,8 +5387,18 @@ function togglePop(id,btnId,force){
   /* 长菜单（设备下拉 20 多项）要能滚，而且每次打开都从「当前选中项」看起，
      不要沿用上次的滚动位置——否则一打开就停在半山腰 */
   if(pop.classList.contains('selpop')){
+   const sl=selPopInner(pop);
+   /* 高度收到整行边界上：长菜单滚起来时最后一行只露半截，看着像被切了一刀 */
+   const f0=pop.querySelector('.opt');
+   if(f0){
+    const step=f0.offsetHeight+2;
+    const lim=Math.min(420,Math.round(innerHeight*0.56));
+    const n=Math.max(1,Math.floor((lim-10)/step));
+    pop.style.maxHeight=(10+n*step-2)+'px';
+   }
    const on=pop.querySelector('.opt.on');
-   pop.scrollTop=on?Math.max(0,on.offsetTop-(pop.clientHeight-on.offsetHeight)/2):0;
+   sl.scrollTop=on?Math.max(0,on.offsetTop-(sl.clientHeight-on.offsetHeight)/2):0;
+   sl.classList.toggle('fits',sl.scrollHeight<=sl.clientHeight+1);   /* 装得下就别做边缘渐隐 */
   }
  }
  else{pop.classList.remove('show');btn.setAttribute('aria-expanded','false');
