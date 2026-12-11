@@ -3162,7 +3162,8 @@ async function doMove(target){
  await refreshAfterDelete();
  if(lbOpen&&curPath&&mp.has(curPath)){
   const nx=DATA.find(v=>v.path===mp.get(curPath));
-  if(nx)openLb(nx.id);else closeLb();
+  if(nx&&shown.some(v=>v.id===nx.id))openLb(nx.id);
+  else closeLb();     /* 搬到当前视图之外（别的分类/文件夹）就没得看了，关掉大图 */
  }
 }
 function drawAlbums(){
@@ -3287,8 +3288,8 @@ async function ensureVideoPreview(x,vid,tok){
  if(tok===lbSeq){$('lbstat').textContent='';lb.classList.remove('loading')}
 }
 function openLb(id){
- const prev=shown[cur],tok=++lbSeq;
- cur=Math.max(0,shown.findIndex(x=>x.id===id));const x=shown[cur];if(!x)return;
+ const prev=shown[cur],prevIdx=cur,tok=++lbSeq;
+ cur=shown.findIndex(x=>x.id===id);if(cur<0){cur=prevIdx;return}const x=shown[cur];if(!x)return;
  const isVid=isVideo(x);
  /* 视频→视频别先 mpvClose：close/open 并发时旧的 close 可能把新画面一起杀掉。
     helper 的 mpvopen 自己会替换上一部；只有切到图片才真正关闭。 */

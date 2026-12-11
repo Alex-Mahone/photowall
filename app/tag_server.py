@@ -905,6 +905,7 @@ def folder_list():
     out = []
     if not os.path.isdir(root):
         return out
+    total = {}          # 相对路径 -> 含子目录在内的图片数
     try:
         for dp, dns, fns in os.walk(root):
             rel = os.path.relpath(dp, root)
@@ -916,9 +917,18 @@ def folder_list():
             n = sum(1 for f in fns if os.path.splitext(f)[1].lower() in MEDIA_EXT)
             out.append({"path": rel.replace(os.sep, "/"),
                         "name": _lib_name(root) if not rel else os.path.basename(dp),
-                        "depth": depth, "count": n})
+                        "depth": depth, "count": 0})
+            if n:
+                node = rel
+                while True:                      # 每张图给所有上层目录各记一次
+                    total[node] = total.get(node, 0) + n
+                    if not node:
+                        break
+                    node = os.path.dirname(node)
     except Exception:
         return []
+    for it in out:
+        it["count"] = total.get(it["path"].replace("/", os.sep), 0)
     out.sort(key=lambda x: (x["path"].count("/"), x["path"]))
     return out
 
