@@ -774,10 +774,126 @@ def start_dims_worker():
     threading.Thread(target=run, daemon=True).start()
 
 
+# ---------- 设备（厂商/机型）缓存：筛选栏「设备」用 ----------
+# 相机型号只在 EXIF 里，整库 7000 多张逐个现读太慢，也不该塞进 /api/files 的同步路径；
+# 这里后台扫一遍写 devices.json（键=文件 id，值=机型字符串，空串=确实没有 EXIF 机型），
+# /api/files 直接带出来，前端就能按设备筛。
+DEVS = os.path.join(BASE_DIR, "devices.json")
+_devs = {}
+_devs_lock = threading.Lock()
+_devs_busy = [False]
+
+
+def load_devs():
+    global _devs
+    try:
+        with open(DEVS, encoding="utf-8") as f:
+            raw = json.load(f)
+        _devs = {k: str(v or "") for k, v in raw.items() if isinstance(k, str)}
+    except Exception:
+        _devs = {}
+
+
+def save_devs():
+    try:
+        tmp = DEVS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_devs, f, ensure_ascii=False)
+        os.replace(tmp, DEVS)
+    except Exception:
+        pass
+
+
+def _video_cam(path):
+    """视频容器里的机型：iPhone/DJI 这类会在 moov 里写 make/model，
+    ffmpeg -i 的 stderr 里就是 `make  : Apple` / `model  : iPhone 13 Pro`。"""
+    txt = _probe_text_private(path)
+    if not txt:
+        return ""
+    make = model = ""
+    for line in txt.splitlines():
+        low = line.strip().lower()
+        if low.startswith("make") and ":" in line:
+            make = line.split(":", 1)[1].strip()
+        elif low.startswith("model") and ":" in line:
+            model = line.split(":", 1)[1].strip()
+    if make and model and not model.lower().startswith(make.lower()):
+        return (make + " " + model).strip()
+    return (model or make).strip()
+
+
+def _probe_cam(path):
+    """单张文件的机型；取不到就返回空串（也写进缓存，避免每次都白扫一遍）。"""
+    try:
+        ext = os.path.splitext(path)[1].lower()
+        if ext in VIDEO_EXT:
+            return _video_cam(path)
+        cam, _shot = _image_cam_shot(path)
+        return (cam or "").strip()
+    except Exception:
+        return ""
+
+
+def devs_missing():
+    """还有多少文件没算过机型（前端据此决定要不要轮询 /api/devices）。"""
+    files, _ = snapshot()
+    with _devs_lock:
+        known = _devs
+        return sum(1 for p in files if fid(p) not in known)
+
+
+def start_devs_worker():
+    """后台补齐设备缓存；扫完让 /api/files 重算一次，前端刷新就能筛设备了。"""
+    def run():
+        _devs_busy[0] = True
+        changed = False
+        try:
+            files, _ = snapshot()
+            n = 0
+            for p in files:
+                k = fid(p)
+                if k in _devs:
+                    continue
+                cam = _probe_cam(p)
+                with _devs_lock:
+                    _devs[k] = cam
+                changed = True
+                n += 1
+                if n % 200 == 0:
+                    save_devs()
+            if changed:
+                save_devs()
+        finally:
+            _devs_busy[0] = False
+            if changed:
+                _invalidate_files()      # 让下一次 /api/files 带上 cam
+
+
+def devices_json():
+    files, _ = snapshot()
+    with _devs_lock:
+        known = dict(_devs)
+    cnt = {}
+    miss = 0
+    for p in files:
+        cam = known.get(fid(p))
+        if cam is None:
+            miss += 1
+            continue
+        cnt[cam] = cnt.get(cam, 0) + 1
+    lst = [{"cam": k, "n": v} for k, v in cnt.items()]
+    # 有型号的按张数多→少，空串（没 EXIF 机型）永远垫底
+    lst.sort(key=lambda d: (d["cam"] == "", -d["n"], d["cam"]))
+    return {"ok": True, "total": len(files), "missing": miss,
+            "busy": bool(_devs_busy[0]), "done": miss == 0 and not _devs_busy[0],
+            "devices": lst}
+
+
 def init_db():
     os.makedirs(THUMBS, exist_ok=True)
     os.makedirs(VIDCACHE, exist_ok=True)
     load_dims()
+    load_devs()
     load_videometa()
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS tags (
@@ -808,6 +924,7 @@ def init_db():
     ensure_thumb_version()
     start_thumb_worker()
     start_dims_worker()
+    start_devs_worker()
 
 
 def fid(path):
@@ -1342,6 +1459,7 @@ def _build_files_json(scope):
             "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
             "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
             "hdr": bool(vm.get("hdr")),
+            "cam": _devs.get(fk, ""),
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
@@ -2857,6 +2975,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/files":
             scope = q.get("scope", ["assets"])[0]
             self.send_json(_files_json(scope))
+            return
+        if path == "/api/devices":
+            self.send_json(devices_json())
             return
         if path == "/api/clipboard":
             self.send_json(_clipboard_json())
