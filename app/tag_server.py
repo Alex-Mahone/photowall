@@ -2756,27 +2756,26 @@ def _ident_reconcile_job():
         rows = con.execute("select path,vol,idx,fp,size,mtime,state from ident").fetchall()
         con.close()
         cur = set(PATHSET)
-        rows_by_path = {r[0]: r for r in rows}
+        # 候选池必须是"现在库里的**所有**文件"，不能只挑没有身份记录的那批：
+        # 被搬走的文件会以新路径重新入库、当场就有了自己的身份记录，
+        # 只认"没记录的文件"的话永远匹配不到它，改名就永远找不回来。
+        cur_rows = [r for r in rows if r[0] in cur]
         lost = [r for r in rows if r[0] not in cur]
-        # 目前没有身份记录的文件（新导入、或上次对账之后才出现的），可以做匹配目标
-        fresh = [p for p in files if p not in rows_by_path]
-        fresh_fp = {}
-        for i, p in enumerate(fresh):
-            try:
-                st = os.stat(p)
-            except OSError:
-                continue
-            fresh_fp[p] = (_file_fp(p, st) or "", int(st.st_size), st.st_mtime, _ntfs_id(p))
-            if i % 200 == 0:
-                IDENT_PROG.update({"done": i, "total": len(fresh), "phase": "match",
-                                   "msg": "正在比对 %d 个候选文件…" % len(fresh)})
+        # 目标路径自己已经有标签的，不能悄悄覆盖，退回到"疑似"让人决定
+        con = sqlite3.connect(DB, timeout=10)
+        try:
+            tagged = {r[0] for r in con.execute("select path from tags")}
+        finally:
+            con.close()
         by_vidx, by_fp, by_seen = {}, {}, {}
-        for p, (fp, size, mt, vidx) in fresh_fp.items():
-            if vidx[0] and vidx[1]:
-                by_vidx[vidx] = p
+        for p, vol, idx, fp, size, mt, _st in cur_rows:
+            if vol and idx:
+                by_vidx[(vol, idx)] = p
             if fp:
                 by_fp.setdefault(fp, []).append(p)
-            by_seen.setdefault((os.path.basename(p).lower(), size), []).append(p)
+            by_seen.setdefault((os.path.basename(p).lower(), int(size or 0)), []).append(p)
+        IDENT_PROG.update({"phase": "match", "done": 0, "total": len(lost),
+                           "msg": "正在比对 %d 条断掉的记录…" % len(lost)})
         moved, unresolved, suspect = [], [], []
         used = set()
         for r in lost:
@@ -2785,17 +2784,20 @@ def _ident_reconcile_job():
             if vol and idx and by_vidx.get((vol, idx)):
                 hit, how = by_vidx[(vol, idx)], "文件编号"
             elif fp and by_fp.get(fp):
-                cand = [p for p in by_fp[fp] if p not in used]
+                cand = [p for p in by_fp[fp] if p not in used and p not in tagged]
                 if cand:
                     hit, how = cand[0], "内容指纹"
-            if hit and hit not in used:
+            if hit and hit not in used and hit not in tagged:
                 if ident_relocate(p0, hit):
                     used.add(hit)
                     moved.append({"from": p0, "to": hit, "how": how})
                 continue
             # 弱匹配：同名同大小，内容读不出来时也留个线索，但不自动改
-            cand = [p for p in by_seen.get((os.path.basename(p0).lower(), int(size)), []) if p not in used]
-            if cand:
+            cand = [p for p in by_seen.get((os.path.basename(p0).lower(), int(size or 0)), [])
+                    if p not in used]
+            if cand and cand[0] in tagged:
+                suspect.append({"from": p0, "to": cand[0], "how": "同名同大小（目标已有标签）"})
+            elif cand:
                 suspect.append({"from": p0, "to": cand[0], "how": "同名同大小"})
             else:
                 unresolved.append({"path": p0, "size": int(size or 0),
