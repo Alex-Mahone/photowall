@@ -2204,7 +2204,7 @@ function groupOfCalc(x){
   return{key:'n_'+c,label:c,year:'',sort:'n_'+c};
  }
  if(sk==='mtime')return tsGroupOf(x.mt,'修改');
- if(sk==='added')return tsGroupOf(x.ct,'导入');
+ if(sk==='added')return tsGroupOf(x.add||x.ct,'导入');
  return dateGroupOf(x);
 }
 /* 修改时间 / 导入时间：按年月分组，标签带上维度词，免得和「拍摄时间」的月份混为一谈 */
@@ -2531,7 +2531,7 @@ function sortVal(x){
   case 'dim':return (+x.ow||0)*(+x.oh||0);
   case 'rating':return +x.rating||0;
   case 'mtime':return +x.mt||0;
-  case 'added':return +x.ct||0;
+  case 'added':return +x.add||+x.ct||0;
   default:return shotKey(x);
  }
 }

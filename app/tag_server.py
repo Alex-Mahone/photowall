@@ -1015,6 +1015,13 @@ def init_db():
     )""")
     con.execute("CREATE INDEX IF NOT EXISTS ix_ident_fp ON ident(fp)")
     con.execute("CREATE INDEX IF NOT EXISTS ix_ident_vidx ON ident(vol, idx)")
+    # 老库补列：seen = 程序第一次见到这张图的时刻（ISO 字符串）。
+    # 「导入时间」原本取 Windows 创建时间，可文件一搬（跨盘搬回、复制、部分工具另存）就会被重置；
+    # 这里按文件身份记一次，之后移动/改名都跟着走，只有真·换文件才重新记。
+    try:
+        con.execute("ALTER TABLE ident ADD COLUMN seen TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass
     con.commit()
     con.close()
     # 缩略图由程序自己管：版本失效自动清、缺的在后台补齐
@@ -1034,6 +1041,22 @@ def init_db():
 
 def fid(path):
     return hashlib.sha1(path.encode("utf-8")).hexdigest()[:16]
+
+
+def _iso_ts(s):
+    """ident.seen 这类 ISO 字符串 → epoch 秒；解析不了给 0（调用方回退到其它时间）。"""
+    try:
+        return int(datetime.fromisoformat(str(s)).timestamp())
+    except Exception:
+        return 0
+
+
+def _seen_ts(st):
+    """第一次见到这张图的时刻：老图按当下的创建时间回填一次，此后就冻在这里。"""
+    try:
+        return datetime.fromtimestamp(float(st.st_ctime)).isoformat(timespec="seconds")
+    except Exception:
+        return datetime.now().isoformat(timespec="seconds")
 
 
 # ---------- 图库配置：支持多个图库（本机盘 / 移动硬盘），库根不再写死 ----------
@@ -1532,6 +1555,16 @@ def _files_json(scope):
 def _build_files_json(scope):
     tg = get_tags()
     files, root = snapshot()
+    # 「导入时间」用身份表里记的首次见到时刻（移动/改名都不变）；没记到的老记录回退文件创建时间
+    seen = {}
+    try:
+        c2 = sqlite3.connect(DB, timeout=5)
+        try:
+            seen = {r[0]: r[1] for r in c2.execute("select path,seen from ident where seen<>''")}
+        finally:
+            c2.close()
+    except Exception:
+        seen = {}
     items = []
     miss = 0
     miss_o = 0
@@ -1558,6 +1591,7 @@ def _build_files_json(scope):
             sz = st.st_size           # 和 stat 一起拿，省掉每文件一次 getsize
         except Exception:
             mt = ct = sz = 0
+        add_ts = _iso_ts(seen.get(p, "")) or ct
         items.append({
             "id": fk,
             "name": os.path.basename(p),
@@ -1566,7 +1600,7 @@ def _build_files_json(scope):
             "cat": cat_of(p, root),
             "ext": os.path.splitext(p)[1].lstrip(".").upper(),
             "mb": round(sz / 1048576, 2),
-            "mt": mt, "ct": ct,
+            "mt": mt, "ct": ct, "add": add_ts,
             "tags": t["tags"],
             "rating": t["rating"],
             "note": t["note"],
@@ -2709,10 +2743,12 @@ def ident_touch(path, st=None, fp=None, state="ok"):
             fp = _file_fp(path, st) or ""
         vol, idx = _ntfs_id(path)
         con = sqlite3.connect(DB, timeout=10)
-        con.execute("insert or replace into ident(path,vol,idx,fp,size,mtime,state,updated)"
-                    " values(?,?,?,?,?,?,?,?)",
+        con.execute("insert into ident(path,vol,idx,fp,size,mtime,state,updated,seen)"
+                    " values(?,?,?,?,?,?,?,?,?)"
+                    " on conflict(path) do update set vol=excluded.vol,idx=excluded.idx,fp=excluded.fp,"
+                    " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated",
                     (path, vol, idx, fp, int(st.st_size), float(st.st_mtime), state,
-                     datetime.now().isoformat(timespec="seconds")))
+                     datetime.now().isoformat(timespec="seconds"), _seen_ts(st)))
         con.commit()
         con.close()
         return True
@@ -2769,8 +2805,8 @@ def _ident_files_build(files, limit=None):
     changed = []
     con = sqlite3.connect(DB, timeout=20)
     try:
-        rows = {r[0]: (r[1], r[2], r[3], r[4], r[5])
-                for r in con.execute("select path,vol,idx,fp,size,mtime from ident")}
+        rows = {r[0]: (r[1], r[2], r[3], r[4], r[5], r[6])
+                for r in con.execute("select path,vol,idx,fp,size,mtime,seen from ident")}
         todo = []
         for p in files:
             try:
@@ -2808,9 +2844,12 @@ def _ident_files_build(files, limit=None):
                     changed.append({"path": p, "old_fp": row[2], "new_fp": fp})
                     state = "changed"
             con.execute(
-                "insert or replace into ident(path,vol,idx,fp,size,mtime,state,updated)"
-                " values(?,?,?,?,?,?,?,?)",
-                (p, vol, idx, fp, int(st.st_size), float(st.st_mtime), state, now))
+                "insert into ident(path,vol,idx,fp,size,mtime,state,updated,seen)"
+                " values(?,?,?,?,?,?,?,?,?)"
+                " on conflict(path) do update set vol=excluded.vol,idx=excluded.idx,fp=excluded.fp,"
+                " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated",
+                (p, vol, idx, fp, int(st.st_size), float(st.st_mtime), state, now,
+                 (row[5] if row and len(row) > 5 and row[5] else _seen_ts(st))))
             if i % 100 == 0:
                 con.commit()
                 IDENT_PROG["done"] = i
@@ -2833,6 +2872,11 @@ def _ident_build_job():
         _IDENT_LAST["stats"] = dict(_IDENT_LAST.get("stats") or {}, built=n)
         save_ident_last()
         IDENT_PROG["msg"] = "身份已就绪：%d 张" % n
+        # 身份表刚补上 seen（首次见到时刻），文件列表缓存得重算一次，导入时间才会切到新口径
+        try:
+            _invalidate_files()
+        except Exception:
+            pass
     except Exception as e:
         IDENT_PROG["msg"] = "建立身份失败：%s" % e
     finally:
