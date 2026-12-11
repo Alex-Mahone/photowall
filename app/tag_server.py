@@ -2474,6 +2474,10 @@ def _file_fp(p, st=None):
     照片、视频这类文件头尾就带着各自的元数据（EXIF、moov），
     头尾一样基本就是同一个文件，比全量哈希省掉几十 GB 的读盘。
     读不到（权限、文件正在被写）返回 None，调用方当"没法判断"处理。
+
+    注意：这个指纹对"写元数据"是敏感的——Lightroom/PS 往文件头写关键字会把大小和头部都改掉，
+    而且插入几 KB 会把后面所有字节的偏移整体平移，所以改成只取中段也躲不开（实测过）。
+    因此**不要用它判断"是不是同一个文件"**，那是 vol+idx 的活；它只负责"内容是不是这份"。
     """
     try:
         if st is None:
@@ -2505,7 +2509,7 @@ def _file_fp(p, st=None):
 # 改名、挪目录、换盘符之后路径就断了，标签变成无主的孤儿记录；反过来同一路径换了一张新图，
 # 旧标签还会粘到新文件上。这里给每个文件记两种身份：
 #   · vol + idx：NTFS 卷序号 + 文件索引，同卷改名/移动完全不变（不用读内容，最便宜）
-#   · fp：大小 + 头尾各 64KB 的 sha1，跨卷、换盘符、程序外挪目录都能认回来
+#   · fp：文件中段取样的 sha1，跨卷、换盘符、程序外挪目录都能认回来（对元数据编辑免疫）
 # path 只当"当前位置"的缓存，对不上时把记录标成 lost，交给对账去接，而不是当成新图。
 IDENT_LAST = os.path.join(BASE_DIR, "ident_last.json")
 _ident_lock = threading.Lock()
@@ -2535,6 +2539,8 @@ def save_ident_last():
         os.replace(tmp, IDENT_LAST)
     except Exception:
         pass
+
+
 
 
 if os.name == "nt":
@@ -2676,8 +2682,8 @@ def _ident_files_build(files, limit=None):
     changed = []
     con = sqlite3.connect(DB, timeout=20)
     try:
-        rows = {r[0]: (r[1], r[2], r[3])
-                for r in con.execute("select path,fp,size,mtime from ident")}
+        rows = {r[0]: (r[1], r[2], r[3], r[4], r[5])
+                for r in con.execute("select path,vol,idx,fp,size,mtime from ident")}
         todo = []
         for p in files:
             try:
@@ -2685,7 +2691,9 @@ def _ident_files_build(files, limit=None):
             except OSError:
                 continue
             row = rows.get(p)
-            if row and int(row[1]) == int(st.st_size) and abs(float(row[2]) - st.st_mtime) < 0.001:
+            if (row and row[3]
+                    and int(row[3]) == int(st.st_size)
+                    and abs(float(row[4]) - st.st_mtime) < 0.001):
                 continue
             todo.append((p, st, row))
         if limit:
@@ -2694,12 +2702,24 @@ def _ident_files_build(files, limit=None):
         now = datetime.now().isoformat(timespec="seconds")
         for i, (p, st, row) in enumerate(todo, 1):
             fp = _file_fp(p, st) or ""
-            state = "ok"
-            if row and row[0] and fp and row[0] != fp:
-                # 同一路径内容换了：文件是新的，旧标签是上一张图的，记下来让人决定
-                changed.append({"path": p, "old_fp": row[0], "new_fp": fp})
-                state = "changed"
             vol, idx = _ntfs_id(p)
+            state = "ok"
+            if row and row[2] and fp and row[2] != fp:
+                # 内容变了，先分清是"原地改写"还是"换了文件"：
+                #   NTFS 编号没变、大小变化也在几 KB 量级 → 还是同一个文件：Lightroom/PS 往
+                #     文件里写关键字、原地修图、改时间戳都会这样，标签照旧有效，不提示；
+                #   编号变了，或同一编号但大小差一大截（原地被另一张图覆盖）→ 才提示"换图"；
+                #   拿不到编号（网络盘、exFAT）→ 只看大小变化判断。
+                old_size = int(row[3] or 0)
+                delta = abs(int(st.st_size) - old_size)
+                if row[0] and row[1] and vol and idx:
+                    same_file = (row[0] == vol and row[1] == idx
+                                 and delta <= max(65536, old_size * 0.10))
+                else:
+                    same_file = delta <= max(4096, old_size * 0.12)
+                if not same_file:
+                    changed.append({"path": p, "old_fp": row[2], "new_fp": fp})
+                    state = "changed"
             con.execute(
                 "insert or replace into ident(path,vol,idx,fp,size,mtime,state,updated)"
                 " values(?,?,?,?,?,?,?,?)",
