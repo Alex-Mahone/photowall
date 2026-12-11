@@ -460,6 +460,16 @@ html.rz-nofx .card img{transition:none!important}
 #btnHide .ic-eye{display:none}
 #btnHide.hid .ic-eye{display:block}
 #btnHide.hid .ic-eyeoff{display:none}
+/* 顶栏缩放比例条：细轨道 + 圆形滑块 + 右侧百分比，和右侧的适应/1:1 两档互为补充（这里是连续值） */
+.zoombar{display:flex;align-items:center;gap:8px;margin-right:2px}
+.zoombar input[type=range]{-webkit-appearance:none;appearance:none;width:104px;height:14px;background:transparent;cursor:pointer;margin:0}
+.zoombar input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+  background:linear-gradient(to right,var(--accent) 0,var(--accent) var(--p,0%),rgba(128,128,128,.34) var(--p,0%),rgba(128,128,128,.34) 100%)}
+.zoombar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.zoombar input[type=range]:focus-visible{outline:none}
+.zoombar input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
+.zoombar output{min-width:36px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .tbtn.danger:hover{background:rgba(196,43,28,.1);color:var(--danger)}
 .lbbody{flex:1;display:flex;min-height:0;padding-right:300px} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
 /* 画面适配：宽高比和窗口不一致时「铺满窄的那条边」——
@@ -1104,6 +1114,7 @@ body.devdrag *{cursor:move!important}
  <div class="lbtop">
   <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
+  <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="5" max="800" step="1" value="100" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
   <button class="tbtn" id="btnRot" title="旋转 90°（R）" aria-label="旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
   <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
@@ -3195,6 +3206,7 @@ function openLb(id){
  /* 视频没有"适应/1:1"，但沉浸和全屏照样要用：只藏前面两档和分隔线 */
  $('btnFit').style.display=isVid?'none':'';$('btnRaw').style.display=isVid?'none':'';
  $('btnRot').style.display=isVid?'none':'';
+ $('zoomBar').style.display=isVid?'none':'';
  if(isVid){
   /* 视频：mpv 解码原文件，画面嵌在软件窗口内，WebGL/WebView2 不参与 */
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
@@ -3533,6 +3545,34 @@ function fitScale(){
  return Math.min(cw/(rotOdd()?ih:iw),ch/(rotOdd()?iw:ih));
 }
 /* 按 s（每图片像素的屏幕像素）把盒子和图摆好，返回视觉尺寸 */
+/* 缩放条：显示「当前显示像素 / 原图像素」的百分比；下限跟「适应窗口」走，上限 800%。
+   拖滑块＝进入手动缩放，以视图中心为锚，图不会往左上角跑。 */
+function syncZoomUI(){
+ const rng=$('zoomRange'),out=$('zoomPct');
+ if(!rng||!out)return;
+ const f=fitScale();
+ const cur=lbZoom?lbScale:f;
+ if(!f||!cur){out.textContent='—';return}
+ const pct=Math.round(cur*100);
+ const lo=Math.max(1,Math.round(f*100));
+ rng.min=lo;rng.max=800;
+ rng.value=Math.min(800,Math.max(lo,pct));
+ out.textContent=pct+'%';
+ const sp=Math.max(1,800-lo);
+ rng.style.setProperty('--p',(((rng.value-lo)/sp)*100).toFixed(1)+'%');
+}
+$('zoomRange').addEventListener('input',()=>{
+ const x=shown[cur];if(!x||isVideo(x))return;
+ const v=+$('zoomRange').value/100;if(!(v>0))return;
+ const f=fitScale();
+ /* 拖回最左端（＝适应窗口的比例）就退回适应，别停在「手动缩放但比例等于适应」的状态。
+    min 是取整后的整数百分比，可能比真实适应比例大一点点，所以按「到端点」判断而不是数值比较 */
+ if(f&&(+$('zoomRange').value<=+$('zoomRange').min||v<=f*1.001)){setFitMode();return}
+ const m=$('lbmain'),box=$('bigbox'),r=box.getBoundingClientRect();
+ const cx=r.left+r.width/2,cy=r.top+r.height/2;
+ lbZoom=true;lbScale=v;m.classList.add('zoom');syncViewBtns();
+ withAnchor(cx,cy,()=>applySize(v));
+});
 function applySize(s){
  const box=$('bigbox'),im=$('big');
  const iw=im.naturalWidth,ih=im.naturalHeight;
@@ -3544,6 +3584,7 @@ function applySize(s){
  im.style.height=(rotOdd()?bw:bh)+'px';
  im.style.maxWidth='none';im.style.maxHeight='none';
  im.style.transform=lbRot?'rotate('+lbRot+'deg)':'';
+ syncZoomUI();
  return [bw,bh];
 }
 function fitBig(){
