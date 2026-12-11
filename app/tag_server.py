@@ -3585,6 +3585,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/ident":
             self.send_json(ident_status())
             return
+        if path == "/api/import_cam":      # 导入对话框轮询「逐张读 EXIF」的后台进度
+            self.send_json(dict(_CAMSCAN))
+            return
         if path == "/api/clipboard":
             self.send_json(_clipboard_json())
             return
