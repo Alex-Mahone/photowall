@@ -3027,6 +3027,7 @@ function renderAlbums(){
  }
 }
 function openAlbumPicker(mode,btn){
+ $('movePop').classList.remove('show');   /* 两个弹层是互斥的：开一个先关掉另一个，别叠在一起 */
  albumTarget={mode:mode};
  albumAnchor=btn||null;
  $('albumPopTitle').textContent=mode==='batch'?('把所选 '+selected.size+' 张加入相册'):'把这张加入相册';
@@ -3100,6 +3101,7 @@ async function removeFromAlbum(aid){
 /* ---------- 移动到文件夹：真正搬文件（不是相册那种虚拟分组） ---------- */
 let moveTarget={mode:'batch'},moveAnchor=null;
 async function openMovePicker(mode,btn){
+ $('albumPop').classList.remove('show');   /* 两个弹层互斥，见 openAlbumPicker */
  moveTarget={mode:mode};
  moveAnchor=btn||null;
  $('movePopTitle').textContent=(mode==='batch'?('把所选 '+selected.size+' 张移动到'):'把这张移动到')+'文件夹';
