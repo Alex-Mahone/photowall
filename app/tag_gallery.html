@@ -4124,12 +4124,14 @@ $('lbmain').addEventListener('wheel',e=>{
  if(!x||isVideo(x)||!im||!im.naturalWidth||im.style.display==='none')return;
  const f=fitScale(); if(!f)return;
  const curS=lbZoom?lbScale:f;
+ /* 顶到上下限也要吃掉这次滚轮：原来 return 在 preventDefault 之前，
+    浏览器就把溢出的图整体上下滚一下——看着像「滚轮变成平移照片」 */
+ e.preventDefault();
  /* 已经顶到 20% / 200% 就别再动了（否则从「适应 14%」往下滚会反向跳到 20%） */
  if(e.deltaY<0&&curS>=ZMAX-1e-4)return;
  if(e.deltaY>0&&curS<=ZMIN+1e-4)return;
  const k=e.deltaY<0?1.12:1/1.12;
  const ns=Math.min(ZMAX,Math.max(ZMIN,curS*k));
- e.preventDefault();
  if(Math.abs(ns-curS)<1e-4)return;
  if(!lbZoom){setZoom(true,e,ns);return}
  zoomPending=null;                       /* 滚轮自己定大小，别再等真解码落地按旧倍率重摆 */
