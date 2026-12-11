@@ -1416,7 +1416,7 @@ body.devdrag *{cursor:move!important}
      <div class="rr"><span class="rc">其他图片</span><span class="ar">→</span><span class="rv">03_网络素材 / GIF动图 · 表情与段子图 · 网络图片</span><b class="rn" id="rn03"></b></div>
      <div class="rr"><span class="rc">有拍摄时间的视频</span><span class="ar">→</span><span class="rv">02_拍摄视频 / 年</span><b class="rn" id="rn02"></b></div>
      <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span><b class="rn" id="rn04"></b></div>
-     <div class="rr"><span class="rc">其中云文件未下载</span><span class="ar">·</span><span class="rv">iCloud 只留了索引、没下到本地，读不到拍摄信息，已算在上面 03 里</span><b class="rn" id="rnStub"></b></div></div>
+     <div class="rr"><span class="rc">云文件未下载</span><span class="ar">·</span><span class="rv">iCloud 只留了索引、内容还在云端，读不到也不拷，先在 iCloud 里下载好再导</span><b class="rn" id="rnStub"></b></div></div>
    </section>
    <section id="impStep2" style="display:none">
     <div class="fb-head"><button id="fbUp">↑ 上一级</button><input type="text" class="fb-path" id="fbPath" spellcheck="false" placeholder="可以直接粘路径，回车跳过去" title="可以直接改，回车跳过去"></div>
@@ -5135,7 +5135,8 @@ function setRuleCounts(job,j){
  const scan=j||IMP.found||{};
  const plan=$('impPlan');
  if(job){
-  put('rn01',job.c01);put('rn02',job.c02);put('rn03',job.c03);put('rn04',job.c04);put('rnStub',job.stub);
+  put('rn01',job.c01);put('rn02',job.c02);put('rn03',job.c03);put('rn04',job.c04);
+  put('rnStub',job.stub||scan.cam_stub);
   if(plan)plan.textContent=job.running?('逐张核对中：'+job.done+' / '+job.total+'…'):('核对完成：共 '+job.total+' 个，可以开始导入');
  }else{
   put('rn01','');put('rn02','');put('rn03','');put('rn04','');

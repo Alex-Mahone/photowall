@@ -3029,8 +3029,10 @@ def _media_walk(root, only_new=False):
       · 改名的重复不再多导一份（旧口径的漏判）；
       · 名字和大小都撞上的不同文件，仍按快路径跳过（概率极低，且内容比对要多读几十 GB 换这点准确度不值）；
       · 重新压缩/导出导致大小变了，按新文件处理——那本来就是另一份文件。
+      · 云文件（iCloud/OneDrive 只留了索引、内容还在云端）单独计数、不进导入列表：
+        本地一个字节都没有，硬拷只会得到空壳或直接报错。
     """
-    items, skip = [], 0
+    items, skip, stub = [], 0, 0
     keys, by_size = set(), {}
     if only_new:
         files, _ = snapshot()
@@ -3053,6 +3055,9 @@ def _media_walk(root, only_new=False):
             p = os.path.join(dp, fn)
             if _is_under(p, lib):
                 continue
+            if _is_cloud_stub(p):
+                stub += 1
+                continue
             if keys:
                 try:
                     st = os.stat(p)
@@ -3068,7 +3073,7 @@ def _media_walk(root, only_new=False):
                         skip += 1
                         continue
             items.append(p)
-    return items, skip
+    return items, skip, stub
 
 
 def _date_from_name(name):
@@ -3340,14 +3345,14 @@ def imp_start(root, only_new, delete_src):
             return {"ok": False, "error": "已经有一个导入任务在跑，等它结束或先停止"}
         _IMP_BUSY[0] = True        # 遍历要几秒，这期间再点一次不能起第二个线程
     try:
-        items, skip = _media_walk(root, only_new=bool(only_new))
+        items, skip, stub = _media_walk(root, only_new=bool(only_new))
         if not items:
             return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
-                    "skipped": skip}
+                    "skipped": skip, "stub": stub}
         job = {"id": "%d" % int(time.time() * 1000), "state": "running", "dir": root,
                "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
                "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
-               "skipped": skip, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
+               "skipped": skip, "stub": stub, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
                "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
         _IMP_STOP[0] = False
         with _IMP_LOCK:
@@ -3421,9 +3426,8 @@ def imp_scan(root, only_new):
         return {"ok": False, "error": "这是整个磁盘的根目录，请选里面的具体文件夹"}
     if _is_under(root, LIB):
         return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
-    items, skip = _media_walk(root, only_new=bool(only_new))
+    items, skip, stub = _media_walk(root, only_new=bool(only_new))
     imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
-    stub = sum(1 for p in imgs if _is_cloud_stub(p))
     if items:
         _cam_scan_start(items, skip=skip)
     return {"ok": True, "total": len(items), "images": len(imgs),
