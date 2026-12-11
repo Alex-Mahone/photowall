@@ -664,9 +664,9 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .filmwrap{position:relative;flex:0 0 auto;margin-right:300px}
 #lb.noside .filmwrap{margin-right:0}
 /* 顶边整条可拖：不加任何高亮/光带，只保留系统光标与拖动期间的鼠标锁定 */
-.filmgrip{position:absolute;top:0;left:0;right:0;height:10px;z-index:6;cursor:ns-resize}
-body.filmdrag{cursor:ns-resize!important;user-select:none!important}
-body.filmdrag *{cursor:ns-resize!important}
+.filmgrip{position:absolute;top:0;left:0;right:0;height:10px;z-index:6;cursor:col-resize}
+body.filmdrag{cursor:col-resize!important;user-select:none!important}
+body.filmdrag *{cursor:col-resize!important}
 .filmnav{position:absolute;top:50%;translate:0 -50%;width:26px;height:26px;box-sizing:border-box;
   border:0;border-radius:50%;background:rgba(28,28,30,.5);color:#fff;padding:0;
   display:grid;place-items:center;cursor:pointer;z-index:6;opacity:.9}
