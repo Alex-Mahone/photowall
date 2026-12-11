@@ -774,7 +774,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .ltab{flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
 .ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .album-new{display:flex;gap:6px}
-.album-new input{flex:1;min-width:0;font-size:12px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
+/* 新相册的输入框和旁边「新建」按钮同一套胶囊圆角，别一边方一边圆 */
+.album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:var(--btn-radius);border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 .album-new input:focus{border-color:var(--accent)}
 .album-new button{flex:none;font-size:12px;padding:6px 10px}
 .arow{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;cursor:pointer;user-select:none}
