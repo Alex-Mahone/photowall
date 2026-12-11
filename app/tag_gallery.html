@@ -138,12 +138,28 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 筛选下拉：用自定义弹层替掉浏览器原生菜单（原生样式和软件完全不搭） */
 .selwrap{position:relative;display:inline-flex}
 .selbtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px}
+/* 选中的名字很长（Apple iPad Pro (11-inch) (3rd generation)）时不要换行把整行撑高，省略号 + 悬停看全名 */
+.selbtn>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .selbtn svg{flex:none;width:10px;height:10px;color:var(--sub)}
 .selpop{width:max-content;min-width:0;padding:5px}
 .selpop .opt{display:block;width:100%;text-align:left;padding:5px 7px;border:0;background:transparent;
-  border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap}
+  border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap;margin:0}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
 .selpop .opt.on{background:var(--accent);color:#fff}
+/* 菜单太长就滚动：设备下拉有 20 多项，不限制高度会把弹层拉到顶天立地 */
+.selpop{max-height:min(56vh,420px);overflow-y:auto;overscroll-behavior:contain}
+/* 项间距用 gap：通用 .opt 自带 margin-bottom:6px，最后一项再留一条会让下方空白比左右宽一圈 */
+.pop.selpop.show{display:flex;flex-direction:column;gap:2px}
+.selpop .opt{flex:0 0 auto}
+/* 滚动条的槽必须透明：默认槽是整块卡片底色，贴着右缘就成了一条直角白条，把弹层圆角切掉 */
+.pop.selpop::-webkit-scrollbar{width:8px}
+.pop.selpop::-webkit-scrollbar-track{background:transparent}
+.pop.selpop::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border:2px solid transparent;background-clip:content-box;border-radius:8px}
+.pop.selpop::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
+:root[data-theme="dark"] .pop.selpop::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .pop.selpop::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
+}
 /* 设置面板的主题下拉：浏览器原生菜单是浅灰高亮+白边框，跟深色面板完全不搭。
    隐藏的 select 只存值，按钮和弹层沿用筛选下拉的自绘观感；面板 z-index 120，弹层要压在它上面。 */
 .setsel{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:120px;
@@ -168,7 +184,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fRatingText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* .pop 的通用 width 在后面，同优先级会覆盖，这里用 ID 锁定宽度 */
 #fRatingPop{width:128px;padding:8px}
-#fKindPop,#fSizePop,#fExtPop,#fDevPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
+#fKindPop,#fSizePop,#fExtPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
+/* 设备下拉：机型名可以很长（Apple iPad Pro (11-inch) (3rd generation)），
+   固定宽度、名字单行省略、张数固定靠右，永远看得见数字 */
+#fDevPop{width:232px;padding:5px}
+#fDevPop .opt{display:flex;align-items:center;gap:8px;padding:6px 8px}
+#fDevPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fDevPop .devc{flex:0 0 auto;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fDevPop .opt.on .devc{color:rgba(255,255,255,.85)}
 .rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
 .rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
 .rate-link:hover{border:0;background:none;color:var(--accent);opacity:1;text-decoration:underline}
@@ -1073,7 +1096,7 @@ body.devdrag *{cursor:move!important}
     <div class="fitem"><span class="fk">类型</span><span class="selwrap"><select id="fKind" hidden><option value="">全部</option><option value="photo">照片</option><option value="video">视频</option></select><button type="button" class="selbtn" id="fKindBtn" aria-haspopup="true" aria-expanded="false"><span id="fKindText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fKindPop"></div></span></div>
     <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" hidden><option value="">全部</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
     <div class="fitem"><span class="fk">格式</span><span class="selwrap"><select id="fExt" hidden><option value="">全部</option></select><button type="button" class="selbtn" id="fExtBtn" aria-haspopup="true" aria-expanded="false"><span id="fExtText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fExtPop"></div></span></div>
-    <div class="fitem"><span class="fk">设备</span><span class="selwrap"><select id="fDev" hidden><option value="">全部</option></select><button type="button" class="selbtn" id="fDevBtn" aria-haspopup="true" aria-expanded="false"><span id="fDevText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDevPop"></div></span></div>
+    <div class="fitem"><span class="fk">设备</span><span class="selwrap"><select id="fDev" multiple hidden></select><button type="button" class="selbtn" id="fDevBtn" aria-haspopup="true" aria-expanded="false"><span id="fDevText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDevPop"></div></span></div>
     <div class="fitem"><span class="fk">备注</span><span class="selwrap"><select id="fNote" hidden><option value="">全部</option><option value="yes">有备注</option><option value="no">无备注</option></select><button type="button" class="selbtn" id="fNoteBtn" aria-haspopup="true" aria-expanded="false"><span id="fNoteText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fNotePop"></div></span></div>
     <label class="fitem toggle" id="fNoTagWrap" title="只看没有任何标签的图"><span class="fk">无标签</span><input type="checkbox" id="fNoTag"><span class="fdot" aria-hidden="true"></span></label>
     <button id="fReset" class="freset">重置筛选</button>
@@ -2433,7 +2456,7 @@ function updateScopeInfo(){
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,tagFilter,cat,q,$('fSize').value,$('fExt').value,$('fDev').value,$('fNote').value,$('fNoTag').checked,rates].join('|');
+ return [folderFilter,albumFilter,tagFilter,cat,q,$('fSize').value,$('fExt').value,[...DEV_SEL].sort().join(','),$('fNote').value,$('fNoTag').checked,rates].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -2799,14 +2822,14 @@ function buildLibSelPop(){
   pop.appendChild(b);
  });
 }
-function syncSelLabels(){['fKind','fSize','fExt','fDev','fNote'].forEach(buildSelPop)}
+function syncSelLabels(){['fKind','fSize','fExt','fNote'].forEach(buildSelPop);syncDevLabel()}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
  const el=id=>document.getElementById(id);
  const rn=document.querySelectorAll('#fRatingPop [data-rate]:checked').length;
  return !!(el('fKind')&&el('fKind').value)||
         !!(el('fSize')&&el('fSize').value)||!!(el('fExt')&&el('fExt').value)||
-        !!(el('fDev')&&el('fDev').value)||
+        !!(el('fDev')&&el('fDev').selectedOptions.length)||
         !!(el('fNote')&&el('fNote').value)||!!(el('fNoTag')&&el('fNoTag').checked)||rn<6;
 }
 function syncFilterState(){
@@ -2815,26 +2838,69 @@ function syncFilterState(){
  /* 每回都按 select 的真实值刷一遍按钮状态：以前只在 buildSelPop 里刷，
      程序化设值（恢复筛选、重置、切库）时会漏，选中的值就变回灰字。
      选中 = 主题蓝（.on），未选 = 灰。 */
- ['fKind','fSize','fExt','fDev','fNote'].forEach(id=>{
+ ['fKind','fSize','fExt','fNote'].forEach(id=>{
   const s=$(id),b=$(id+'Btn');if(!s||!b)return;
   const on=!!s.value;b.classList.toggle('on',on);
   const f=s.closest('.fitem');if(f)f.classList.toggle('on',on);
  });
+ syncDevLabel();   /* 设备是多选，按钮文字和 .on 由它自己刷 */
 }
 function buildExts(){const exts=[...new Set(DATA.map(x=>x.ext))].sort();const s=$('fExt');const v=s.value;s.innerHTML='<option value="">全部</option>'+exts.map(e=>'<option value="'+e+'">'+e+'</option>').join('');s.value=v;syncSelLabels()}
 /* 设备筛选：机型来自 EXIF（后端后台扫一遍存 devices.json，/api/files 带 cam 字段）。
+   支持多选：点一项切换，弹层不关，攒几个设备一起筛（比如 iPhone 7 + iPhone 12）。
    列表按张数从多到少，「无设备信息」垫底（网络图、截图这类本来就没有机型）。 */
-function buildDevs(){
- const s=$('fDev');if(!s)return;
+let DEV_SEL=new Set();     /* 当前选中的机型；passFilter 每次都要读，别在热路径里反复解析 select */
+function devList(){
  const cnt={};let none=0;
  DATA.forEach(x=>{const c=String(x.cam||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
- const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
- const v=s.value;
- s.innerHTML='<option value="">全部</option>'
-  +list.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'（'+cnt[c]+'）</option>').join('')
-  +'<option value="__none__">无设备信息（'+none+'）</option>';
- s.value=[...s.options].some(o=>o.value===v)?v:'';
- syncSelLabels();
+ const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(c=>({cam:c,n:cnt[c]}));
+ if(none)list.push({cam:'__none__',n:none});
+ return list;
+}
+function devSelSet(){const s=$('fDev');return new Set(s?[...s.options].filter(o=>o.selected).map(o=>o.value):[])}
+function devLabel(v){return v==='__none__'?'无设备信息':v}
+/* select 只用来存值（multiple），UI 全是我们自己画的按钮 */
+function buildDevs(){
+ const s=$('fDev');if(!s)return;
+ const prev=devSelSet();
+ s.innerHTML=devList().map(d=>'<option value="'+esc(d.cam)+'">'+esc(devLabel(d.cam))+'</option>').join('');
+ [...s.options].forEach(o=>{o.selected=prev.has(o.value)});
+ renderDevPop();syncDevLabel();
+}
+function syncDevLabel(){
+ DEV_SEL=devSelSet();
+ const btn=$('fDevBtn'),txt=$('fDevText');
+ const names=[...DEV_SEL].map(devLabel);
+ txt.textContent=!names.length?'全部':(names.length===1?names[0]:names[0]+' 等 '+names.length+' 种');
+ if(btn){
+  btn.title=!names.length?'按设备筛选（可多选，当前全部）':'按设备筛选（当前：'+names.join('、')+'）';
+  btn.classList.toggle('on',names.length>0);
+  const f=btn.closest('.fitem');if(f)f.classList.toggle('on',names.length>0);
+ }
+}
+function renderDevPop(){
+ const pop=$('fDevPop');if(!pop)return;
+ const sel=devSelSet(),list=devList();
+ pop.replaceChildren();
+ const mk=(v,label,n)=>{
+  const b=document.createElement('button');b.type='button';
+  const isAll=(v==='');
+  b.className='opt devopt'+((isAll?!sel.size:sel.has(v))?' on':'');b.dataset.v=v;b.title=label+'（'+n+' 张）';
+  const nm=document.createElement('span');nm.className='devn';nm.textContent=label;
+  const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
+  b.appendChild(nm);b.appendChild(ct);
+  b.onmousedown=e=>e.preventDefault();        /* 别让按钮失焦，弹层保持展开 */
+  b.onclick=e=>{
+   e.stopPropagation();
+   const s=$('fDev');
+   if(isAll){[...s.options].forEach(o=>o.selected=false)}   /* 「全部」= 清空设备条件 */
+   else{const o=[...s.options].find(x=>x.value===v);if(!o)return;o.selected=!o.selected}
+   renderDevPop();syncDevLabel();syncFilterState();render();
+  };
+  return b;
+ };
+ pop.appendChild(mk('','全部',DATA.length));
+ list.forEach(d=>pop.appendChild(mk(d.cam,devLabel(d.cam),d.n)));
 }
 /* 机型是后台慢慢扫出来的：扫完之前先轮询 /api/devices，完事把文件列表重拉一遍拿 cam */
 let devPollTimer=null,devPollDone=false;
@@ -3384,8 +3450,8 @@ function passFilter(x){
  if(sv==='lg'&&!(x.mb>5&&x.mb<=20))return false;
  if(sv==='xl'&&!(x.mb>20))return false;
  const ev=$('fExt').value;if(ev&&x.ext!==ev)return false;
- const dv=$('fDev').value;
- if(dv){const cam=String(x.cam||'');if(dv==='__none__'?!!cam:cam!==dv)return false}
+ const dv=DEV_SEL;
+ if(dv.size){const cam=String(x.cam||'').trim()||'__none__';if(!dv.has(cam))return false}
  const kv=$('fKind').value;
  if(kv==='photo'&&isVideo(x))return false;
  if(kv==='video'&&!isVideo(x))return false;
@@ -4605,10 +4671,12 @@ $('q').oninput=()=>{
  clearTimeout(qTimer);
  qTimer=setTimeout(()=>{qTimer=null;render()},120);
 };
-['fKind','fSize','fExt','fDev','fNote'].forEach(id=>{
+['fKind','fSize','fExt','fNote'].forEach(id=>{
  $(id).onchange=()=>{syncSelLabels();render()};
  $(id+'Btn').onclick=e=>{e.stopPropagation();buildSelPop(id);togglePop(id+'Pop',id+'Btn')};
 });
+/* 设备是多选下拉：点开时按当前选中项重画一遍，点选项不收起弹层 */
+$('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains('show'))renderDevPop();togglePop('fDevPop','fDevBtn')};
 $('fNoTag').onchange=()=>{syncFilterState();render()};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();togglePop('fRatingPop','fRatingBtn')};
 document.querySelectorAll('#fRatingPop [data-rate]').forEach(b=>{
@@ -4617,7 +4685,7 @@ document.querySelectorAll('#fRatingPop [data-rate]').forEach(b=>{
 $('rateAll').onclick=e=>{e.stopPropagation();setRates([0,1,2,3,4,5])};
 $('rateNone').onclick=e=>{e.stopPropagation();setRates([])};
 syncRateUI();
-$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';$('fSize').value='';$('fExt').value='';$('fDev').value='';$('fNote').value='';$('fNoTag').checked=false;syncSelLabels();syncFilterState();render()};
+$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';$('fSize').value='';$('fExt').value='';[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';$('fNoTag').checked=false;renderDevPop();syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
 /* 打标按钮：把「选中的常用标签」+ 输入框里手敲的词一起落到所选图片上 */
 $('batchAdd').onclick=async()=>{
@@ -4982,7 +5050,14 @@ function togglePop(id,btnId,force){
  const pop=$(id),btn=$(btnId);
  const open=(typeof force==='boolean')?force:!pop.classList.contains('show');
  POP_PAIRS.forEach(([p,b])=>{if(p!==id){$(p).classList.remove('show');$(b).classList.remove('on')}});
- if(open){pop.classList.add('show');btn.classList.add('on');btn.setAttribute('aria-expanded','true');placePop(pop,btn)}
+ if(open){pop.classList.add('show');btn.classList.add('on');btn.setAttribute('aria-expanded','true');placePop(pop,btn);
+  /* 长菜单（设备下拉 20 多项）要能滚，而且每次打开都从「当前选中项」看起，
+     不要沿用上次的滚动位置——否则一打开就停在半山腰 */
+  if(pop.classList.contains('selpop')){
+   const on=pop.querySelector('.opt.on');
+   pop.scrollTop=on?Math.max(0,on.offsetTop-(pop.clientHeight-on.offsetHeight)/2):0;
+  }
+ }
  else{pop.classList.remove('show');btn.classList.remove('on');btn.setAttribute('aria-expanded','false')}
 }
 function closeAllPops(){POP_PAIRS.forEach(([p,b])=>{$(p).classList.remove('show');$(b).classList.remove('on')})}
