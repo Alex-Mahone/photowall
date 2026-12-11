@@ -743,6 +743,13 @@ body.filmdrag *{cursor:row-resize!important}
    看着就是弹层先在下边闪一下再跳到正上方。读的时候整块先别显示（仍占位、能量尺寸），
    摆到最终位置再露出来。 */
 .pop.placing{opacity:0!important;visibility:hidden;animation:none!important}
+/* 「移动到分类」的弹层由 JS 精确定位（left/top 都算好了、transform 被钉成 none），
+   不能再套 popFixedIn 那套 translate(-50%) 的入场动画——动画的 transform 优先级高于
+   行内样式，入场这 160ms 里弹层会整体左移半个宽度，动画结束再"啪"地弹回原位，
+   看着就是又跳了一下。这里只淡入，位移全交给 JS。 */
+#movePop{animation:none}
+#movePop.show{animation:moveFadeIn .16s ease-out}
+@keyframes moveFadeIn{from{opacity:0}to{opacity:1}}
 .pop .grp{margin-bottom:12px}
 .pop .grp:last-child{margin-bottom:0}
 .pop .grp>label{display:block;font-size:11px;color:var(--sub);margin:0 0 6px 2px}
