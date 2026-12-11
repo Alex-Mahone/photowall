@@ -1123,7 +1123,7 @@ body.devdrag *{cursor:move!important}
  <div class="lbtop">
   <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
-  <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="5" max="800" step="1" value="100" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
+  <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="0" max="1000" step="1" value="699" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
   <button class="tbtn" id="btnRot" title="旋转 90°（R）" aria-label="旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
   <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
@@ -3565,29 +3565,26 @@ function fitScale(){
  return Math.min(cw/(rotOdd()?ih:iw),ch/(rotOdd()?iw:ih));
 }
 /* 按 s（每图片像素的屏幕像素）把盒子和图摆好，返回视觉尺寸 */
-/* 缩放条：显示「当前显示像素 / 原图像素」的百分比；下限跟「适应窗口」走，上限 800%。
-   拖滑块＝进入手动缩放，以视图中心为锚，图不会往左上角跑。 */
+/* 缩放条：固定 20%–200% 的绝对值（100% = 原尺寸 1:1），跟右侧「适应/1:1」两档互不影响。
+   轨道用对数刻度（20→200 正好一个数量级）：滑块走 1/10 轨道 ≈ 乘 1.26，低倍区更细腻。
+   视图当前比例落在 20–200 之外（比如大图适应只有 14%）时，滑块贴边，但百分比照实显示。 */
+const ZMIN=0.2,ZMAX=2.0,ZTOTAL=1000;
+function scaleToT(s){const q=Math.max(ZMIN,Math.min(ZMAX,s));return Math.round(Math.log(q/ZMIN)/Math.log(ZMAX/ZMIN)*ZTOTAL)}
+function tToScale(v){return ZMIN*Math.pow(ZMAX/ZMIN,Math.max(0,Math.min(ZTOTAL,v))/ZTOTAL)}
 function syncZoomUI(){
  const rng=$('zoomRange'),out=$('zoomPct');
  if(!rng||!out)return;
  const f=fitScale();
  const cur=lbZoom?lbScale:f;
  if(!f||!cur){out.textContent='—';return}
- const pct=Math.round(cur*100);
- const lo=Math.max(1,Math.round(f*100));
- rng.min=lo;rng.max=800;
- rng.value=Math.min(800,Math.max(lo,pct));
- out.textContent=pct+'%';
- const sp=Math.max(1,800-lo);
- rng.style.setProperty('--p',(((rng.value-lo)/sp)*100).toFixed(1)+'%');
+ out.textContent=Math.round(cur*100)+'%';
+ const t=scaleToT(cur);
+ rng.value=t;
+ rng.style.setProperty('--p',(t/ZTOTAL*100).toFixed(1)+'%');
 }
 $('zoomRange').addEventListener('input',()=>{
  const x=shown[cur];if(!x||isVideo(x))return;
- const v=+$('zoomRange').value/100;if(!(v>0))return;
- const f=fitScale();
- /* 拖回最左端（＝适应窗口的比例）就退回适应，别停在「手动缩放但比例等于适应」的状态。
-    min 是取整后的整数百分比，可能比真实适应比例大一点点，所以按「到端点」判断而不是数值比较 */
- if(f&&(+$('zoomRange').value<=+$('zoomRange').min||v<=f*1.001)){setFitMode();return}
+ const v=tToScale(+$('zoomRange').value);if(!(v>0))return;
  const m=$('lbmain'),box=$('bigbox'),r=box.getBoundingClientRect();
  const cx=r.left+r.width/2,cy=r.top+r.height/2;
  lbZoom=true;lbScale=v;m.classList.add('zoom');syncViewBtns();
@@ -3655,7 +3652,7 @@ function setZoom(on,ev,scale){
   m.classList.remove('zoom');syncViewBtns();fitBig();return;
  }
  const enter=!lbZoom;
- lbZoom=true;lbScale=Math.max(.02,scale||1);zoomPending=null;
+ lbZoom=true;lbScale=Math.min(ZMAX,Math.max(ZMIN,scale||1));zoomPending=null;
  m.classList.add('zoom');syncViewBtns();
  const draw=()=>applySize(lbScale);
  if(enter){m.scrollLeft=0;m.scrollTop=0}
@@ -3674,11 +3671,13 @@ $('lbmain').addEventListener('wheel',e=>{
  if(!x||isVideo(x)||!im||!im.naturalWidth||im.style.display==='none')return;
  const f=fitScale(); if(!f)return;
  const curS=lbZoom?lbScale:f;
+ /* 已经顶到 20% / 200% 就别再动了（否则从「适应 14%」往下滚会反向跳到 20%） */
+ if(e.deltaY<0&&curS>=ZMAX-1e-4)return;
+ if(e.deltaY>0&&curS<=ZMIN+1e-4)return;
  const k=e.deltaY<0?1.12:1/1.12;
- const ns=Math.min(8,Math.max(f,curS*k));
+ const ns=Math.min(ZMAX,Math.max(ZMIN,curS*k));
  e.preventDefault();
  if(Math.abs(ns-curS)<1e-4)return;
- if(ns<=f*1.001){setZoom(false);return}
  if(!lbZoom){setZoom(true,e,ns);return}
  lbScale=ns;
  withAnchor(e.clientX,e.clientY,()=>applySize(lbScale));
