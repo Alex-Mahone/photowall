@@ -241,15 +241,16 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),color .15s,border-color .15s,background .15s,visibility 0s linear 0s}
 .batchclear:hover{color:var(--fg);background:var(--accent-soft);border-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.batchclear,.batchclear.show{transition:none}}
-/* 图标按钮：与右侧回顶按钮同一观感——30px 圆形、细描边，悬停染主题色；删除保持红描边 */
-.batch button.bico{width:30px;height:30px;padding:0;box-sizing:border-box;border-radius:50%;background:transparent;
+/* 图标按钮：与右侧回顶按钮同一观感——32px 圆形、细描边，悬停染主题色；删除保持红描边 */
+.batch button.bico{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%;background:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:0;border:1px solid var(--border);color:var(--fg)}
-.batch button.bico svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.batch button.bico svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .batch button.bico:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .batch button.bico.danger{color:var(--danger);border-color:var(--danger);background:transparent}
 .batch button.bico.danger:hover{background:rgba(220,38,38,.08);border-color:var(--danger);color:var(--danger)}
-/* 打标那颗蓝色圆钮也收到 30px，和三个图标钮等大 */
-.batch #batchAdd{width:30px;height:30px;padding:0;box-sizing:border-box;border-radius:50%}
+/* 打标那颗蓝色圆钮也收到 32px，和三个图标钮等大；图标 17px 略大于其他，圆形轮廓自带留白 */
+.batch #batchAdd{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%}
+.batch #batchAdd svg{width:17px;height:17px}
 .syncbox{display:none;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-top:9px;font-size:12px;line-height:1.7;box-shadow:var(--shadow)}
 .syncbox.show{display:block}
 
