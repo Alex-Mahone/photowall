@@ -893,6 +893,118 @@ def remove_from_index(paths):
     _invalidate_files()   # 删完立刻让 /api/files 重新组装，否则列表里还留着已删的图
 
 
+# ---------- 移动到文件夹：库内物理搬文件，标签 / 相册 / 缩略图一起跟着搬 ----------
+def lib_root():
+    return _libs["items"][_libs["current"]]["path"]
+
+
+def folder_list():
+    """库内所有目录（相对路径 + 层级 + 本层图片数），给「移动到文件夹」列目录用。
+    只列真实存在的目录，最多 4 层——整理库就「01_拍摄照片 / 02_拍摄视频 / 03_网络素材」这几层。"""
+    root = lib_root()
+    out = []
+    if not os.path.isdir(root):
+        return out
+    try:
+        for dp, dns, fns in os.walk(root):
+            rel = os.path.relpath(dp, root)
+            rel = "" if rel == "." else rel
+            dns[:] = sorted(d for d in dns if not d.startswith("."))
+            depth = 0 if not rel else rel.count(os.sep) + 1
+            if depth >= 4:
+                dns[:] = []
+            n = sum(1 for f in fns if os.path.splitext(f)[1].lower() in MEDIA_EXT)
+            out.append({"path": rel.replace(os.sep, "/"),
+                        "name": _lib_name(root) if not rel else os.path.basename(dp),
+                        "depth": depth, "count": n})
+    except Exception:
+        return []
+    out.sort(key=lambda x: (x["path"].count("/"), x["path"]))
+    return out
+
+
+def move_files(paths, target):
+    """把库内的文件搬到库内的另一个目录（保持文件名，重名自动加 (2)）。
+    搬完同步：标签/评分/备注（tags 表）、相册归属（album_items）、内存索引、缩略图缓存。
+    只允许库内互搬：跨库或搬到库外一律拒绝，避免动到用户别处的文件。"""
+    root = lib_root()
+    if not os.path.isdir(root):
+        return {"ok": False, "error": "图库未连接"}
+    tgt = os.path.normpath(os.path.join(root, str(target or "").replace("/", os.sep)))
+    if os.path.normcase(tgt) != os.path.normcase(os.path.normpath(root)) and not _is_under(tgt, root):
+        return {"ok": False, "error": "目标文件夹不在图库内"}
+    if not os.path.isdir(tgt):
+        return {"ok": False, "error": "目标文件夹不存在"}
+
+    moved, failed = [], []
+    con = sqlite3.connect(DB)
+    try:
+        for p in (paths or []):
+            p = str(p)
+            if p not in PATHSET or not os.path.isfile(p):
+                failed.append([p, "文件不存在或不在图库中"])
+                continue
+            if os.path.normcase(os.path.dirname(os.path.normpath(p))) == os.path.normcase(tgt):
+                failed.append([p, "已经在这个文件夹里"])
+                continue
+            dest = os.path.join(tgt, _unique_name(tgt, os.path.basename(p)))
+            ok = False
+            err = ""
+            for _ in range(4):                 # 缩略图/尺寸的后台线程可能正读着它，等一会儿再试
+                try:
+                    shutil.move(p, dest)
+                    ok = True
+                    break
+                except Exception as e:
+                    err = str(e)
+                    time.sleep(0.15)
+            if not ok:
+                failed.append([p, err])
+                continue
+            # 元数据跟着搬：tags 主键与 album_items 的外键都是路径
+            try:
+                con.execute("delete from tags where path=?", (dest,))
+                con.execute("update or ignore tags set path=? where path=?", (dest, p))
+                con.execute("delete from tags where path=?", (p,))
+                con.execute("delete from album_items where path=?", (dest,))
+                con.execute("update or ignore album_items set path=? where path=?", (dest, p))
+                con.execute("delete from album_items where path=?", (p,))
+                con.execute("update albums set cover=? where cover=?", (dest, p))
+                con.commit()
+            except Exception:
+                pass
+            # 缩略图/尺寸缓存按路径哈希存，旧键作废、新键交给后台补
+            with _dims_lock:
+                _dims.pop(fid(p), None)
+            tp = os.path.join(THUMBS, fid(p) + ".jpg")
+            if os.path.exists(tp):
+                try:
+                    os.remove(tp)
+                except Exception:
+                    pass
+            purge_video_cache(p)
+            with _lib_lock:
+                try:
+                    FILES[FILES.index(p)] = dest
+                except ValueError:
+                    FILES.append(dest)
+                PATHSET.discard(p)
+                PATHSET.add(dest)
+                IDMAP[fid(dest)] = dest
+            moved.append([p, dest])
+    finally:
+        con.close()
+
+    if moved:
+        try:
+            save_dims()
+        except Exception:
+            pass
+        _invalidate_files()   # 路径变了，/api/files 的缓存必须重算
+    return {"ok": True, "moved": moved, "failed": failed,
+            "target": os.path.relpath(tgt, root)}
+
+
 def snapshot():
     """取一致的文件索引快照，扫描与请求并发时不会读到半截列表。"""
     with _lib_lock:
@@ -1877,17 +1989,37 @@ def _tiff_exif(path):
                     val = e[8:12]
                     if tag in (0x8769, 0x8825):
                         ptrs[tag] = struct.unpack(endian + "I", val)[0]
+                    elif tag == 330:          # SubIFDs：RAW 的原图宽高藏在这层（IFD0 里没有）
+                        if cnt <= 1:
+                            subs = [struct.unpack(endian + "I", val)[0]]
+                        else:
+                            f.seek(struct.unpack(endian + "I", val)[0])
+                            raw_subs = f.read(4 * cnt)
+                            subs = list(struct.unpack(endian + "I" * cnt, raw_subs))
+                        ptrs.setdefault(330, []).extend(subs)
                     elif tag in want:
                         found[tag] = read_value(typ, cnt, val)
                 return found, ptrs
 
             out = {}
-            v0, ptrs = read_ifd(first, {271, 272, 306})
+            v0, ptrs = read_ifd(first, {271, 272, 306, 256, 257})
             out.update(v0)
             if 0x8769 in ptrs:
                 v1, _ = read_ifd(ptrs[0x8769],
                                  {36867, 33434, 33437, 34855, 34867, 37386, 42036})
                 out.update(v1)
+            # 尺寸：IFD0 里没有就下钻 SubIFD（索尼 ARW 就是这样），取面积最大的那层当原图
+            if not (out.get(256) and out.get(257)):
+                best = None
+                for so in (ptrs.get(330) or []):
+                    v2, _ = read_ifd(so, {256, 257})
+                    w, h = v2.get(256), v2.get(257)
+                    if not w or not h or not (64 <= w <= 40000 and 64 <= h <= 40000):
+                        continue
+                    if best is None or w * h > best[0]:
+                        best = (w * h, w, h)
+                if best:
+                    out[256], out[257] = best[1], best[2]
             return out
     except Exception:
         return {}
@@ -1902,6 +2034,9 @@ def _tiff_exif_dict(path):
         g["make"] = d[271]
     if 272 in d:
         g["model"] = d[272]
+    # TIFF 头里的 ImageWidth / ImageLength 就是原图尺寸：没装 rawpy 的打包版靠它补「尺寸」
+    if d.get(256) and d.get(257):
+        g["w"], g["h"] = d[256], d[257]
     if 36867 in d:
         g["shot"] = d[36867]
     elif 306 in d:
@@ -1997,6 +2132,9 @@ def exif_info(path):
                         info["w"], info["h"] = int(r.sizes.width), int(r.sizes.height)
             except Exception:
                 pass
+        # 打包版没有 rawpy：用 TIFF 头的 ImageWidth/ImageLength 补尺寸（都拿不到就留空，不猜）
+        if (not info["w"] or not info["h"]) and g.get("w") and g.get("h"):
+            info["w"], info["h"] = int(g["w"]), int(g["h"])
     else:
         try:
             im = Image.open(path)
@@ -2534,6 +2672,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self.send_file(HTML, "text/html; charset=utf-8", cache=False)
             return
+        if path == "/api/folders":
+            self.send_json({"ok": True, "root": os.path.basename(os.path.normpath(lib_root())),
+                            "path": lib_root(), "folders": folder_list()})
+            return
         if path == "/api/files":
             scope = q.get("scope", ["assets"])[0]
             self.send_json(_files_json(scope))
@@ -2971,6 +3113,16 @@ class Handler(BaseHTTPRequestHandler):
             d = json.loads(body)
             ok, msg = reveal_in_explorer(d.get("path", ""))
             self.send_json({"ok": ok, "error": "" if ok else msg})
+            return
+        if u.path == "/api/move":
+            try:
+                d = json.loads(body) if body.strip() else {}
+                if not isinstance(d, dict):
+                    raise ValueError("body 不是 JSON 对象")
+            except Exception:
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
+            self.send_json(move_files(d.get("paths") or [], d.get("target") or ""))
             return
         if u.path == "/api/delete":
             d = json.loads(body)
