@@ -144,21 +144,21 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 选中的名字很长（Apple iPad Pro (11-inch) (3rd generation)）时不要换行把整行撑高，省略号 + 悬停看全名 */
 .selbtn>span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .selbtn svg{flex:none;width:10px;height:10px;color:var(--sub)}
-.selpop{width:max-content;min-width:0;padding:6px 0}
+.selpop{width:max-content;min-width:0;padding:8px 0}
 .selpop .opt{display:block;width:100%;text-align:left;padding:5px 7px;border:0;background:transparent;
-  border-radius:6px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap;margin:0}
+  border-radius:8px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap;margin:0}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
 .selpop .opt.on{background:var(--accent);color:#fff}
 /* 菜单太长就滚动：设备下拉有 20 多项，不限制高度会把弹层拉到顶天立地。
    上下留白留在弹层自己身上（滚动区之外），滚到底也不会把最后一行切在边框上；
    左右留白交给里面那层 .sl，滚动条照样贴在右边缘，位置和以前一样 */
 .selpop{max-height:min(56vh,420px);overflow:hidden;overscroll-behavior:contain}
-.pop.selpop>.sl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:0 0 0 6px;scroll-snap-type:y mandatory;scrollbar-gutter:stable}
+.pop.selpop>.sl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:0 0 0 8px;scroll-snap-type:y mandatory;scrollbar-gutter:stable}
 /* 项间距用 gap：通用 .opt 自带 margin-bottom:6px，最后一项再留一条会让下方空白比左右宽一圈 */
 .pop.selpop.show{display:flex;flex-direction:column;gap:2px}
 .selpop .opt{flex:0 0 auto;scroll-snap-align:start}
 /* 滚动条的槽必须透明：默认槽是整块卡片底色，贴着右缘就成了一条直角白条，把弹层圆角切掉 */
-.pop.selpop>.sl::-webkit-scrollbar{width:6px}
+.pop.selpop>.sl::-webkit-scrollbar{width:8px}
 .pop.selpop>.sl::-webkit-scrollbar-track{background:transparent}
 .pop.selpop>.sl::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border:1px solid transparent;background-clip:content-box;border-radius:6px}
 .pop.selpop>.sl::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
@@ -190,10 +190,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fRatingText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* .pop 的通用 width 在后面，同优先级会覆盖，这里用 ID 锁定宽度 */
 #fRatingPop{width:128px;padding:8px}
-#fKindPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
+#fKindPop,#fNotePop{width:max-content;min-width:0;padding:8px 0} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
-#fSizePop,#fExtPop,#fDevPop{width:max-content;max-width:320px;padding:6px 0}
+#fSizePop,#fExtPop,#fDevPop{width:max-content;max-width:320px;padding:8px 0}
 #fSizePop .opt,#fExtPop .opt,#fDevPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
 /* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
 #fSizePop .devn,#fExtPop .devn,#fDevPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5400,8 +5400,8 @@ function togglePop(id,btnId,force){
    if(f0){
     const step=f0.offsetHeight+2;
     const lim=Math.min(420,Math.round(innerHeight*0.56));
-    const n=Math.max(1,Math.floor((lim-12)/step));
-    pop.style.maxHeight=(12+n*step)+'px';   /* 2px 边框 + 上下各 6px 留白 + n 行（含行距） */
+    const n=Math.max(1,Math.floor((lim-16)/step));
+    pop.style.maxHeight=(16+n*step)+'px';   /* 2px 边框 + 上下各 8px 留白 + n 行（含行距） */
    }
    const on=pop.querySelector('.opt.on');
    sl.scrollTop=on?Math.max(0,on.offsetTop-(sl.clientHeight-on.offsetHeight)/2):0;
