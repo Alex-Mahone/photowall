@@ -3241,7 +3241,7 @@ async function doMove(target){
  /* 提示放在重载和大图收尾之后：视图重排要一两秒，早弹会被刷掉；带撤销时多留一会儿 */
  toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
   +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''),
-  moved.length?{label:'撤销',fn:undoLastMove,keep:12000}:null);
+  moved.length?{label:'撤销',fn:undoLastMove,keep:8000}:null);
 }
 function drawAlbums(){
  const x=shown[cur],el=$('alblist');if(!el||!x)return;
