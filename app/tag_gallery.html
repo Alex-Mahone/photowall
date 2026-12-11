@@ -937,6 +937,15 @@ html.devmode #devPanel{display:block}
 .dv-k{flex:0 0 82px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-k b{font-weight:600;color:var(--sub)}
 .dv-row input[type=range]{flex:1;min-width:0}
+/* 开发者面板的滑杆自绘成和大图缩放条同一套：细轨道 + 白色圆滑块（外圈主题色），
+   别用原生 accent-color——那套在亮色主题下轨道是深灰、滑块跟轨道同色，糊成一条 */
+#devPanel input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;cursor:pointer;margin:0}
+#devPanel input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+  background:linear-gradient(to right,var(--accent) 0,var(--accent) var(--p,0%),rgba(128,128,128,.34) var(--p,0%),rgba(128,128,128,.34) 100%)}
+#devPanel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+#devPanel input[type=range]:focus-visible{outline:none}
+#devPanel input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .dv-row input[type=color]{width:34px;height:22px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer}
 /* 色块本身也要圆角：WebView2 默认把颜色画成硬边方块，得单独给 swatch 上圆角 */
 .dv-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
@@ -1885,6 +1894,15 @@ function placeDevPanel(){
   p.style.right='auto';
  }else{p.style.left='';p.style.top='';p.style.right=''}
 }
+/* 开发者面板的自绘滑杆：--p 决定渐变里主题色画到哪一段（原生 accent-color 没法把滑块做成白色） */
+function syncRangeFill(el){
+ if(!el||el.type!=='range')return;
+ const mn=+el.min||0,mx=+el.max;
+ const v=Math.max(mn,Math.min(isFinite(mx)?mx:100,+el.value||0));
+ el.style.setProperty('--p',(mx>mn?((v-mn)/(mx-mn)*100):0).toFixed(2)+'%');
+}
+function syncDevRanges(){document.querySelectorAll('#devPanel input[type=range]').forEach(syncRangeFill)}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.type==='range'&&t.closest('#devPanel'))syncRangeFill(t)});
 function applySettings(){
  const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
  document.documentElement.style.setProperty('--col-w',s+'px');
@@ -1988,6 +2006,7 @@ function applySettings(){
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
  if($('devBandSeg'))[...$('devBandSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.b==='1')===pill));
+ syncDevRanges();   /* 自绘滑杆的填充长度（--p）跟着当前值重算一次 */
  placeDevPanel();
  $('hiddenTagName').textContent=hiddenName()||'隐藏';
  settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
