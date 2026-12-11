@@ -529,7 +529,7 @@ html.rz-nofx .card img{transition:none!important}
 /* 旋转：img 自己按「未旋转」的尺寸排，外面这层盒子按「旋转后」的视觉尺寸占位，
    这样 90°/270° 时占位也跟着变成长方形，滚动范围和居中都以盒子为准，不会切边。 */
 #bigbox{flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}
-#big{flex:0 0 auto;object-fit:contain;border-radius:3px;background:var(--card);cursor:zoom-in;transform-origin:center center}
+#big{flex:0 0 auto;object-fit:contain;border-radius:3px;background:var(--card);cursor:default;transform-origin:center center}
 /* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
 .lbmain.overflowing .lbarrow{display:none}
 #bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
@@ -615,7 +615,7 @@ html.rz-nofx .card img{transition:none!important}
    只把滚动条藏起来，改由 grab/grabbing 光标提示"这里能拖" */
 .lbmain.zoom::-webkit-scrollbar{width:0;height:0;display:none}
 .lbmain.zoom #bigbox{max-width:none;max-height:none}
-.lbmain.zoom #big{max-width:none;max-height:none;flex:0 0 auto;margin:0;border-radius:0;background:none;cursor:grab}
+.lbmain.zoom #big{max-width:none;max-height:none;flex:0 0 auto;margin:0;border-radius:0;background:none;cursor:default}
 .lbmain.zoom.pan #big{cursor:grabbing}
 /* 适应窗口但长图/超宽图溢出的情况也能拖（mousedown 早放行），光标同步提示 */
 .lbmain.overflowing #big{cursor:grab}
@@ -4052,8 +4052,20 @@ function applySize(s){
  im.style.height=(rotOdd()?bw:bh)+'px';
  im.style.maxWidth='none';im.style.maxHeight='none';
  im.style.transform=lbRot?'rotate('+lbRot+'deg)':'';
- syncZoomUI();
+ syncZoomUI();syncLBCursor();
  return [bw,bh];
+}
+/* 大图光标：一律用系统普通指针（箭头），不做放大镜、不自己画框——
+   放大镜在「点一下进 1:1」和「滚轮缩放」两种语义之间本来就说不清，
+   自绘那套又和系统指针的粗细对不上。唯一的例外是「当前画面能拖动」时
+   给手形（照片查看器的通行做法，Windows 照片、预览都是这样），
+   拖动过程中是抓住的手。 */
+function syncLBCursor(){
+ const m=$('lbmain'),im=$('big');
+ if(!m||!im)return;
+ if(m.classList.contains('pan')){im.style.cursor='grabbing';return}
+ const over=m.scrollWidth>m.clientWidth+1||m.scrollHeight>m.clientHeight+1;
+ im.style.cursor=over?'grab':'default';
 }
 function fitBig(){
  const m=$('lbmain'),im=$('big');
@@ -4069,7 +4081,7 @@ function fitBig(){
  if(bh>ch&&bh-ch<2){applySize((ch/(rotOdd()?im.naturalWidth:im.naturalHeight)));bh=ch}
  const over=(bw>cw+1||bh>ch+1);
  if(over)m.classList.add('overflowing');
- im.style.cursor=over?'grab':'zoom-in';
+ syncLBCursor();
  /* 溢出时水平居中、垂直从顶部开始（长图要先看开头） */
  m.scrollLeft=Math.max(0,(m.scrollWidth-m.clientWidth)/2);
  m.scrollTop=0;
@@ -4160,7 +4172,7 @@ $('lbmain').addEventListener('mousedown',e=>{
  if(!lbZoom&&!$('lbmain').classList.contains('overflowing'))return;
  zoomDrag=false;
  panSt={x:e.clientX,y:e.clientY,sl:$('lbmain').scrollLeft,st:$('lbmain').scrollTop};
- $('lbmain').classList.add('pan');
+ $('lbmain').classList.add('pan');syncLBCursor();
  e.preventDefault();                     /* 拦住图片原生拖拽（拖出一个半透明影子） */
 });
 window.addEventListener('mousemove',e=>{
@@ -4169,7 +4181,7 @@ window.addEventListener('mousemove',e=>{
  if(Math.abs(dx)+Math.abs(dy)>3)zoomDrag=true;
  m.scrollLeft=panSt.sl-dx;m.scrollTop=panSt.st-dy;
 });
-window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan')}});
+window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan');syncLBCursor()}});
 $('btnFit').onclick=()=>setFitMode();
 $('btnRaw').onclick=()=>{lbMode='raw';setZoom(true,null,1)};
 $('btnRot').onclick=()=>rotateBy(90);
