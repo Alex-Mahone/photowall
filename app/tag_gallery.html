@@ -273,8 +273,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch button.bico{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%;background:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:0;border:1px solid var(--border);color:var(--fg)}
 .batch button.bico svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-/* 相册 / 移动到文件夹这两枚线条更细密，同样 18px 看着比实心的打标钮小一圈，各自放到 19px 找齐视觉重量 */
-.batch #batchAlbum svg,.batch #batchMove svg{width:19px;height:19px;stroke-width:1.75}
+/* 相册 / 移动到文件夹这两枚线条更细密，同样 18px 看着比实心的打标钮小一圈，各自放大一点找齐视觉重量；
+   但 folder-input 的路径几乎铺满 24 网格（2→22），album 只占 4→20，同样 19px 前者显大，所以移动收一档 */
+.batch #batchAlbum svg{width:19px;height:19px;stroke-width:1.75}
+.batch #batchMove svg{width:17px;height:17px;stroke-width:1.75}
 .batch button.bico:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .batch button.bico.danger{color:var(--danger);border-color:var(--danger);background:transparent}
 .batch button.bico.danger:hover{background:rgba(220,38,38,.08);border-color:var(--danger);color:var(--danger)}
@@ -2636,8 +2638,15 @@ function bandEl(p){
 /* 组筛选：只保留 groupOf(x).key === groupFilter 的图。空串表示不筛。
    换排序依据等于换了分组维度，旧键就没意义了，setView 里会一并清掉。 */
 var groupFilter='',groupFilterLabel='';
+/* 胶囊文案：按名称分组时组的 label 只有一个字母（W / S），单看「只看：W」不知道在说什么，
+   这里补一层维度说明（首字 W / 首字 0–9 / 首字 符号）；其他维度 label 本身就带含义，原样用。 */
+function groupDesc(key,label){
+ const k=String(key||''),l=String(label||'');
+ if(k.indexOf('n_')===0&&l!=='无名称')return '首字 '+l;
+ return l;
+}
 function setGroupFilter(key,label){
- if(groupFilter===key){groupFilter='';groupFilterLabel=''}else{groupFilter=key||'';groupFilterLabel=label||''}
+ if(groupFilter===key){groupFilter='';groupFilterLabel=''}else{groupFilter=key||'';groupFilterLabel=groupDesc(key,label)}
  render();
  window.scrollTo(0,0);
  const c=$('groupChip');
