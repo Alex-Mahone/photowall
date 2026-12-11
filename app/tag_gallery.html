@@ -5414,7 +5414,7 @@ async function refreshIdent(){
   (last.moved||[]).slice(0,8).forEach(m=>rows.push('<div class="idrow"><span class="idt">找回</span><span class="idp" title="'+esc(m.from)+' → '+esc(m.to)+'">'+esc(baseName(m.from))+' → '+esc(baseName(m.to))+'</span><span class="idw">'+esc(m.how)+'</span></div>'));
   (last.suspect||[]).slice(0,6).forEach(m=>rows.push('<div class="idrow"><span class="idt sus">疑似</span><span class="idp" title="'+esc(m.from)+' → '+esc(m.to)+'">'+esc(baseName(m.from))+' → '+esc(baseName(m.to))+'</span><span class="idw">同名同大小</span></div>'));
   (last.lost||[]).slice(0,8).forEach(m=>rows.push('<div class="idrow"><span class="idt lost">失联</span><span class="idp" title="'+esc(m.path)+'">'+esc(baseName(m.path))+'</span><span class="idw">'+(m.size?(m.size/1048576).toFixed(1)+' MB':'')+'</span></div>'));
-  if((last.changed||[]).length)rows.push('<div class="idrow"><span class="idt sus">换图</span><span class="idp">'+last.changed.length+' 张：同一路径换了内容</span><span class="idw">标签待定</span></div>');
+  if((last.changed||[]).length)rows.push('<div class="idrow"><span class="idt sus">换图</span><span class="idp">'+last.changed.length+' 张：这个位置换了文件（文件编号/大小对不上）</span><span class="idw">标签待定</span></div>');
   if(box)box.innerHTML=rows.join('');
  }catch(e){
   const t=$('identStatText');if(t)t.textContent='读取失败：'+e.message;
