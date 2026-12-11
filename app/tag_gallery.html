@@ -3216,6 +3216,7 @@ function openLb(id){
     helper 的 mpvopen 自己会替换上一部；只有切到图片才真正关闭。 */
  if(prev&&isVideo(prev)&&!isVid)mpvClose();
  if(lbZoom)setZoom(false);            /* 翻到下一张回适应窗口，别把上一张的 1:1 滚位带过去 */
+ lbMode='fit';syncViewBtns();          /* 观看模式跟着复位：新图默认「适应」 */
  lbRot=0;                             /* 旋转只作用于当前这张，翻图回正 */
  const lb=$('lb'),im=$('big'),vid=$('bigvid');
  im.style.transform='';               /* 视频不跑 fitBig，这里顺手清掉上一张留下的角度 */
@@ -3632,7 +3633,7 @@ function fitBigSoon(){clearTimeout(fitBigTimer);fitBigTimer=setTimeout(fitBig,80
 window.addEventListener('resize',()=>{clearTimeout(fitBigTimer);requestAnimationFrame(fitBig)});
 
 /* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
-let lbZoom=false,lbScale=0,zoomDrag=false,zoomPending=null,panSt=null;
+let lbZoom=false,lbScale=0,lbMode='fit',zoomDrag=false,zoomPending=null,panSt=null;
 /* 以某个屏幕点为锚改缩放：改完让同一个「图内相对位置」仍停在该点下面 */
 function withAnchor(clientX,clientY,fn){
  const m=$('lbmain'),box=$('bigbox'),r=box.getBoundingClientRect();
@@ -3691,12 +3692,13 @@ $('big').addEventListener('load',()=>{
 $('lbmain').addEventListener('click',e=>{
  const t=e.target;
  if(t!==$('big')&&t!==$('bigbox'))return;
- if(!lbZoom){
+ /* 观看模式（适应 / 1:1）只由点图、两个按钮、键盘 1/0 决定；滚轮和缩放条只改大小，不动这个状态 */
+ if(lbMode==='fit'){
   if(zoomDrag){zoomDrag=false;return}    /* 刚拖过长图：这次算平移，不进 1:1 */
-  setZoom(true,e,1);return;
+  lbMode='raw';setZoom(true,e,1);return;
  }
  if(zoomDrag){zoomDrag=false;return}     /* 刚拖过：算平移，不算点击退回 */
- setZoom(false);
+ lbMode='fit';setZoom(false);
 });
 $('lbmain').addEventListener('mousedown',e=>{
  if(e.button!==0||e.target!==$('big'))return;
@@ -3729,10 +3731,11 @@ function rotateBy(deg){
  withAnchor(cx,cy,()=>applySize(lbScale));
 }
 function syncViewBtns(){
- $('btnFit').classList.toggle('on',!lbZoom);
- $('btnRaw').classList.toggle('on',!!lbZoom);
+ $('btnFit').classList.toggle('on',lbMode!=='raw');
+ $('btnRaw').classList.toggle('on',lbMode==='raw');
 }
 function setFitMode(){
+ lbMode='fit';
  if(lbZoom)setZoom(false);      /* 从 1:1 回来时先把原像素状态清掉 */
  syncViewBtns();
  fitBig();
@@ -3892,7 +3895,7 @@ function winTitlebar(on){
 function setImmersive(on,deferFit,skipBorder){
  immersive=!!on;
  /* 清单第33条：进沉浸默认整幅铺满窗口（fit），不在 1:1 像素态里进去 */
- if(immersive&&lbZoom&&!isVideo(shown[cur]))setZoom(false);
+ if(immersive&&lbZoom&&!isVideo(shown[cur])){lbMode='fit';setZoom(false)}
  $('lb').classList.toggle('immersive',immersive);
  $('btnImmersive').classList.toggle('on',immersive);
  /* 清单第37条：沉浸态连 Windows 标题栏一起收掉（屏幕全屏由它自己管边框，这里跳过） */
@@ -4262,7 +4265,7 @@ document.onkeydown=e=>{
  if(e.key===' '&&isVideo(shown[cur])&&!/^(INPUT|TEXTAREA|BUTTON)$/.test(e.target.tagName)){
   e.preventDefault();mpvPlayToggle();return;
  }
- if(e.key==='1'){if(!isVideo(shown[cur]))setZoom(!lbZoom,null,1);return}
+ if(e.key==='1'){if(!isVideo(shown[cur])){if(lbMode==='raw'){setFitMode()}else{lbMode='raw';setZoom(true,null,1)}}return}
  if(e.key==='0'){if(!isVideo(shown[cur]))setFitMode();return}
  if((e.key==='r'||e.key==='R')&&!typing){e.preventDefault();rotateBy(90);return}
  if(e.key==='Escape'){
