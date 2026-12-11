@@ -3213,7 +3213,18 @@ async function undoLastMove(){
  saveLastMove(failed.length?{pairs:m.pairs.filter(p=>failed.some(f=>f[0]===p[0])),target:m.target}:null);
  toast('已撤销 '+back.length+' 张的移动'+(failed.length?('，'+failed.length+' 张没回来：'+failed[0][1]):''));
  selected.clear();updateBatch();
+ const lbOpen=$('lb').classList.contains('show'),lbIdx=cur,lbPath=(shown[cur]||{}).path;
  await refreshAfterDelete();
+ /* 撤销时正开着这张：跟着新路径继续看，别把大图关掉 */
+ if(lbOpen&&lbPath){
+  const nx=DATA.find(v=>v.path===lbPath);
+  if(nx){
+   if(!shown.some(v=>v.id===nx.id)){
+    shown.splice(Math.max(0,Math.min(lbIdx,shown.length)),0,nx);lbTempId=nx.id;
+   }
+   openLb(nx.id);
+  }
+ }
 }
 async function doMove(target){
  const paths=movePickPaths();
@@ -3229,14 +3240,20 @@ async function doMove(target){
  /* 记一笔可撤销的账：pairs 是 [新路径, 老路径] */
  saveLastMove({pairs:moved.map(([a,b])=>[b,a]),target:j.target});
  /* 搬完路径全变了：原地留在灯箱里那张，按新路径重新找回来 */
- const mp=new Map(moved),curPath=(shown[cur]||{}).path;
+ const mp=new Map(moved),curPath=(shown[cur]||{}).path,lbIdx=cur;
  selected.clear();updateBatch();
  const lbOpen=$('lb').classList.contains('show');
  await refreshAfterDelete();
  if(lbOpen&&curPath&&mp.has(curPath)){
   const nx=DATA.find(v=>v.path===mp.get(curPath));
-  if(nx&&shown.some(v=>v.id===nx.id))openLb(nx.id);
-  else closeLb();     /* 搬到当前视图之外（别的分类/文件夹）就没得看了，关掉大图 */
+  if(nx){
+   /* 搬到当前视图之外也继续看这张：临时把它塞回原位，等退出大图再由 render() 收走 */
+   if(!shown.some(v=>v.id===nx.id)){
+    shown.splice(Math.max(0,Math.min(lbIdx,shown.length)),0,nx);
+    lbTempId=nx.id;
+   }
+   openLb(nx.id);
+  }else closeLb();
  }
  /* 提示放在重载和大图收尾之后：视图重排要一两秒，早弹会被刷掉；带撤销时多留一会儿 */
  toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
@@ -3922,6 +3939,8 @@ $('btnLbPick').onclick=()=>{const x=shown[cur];if(!x)return;
 $('btnImmersive').onclick=()=>setImmersive(!immersive);
 $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
+/* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
+let lbTempId=null;
 function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
  mpvClose();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
@@ -3938,6 +3957,8 @@ function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const 
  placeDevPanel();
  /* 大图期间窗口变过尺寸：墙没重排，关掉后补一次轻量布局（卡片内容不动） */
  if(wallRzDirty){wallRzDirty=false;setTimeout(()=>render({soft:true}),0)}
+ /* 刚搬走那张是临时塞回列表的：退出大图就把它从墙上收掉，回到移动前那个视图 */
+ if(lbTempId){lbTempId=null;render()}
 }
 let immersive=false,scrFull=false,immBeforeScr=false;
 function refitVideo(){const x=shown[cur];if(x&&isVideo(x)){mpvFit(x);mpvRect();progSync()}}
