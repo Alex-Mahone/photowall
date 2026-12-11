@@ -3157,7 +3157,7 @@ async function openMovePicker(mode,btn){
  let j=null;
  try{j=await (await fetch('/api/folders')).json()}catch(e){}
  if(!$('movePop').classList.contains('show'))return;
- const folders=((j&&j.folders)||[]).filter(f=>f.depth===0&&MOVE_CATS.includes(f.name));
+ const folders=((j&&j.folders)||[]).filter(f=>f.depth<=1&&MOVE_CATS.includes(f.name));
  window.__moveFolders=folders;
  $('movePopQ').value='';
  renderMoveFolders('');

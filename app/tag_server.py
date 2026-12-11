@@ -2498,7 +2498,8 @@ SMART_CATS = ("01_拍摄照片", "02_拍摄视频", "03_网络素材", "04_其�
 
 
 def _shot_dt(path, ext):
-    """拍摄时间：视频看容器元数据，图片看 EXIF，都没有就退回文件 mtime。"""
+    """拍摄时间，按可靠性依次退：容器元数据/EXIF → 文件名里的日期 → 所在文件夹名（2015-12 / 2015）
+    → 文件 mtime。打包版没有 ffprobe 时很多视频（和老图）都取不到元数据，靠后两级兜住。"""
     try:
         if ext in VIDEO_EXT:
             d = _video_shot(path)
@@ -2509,6 +2510,18 @@ def _shot_dt(path, ext):
             m = re.match(r"^((?:19|20)\d{2})-(\d{2})-(\d{2})", shot or "")
             if m:
                 return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except Exception:
+        pass
+    try:
+        d = _date_from_name(os.path.basename(path))
+        if d:
+            return d
+    except Exception:
+        pass
+    try:
+        m = re.match(r"^((?:19|20)\d{2})(?:-(\d{2}))?$", os.path.basename(os.path.dirname(path)) or "")
+        if m:
+            return datetime(int(m.group(1)), int(m.group(2) or 1), 1)
     except Exception:
         pass
     try:
