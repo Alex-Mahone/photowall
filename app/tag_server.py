@@ -739,7 +739,10 @@ def dim_of(path):
         # 打包版没有 rawpy、PIL 也开不了 RAW：用 TIFF 头里的原始尺寸兜底（否则瀑布流按 4:3 排，卡片大小跟别人不一样）
         try:
             g = _tiff_exif_dict(path)
-            wh = (int(g.get("w") or 0), int(g.get("h") or 0))
+            w, h = int(g.get("w") or 0), int(g.get("h") or 0)
+            if g.get("ori") in (5, 6, 7, 8):
+                w, h = h, w            # 竖拍：TIFF 头里是未旋转的宽高，转过来才对得上缩略图
+            wh = (w, h)
         except Exception:
             wh = (0, 0)
     if wh[0] and wh[1]:
@@ -2108,7 +2111,7 @@ def _tiff_exif(path):
                 return found, ptrs
 
             out = {}
-            v0, ptrs = read_ifd(first, {271, 272, 306, 256, 257})
+            v0, ptrs = read_ifd(first, {271, 272, 306, 256, 257, 274})
             out.update(v0)
             if 0x8769 in ptrs:
                 v1, _ = read_ifd(ptrs[0x8769],
@@ -2143,6 +2146,8 @@ def _tiff_exif_dict(path):
     # TIFF 头里的 ImageWidth / ImageLength 就是原图尺寸：没装 rawpy 的打包版靠它补「尺寸」
     if d.get(256) and d.get(257):
         g["w"], g["h"] = d[256], d[257]
+    if d.get(274):
+        g["ori"] = d[274]
     if 36867 in d:
         g["shot"] = d[36867]
     elif 306 in d:
