@@ -14,6 +14,7 @@ import hashlib
 import mimetypes
 import subprocess
 import tempfile
+import random
 import threading
 import time
 import webbrowser
@@ -3357,7 +3358,50 @@ def imp_start(root, only_new, delete_src):
         _IMP_BUSY[0] = False
 
 
-CAM_SAMPLE_MAX = 200      # 抽查上限：统计「有没有相机信息」要真的开图，全量开几千张太慢
+CAM_SAMPLE_MAX = 200      # 打开对话框时先抽这么多张给个初值；精确统计交给后台逐张跑
+# 云占位（iCloud / OneDrive 没下载）：本地只有索引，open 直接 EINVAL，读不到 EXIF 也不算"没相机信息"
+CLOUD_STUB_ATTR = 0x400000
+_CAMSCAN = {"tok": 0, "running": False, "done": 0, "total": 0, "nocam": 0, "withcam": 0, "at": ""}
+_CAMSCAN_LOCK = threading.Lock()
+
+
+def _is_cloud_stub(path):
+    try:
+        return bool(getattr(os.stat(path), "st_file_attributes", 0) & CLOUD_STUB_ATTR)
+    except OSError:
+        return False
+
+
+def _cam_scan_start(paths):
+    """后台逐张读 EXIF，数清「带相机信息 / 没有」各多少张。
+    打开对话框不能等这个：实测单张 5.4ms，1.6 万张要近 90 秒，所以先给抽样初值再刷准确值。"""
+    with _CAMSCAN_LOCK:
+        tok = int(_CAMSCAN.get("tok") or 0) + 1
+        _CAMSCAN.update({"tok": tok, "running": True, "done": 0, "total": len(paths),
+                         "nocam": 0, "withcam": 0,
+                         "at": datetime.now().isoformat(timespec="seconds")})
+
+    def work():
+        nocam = withcam = 0
+        for i, p in enumerate(paths, 1):
+            if _CAMSCAN.get("tok") != tok:      # 又点了一次浏览，这一轮作废
+                return
+            try:
+                cam, _shot = _image_cam_shot(p)
+            except Exception:
+                cam = ""
+            if cam:
+                withcam += 1
+            else:
+                nocam += 1
+            if i % 25 == 0 or i == len(paths):
+                _CAMSCAN.update({"done": i, "nocam": nocam, "withcam": withcam})
+        _CAMSCAN.update({"running": False, "done": len(paths), "nocam": nocam, "withcam": withcam})
+
+    try:
+        threading.Thread(target=work, daemon=True).start()
+    except Exception:
+        _CAMSCAN.update({"running": False})
 
 
 def imp_scan(root, only_new):
@@ -3370,7 +3414,16 @@ def imp_scan(root, only_new):
         return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
     items, skip = _media_walk(root, only_new=bool(only_new))
     imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
-    checked = imgs[:CAM_SAMPLE_MAX]
+    local = [p for p in imgs if not _is_cloud_stub(p)]
+    stub = len(imgs) - len(local)
+    # 抽样只用来给个初值：从「本地能读的」里随机取，不再按遍历顺序取前 200
+    #（之前按顺序取，整批都是 iCloud 占位时会出现"200 个里 200 个没有相机信息"的假象）
+    pool = list(local)
+    try:
+        random.shuffle(pool)
+    except Exception:
+        pass
+    checked = pool[:CAM_SAMPLE_MAX]
     nocam = 0
     for p in checked:
         try:
@@ -3379,10 +3432,13 @@ def imp_scan(root, only_new):
             cam = ""
         if not cam:
             nocam += 1
+    if local:
+        _cam_scan_start(local)
     return {"ok": True, "total": len(items), "images": len(imgs),
             "videos": len(items) - len(imgs), "skipped": skip,
             "nocam": nocam, "cam_checked": len(checked),
-            "cam_sampled": len(checked) < len(imgs)}
+            "cam_sampled": len(checked) < len(local),
+            "cam_total": len(local), "cam_stub": stub}
 
 
 def _quick_dirs():
@@ -4072,6 +4128,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(imp_scan(d.get("dir", ""), d.get("only_new", True)))
+            return
+        if u.path == "/api/import_cam":
+            self.send_json(dict(_CAMSCAN))
             return
         if u.path == "/api/import_start":
             try:

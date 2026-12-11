@@ -5111,18 +5111,32 @@ async function impScan(dir,auto){
   }
   IMP.found=j;
   const skip=j.skipped?('其中 <b>'+j.skipped+'</b> 个按「文件名+大小」判断已在整理库里，会跳过'):'';
-  /* 没有相机信息的图会进 03_网络素材。图片多时服务端只抽查前 200 个，这里照实说「抽查」 */
+  /* 归类是逐张读 EXIF：带相机信息的进 01_拍摄照片/年，没有的进 03_网络素材。
+     这里给的是抽样初值，随后在 impScan 里挂一个「逐张核对中 x/y」的进度，跑完替换成准确数。 */
   const cam=(j.images&&j.nocam!==undefined)
-   ?('；'+(j.cam_sampled?('抽查 <b>'+j.cam_checked+'</b> 个里有 <b>'+j.nocam+'</b> 个'):('其中 <b>'+j.nocam+'</b> 个'))+
-     '没有相机信息，会当普通图片分到 03_网络素材')
+   ?('；图片按每张自身的 EXIF 归类：带相机信息的进 <b>01_拍摄照片/年</b>，没有的进 <b>03_网络素材</b>'+
+     (j.cam_sampled?('（先抽 <b>'+j.cam_checked+'</b> 张估个大概：<b>'+j.nocam+'</b> 张没有相机信息）'):'')+
+     (j.cam_stub?('；另有 <b>'+j.cam_stub+'</b> 个云文件（iCloud 未下载）读不到元数据，归类时按普通图片处理'):''))
    :'';
   $('impScan').innerHTML=j.total
-   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+cam+'。')
+   ?('可以导入 <b>'+j.total+'</b> 个：图片 <b>'+j.images+'</b>、视频 <b>'+j.videos+'</b>'+(skip?'，'+skip:'')+cam+'。'+
+     (j.cam_total?('<div id="impCamProg" style="margin-top:4px;color:var(--sub)">逐张核对 EXIF 中…</div>'):''))
    :('这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已在库里'):'没有找到图片或视频')+'。');
   $('impGo').disabled=!j.total;
+  if(j.cam_total)pollImpCam(0);
  }catch(e){
   $('impScan').innerHTML='<b style="color:var(--danger)">统计失败：'+esc(String(e))+'</b>';$('impGo').disabled=true;
  }
+}
+/* 后台逐张读 EXIF 的进度：跑完就把「共 N 张里 A 张带相机信息、B 张没有」写死在那儿 */
+function pollImpCam(seq){
+ const el=$('impCamProg');if(!el)return;
+ fetch('/api/import_cam').then(r=>r.json()).then(j=>{
+  const el2=$('impCamProg');if(!el2)return;
+  if(j.running){el2.textContent='逐张核对 EXIF 中：'+j.done+' / '+j.total+'…';setTimeout(()=>pollImpCam(seq),1200);return}
+  el2.innerHTML='逐张核对完 <b>'+j.total+'</b> 张：<b>'+j.withcam+'</b> 张带相机信息、'+j.nocam+' 张没有'+
+   (j.nocam?'（这些会进 03_网络素材）':'');
+ }).catch(()=>{setTimeout(()=>pollImpCam(seq),2500)});
 }
 async function impFs(p){
  impStep(2);
