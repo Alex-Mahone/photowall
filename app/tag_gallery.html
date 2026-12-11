@@ -148,7 +148,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .selpop .opt{display:block;width:100%;text-align:left;padding:5px 7px;border:0;background:transparent;
   border-radius:8px;font-size:12px;color:var(--fg);cursor:pointer;white-space:nowrap;margin:0}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
-.selpop .opt.on{background:var(--accent);color:#fff}
+.selpop .opt.on{background:var(--accent);color:#fff;font-weight:400}  /* 不加重字重：max-content 的弹层不能因为选中就变宽 */
 /* 菜单太长就滚动：设备下拉有 20 多项，不限制高度会把弹层拉到顶天立地。
    上下留白留在弹层自己身上（滚动区之外），滚到底也不会把最后一行切在边框上；
    左右留白交给里面那层 .sl，滚动条照样贴在右边缘，位置和以前一样 */
