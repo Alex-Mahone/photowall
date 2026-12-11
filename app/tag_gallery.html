@@ -2263,17 +2263,20 @@ function layoutJustified(wrapW,gp){
  const totF=fw.reduce((a,b)=>a+b,0);
  const full=totF>=avail-1;                 /* 末行没铺满就保持右缘参差，不要硬拉一张到边上 */
  const hRow=Math.max(40,Math.round(h));
- let cum=0,x=0;
+ let x=0;
  const xs=new Array(row.length),ws=new Array(row.length);
  row.forEach((it,j)=>{
-  cum+=fw[j]+(j<row.length-1?gp:0);
-  const edge=(full&&j===row.length-1)?Math.round(wrapW):Math.round(cum);
-  const w=Math.max(1,edge-x);
+  /* 宽度只由「本张比例 × 行高」决定，间距不进宽度。
+     以前把 gap 一起累进 cum、下一张左边又加了一次 gap，误差一路滚：
+     同一行里比例相同的照片会一张比一张窄（用户截图：第一张 226px、第五张 183px，
+     其实是同一批 3:2 的图，差出的正是那 22px 间距）。 */
+  let w=Math.max(1,Math.round(fw[j]));
+  if(full&&j===row.length-1)w=Math.max(1,Math.round(wrapW)-x);  /* 末张右缘精确贴住墙右缘 */
   const g0=groupOf(it);
   if(g0.label!==lastLabel){GPOS.push({label:g0.label,count:cntL[g0.label]||0,year:g0.year||'',y:rowY});lastLabel=g0.label}
   xs[j]=x;ws[j]=w;
   POS.push({key:it.id,x:x,y:y,w:w,h:hRow+ch,iH:hRow,item:it,year:g0.year||'',label:g0.label,count:cnt[g0.key]||0});
-  x=edge+gp;
+  x+=w+gp;
  });
  /* 把这一行里每个"新起一组"的小标签贴到那组第一张图的左上角 */
  starts.forEach((s,k)=>{
