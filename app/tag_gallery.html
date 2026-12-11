@@ -182,9 +182,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .rate-none{color:var(--sub);flex:none;font-size:12px}
 /* 批量操作条：底部悬浮，不占布局——选中后浮在网格之上，网格位置完全不动；
    出现/消失只做轻微上浮 + 淡入淡出（用户 2026-12-07：位置挪到底部、过渡别太突兀） */
-.batch{position:fixed;left:calc(var(--ox,0px) + (100% - var(--ox,0px))/2);bottom:18px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  width:max-content;max-width:calc(100vw - var(--ox,0px) - 32px);box-sizing:border-box;
-  padding:6px 10px 6px 12px;border-radius:10px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
+/* 批量条带与右下角回顶按钮同一水平线：都是 42px 高、距底 24px；条带两端做成圆角胶囊 */
+.batch{position:fixed;left:calc(var(--ox,0px) + (100% - var(--ox,0px))/2);bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  width:max-content;max-width:calc(100vw - var(--ox,0px) - 32px);box-sizing:border-box;min-height:42px;
+  padding:0 10px 0 16px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
   opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,8px) scale(.99);
   transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear .18s}
 .batch.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);
