@@ -1745,7 +1745,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,filmDim:72,bandPill:true};
+  selColor:'#739AC9',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -4970,7 +4970,7 @@ $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();appl
 $('devReset').onclick=()=>{
  Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast('已恢复默认：主题色跟随主题、圆角 8px、间距 22/7、框线 #739AC9·4 / #1879CD·2');
+ toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、预览框粗细 2px（颜色跟随主题色）、网格框 #739AC9·4');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
