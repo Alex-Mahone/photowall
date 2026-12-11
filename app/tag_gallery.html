@@ -186,11 +186,12 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fRatingPop{width:128px;padding:8px}
 #fKindPop,#fNotePop{width:max-content;min-width:0;padding:5px} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
-   名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 12px） */
+   名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
 #fSizePop,#fExtPop,#fDevPop{width:max-content;max-width:320px;padding:5px}
 #fSizePop .opt,#fExtPop .opt,#fDevPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
-#fSizePop .devn,#fExtPop .devn,#fDevPop .devn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fSizePop .devc,#fExtPop .devc,#fDevPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,12px);font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+/* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
+#fSizePop .devn,#fExtPop .devn,#fDevPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fSizePop .devc,#fExtPop .devc,#fDevPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 #fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc{color:rgba(255,255,255,.85)}
 .rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
 .rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
@@ -1344,7 +1345,7 @@ body.devdrag *{cursor:move!important}
     <div class="dv-row"><span class="dv-k">压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
     <div class="dv-tip">100% = 和当前这张一样亮；数值越小，非当前那张越灰</div>
     <div class="dv-sec">筛选菜单</div>
-    <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">12px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="12"></div>
+    <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
     <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
@@ -1791,10 +1792,10 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:12};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:12};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -1952,7 +1953,7 @@ function applySettings(){
   $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
  }
  /* 筛选菜单（大小/格式/设备）中间那段留白：名字与右侧张数之间的距离，只喂一个变量 */
- const pg=Math.max(0,Math.min(60,settings.selPopGap==null?12:+settings.selPopGap||0));
+ const pg=Math.max(0,Math.min(60,settings.selPopGap==null?35:+settings.selPopGap||0));
  document.documentElement.style.setProperty('--selpop-gap',pg+'px');
  if($('devSelPopGap')){
   $('devSelPopGap').value=pg;$('devSelPopGapVal').textContent=pg+'px';
@@ -5250,7 +5251,7 @@ $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();appl
 $('devReset').onclick=()=>{
  Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 12px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
+ toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
