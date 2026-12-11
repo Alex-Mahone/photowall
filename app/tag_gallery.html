@@ -804,6 +804,10 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .exifv .starpick span{font-size:16px;line-height:1}
 .exifk{color:var(--sub)}
 .exifv{color:var(--fg);overflow-wrap:anywhere;word-break:normal}
+/* WebView2 会往 HEAD 里塞一条 body{-webkit-user-select:none; cursor:default}，把整页文字选中都关掉了。
+   信息面板的键和值要能拖选复制，这里按元素重新打开；评分是星级控件，保持不可选 */
+.side .exifk,.side .exifv{user-select:text;-webkit-user-select:text;cursor:text}
+.side .exifv .starpick,.side .exifv .starpick *{user-select:none;-webkit-user-select:none;cursor:default}
 /* 位置这一行：完整路径 + 可选中 + 一键复制 */
 .pathrow{display:flex;gap:6px;align-items:flex-start}
 .pathrow .pv{flex:1;min-width:0;word-break:break-all;user-select:text;cursor:text;line-height:1.5}
