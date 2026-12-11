@@ -3660,9 +3660,11 @@ function setZoom(on,ev,scale){
  if(enter){m.scrollLeft=0;m.scrollTop=0}
  if(ev&&im.naturalWidth>0)withAnchor(ev.clientX,ev.clientY,draw);
  else{draw();m.scrollLeft=Math.max(0,(m.scrollWidth-m.clientWidth)/2);m.scrollTop=Math.max(0,(m.scrollHeight-m.clientHeight)/2)}
- /* RAW 的大图是内嵌 JPEG（约1600）先秒开，1:1 看细节会糊：换成真解码的 2600 缓存，
-    落地后按同一个倍率重摆一次（读者眼睛还停在刚才那颗像素上） */
- if(enter&&x&&SLOW_EXT.has(String(x.ext||'').toLowerCase())&&!/^\/image\//.test(im.getAttribute('src')||'')){
+ /* RAW 的大图是内嵌 JPEG 先秒开，1:1 看细节会糊：换成真解码的 2600 缓存，
+    落地后按同一个倍率重摆一次（读者眼睛还停在刚才那颗像素上）。
+    只在真正 1:1（scale=1）时换：滚轮换大小不换解码图，否则预览 2200 和真图 2600 分辨率不同，
+    同一个「58%」换完图会突然变大——百分比和画面就对不上了。 */
+ if(enter&&scale===1&&x&&SLOW_EXT.has(String(x.ext||'').toLowerCase())&&!/^\/image\//.test(im.getAttribute('src')||'')){
   zoomPending=lbScale;
   im.src=imageUrl(x.id);
  }
@@ -3681,6 +3683,7 @@ $('lbmain').addEventListener('wheel',e=>{
  e.preventDefault();
  if(Math.abs(ns-curS)<1e-4)return;
  if(!lbZoom){setZoom(true,e,ns);return}
+ zoomPending=null;                       /* 滚轮自己定大小，别再等真解码落地按旧倍率重摆 */
  lbScale=ns;
  withAnchor(e.clientX,e.clientY,()=>applySize(lbScale));
 },{passive:false});
