@@ -683,7 +683,7 @@ body.filmdrag *{cursor:row-resize!important}
    未选中格压暗一点拉开对比——靠对比而不是再加粗描边 */
 .lbfilm .fitem{position:relative;flex:0 0 auto;height:calc(var(--film-h,78px) - 20px);box-sizing:border-box;
   width:clamp(48px,calc((var(--film-h,78px) - 20px) * var(--ar,1.68)),210px);border-radius:5px;overflow:hidden;
-  border:0;background:var(--card);cursor:pointer;opacity:.72;filter:saturate(.94);
+  border:0;background:var(--card);cursor:pointer;opacity:var(--film-dim,.72);filter:saturate(.94);
   transition:opacity .15s,box-shadow .15s,transform .12s,filter .15s}
 .lbfilm .fitem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* 选中描边必须画在图片之上：inset box-shadow 会被铺满的 img 盖住（之前就是看不见选框的原因） */
@@ -1294,6 +1294,9 @@ body.devdrag *{cursor:move!important}
     <div class="dv-sec">预览框（灯箱胶片条）</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devFilmColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devFilmColorReset">跟随主题</button><input type="color" id="devFilmColor" value="#0067c0"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devFilmWVal">2px</b></span><input type="range" id="devFilmW" min="0" max="16" step="1" value="2"></div>
+    <div class="dv-sec">预览条未选中</div>
+    <div class="dv-row"><span class="dv-k">压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
+    <div class="dv-tip">100% = 和当前这张一样亮；数值越小，非当前那张越灰</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
     <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
   </div>
@@ -1738,11 +1741,11 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
+ devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,bandPill:true};
+  selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,filmDim:72,bandPill:true};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -1905,6 +1908,10 @@ function applySettings(){
  if(hexOK(fc))document.documentElement.style.setProperty('--filmring',fc);
  else document.documentElement.style.removeProperty('--filmring');
  document.documentElement.style.setProperty('--filmring-w',fw+'px');
+ /* 预览条里非当前那张的压暗程度：直接写成 opacity，100% = 不压暗。
+    以前固定 .72，现在可在开发者面板里调（用户："非选中图上面的蒙版灰白程度"）。 */
+ const fd=Math.max(0,Math.min(100,settings.filmDim==null?72:+settings.filmDim||0));
+ document.documentElement.style.setProperty('--film-dim',(fd/100).toFixed(2));
  if($('devAccent')){
   $('devAccent').value=hexOK(ac)?ac:'#0067c0';
   $('devAccentHex').textContent=hexOK(ac)?('#'+ac.slice(1).toUpperCase()):'跟随主题';
@@ -1919,6 +1926,7 @@ function applySettings(){
   setC('devFilmColor',fc,'devFilmColorHex','#0067c0');
   $('devSelW').value=dw;$('devSelWVal').textContent=dw+'px';
   $('devFilmW').value=fw;$('devFilmWVal').textContent=fw+'px';
+  $('devFilmDim').value=fd;$('devFilmDimVal').textContent=fd+'%';
  }
  /* 内联日期的胶囊外框：关掉就只剩文字，贴着图片上方那条窄带写 */
  const pill=settings.bandPill!==false;
@@ -4956,6 +4964,7 @@ $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySetti
 $('devFilmColor').oninput=e=>{settings.filmColor=e.target.value;saveSettings();applySettings()};
 $('devFilmColorReset').onclick=()=>{settings.filmColor='';saveSettings();applySettings()};
 $('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySettings()};
+$('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();applySettings()};
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
 $('devReset').onclick=()=>{
