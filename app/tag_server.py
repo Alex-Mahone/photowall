@@ -1150,8 +1150,10 @@ def cat_of(path, root=None):
     rel = os.path.relpath(path, root or LIB).replace("\\", "/")
     parts = rel.split("/")
     top = parts[0]
-    if top == "03_网络素材" and len(parts) > 1:
-        return "网络素材/" + parts[1]
+    if top == "03_网络素材":
+        # 子目录才算分类；直接丢在 03_网络素材 根下的散文件归到「网络素材」本身，
+        # 否则 categories 会变成「网络素材/文件名」，每张图自成一个分组（日期浮标会显示文件名）。
+        return "网络素材/" + parts[1] if len(parts) > 2 else "网络素材"
     if top in ("01_拍摄照片", "02_拍摄视频", "04_其他视频") and len(parts) > 2:
         return top + "/" + parts[1]
     return top
