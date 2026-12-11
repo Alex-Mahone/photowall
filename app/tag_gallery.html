@@ -194,6 +194,20 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   .more-motion .card.deleting,.more-motion .card.deleting .ph::before,
   .more-motion .card.deleting img{animation:none}
   .more-motion .card,.more-motion .dayband{transition:none}}
+/* 回到顶部：滚过一屏多才浮出来；批量条带出现时自动上抬，免得被压住 */
+.totop{position:fixed;right:20px;bottom:24px;z-index:39;width:42px;height:42px;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;border-radius:50%;
+  border:1px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer;padding:0;
+  box-shadow:0 4px 14px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.10);
+  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);
+  transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),background .15s,color .15s,border-color .15s,visibility 0s linear .18s}
+.totop.show{opacity:1;visibility:visible;pointer-events:auto;transform:none;
+  transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),background .15s,color .15s,border-color .15s,visibility 0s linear 0s}
+.totop.lift{bottom:84px}
+.totop:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.totop:active{transform:scale(.94)}
+.totop svg{width:18px;height:18px;display:block}
+@media (prefers-reduced-motion:reduce){.totop,.totop.show{transition:none}}
 .batch>*{flex:0 0 auto} /* 条带是 max-content 布局，任何子项都不许被压缩（否则「已选」会被裁掉） */
 .batch .bcount{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
 .batch .bgrow{display:none}
@@ -1233,6 +1247,7 @@ body.devdrag *{cursor:move!important}
   </div>
 </div>
 
+<button id="toTop" class="totop" type="button" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
 <div id="toast"></div>
 <!-- 删除二次确认：自绘弹出框，替掉浏览器原生 confirm（原生样式与界面不一致、且不可定制） -->
 <div id="delConfirm" class="dlgmask" aria-hidden="true">
@@ -2539,7 +2554,15 @@ function card(x,p){
 /* ---------- 浮动日期 ---------- */
 function headH(){return $('head').offsetHeight}
 let rafPending=false;
-function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();paint(false)})}
+function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();syncToTop();paint(false)})}
+/* 回到顶部按钮：超过一屏半才出现；批量条带露头时上抬一档；灯箱打开时藏起来 */
+function syncToTop(){
+ const b=$('toTop'); if(!b)return;
+ const on=window.scrollY>900 && !document.documentElement.classList.contains('lbopen');
+ b.classList.toggle('show',on);
+ const batch=$('batch');
+ b.classList.toggle('lift',!!(on&&batch&&batch.classList.contains('show')));
+}
 function gridTopDoc(){return $('grid').getBoundingClientRect().top+window.scrollY}
 function topmostGroup(){
  const y0=headH()+4-gridTopDoc()+window.scrollY, y1=y0+window.innerHeight;
@@ -2567,6 +2590,10 @@ function syncFloat(){
  f.classList.toggle('show',canShow);
 }
 window.addEventListener('scroll',onScroll,{passive:true});
+$('toTop').addEventListener('click',()=>{
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+});
 let rzTimer=null,wallRzDirty=false,rzRelayoutAt=0,relayoutBusy=false;
 /* 窗口尺寸变化只是列宽变了，没必要把整面墙拆了重建：
    ① render() 会 clearWall()，所有卡片重新挂载 + 图片重新解码 —— 慢，而且肉眼是一整片闪；
