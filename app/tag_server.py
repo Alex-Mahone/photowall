@@ -2784,9 +2784,18 @@ def _ident_reconcile_job():
             if vol and idx and by_vidx.get((vol, idx)):
                 hit, how = by_vidx[(vol, idx)], "文件编号"
             elif fp and by_fp.get(fp):
+                # 内容指纹只认「库里只有这一份」的情况。同一内容有多份（复制出来的副本、
+                # 原图与备份）时无法判断哪一份才是原来那张，硬认会把标签贴到别人身上，
+                # 这种一律降级成"疑似"，让人自己决定。
                 cand = [p for p in by_fp[fp] if p not in used and p not in tagged]
-                if cand:
+                if len(by_fp[fp]) == 1 and cand:
                     hit, how = cand[0], "内容指纹"
+                elif len(by_fp[fp]) > 1:
+                    same_name = [p for p in cand
+                                 if os.path.basename(p).lower() == os.path.basename(p0).lower()]
+                    suspect.append({"from": p0, "to": (same_name or cand or [""])[0],
+                                    "how": "内容相同 %d 份" % len(by_fp[fp])})
+                    continue
             if hit and hit not in used and hit not in tagged:
                 if ident_relocate(p0, hit):
                     used.add(hit)
