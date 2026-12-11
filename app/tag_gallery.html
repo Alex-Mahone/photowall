@@ -923,7 +923,9 @@ body.devdrag *{cursor:move!important}
 .switch input:checked+.slider:before{transform:translateX(18px)}
 .panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:200;display:none;max-width:80vw;align-items:center;gap:12px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;z-index:300;display:none;max-width:80vw;align-items:center;gap:12px}
+#toast.withact{bottom:84px}   /* 带撤销按钮时抬高一点：别和底部批量条/清空选择挤在同一条线上 */
+#toast .tclose{border:0;background:transparent;color:rgba(255,255,255,.75);font-size:15px;line-height:1;cursor:pointer;padding:0 0 0 2px}
 #toast .tact{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;cursor:pointer;white-space:nowrap}
 #toast .tact:hover{background:rgba(255,255,255,.16)}
 /* 删除确认：浮在「触发删除的那个按钮」旁边，不挡图片。
@@ -1952,11 +1954,17 @@ function applyView(){
 function toast(msg,act){
  const t=$('toast');
  t.textContent='';
+ t.classList.toggle('withact',!!(act&&act.label));
  const sp=document.createElement('span');sp.textContent=msg;t.appendChild(sp);
  if(act&&act.label){
   const b=document.createElement('button');b.className='tact';b.textContent=act.label;
   b.onclick=()=>{t.style.display='none';clearTimeout(t._t);act.fn&&act.fn()};
   t.appendChild(b);
+  if(act.dismiss!==false){
+   const x=document.createElement('button');x.className='tclose';x.textContent='×';x.title='关闭';
+   x.onclick=()=>{t.style.display='none';clearTimeout(t._t)};
+   t.appendChild(x);
+  }
  }
  t.style.display='flex';
  clearTimeout(t._t);
@@ -3220,9 +3228,6 @@ async function doMove(target){
  const moved=j.moved||[],failed=j.failed||[];
  /* 记一笔可撤销的账：pairs 是 [新路径, 老路径] */
  saveLastMove({pairs:moved.map(([a,b])=>[b,a]),target:j.target});
- toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
-  +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''),
-  moved.length?{label:'撤销',fn:undoLastMove,keep:8000}:null);
  /* 搬完路径全变了：原地留在灯箱里那张，按新路径重新找回来 */
  const mp=new Map(moved),curPath=(shown[cur]||{}).path;
  selected.clear();updateBatch();
@@ -3233,6 +3238,10 @@ async function doMove(target){
   if(nx&&shown.some(v=>v.id===nx.id))openLb(nx.id);
   else closeLb();     /* 搬到当前视图之外（别的分类/文件夹）就没得看了，关掉大图 */
  }
+ /* 提示放在重载和大图收尾之后：视图重排要一两秒，早弹会被刷掉；带撤销时多留一会儿 */
+ toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
+  +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''),
+  moved.length?{label:'撤销',fn:undoLastMove,keep:12000}:null);
 }
 function drawAlbums(){
  const x=shown[cur],el=$('alblist');if(!el||!x)return;
