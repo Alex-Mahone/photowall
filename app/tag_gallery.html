@@ -183,13 +183,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
-/* 星级筛选：多选复选框菜单，替代原来的单选下拉 */
+/* 星级筛选：五三二一 + 未评分共六档，单选，和其它下拉同一套 .selpop 内框 */
 .ratebtn{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;font-size:12px;min-width:0;max-width:190px} /* 与后面三个筛选胶囊完全同款，去掉旧 76px 下限 */
 .ratebtn svg{flex:none;width:12px;height:12px;color:var(--sub)}
 .ratebtn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 #fRatingText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* .pop 的通用 width 在后面，同优先级会覆盖，这里用 ID 锁定宽度 */
-#fRatingPop{width:128px;padding:8px}
+#fRatingPop{width:max-content;min-width:0;padding:8px 0}
 #fKindPop,#fNotePop{width:max-content;min-width:0;padding:8px 0} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
@@ -199,13 +199,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fSizePop .devn,#fExtPop .devn,#fDevPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fSizePop .devc,#fExtPop .devc,#fDevPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 #fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc{color:rgba(255,255,255,.85)}
-.rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
-.rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
-.rate-link:hover{border:0;background:none;color:var(--accent);opacity:1;text-decoration:underline}
-/* 用 ID 提升优先级，否则会被 .filters label 的 11px 压回去 */
-#fRatingPop .rate-opt{display:flex;align-items:center;gap:6px;padding:5px 4px;border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap}
-#fRatingPop .rate-opt:hover{background:var(--accent-soft)}
-.rate-opt input{accent-color:var(--accent);width:14px;height:14px;margin:0;flex:none}
+/* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
+#fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
+#fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
+#fRatingPop .devc{flex:0 0 auto;margin-left:12px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fRatingPop .opt.on .devc{color:rgba(255,255,255,.85)}
+#fRatingPop .rate-none{font-size:12px;color:var(--fg)}
+#fRatingPop .opt.on .rate-none{color:#fff}
 .rate-stars{display:flex;align-items:center;flex:none;gap:1px}
 .rate-stars svg{width:14px;height:14px;display:block}
 .rate-stars svg path{fill:#f59e0b;stroke:none}
@@ -1122,16 +1122,8 @@ body.devdrag *{cursor:move!important}
   </div>
   <div class="filters" id="filters">
     <div class="fitem"><span class="fk">评分</span>
-    <button type="button" class="ratebtn" id="fRatingBtn" title="按星级筛选（可多选）" aria-haspopup="true" aria-expanded="false"><span id="fRatingText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div class="pop ratepop" id="fRatingPop">
-      <label class="rate-opt"><input type="checkbox" data-rate="5" checked><span class="rate-stars" data-stars="5"></span></label>
-      <label class="rate-opt"><input type="checkbox" data-rate="4" checked><span class="rate-stars" data-stars="4"></span></label>
-      <label class="rate-opt"><input type="checkbox" data-rate="3" checked><span class="rate-stars" data-stars="3"></span></label>
-      <label class="rate-opt"><input type="checkbox" data-rate="2" checked><span class="rate-stars" data-stars="2"></span></label>
-      <label class="rate-opt"><input type="checkbox" data-rate="1" checked><span class="rate-stars" data-stars="1"></span></label>
-      <label class="rate-opt"><input type="checkbox" data-rate="0" checked><span class="rate-none">未评分</span></label>
-      <div class="rate-foot"><button type="button" class="rate-link" id="rateAll">全选</button><button type="button" class="rate-link" id="rateNone">清空</button></div>
-    </div>
+    <button type="button" class="ratebtn" id="fRatingBtn" title="按星级筛选" aria-haspopup="true" aria-expanded="false"><span id="fRatingText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="pop selpop ratepop" id="fRatingPop"></div>
     </div>
     <div class="fitem"><span class="fk">类型</span><span class="selwrap"><select id="fKind" hidden><option value="">全部</option><option value="photo">照片</option><option value="video">视频</option></select><button type="button" class="selbtn" id="fKindBtn" aria-haspopup="true" aria-expanded="false"><span id="fKindText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fKindPop"></div></span></div>
     <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" multiple hidden><option value="sm">&lt;1MB</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
@@ -2983,7 +2975,7 @@ function syncSelLabels(){['fKind','fNote'].forEach(buildSelPop);buildMulti('fSiz
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
  const el=id=>document.getElementById(id);
- const rn=document.querySelectorAll('#fRatingPop [data-rate]:checked').length;
+ const rn=RATE_SEL.size;
  return !!(el('fKind')&&el('fKind').value)||
         multiSet('fSize').size>0||multiSet('fExt').size>0||
         !!(el('fDev')&&el('fDev').selectedOptions.length)||
@@ -3642,21 +3634,52 @@ function drawAlbums(){
   el.appendChild(b);
  });
 }
-/* 星级筛选：0=未评分，1..5=对应星级；默认全选，即不过滤。
-   多选是「或」关系：勾了 5★ 和未评分，就只显示这两类。 */
+/* 星级筛选：0=未评分，1..5=对应星级；全选（六档都在）即不过滤。
+   和设备下拉一样是多选：点一档切换一档，弹层不关；点「全部」清掉本条件。 */
 const RATE_SEL=new Set([0,1,2,3,4,5]);
 const RATE_LABEL={0:'未评分',1:'1★',2:'2★',3:'3★',4:'4★',5:'5★'};
-document.querySelectorAll('#fRatingPop .rate-stars').forEach(el=>{
- let h='';for(let i=0;i<+el.dataset.stars;i++)h+=starSVG(true);
- el.innerHTML=h;
-});
+function rateCounts(){
+ const c=[0,0,0,0,0,0];
+ DATA.forEach(x=>{const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++});
+ return c;
+}
+/* 全部 + 六档一次画全：星星（或「未评分」）在左、张数顶到右缘，和大小/格式/设备同一套行样式 */
+function renderRatePop(){
+ const pop=$('fRatingPop');if(!pop)return;
+ const cnt=rateCounts();
+ pop.replaceChildren();
+ const mk=(r,label,n,isAll)=>{
+  const on=isAll?(RATE_SEL.size===6):RATE_SEL.has(r);
+  const b=document.createElement('button');b.type='button';
+  b.className='opt rate-opt'+(on?' on':'');if(!isAll)b.dataset.rate=r;
+  const st=document.createElement('span');st.className='rate-stars';
+  if(isAll)st.textContent='全部';
+  else if(r){let h='';for(let i=0;i<r;i++)h+=starSVG(true);st.innerHTML=h}
+  else{st.className='rate-stars rate-none';st.textContent='未评分'}
+  const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
+  b.appendChild(st);b.appendChild(ct);
+  b.title=label+'（'+n+' 张）';
+  b.onmousedown=e=>e.preventDefault();     /* 别让按钮失焦，弹层保持展开 */
+  b.onclick=e=>{
+   e.stopPropagation();
+   if(isAll){setRates([0,1,2,3,4,5]);renderRatePop()}       /* 「全部」= 清空该条件 */
+   else{
+    if(RATE_SEL.has(r))RATE_SEL.delete(r);else RATE_SEL.add(r);
+    if(!RATE_SEL.size)[0,1,2,3,4,5].forEach(v=>RATE_SEL.add(v));   /* 一档不剩就等于全部，别留个空集 */
+    renderRatePop();syncRateUI();render();
+   }
+  };
+  return b;
+ };
+ pop.appendChild(mk(null,'全部',DATA.length,true));
+ [5,4,3,2,1,0].forEach(r=>pop.appendChild(mk(r,RATE_LABEL[r],cnt[r],false)));
+}
 function syncRateUI(){
- const boxes=[...document.querySelectorAll('#fRatingPop [data-rate]')];
- boxes.forEach(b=>{b.checked=RATE_SEL.has(+b.dataset.rate)});
- const label=RATE_SEL.size===6?'全部':(RATE_SEL.size===0?'无':
-   [5,4,3,2,1,0].filter(r=>RATE_SEL.has(r)).map(r=>RATE_LABEL[r]).join('、'));
+ const n=RATE_SEL.size;
+ const names=[5,4,3,2,1,0].filter(r=>RATE_SEL.has(r)).map(r=>RATE_LABEL[r]);
+ const label=n===6?'全部':(n===1?names[0]:names[0]+' 等 '+n+' 档');
  $('fRatingText').textContent=label;
- $('fRatingBtn').title=RATE_SEL.size===6?'按星级筛选（可多选，当前全部）':'按星级筛选（当前：'+label+'）';
+ $('fRatingBtn').title=n===6?'按星级筛选（可多选，当前全部）':'按星级筛选（当前：'+names.join('、')+'）';
  syncFilterState();
 }
 function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
@@ -4918,13 +4941,8 @@ $('q').oninput=()=>{
 /* 设备是多选下拉：点开时按当前选中项重画一遍，点选项不收起弹层 */
 $('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains('show'))renderDevPop();togglePop('fDevPop','fDevBtn')};
 $('fNoTag').onchange=()=>{syncFilterState();render()};
-$('fRatingBtn').onclick=e=>{e.stopPropagation();togglePop('fRatingPop','fRatingBtn')};
-document.querySelectorAll('#fRatingPop [data-rate]').forEach(b=>{
- b.onchange=()=>{const r=+b.dataset.rate;if(b.checked)RATE_SEL.add(r);else RATE_SEL.delete(r);syncRateUI();render()};
-});
-$('rateAll').onclick=e=>{e.stopPropagation();setRates([0,1,2,3,4,5])};
-$('rateNone').onclick=e=>{e.stopPropagation();setRates([])};
-syncRateUI();
+$('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
+syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';$('fNoTag').checked=false;renderDevPop();syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
 /* 打标按钮：输入框里的词（点选的常用标签已经写成文字，和手敲的合在一起）落到所选图片上 */
