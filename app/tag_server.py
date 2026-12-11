@@ -3044,35 +3044,50 @@ def _media_walk(root, only_new=False):
             keys.add((os.path.basename(p).lower(), st.st_size))
             by_size.setdefault(st.st_size, []).append(p)
     lib = LIB
-    for dp, dns, fns in os.walk(root):
-        # 隐藏目录、系统目录、以及库自身（选了个包含整理库的大目录时别把库倒进库）
-        dns[:] = [d for d in dns
-                  if not d.startswith(".") and d not in ("$RECYCLE.BIN", "System Volume Information")
-                  and not _is_under(os.path.join(dp, d), lib)]
-        for fn in fns:
-            if os.path.splitext(fn)[1].lower() not in MEDIA_EXT:
-                continue
-            p = os.path.join(dp, fn)
-            if _is_under(p, lib):
-                continue
-            if _is_cloud_stub(p):
-                stub += 1
-                continue
-            if keys:
+    # 可以一次选好几个根（用户在浏览框里勾了几个文件夹）；互相包含的只走外层一遍
+    roots = [root] if isinstance(root, str) else [r for r in (root or []) if r]
+    picked = []
+    for r in roots:
+        r = os.path.abspath(r)
+        if any(_norm_path(r) == _norm_path(q) or _is_under(r, q) for q in picked):
+            continue
+        picked.append(r)
+    batch = set()      # 本批已收的（名字+大小）：几个选中目录互为副本时只导一份
+    for base in picked:
+        for dp, dns, fns in os.walk(base):
+            # 隐藏目录、系统目录、以及库自身（选了个包含整理库的大目录时别把库倒进库）
+            dns[:] = [d for d in dns
+                      if not d.startswith(".") and d not in ("$RECYCLE.BIN", "System Volume Information")
+                      and not _is_under(os.path.join(dp, d), lib)]
+            for fn in fns:
+                if os.path.splitext(fn)[1].lower() not in MEDIA_EXT:
+                    continue
+                p = os.path.join(dp, fn)
+                if _is_under(p, lib):
+                    continue
+                if _is_cloud_stub(p):
+                    stub += 1
+                    continue
                 try:
                     st = os.stat(p)
                 except OSError:
                     continue
-                if (fn.lower(), st.st_size) in keys:
+                bk = (fn.lower(), st.st_size)
+                if bk in batch:
                     skip += 1
                     continue
-                same = by_size.get(st.st_size)
-                if same:
-                    fp = _file_fp(p, st)
-                    if fp and any(_file_fp(q) == fp for q in same[:FP_GROUP_MAX]):
+                if keys:
+                    if bk in keys:
                         skip += 1
                         continue
-            items.append(p)
+                    same = by_size.get(st.st_size)
+                    if same:
+                        fp = _file_fp(p, st)
+                        if fp and any(_file_fp(q) == fp for q in same[:FP_GROUP_MAX]):
+                            skip += 1
+                            continue
+                batch.add(bk)
+                items.append(p)
     return items, skip, stub
 
 
@@ -3332,24 +3347,46 @@ def _is_drive_root(p):
         return False
 
 
-def imp_start(root, only_new, delete_src):
-    root = os.path.abspath(root or "")
-    if not os.path.isdir(root):
-        return {"ok": False, "error": "文件夹不存在或不可访问"}
-    if _is_drive_root(root):
-        return {"ok": False, "error": "这是整个磁盘的根目录，请选里面的具体文件夹"}
-    if _is_under(root, LIB):
-        return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
+def _imp_roots(src):
+    """把前端传来的 dir / dirs 规整成一个根列表，顺手挡掉不该导的（磁盘根、整理库自己）。"""
+    cand = [src] if isinstance(src, str) else [x for x in (src or []) if isinstance(x, str)]
+    roots, err = [], ""
+    for raw in cand:
+        raw = (raw or "").strip()
+        if not raw:
+            continue
+        r = os.path.abspath(raw)
+        if not os.path.isdir(r):
+            err = err or ("文件夹不存在或不可访问：%s" % raw)
+            continue
+        if _is_drive_root(r):
+            err = err or "这是整个磁盘的根目录，请选里面的具体文件夹"
+            continue
+        if _norm_path(r) == _norm_path(LIB) or _is_under(r, LIB):
+            err = err or "不能导入整理库自己（请选库外的文件夹）"
+            continue
+        roots.append(r)
+    return roots, err
+
+
+def imp_start(src, only_new, delete_src):
+    roots, err = _imp_roots(src)
+    if err:
+        return {"ok": False, "error": err}
+    if not roots:
+        return {"ok": False, "error": "请先选一个文件夹"}
     with _IMP_LOCK:
         if _IMP_BUSY[0] or (_IMP["job"] and _IMP["job"].get("state") == "running"):
             return {"ok": False, "error": "已经有一个导入任务在跑，等它结束或先停止"}
         _IMP_BUSY[0] = True        # 遍历要几秒，这期间再点一次不能起第二个线程
     try:
-        items, skip, stub = _media_walk(root, only_new=bool(only_new))
+        items, skip, stub = _media_walk(roots, only_new=bool(only_new))
         if not items:
             return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
                     "skipped": skip, "stub": stub}
-        job = {"id": "%d" % int(time.time() * 1000), "state": "running", "dir": root,
+        job = {"id": "%d" % int(time.time() * 1000), "state": "running",
+               "dir": roots[0] if len(roots) == 1 else ("、".join(roots[:2]) + ("等 %d 个文件夹" % len(roots) if len(roots) > 2 else "")),
+               "dirs": roots,
                "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
                "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
                "skipped": skip, "stub": stub, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
@@ -3418,21 +3455,19 @@ def _cam_scan_start(items, skip=0):
         _CAMSCAN.update({"running": False})
 
 
-def imp_scan(root, only_new):
-    root = os.path.abspath(root or "")
-    if not os.path.isdir(root):
-        return {"ok": False, "error": "文件夹不存在或不可访问"}
-    if _is_drive_root(root):
-        return {"ok": False, "error": "这是整个磁盘的根目录，请选里面的具体文件夹"}
-    if _is_under(root, LIB):
-        return {"ok": False, "error": "不能导入整理库自己（请选库外的文件夹）"}
-    items, skip, stub = _media_walk(root, only_new=bool(only_new))
+def imp_scan(src, only_new):
+    roots, err = _imp_roots(src)
+    if err:
+        return {"ok": False, "error": err}
+    if not roots:
+        return {"ok": False, "error": "请先选一个文件夹"}
+    items, skip, stub = _media_walk(roots, only_new=bool(only_new))
     imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
     if items:
         _cam_scan_start(items, skip=skip)
     return {"ok": True, "total": len(items), "images": len(imgs),
             "videos": len(items) - len(imgs), "skipped": skip,
-            "cam_stub": stub}
+            "cam_stub": stub, "dirs": roots}
 
 
 def _quick_dirs():
@@ -4124,7 +4159,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = json.loads(body) if body.strip() else {}
             except Exception:
                 d = {}
-            self.send_json(imp_scan(d.get("dir", ""), d.get("only_new", True)))
+            self.send_json(imp_scan(d.get("dirs") or d.get("dir", ""), d.get("only_new", True)))
             return
         if u.path == "/api/import_plan":
             self.send_json(dict(_CAMSCAN))
@@ -4134,7 +4169,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = json.loads(body) if body.strip() else {}
             except Exception:
                 d = {}
-            self.send_json(imp_start(d.get("dir", ""), d.get("only_new", True),
+            self.send_json(imp_start(d.get("dirs") or d.get("dir", ""), d.get("only_new", True),
                                      d.get("delete_src", False)))
             return
         if u.path == "/api/import_stop":

@@ -1092,6 +1092,18 @@ body.devdrag *{cursor:move!important}
 .fbrow:hover{background:var(--accent-soft);color:var(--accent)}
 .fbrow svg{flex:none;width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round}
 .fbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbrow .fbk{flex:none;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;background:var(--card);position:relative}
+.fbrow.on{background:var(--accent-soft);color:var(--accent)}
+.fbrow.on .fbk{background:var(--accent);border-color:var(--accent)}
+.fbrow.on .fbk::after{content:'';position:absolute;left:3px;top:1px;width:4px;height:7px;border:1.6px solid #fff;border-top:0;border-left:0;transform:rotate(40deg)}
+.fbrow .fbin{margin-left:auto;flex:none;border:0;background:none;color:var(--sub);cursor:pointer;font-size:14px;line-height:1;padding:2px 5px;border-radius:5px}
+.fbrow .fbin:hover{background:var(--card);color:var(--accent)}
+.fb-sel{display:none;font-size:11.5px;color:var(--sub);line-height:1.8;margin:0 0 3px}
+.fb-sel.show{display:block}
+.fb-sel b{color:var(--accent);font-weight:600}
+.imp-pick{display:none;font-size:11.5px;color:var(--sub);line-height:1.7}
+.imp-pick.show{display:block}
+.imp-pick b{color:var(--accent);font-weight:600}
 .fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
 </style>
 </head>
@@ -1409,6 +1421,7 @@ body.devdrag *{cursor:move!important}
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
+    <div class="imp-pick" id="impPick"></div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
     <div class="imp-rule"><div class="rt">归类规则<span id="impRuleSub">按文件自身的信息逐张判断，不看文件夹名</span></div>
@@ -1421,6 +1434,7 @@ body.devdrag *{cursor:move!important}
    <section id="impStep2" style="display:none">
     <div class="fb-head"><button id="fbUp">↑ 上一级</button><input type="text" class="fb-path" id="fbPath" spellcheck="false" placeholder="可以直接粘路径，回车跳过去" title="可以直接改，回车跳过去"></div>
     <div class="fb-chips" id="fbChips"></div>
+    <div class="fb-sel" id="fbSel"></div>
     <div class="fblist" id="fbList"></div>
    </section>
    <section id="impStep3" style="display:none">
@@ -5052,7 +5066,7 @@ $('btnLrSync').onclick=async()=>{
 /* ---------- 导入照片（选文件夹 → 归类规则 → 进度） ---------- */
 /* 全程只读源文件夹：复制用 copy2（保留 mtime，日期排序才不会全变成今天），
    「删除原文件」默认关，并且只删复制成功的那一张。 */
-const IMP={step:1,path:'',onlyNew:true,found:null,timer:null,running:false,fbPath:'',fbParent:''};
+const IMP={step:1,path:'',dirs:[],sel:[],onlyNew:true,found:null,timer:null,running:false,fbPath:'',fbParent:''};
 const IMP_FOLDER_ICON='<svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.6l1.6 2h8.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
 function impStep(n){
  IMP.step=n;
@@ -5064,8 +5078,8 @@ function impStep(n){
   go.textContent='开始导入';go.disabled=!(IMP.found&&IMP.found.total>0);
   $('impHint').textContent='已在库里的按内容判断（大小 + 首尾片段），改了名的同一张也不会重复复制。';
  }else if(n===2){
-  go.textContent='选定此文件夹';
-  $('impHint').textContent='单击文件夹进入，选定后回到上一页。';
+  go.textContent=IMP.sel.length?('导入选中的 '+IMP.sel.length+' 个文件夹'):'选定此文件夹';
+  $('impHint').textContent='点一行勾选（可多选），右侧 › 进下一层；勾完点右下角。';
  }else{
   go.textContent='停止导入';go.classList.remove('primary');go.classList.add('danger');
   $('impHint').textContent='可以中途停止，已经复制完的不会回退。';
@@ -5073,12 +5087,13 @@ function impStep(n){
 }
 function openImport(){
  const last=localStorage.getItem('implast')||'';
- IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;
+ IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;IMP.dirs=[];IMP.sel=[];
  $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');
  $('impClose').disabled=false;$('impDelSrc').checked=false;
  $('impPath').value=last;
  $('impCounts').innerHTML='';$('impDone').innerHTML='';$('impCur').textContent='';
  $('impBar').style.width='0%';$('impPctNum').textContent='';$('impPctText').textContent='';
+ impSelPaint();
  impStep(1);
  /* 记着的路径可能已经没了（临时目录被清、移动盘拔了）：这种情况不算用户填错，
     静默换成一句中性提示并把记忆清掉，不要一打开就顶一行红字 */
@@ -5089,23 +5104,56 @@ function closeImport(){
  if(IMP.timer){clearInterval(IMP.timer);IMP.timer=null}
  $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');
 }
-async function impScan(dir,auto){
- dir=String(dir||'').trim();IMP.path=dir;IMP.found=null;
- if(!dir){$('impScan').style.display='';$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
+/* 选中清单：步2的行高亮、底部按钮文字、步1那条「已选 N 个文件夹」都由这里刷 */
+function impSelPaint(){
+ const n=IMP.sel.length;
+ [...document.querySelectorAll('#fbList .fbrow')].forEach(r=>r.classList.toggle('on',IMP.sel.indexOf(r.dataset.p)>=0));
+ const fs=$('fbSel');
+ if(fs){
+  if(n){
+   fs.classList.add('show');
+   fs.innerHTML='已选 <b>'+n+'</b> 个：'+IMP.sel.map(p=>esc(p.split(/[\\/]/).pop())).join('、')+
+    ' <button type="button" class="fb-chip" id="fbSelClear">清空</button>';
+  }else{fs.classList.remove('show');fs.innerHTML=''}
+ }
+ if(IMP.step===2)$('impGo').textContent=n?('导入选中的 '+n+' 个文件夹'):'选定此文件夹';
+ const pick=$('impPick');
+ if(pick){
+  const d=IMP.dirs||[];
+  if(d.length>1){
+   pick.classList.add('show');
+   pick.innerHTML='已选 <b>'+d.length+'</b> 个文件夹：'+d.slice(0,4).map(p=>esc(p)).join('<br>')+(d.length>4?('<br>… 另外 '+(d.length-4)+' 个'):'');
+  }else{pick.classList.remove('show');pick.innerHTML=''}
+ }
+}
+function impSelToggle(p){
+ const i=IMP.sel.indexOf(p);
+ if(i<0)IMP.sel.push(p);else IMP.sel.splice(i,1);
+ impSelPaint();
+}
+async function impScan(dirs,auto){
+ const list=(Array.isArray(dirs)?dirs:[dirs]).map(s=>String(s==null?'':s).trim()).filter(Boolean);
+ const dir=list[0]||'';
+ IMP.dirs=list;IMP.path=dir;IMP.found=null;
+ IMP.sel=list.slice();
+ impSelPaint();
+ if(!list.length){$('impScan').style.display='';$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
+ $('impPath').value=dir;
  $('impScan').style.display='';
- $('impScan').innerHTML='正在统计这个文件夹（含子文件夹）里的图片和视频…';
+ $('impScan').innerHTML=list.length>1?('正在统计选中的 '+list.length+' 个文件夹里的图片和视频…'):'正在统计这个文件夹（含子文件夹）里的图片和视频…';
  setRuleCounts(null,{skipped:0,cam_stub:0});
  impStep(1);
  try{
   const r=await fetch('/api/import_scan',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({dir:dir,only_new:IMP.onlyNew})});
+   body:JSON.stringify({dirs:list,only_new:IMP.onlyNew})});
   const j=await r.json();
   if(IMP.path!==dir)return;              /* 统计期间路径又变了，这次结果作废 */
   if(!j.ok){
    $('impGo').disabled=true;
-   if(auto){
+   if(auto&&list.length===1){
     /* 打开对话框时自动回填的那条已经不在了：清掉记忆和输入框，留一句中性提示 */
-    localStorage.removeItem('implast');IMP.path='';$('impPath').value='';
+    localStorage.removeItem('implast');IMP.path='';IMP.dirs=[];IMP.sel=[];$('impPath').value='';
+    impSelPaint();
     $('impScan').innerHTML='上次用的文件夹现在打不开了（'+esc(j.error)+'），重新选一个。';
     return;
    }
@@ -5121,7 +5169,8 @@ async function impScan(dir,auto){
   setRuleCounts(null,j);
   if(!j.total){
    $('impScan').style.display='';
-   $('impScan').innerHTML='这个文件夹里'+(j.skipped?('<b>'+j.skipped+'</b> 个文件都已经导入过了，没有新文件'):'没有找到图片或视频')+'。';
+   $('impScan').innerHTML=(list.length>1?('选中的 '+list.length+' 个文件夹里，'):'这个文件夹里')+
+    (j.skipped?('<b>'+j.skipped+'</b> 个文件都已经导入过了，没有新文件'):'没有找到图片或视频')+'。';
   }
   if(j.total)pollImpPlan();
  }catch(e){
@@ -5170,9 +5219,10 @@ async function impFs(p){
   $('fbList').innerHTML='<div class="fb-empty">'+esc(j.error||'这个目录不可访问')+'</div>';
  }else{
   $('fbList').innerHTML=(j.dirs||[]).length
-   ?j.dirs.map(d=>'<div class="fbrow" data-p="'+esc(d.path)+'" title="'+esc(d.path)+'">'+IMP_FOLDER_ICON+'<span class="nm">'+esc(d.name)+'</span></div>').join('')
-   :'<div class="fb-empty">没有子文件夹，可以就选这一层</div>';
+   ?j.dirs.map(d=>'<div class="fbrow'+(IMP.sel.indexOf(d.path)>=0?' on':'')+'" data-p="'+esc(d.path)+'" title="'+esc(d.path)+'"><span class="fbk"></span>'+IMP_FOLDER_ICON+'<span class="nm">'+esc(d.name)+'</span><button type="button" class="fbin" title="进入这个文件夹">›</button></div>').join('')
+   :'<div class="fb-empty">没有子文件夹，直接点右下角把这一层加进来</div>';
  }
+ impSelPaint();
 }
 function impPaint(j){
  const total=j.total||0,done=j.done||0;
@@ -5197,13 +5247,13 @@ function impPoll(){
  },500);
 }
 async function impStartImport(){
- const dir=($('impPath').value||'').trim();
- if(!dir){toast('先选一个文件夹');return}
- localStorage.setItem('implast',dir);
+ const dirs=(IMP.dirs&&IMP.dirs.length)?IMP.dirs.slice():[($('impPath').value||'').trim()].filter(Boolean);
+ if(!dirs.length){toast('先选一个文件夹');return}
+ localStorage.setItem('implast',dirs[0]);
  const go=$('impGo');go.disabled=true;go.textContent='准备中…';
  try{
   const r=await fetch('/api/import_start',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({dir:dir,only_new:IMP.onlyNew,delete_src:!!$('impDelSrc').checked})});
+   body:JSON.stringify({dirs:dirs,only_new:IMP.onlyNew,delete_src:!!$('impDelSrc').checked})});
   const j=await r.json();
   if(!j.ok){toast(j.error||'导入没能开始');go.disabled=false;go.textContent='开始导入';return}
   IMP.running=true;$('impClose').disabled=true;
@@ -5246,7 +5296,11 @@ $('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
 $('impPath').onchange=e=>impScan(e.target.value);
 $('impPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();impScan(e.target.value)}};
 $('impGo').onclick=()=>{
- if(IMP.step===2){$('impPath').value=IMP.fbPath;impScan(IMP.fbPath);return}
+ if(IMP.step===2){
+  if(IMP.sel.length)impScan(IMP.sel.slice());
+  else{$('impPath').value=IMP.fbPath;impScan(IMP.fbPath)}
+  return;
+ }
  if(IMP.step===3){
   if(IMP.running){
    fetch('/api/import_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -5274,7 +5328,17 @@ $('fbPath').addEventListener('blur',()=>{
  if(IMP.step===2&&!($('fbPath').value||'').trim())$('fbPath').value=IMP.fbPath;
 });
 $('fbChips').onclick=e=>{const b=e.target.closest('.fb-chip');if(b)impFs(b.dataset.p)};
-$('fbList').onclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
+/* 点一行 = 勾选/取消（可多选）；点右侧 › 或双击 = 进这一层 */
+$('fbList').onclick=e=>{
+ if(e.target.closest('#fbSelClear')){IMP.sel=[];impSelPaint();return}
+ const r=e.target.closest('.fbrow');if(!r)return;
+ if(e.target.closest('.fbin')){impFs(r.dataset.p);return}
+ impSelToggle(r.dataset.p);
+};
+$('fbList').ondblclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
+document.addEventListener('click',e=>{
+ if(e.target&&e.target.id==='fbSelClear'){IMP.sel=[];impSelPaint()}
+});
 $('impDlg').onclick=e=>{if(e.target===$('impDlg'))closeImport()};
 /* 布局 / 排序 / 信息 三个弹层 */
 function setView(patch){
