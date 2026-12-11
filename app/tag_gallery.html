@@ -5046,10 +5046,22 @@ function placePop(pop,btn){
  if(top+h>vh-10)top=Math.max(10,r.top-h-8);
  pop.style.left=left+'px';pop.style.top=top+'px';pop.style.right='auto';
 }
+/* 这几个按钮的 .on 表示「这个筛选条件生效中」，由筛选值决定，不能在关弹层时被一律摘掉
+   ——否则选完「大小 1–5MB」或「设备 …」，一点别处收起菜单，蓝色就变回灰字（用户："筛选栏又没有激活颜色了"）。
+   布局/排序/信息那几个按钮的 .on 表示「弹层正开着」，仍照旧跟着开关走。 */
+const POP_STATE_BTNS=new Set(['fRatingBtn','fKindBtn','fSizeBtn','fExtBtn','fDevBtn','fNoteBtn']);
+function popBtnsSync(){
+ POP_PAIRS.forEach(([p,b])=>{const btn=$(b);if(!btn)return;
+  if(POP_STATE_BTNS.has(b))return;                      /* 筛选值按钮交给 syncFilterState */
+  if($(p).classList.contains('show'))btn.classList.add('on');else btn.classList.remove('on');
+ });
+ syncFilterState();
+}
 function togglePop(id,btnId,force){
  const pop=$(id),btn=$(btnId);
  const open=(typeof force==='boolean')?force:!pop.classList.contains('show');
- POP_PAIRS.forEach(([p,b])=>{if(p!==id){$(p).classList.remove('show');$(b).classList.remove('on')}});
+ POP_PAIRS.forEach(([p])=>{if(p!==id)$(p).classList.remove('show')});
+ popBtnsSync();
  if(open){pop.classList.add('show');btn.classList.add('on');btn.setAttribute('aria-expanded','true');placePop(pop,btn);
   /* 长菜单（设备下拉 20 多项）要能滚，而且每次打开都从「当前选中项」看起，
      不要沿用上次的滚动位置——否则一打开就停在半山腰 */
@@ -5058,9 +5070,10 @@ function togglePop(id,btnId,force){
    pop.scrollTop=on?Math.max(0,on.offsetTop-(pop.clientHeight-on.offsetHeight)/2):0;
   }
  }
- else{pop.classList.remove('show');btn.classList.remove('on');btn.setAttribute('aria-expanded','false')}
+ else{pop.classList.remove('show');btn.setAttribute('aria-expanded','false');
+  if(POP_STATE_BTNS.has(btnId))syncFilterState();else btn.classList.remove('on')}
 }
-function closeAllPops(){POP_PAIRS.forEach(([p,b])=>{$(p).classList.remove('show');$(b).classList.remove('on')})}
+function closeAllPops(){POP_PAIRS.forEach(([p])=>$(p).classList.remove('show'));popBtnsSync()}
 function toggleLayoutPop(force){togglePop('layoutPop','btnLayout',force)}
 $('btnLayout').onclick=e=>{e.stopPropagation();toggleLayoutPop()};
 $('btnSort').onclick=e=>{e.stopPropagation();togglePop('sortPop','btnSort')};
