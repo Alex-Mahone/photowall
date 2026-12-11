@@ -1094,11 +1094,8 @@ body.devdrag *{cursor:move!important}
 .fbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fblist .fbrow+.fbrow{margin-top:3px}
 .fbrow .fbk{flex:none;width:13px;height:13px;border:1px solid var(--border);border-radius:3px;background:var(--card);position:relative}
-.fbrow.on{background:var(--accent-soft);color:var(--accent)}
 .fbrow.on .fbk{background:var(--accent);border-color:var(--accent)}
 .fbrow.on .fbk::after{content:'';position:absolute;left:3px;top:1px;width:4px;height:7px;border:1.6px solid #fff;border-top:0;border-left:0;transform:rotate(40deg)}
-.fbrow .fbin{margin-left:auto;flex:none;border:0;background:none;color:var(--sub);cursor:pointer;font-size:14px;line-height:1;padding:2px 5px;border-radius:5px}
-.fbrow .fbin:hover{background:var(--card);color:var(--accent)}
 .fb-sel{display:none;font-size:11.5px;color:var(--sub);line-height:1.8;margin:0 0 3px}
 .fb-sel.show{display:block}
 .fb-sel b{color:var(--accent);font-weight:600}
@@ -5076,7 +5073,7 @@ function impStep(n){
   $('impHint').textContent='已在库里的按内容判断（大小 + 首尾片段），改了名的同一张也不会重复复制。';
  }else if(n===2){
   go.textContent=IMP.sel.length?('导入选中的 '+IMP.sel.length+' 个文件夹'):'选定此文件夹';
-  $('impHint').textContent='点一行勾选（可多选），右侧 › 进下一层；勾完点右下角。';
+  $('impHint').textContent='点左边的小方框勾选（可多选），点这一行别处就进这个文件夹。';
  }else{
   go.textContent='停止导入';go.classList.remove('primary');go.classList.add('danger');
   $('impHint').textContent='可以中途停止，已经复制完的不会回退。';
@@ -5207,7 +5204,7 @@ async function impFs(p){
   $('fbList').innerHTML='<div class="fb-empty">'+esc(j.error||'这个目录不可访问')+'</div>';
  }else{
   $('fbList').innerHTML=(j.dirs||[]).length
-   ?j.dirs.map(d=>'<div class="fbrow'+(IMP.sel.indexOf(d.path)>=0?' on':'')+'" data-p="'+esc(d.path)+'" title="'+esc(d.path)+'"><span class="fbk"></span>'+IMP_FOLDER_ICON+'<span class="nm">'+esc(d.name)+'</span><button type="button" class="fbin" title="进入这个文件夹">›</button></div>').join('')
+   ?j.dirs.map(d=>'<div class="fbrow'+(IMP.sel.indexOf(d.path)>=0?' on':'')+'" data-p="'+esc(d.path)+'" title="'+esc(d.path)+'"><span class="fbk"></span>'+IMP_FOLDER_ICON+'<span class="nm">'+esc(d.name)+'</span></div>').join('')
    :'<div class="fb-empty">没有子文件夹，直接点右下角把这一层加进来</div>';
  }
  impSelPaint();
@@ -5316,14 +5313,14 @@ $('fbPath').addEventListener('blur',()=>{
  if(IMP.step===2&&!($('fbPath').value||'').trim())$('fbPath').value=IMP.fbPath;
 });
 $('fbChips').onclick=e=>{const b=e.target.closest('.fb-chip');if(b)impFs(b.dataset.p)};
-/* 点一行 = 勾选/取消（可多选）；点右侧 › 或双击 = 进这一层 */
+/* 只有左边那个小方框管勾选，点行里其它地方都是进这一层 */
 $('fbList').onclick=e=>{
  if(e.target.closest('#fbSelClear')){IMP.sel=[];impSelPaint();return}
  const r=e.target.closest('.fbrow');if(!r)return;
- if(e.target.closest('.fbin')){impFs(r.dataset.p);return}
- impSelToggle(r.dataset.p);
+ if(e.target.closest('.fbk')){impSelToggle(r.dataset.p);return}
+ impFs(r.dataset.p);
 };
-$('fbList').ondblclick=e=>{const r=e.target.closest('.fbrow');if(r)impFs(r.dataset.p)};
+/* 「清空」在列表外面那行，单独挂一次 */
 document.addEventListener('click',e=>{
  if(e.target&&e.target.id==='fbSelClear'){IMP.sel=[];impSelPaint()}
 });
