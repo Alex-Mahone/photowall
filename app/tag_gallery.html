@@ -848,6 +848,12 @@ html.devmode #devPanel{display:block}
   font-size:11px;padding:2px 6px;cursor:pointer}
 .dv-reset:hover{color:var(--fg);border-color:var(--sub)}
 .dv-tip{font-size:10px;color:var(--sub);line-height:1.5;margin-top:1px}
+/* 主题色预设：小圆点，选中的那圈是主题色描边（用 --accent，所以换色后自己也会跟着变）。
+   6 个点排一行：面板 238 宽、dv-k 82，右侧剩 128，6×16 + 5×5 = 121 刚好放得下 */
+.dv-swrow{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.dv-sw{width:16px;height:16px;flex:none;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.45);cursor:pointer}
+.dv-sw:hover{border-color:var(--fg)}
+.dv-sw.on{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--accent)}
 .dv-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--border);margin:2px -10px -10px;padding:7px 10px}
 .dv-foot button{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
   font-size:11px;padding:3px 9px;cursor:pointer}
@@ -1195,6 +1201,16 @@ body.devdrag *{cursor:move!important}
 <div id="devPanel" aria-hidden="true">
   <div class="dv-head" id="dvHead"><span>开发者 · 自定义</span><button type="button" id="dvClose" title="关闭（Ctrl+Alt+D）" aria-label="关闭">×</button></div>
   <div class="dv-body">
+    <div class="dv-sec">主题色</div>
+    <div class="dv-row"><span class="dv-k">颜色 <b id="devAccentHex">跟随主题</b></span><button type="button" class="dv-reset" id="devAccentReset">跟随主题</button><input type="color" id="devAccent" value="#0067c0"></div>
+    <div class="dv-row"><span class="dv-k">预设</span><div class="dv-swrow" id="devAccentPresets">
+      <button type="button" class="dv-sw" data-c="#0067c0" title="蓝（默认）" style="background:#0067c0"></button>
+      <button type="button" class="dv-sw" data-c="#4cc2ff" title="亮蓝" style="background:#4cc2ff"></button>
+      <button type="button" class="dv-sw" data-c="#0f7b6c" title="青绿" style="background:#0f7b6c"></button>
+      <button type="button" class="dv-sw" data-c="#7a5af8" title="紫" style="background:#7a5af8"></button>
+      <button type="button" class="dv-sw" data-c="#c2410c" title="橙" style="background:#c2410c"></button>
+      <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
+    </div></div>
     <div class="dv-sec">图片圆角</div>
     <div class="dv-row"><span class="dv-k">半径 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
     <div class="dv-sec">图片间距</div>
@@ -1651,13 +1667,13 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
+ devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,devX:null,devY:null,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
- /* 开发者面板「重置默认」用的那套值：圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={imgR:8,gapCozy:22,gapCompact:7,
+ /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'#739AC9',selW:4,filmColor:'#1879CD',filmW:2,bandPill:true};
- /* devMode 只在开发者模式下为真；selColor/filmColor 空 = 跟随主题；selW/filmW 单位 px；
-    图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
+ /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
+    selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
 const VIEW_DEFAULTS={layout:'waterfall',density:'cozy',dateMode:'dynamic',
   sortKey:'shot',sortDesc:true,
@@ -1777,6 +1793,24 @@ function applySettings(){
  const fc=String(settings.filmColor||'').trim();
  const fw=Math.max(0,Math.min(16,settings.filmW==null?2:+settings.filmW||0));
  const hexOK=v=>/^#[0-9a-fA-F]{6}$/.test(v);
+ /* 主题色：只改 --accent 这一个变量，按钮/选中/边框/输入框全跟着换；
+    --accent-soft / --accent-sel 是浅色底（浅色主题的按钮底、tagchip 底与选中格底），
+    按"主题色 × 当前底色"现算，深浅主题各自看着都合适。清空 = 跟随主题 */
+ const rgbOf=v=>{const m=String(v||'').match(/#([0-9a-fA-F]{6})/);if(!m)return null;
+  const n=parseInt(m[1],16);return [(n>>16)&255,(n>>8)&255,n&255]};
+ const mixHex=(fg,bg,p)=>{const a=rgbOf(fg);if(!a)return fg;
+  const b=bg||[243,243,243];
+  return '#'+a.map((v,i)=>Math.round(v*p+b[i]*(1-p)).toString(16).padStart(2,'0')).join('')};
+ const ac=String(settings.accent||'').trim();
+ const rs=document.documentElement.style;
+ if(hexOK(ac)){
+  const bgc=rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--bg'))||[243,243,243];
+  rs.setProperty('--accent',ac);
+  rs.setProperty('--accent-soft',mixHex(ac,bgc,0.10));
+  rs.setProperty('--accent-sel',mixHex(ac,bgc,0.24));
+ }else{
+  rs.removeProperty('--accent');rs.removeProperty('--accent-soft');rs.removeProperty('--accent-sel');
+ }
  /* 图片圆角：--thumb-r 同时喂给卡片、内层 .ph 与选中内圈（内圈自动减掉内缩宽度）
     只认 imgR 一个值，0 就是方角；老设置里 imgRound=false 的等价于半径 0 */
  const ir=Math.max(0,Math.min(28,settings.imgR==null?8:+settings.imgR||0));
@@ -1800,10 +1834,15 @@ function applySettings(){
  if(hexOK(fc))document.documentElement.style.setProperty('--filmring',fc);
  else document.documentElement.style.removeProperty('--filmring');
  document.documentElement.style.setProperty('--filmring-w',fw+'px');
+ if($('devAccent')){
+  $('devAccent').value=hexOK(ac)?ac:'#0067c0';
+  $('devAccentHex').textContent=hexOK(ac)?('#'+ac.slice(1).toUpperCase()):'跟随主题';
+  [...$('devAccentPresets').querySelectorAll('.dv-sw')]
+   .forEach(b=>b.classList.toggle('on',String(b.dataset.c).toLowerCase()===ac.toLowerCase()));
+ }
  if($('devSelColor')){
   const setC=(id,val,hexId,fallback)=>{
-   $(id).value=hexOK(val)?val:fallback;
-   $(hexId).textContent=hexOK(val)?('#'+val.slice(1).toUpperCase()):'跟随主题';
+   $(id).value=hexOK(val)?val:fallback;   $(hexId).textContent=hexOK(val)?('#'+val.slice(1).toUpperCase()):'跟随主题';
   };
   setC('devSelColor',dc,'devSelColorHex','#93b6e2');
   setC('devFilmColor',fc,'devFilmColorHex','#0067c0');
@@ -4511,6 +4550,17 @@ function devGapApply(key,val){
 }
 $('devGapCozy').oninput=e=>devGapApply('gapCozy',+e.target.value);
 $('devGapCompact').oninput=e=>devGapApply('gapCompact',+e.target.value);
+/* 主题色：取色器直接改、预设点一下改、「跟随主题」清空回浅蓝/亮蓝 */
+$('devAccent').oninput=e=>{settings.accent=e.target.value;saveSettings();applySettings()};
+$('devAccentReset').onclick=()=>{settings.accent='';saveSettings();applySettings()};
+$('devAccentPresets').onclick=e=>{
+ const b=e.target.closest('.dv-sw');if(!b)return;
+ settings.accent=b.dataset.c;saveSettings();applySettings();
+};
+/* 跟随系统主题时，操作系统切深浅会让 --bg 变，浅底两档颜色得按新底重算一次 */
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
+ if(String(settings.accent||'').trim())applySettings();
+});}catch(e){}
 $('devSelColor').oninput=e=>{settings.selColor=e.target.value;saveSettings();applySettings()};
 $('devSelColorReset').onclick=()=>{settings.selColor='';saveSettings();applySettings()};
 $('devSelW').oninput=e=>{settings.selW=+e.target.value;saveSettings();applySettings()};
@@ -4522,7 +4572,7 @@ $('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySet
 $('devReset').onclick=()=>{
  Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast('已恢复默认：圆角 8px、间距 22/7、框线 #739AC9·4 / #1879CD·2');
+ toast('已恢复默认：主题色跟随主题、圆角 8px、间距 22/7、框线 #739AC9·4 / #1879CD·2');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
