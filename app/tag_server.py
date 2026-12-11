@@ -2814,9 +2814,14 @@ def _ident_files_build(files, limit=None):
             except OSError:
                 continue
             row = rows.get(p)
+            # 已有身份且大小/时间都没变 → 本来可以跳过；但 seen（首次见到时刻）还空着的老库要补一次，
+            # 不然「导入时间」永远走回退分支，等于没改。
             if (row and row[3]
                     and int(row[3]) == int(st.st_size)
                     and abs(float(row[4]) - st.st_mtime) < 0.001):
+                if row[5]:
+                    continue
+                todo.append((p, st, row))
                 continue
             todo.append((p, st, row))
         if limit:
