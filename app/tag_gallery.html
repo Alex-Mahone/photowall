@@ -729,6 +729,10 @@ body.filmdrag *{cursor:row-resize!important}
 #albumPop{left:0;top:0;bottom:auto;transform:none;z-index:130}
 #albumPop.show{animation:popIn .16s ease-out}
 @keyframes popFixedIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+/* 目录/相册是异步读的：先按"读取中"那一行的高度摆一次，等真列表回来高度变了还要重摆，
+   看着就是弹层先在下边闪一下再跳到正上方。读的时候整块先别显示（仍占位、能量尺寸），
+   摆到最终位置再露出来。 */
+.pop.placing{opacity:0!important;visibility:hidden;animation:none!important}
 .pop .grp{margin-bottom:12px}
 .pop .grp:last-child{margin-bottom:0}
 .pop .grp>label{display:block;font-size:11px;color:var(--sub);margin:0 0 6px 2px}
@@ -3152,7 +3156,7 @@ async function openMovePicker(mode,btn){
  $('movePopTitle').textContent=(mode==='batch'?('把所选 '+selected.size+' 张移动到'):'把这张移动到')+'分类';
  const box=$('movePopList');
  box.innerHTML='<div class="treehint">读取文件夹…</div>';
- $('movePop').classList.add('show');
+ $('movePop').classList.add('show','placing');   /* placing：读到真目录前先不显示，免得先在下边闪一下再跳上去 */
  placeMovePop();
  let j=null;
  try{j=await (await fetch('/api/folders')).json()}catch(e){}
@@ -3161,8 +3165,12 @@ async function openMovePicker(mode,btn){
  window.__moveFolders=folders;
  $('movePopQ').value='';
  renderMoveFolders('');
- $('movePopQ').focus();
- placeMovePop();
+ /* 露出放在下一帧：那时位置已按真列表算好；placeholder 是 visibility:hidden，
+    这一帧直接 focus 输入框拿不到焦点，所以焦点也一起挪到这里 */
+ requestAnimationFrame(()=>{
+  $('movePop').classList.remove('placing');
+  $('movePopQ').focus();
+ });
 }
 function renderMoveFolders(q){
  const box=$('movePopList'),folders=window.__moveFolders||[];
@@ -3179,6 +3187,9 @@ function renderMoveFolders(q){
   box.appendChild(row);
  });
  placeMovePop();   /* 目录是异步来的，行数变了要重摆一次，否则还按"读取文件夹…"那点高度定位 */
+ /* 摆到最终位置后才露出来（下一帧再取消 placing，保证这一帧用的是新位置） */
+ if($('movePop').classList.contains('placing'))
+  requestAnimationFrame(()=>$('movePop').classList.remove('placing'));
 }
 function placeMovePop(){
  const pop=$('movePop');if(!pop||!pop.classList.contains('show'))return;
