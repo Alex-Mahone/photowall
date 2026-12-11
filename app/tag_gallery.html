@@ -244,7 +244,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 图标按钮：与右侧回顶按钮同一观感——32px 圆形、细描边，悬停染主题色；删除保持红描边 */
 .batch button.bico{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%;background:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:0;border:1px solid var(--border);color:var(--fg)}
-.batch button.bico svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.batch button.bico svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .batch button.bico:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .batch button.bico.danger{color:var(--danger);border-color:var(--danger);background:transparent}
 .batch button.bico.danger:hover{background:rgba(220,38,38,.08);border-color:var(--danger);color:var(--danger)}
@@ -4784,10 +4784,11 @@ document.addEventListener('click',e=>{
  e.stopPropagation();e.preventDefault();   /* 收起弹层的那一下不要顺手打开照片 */
 },true);
 document.addEventListener('click',e=>{
+ const inBtn=t=>!!(t&&t.closest&&t.closest('#batchAlbum,#btnAddAlbum,#batchMove,#btnMoveFile'));
  const pop=$('albumPop');
- if(pop&&pop.classList.contains('show')&&!pop.contains(e.target)&&e.target!==$('batchAlbum')&&e.target!==$('btnAddAlbum'))pop.classList.remove('show');
+ if(pop&&pop.classList.contains('show')&&!pop.contains(e.target)&&!inBtn(e.target))pop.classList.remove('show');
  const mp=$('movePop');
- if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&e.target!==$('batchMove')&&e.target!==$('btnMoveFile')&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
+ if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
