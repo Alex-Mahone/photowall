@@ -867,6 +867,9 @@ def start_devs_worker():
             _devs_busy[0] = False
             if changed:
                 _invalidate_files()      # 让下一次 /api/files 带上 cam
+    if _devs_busy[0]:
+        return
+    threading.Thread(target=run, daemon=True).start()
 
 
 def devices_json():
