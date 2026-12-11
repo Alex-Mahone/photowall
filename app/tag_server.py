@@ -2746,7 +2746,9 @@ def ident_touch(path, st=None, fp=None, state="ok"):
         con.execute("insert into ident(path,vol,idx,fp,size,mtime,state,updated,seen)"
                     " values(?,?,?,?,?,?,?,?,?)"
                     " on conflict(path) do update set vol=excluded.vol,idx=excluded.idx,fp=excluded.fp,"
-                    " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated",
+                    " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated,"
+                    # seen 只在原来空着时补一次：已有值代表「第一次见到」，之后任何刷新都不许改写
+                    " seen=case when ident.seen='' then excluded.seen else ident.seen end",
                     (path, vol, idx, fp, int(st.st_size), float(st.st_mtime), state,
                      datetime.now().isoformat(timespec="seconds"), _seen_ts(st)))
         con.commit()
@@ -2852,7 +2854,8 @@ def _ident_files_build(files, limit=None):
                 "insert into ident(path,vol,idx,fp,size,mtime,state,updated,seen)"
                 " values(?,?,?,?,?,?,?,?,?)"
                 " on conflict(path) do update set vol=excluded.vol,idx=excluded.idx,fp=excluded.fp,"
-                " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated",
+                " size=excluded.size,mtime=excluded.mtime,state=excluded.state,updated=excluded.updated,"
+                " seen=case when ident.seen='' then excluded.seen else ident.seen end",
                 (p, vol, idx, fp, int(st.st_size), float(st.st_mtime), state, now,
                  (row[5] if row and len(row) > 5 and row[5] else _seen_ts(st))))
             if i % 100 == 0:
