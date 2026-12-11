@@ -202,6 +202,9 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
 #fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
 #fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
+/* 选中行是主题色底：文字和星星都翻白，否则「全部」那行深字压在橙底上看不清 */
+#fRatingPop .opt.on .rate-stars{color:#fff}
+#fRatingPop .opt.on .rate-stars svg path{fill:#fff}
 #fRatingPop .devc{flex:0 0 auto;margin-left:12px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 #fRatingPop .opt.on .devc{color:rgba(255,255,255,.85)}
 #fRatingPop .rate-none{font-size:12px;color:var(--fg)}
@@ -3649,7 +3652,8 @@ function renderRatePop(){
  const cnt=rateCounts();
  pop.replaceChildren();
  const mk=(r,label,n,isAll)=>{
-  const on=isAll?(RATE_SEL.size===6):RATE_SEL.has(r);
+  /* 六档都在时就是「全部」：只亮「全部」那一行，别让七行一片红 */
+  const on=isAll?(RATE_SEL.size===6):(RATE_SEL.has(r)&&RATE_SEL.size<6);
   const b=document.createElement('button');b.type='button';
   b.className='opt rate-opt'+(on?' on':'');if(!isAll)b.dataset.rate=r;
   const st=document.createElement('span');st.className='rate-stars';
