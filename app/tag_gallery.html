@@ -3655,9 +3655,22 @@ function drawAlbums(){
    和设备下拉一样是多选：点一档切换一档，弹层不关；点「全部」清掉本条件。 */
 const RATE_SEL=new Set([0,1,2,3,4,5]);
 const RATE_LABEL={0:'未评分',1:'1★',2:'2★',3:'3★',4:'4★',5:'5★'};
+/* 各档张数按「当前范围」统计：文件夹/相册/分类/标签/搜索 + 其余筛选条件全都算进去，
+   只把评分条件本身刨掉（否则选了 5★ 之后其他档位全是 0，看不见还有多少可选项）。
+   以前这份统计走的是整个 DATA，同屏里「全部 7052」和旁边「显示 3455 张」两个口径，
+   用户会以为筛选算错了。 */
 function rateCounts(){
  const c=[0,0,0,0,0,0];
- DATA.forEach(x=>{const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++});
+ const q=$('q').value.toLowerCase();
+ DATA.forEach(x=>{
+  if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return;
+  if(albumFilter&&!(albumMap[x.id]||[]).includes(albumFilter))return;
+  if(cat&&x.cat!==cat&&!String(x.cat||'').startsWith(cat+'/'))return;
+  if(tagFilter&&!(x.tags||[]).includes(tagFilter))return;
+  if(!passFilter(x,{skipRate:true}))return;
+  if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q))return;
+  const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++;
+ });
  return c;
 }
 /* 全部 + 六档一次画全：星星（或「未评分」）在左、张数顶到右缘，和大小/格式/设备同一套行样式。
@@ -3712,7 +3725,7 @@ function renderRatePop(){
   };
   return b;
  };
- pop.appendChild(mk(null,'全部',DATA.length,true));
+ pop.appendChild(mk(null,'全部',cnt[0]+cnt[1]+cnt[2]+cnt[3]+cnt[4]+cnt[5],true));
  [5,4,3,2,1,0].forEach(r=>pop.appendChild(mk(r,RATE_LABEL[r],cnt[r],false)));
 }
 function syncRateUI(){
@@ -3724,10 +3737,10 @@ function syncRateUI(){
  syncFilterState();
 }
 function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
-function passFilter(x){
+function passFilter(x,opt){
  if(!settings.showHidden&&isHidden(x))return false;
  if(groupFilter&&groupOf(x).key!==groupFilter)return false;
- if(RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
+ if(!(opt&&opt.skipRate)&&RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
  const svs=MULTI_SEL.fSize;
  if(svs.size){const hit=(svs.has('sm')&&x.mb<1)||(svs.has('md')&&x.mb>=1&&x.mb<=5)||
    (svs.has('lg')&&x.mb>5&&x.mb<=20)||(svs.has('xl')&&x.mb>20);if(!hit)return false}
