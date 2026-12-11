@@ -1145,7 +1145,7 @@ body.devdrag *{cursor:move!important}
     <button class="opt on" id="popCozy">宽敞</button>
     <button class="opt" id="popCompact">紧凑</button>
   </div>
-  <div class="grp" id="grpDate"><label>日期</label>
+  <div class="grp" id="grpDate"><label>分组</label>
     <button class="opt" id="popInline">内联</button>
     <button class="opt on" id="popDynamic">动态</button>
   </div>
@@ -2047,8 +2047,8 @@ function applyView(){
  $('popInline').classList.toggle('on',view.dateMode==='inline'&&inlineOK);
  $('popDynamic').classList.toggle('on',view.dateMode==='dynamic'||!inlineOK);
  $('dateFloat').classList.toggle('show',view.layout!=='list'&&(view.dateMode==='dynamic'||!inlineOK));
- /* 只有按拍摄时间排序才有"月"这个概念；列表自带日期列，也不需要这组开关 */
- if($('grpDate'))$('grpDate').style.display=(view.sortKey==='shot'&&view.layout!=='list')?'':'none';
+ /* 现在每种排序依据都会分组（类型/大小/尺寸/评分…），这组开关管的是"组标签放墙里还是浮在顶上" */
+ if($('grpDate'))$('grpDate').style.display=view.layout!=='list'?'':'none';
  syncSortUI();syncInfoUI();
  $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
 }
@@ -2164,22 +2164,74 @@ const _grpCache=new WeakMap();
 function groupOf(x){
  if(x&&typeof x==='object'){
   const c=_grpCache.get(x);
-  if(c&&c.scope===scope&&c.path===x.path)return c.g;
+  if(c&&c.scope===scope&&c.path===x.path&&c.sk===view.sortKey)return c.g;
   const g=groupOfCalc(x);
-  _grpCache.set(x,{scope:scope,path:x.path,g:g});
+  _grpCache.set(x,{scope:scope,path:x.path,sk:view.sortKey,g:g});
   return g;
  }
  return groupOfCalc(x);
 }
+/* 分组维度必须跟着"排序依据"走：按类型排的时候，墙上/顶部还写着「2025年5月」，
+   那个标签指的就是另一个字段了。每种排序都给出一致的 {key,label,year,sort}，
+   sort 是该维度的自然顺序（日期用 2025-05、大小档用 s0/s1…），分组之间照它排。 */
 function groupOfCalc(x){
+ const sk=view.sortKey;
+ if(sk==='ext'){
+  const e=String(x.ext||'').toLowerCase();
+  return e?{key:'e_'+e,label:e.toUpperCase(),year:'',sort:'e_'+e}
+          :{key:'e_0',label:'无格式',year:'',sort:'zzz_0'};
+ }
+ if(sk==='size')return sizeGroupOf(+x.mb||0);
+ if(sk==='dim')return dimGroupOf(x);
+ if(sk==='rating'){const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));
+  return r?{key:'r'+r,label:r+' 星',year:'',sort:'r'+r}:{key:'r0',label:'未评分',year:'',sort:'r0'};}
+ if(sk==='name'){
+  const c=String(x.name||'').trim().charAt(0).toUpperCase();
+  if(!c)return{key:'n_0',label:'无名称',year:'',sort:'zzz_1'};
+  if(/[0-9]/.test(c))return{key:'n_#',label:'0–9',year:'',sort:'n_#'};
+  if(!/[A-Z\u4e00-\u9fff]/.test(c))return{key:'n_$',label:'符号',year:'',sort:'n_$'};
+  return{key:'n_'+c,label:c,year:'',sort:'n_'+c};
+ }
+ if(sk==='mtime')return tsGroupOf(x.mt,'修改');
+ if(sk==='added')return tsGroupOf(x.ct,'导入');
+ return dateGroupOf(x);
+}
+/* 修改时间 / 导入时间：按年月分组，标签带上维度词，免得和「拍摄时间」的月份混为一谈 */
+function tsGroupOf(ts,word){
+ const t=+ts||0;
+ if(!t)return{key:'t_0',label:word+'时间未知',year:'',sort:'zzz_2'};
+ const d=new Date(t*1000);
+ if(isNaN(d.getTime()))return{key:'t_0',label:word+'时间未知',year:'',sort:'zzz_2'};
+ const y=String(d.getFullYear()),mo=('0'+(d.getMonth()+1)).slice(-2);
+ return{key:'t_'+y+mo,label:word+' '+y+'年'+(+mo)+'月',year:y,sort:y+'-'+mo};
+}
+/* 文件大小：四档。档位序号进 key/sort，和「按大小排」的正反序对得上 */
+function sizeGroupOf(mb){
+ const b=mb<1?0:mb<5?1:mb<20?2:3;
+ const l=mb<1?'小于 1MB':mb<5?'1–5MB':mb<20?'5–20MB':'20MB 以上';
+ return{key:'s'+b,label:l,year:'',sort:'s'+b};
+}
+/* 尺寸：按百万像素分档（排序键就是像素总数，档位和它同序）。
+   注意用 ow/oh 原图像素——DATA 里的 w/h 是缩略图尺寸，长边只有 560，
+   拿它分档全库几乎都落进同一档，等于没分。 */
+function dimGroupOf(x){
+ const w=+x.ow||0,h=+x.oh||0;
+ if(!(w>0&&h>0))return{key:'d9',label:'尺寸未测',year:'',sort:'d9'};
+ const mp=w*h/1e6;
+ const b=mp<1?0:mp<8?1:mp<20?2:mp<50?3:4;
+ const l=['小于 1 MP','1–8 MP','8–20 MP','20–50 MP','50 MP 以上'][b];
+ return{key:'d'+b,label:l,year:'',sort:'d'+b};
+}
+/* 拍摄时间：沿原路径日期逻辑（目录里的 2024-07 比文件时间更可信） */
+function dateGroupOf(x){
  if(scope==='photos'){
   const parts=x.path.split(/[\\/]/);
   let i=parts.indexOf('01_拍摄照片');
   if(i<0)i=parts.indexOf('02_拍摄视频');
   if(i<0)i=parts.indexOf('04_其他视频');
   const y=parts[i+1]||'',m=parts[i+2]||'';
-  if(/^\d{4}$/.test(y)){const mo=/^\d{4}-(\d{1,2})$/.test(m)?('年'+(+m.slice(5))+'月'):'年';return{key:y+(m||''),label:y+mo,year:y,sort:y+(m?m.slice(4):'00')}}
-  return{key:'zz_unknown',label:'未标日期',year:'',sort:'0000'};
+  if(/^\d{4}$/.test(y)){const mo=/^\d{4}-(\d{1,2})$/.test(m)?('年'+(+m.slice(5))+'月'):'年';return{key:'d_'+y+(m||''),label:y+mo,year:y,sort:y+(m?m.slice(4):'00')}}
+  return{key:'d_unknown',label:'未标日期',year:'',sort:'0000'};
  }
  /* 拍摄照片/视频的目录只有"年"这一层（01_拍摄照片/2025/…），按分类分组时整墙就
     只剩两个日期带，内联看着像没用。组名是纯年份时改按拍摄时间细到月：
@@ -2187,15 +2239,15 @@ function groupOfCalc(x){
  const lbl=x.cat.split('/').pop();
  /* 有些分类目录本身就是 "2024-07"，直接拿来当标签会和旁边的「2024年7月」重复成两条 */
  const lm=/^(\d{4})-(\d{1,2})$/.exec(lbl);
- if(lm)return{key:'c_'+x.cat,label:lm[1]+'年'+(+lm[2])+'月',year:lm[1],sort:lm[1]+'-'+('0'+lm[2]).slice(-2)};
+ if(lm)return{key:'d_'+lm[1]+'-'+('0'+lm[2]).slice(-2),label:lm[1]+'年'+(+lm[2])+'月',year:lm[1],sort:lm[1]+'-'+('0'+lm[2]).slice(-2)};
  if(/^\d{4}$/.test(lbl)){
   const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(x.path);
   let y=lbl,mo='';
   if(m){y=m[1];mo=('0'+m[2]).slice(-2)}
   else if(x.mt){const d=new Date(x.mt*1000);y=String(d.getFullYear());mo=('0'+(d.getMonth()+1)).slice(-2)}
-  if(mo)return{key:'c_'+x.cat+'-'+mo,label:y+'年'+(+mo)+'月',year:y,sort:y+'-'+mo};
+  if(mo)return{key:'d_'+y+'-'+mo,label:y+'年'+(+mo)+'月',year:y,sort:y+'-'+mo};
  }
- return{key:'c_'+x.cat,label:lbl,year:'',sort:x.cat};
+ return{key:'d_cat_'+x.cat,label:lbl,year:'',sort:x.cat};
 }
 function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}
 /* 间距：两种密度各一份可调值（开发者面板），没设过就用定稿的 18 / 6 */
@@ -2225,14 +2277,15 @@ function infoOn(){const f=infoFields();return !!(f.name||f.ext||f.size||f.dim)}
 function capH(){const f=infoFields();const lines=(f.name?1:0)+((f.ext||f.size||f.dim)?1:0);return lines?lines*14+7:0}
 function minCol(a){let m=0;for(let i=1;i<a.length;i++)if(a[i]<a[m])m=i;return m}
 function buildGroups(){
- if(view.sortKey!=='shot'){groups=shown.length?[{key:'all',label:'',year:'',sort:'',items:shown}]:[];return}
+ if(!shown.length){groups=[];return}
  const map=new Map();
- /* 分组键用 label：同一个月里照片和视频是两个 cat（key 不同、label 相同），
-    按 key 分会在墙上把一个月劈成两条一样的日期带 */
- shown.forEach(x=>{const k=groupOf(x);const kk=k.label?'L:'+k.label:k.key;if(!map.has(kk))map.set(kk,Object.assign({},k,{items:[],key:kk}));map.get(kk).items.push(x)});
+ /* 分组键用 groupOf 给的 key：同一个月里照片和视频是两个 cat、但组应该是同一条，
+    所以日期组的 key 统一成 'd_年月'，不带 cat。 */
+ shown.forEach(x=>{const k=groupOf(x);if(!map.has(k.key))map.set(k.key,Object.assign({},k,{items:[]}));map.get(k.key).items.push(x)});
  groups=[...map.values()];
- if(scope==='photos')groups.sort((a,b)=>view.sortDesc?b.sort.localeCompare(a.sort):a.sort.localeCompare(b.sort));
- else groups.sort((a,b)=>view.sortDesc?b.label.localeCompare(a.label,'zh'):a.label.localeCompare(b.label,'zh'));
+ /* 组序跟着该维度的自然顺序（日期 2025-05、大小档 s0/s1…），升降序对调 */
+ const dir=view.sortDesc?-1:1;
+ groups.sort((a,b)=>dir*SORT_COLL.compare(String(a.sort||''),String(b.sort||'')));
 }
 function computeLayout(){
  POS=[];GPOS=[];
@@ -2464,7 +2517,7 @@ function sortVal(x){
   case 'name':return String(x.name||'');
   case 'ext':return String(x.ext||'').toLowerCase();
   case 'size':return +x.mb||0;
-  case 'dim':return (+x.w||0)*(+x.h||0);
+  case 'dim':return (+x.ow||0)*(+x.oh||0);
   case 'rating':return +x.rating||0;
   case 'mtime':return +x.mt||0;
   case 'added':return +x.ct||0;
@@ -2715,7 +2768,7 @@ function card(x,p){
   const meta=[];
   if(f.ext&&x.ext)meta.push(x.ext);
   if(f.size&&x.mb)meta.push(x.mb+' MB');
-  if(f.dim&&x.w&&x.h)meta.push(x.w+'×'+x.h);
+  if(f.dim){const dw=+x.ow||x.w,dh=+x.oh||x.h;if(dw&&dh)meta.push(dw+'×'+dh)}
   if(meta.length)inner+='<span class="cm">'+meta.join(' · ')+'</span>';
   cap.innerHTML=inner;
   d.appendChild(cap);

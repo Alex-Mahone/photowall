@@ -774,6 +774,84 @@ def start_dims_worker():
     threading.Thread(target=run, daemon=True).start()
 
 
+# ---------- 原图像素：排序/分组按"尺寸"时要的是真实像素 ----------
+# dims 里存的是缩略图尺寸（长边 560），拿它当原图只有那几个值，按尺寸排等于没排。
+# 这里另存一份 origdims.json（键=文件 id，值=[宽,高]，0 表示读不出来）。
+ORIGD = os.path.join(BASE_DIR, "origdims.json")
+_origd = {}
+_origd_lock = threading.Lock()
+_origd_busy = [False]
+
+
+def load_origd():
+    global _origd
+    try:
+        with open(ORIGD, encoding="utf-8") as f:
+            raw = json.load(f)
+        _origd = {k: (int(v[0]), int(v[1])) for k, v in raw.items()
+                  if isinstance(v, (list, tuple)) and len(v) >= 2}
+    except Exception:
+        _origd = {}
+
+
+def save_origd():
+    try:
+        tmp = ORIGD + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({k: list(v) for k, v in _origd.items()}, f)
+        os.replace(tmp, ORIGD)
+    except Exception:
+        pass
+
+
+def orig_wh(path):
+    """原图像素宽高。RAW 只读 TIFF 头（打包版没有 rawpy）；视频取 ffprobe 记录的宽高。"""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT:
+        vm = _VMETA.get(fid(path)) or {}
+        return (int(vm.get("w") or 0), int(vm.get("h") or 0))
+    if ext in RAW_EXTS:
+        try:
+            g = _tiff_exif_dict(path)
+            w, h = int(g.get("w") or 0), int(g.get("h") or 0)
+            if g.get("ori") in (5, 6, 7, 8):
+                w, h = h, w            # 竖拍：头里是未旋转的宽高
+            if w and h:
+                return (w, h)
+        except Exception:
+            pass
+        return (0, 0)
+    try:
+        with Image.open(path) as im:
+            return (int(im.size[0]), int(im.size[1]))
+    except Exception:
+        return (0, 0)
+
+
+def start_origd_worker():
+    """后台把还没有原图尺寸的文件补上（整库一次约半分钟，跑完写盘）。"""
+    def run():
+        _origd_busy[0] = True
+        try:
+            files, _ = snapshot()
+            n = 0
+            for p in files:
+                k = fid(p)
+                if k in _origd:
+                    continue
+                _origd[k] = orig_wh(p)     # 读不出来也记 (0,0)，免得每次开机重试
+                n += 1
+                if n % 300 == 0:
+                    save_origd()
+            if n:
+                save_origd()
+        finally:
+            _origd_busy[0] = False
+    if _origd_busy[0]:
+        return
+    threading.Thread(target=run, daemon=True).start()
+
+
 # ---------- 设备（厂商/机型）缓存：筛选栏「设备」用 ----------
 # 相机型号只在 EXIF 里，整库 7000 多张逐个现读太慢，也不该塞进 /api/files 的同步路径；
 # 这里后台扫一遍写 devices.json（键=文件 id，值=机型字符串，空串=确实没有 EXIF 机型），
@@ -896,6 +974,7 @@ def init_db():
     os.makedirs(THUMBS, exist_ok=True)
     os.makedirs(VIDCACHE, exist_ok=True)
     load_dims()
+    load_origd()
     load_devs()
     load_videometa()
     con = sqlite3.connect(DB)
@@ -942,6 +1021,7 @@ def init_db():
     ensure_thumb_version()
     start_thumb_worker()
     start_dims_worker()
+    start_origd_worker()
     start_devs_worker()
     load_ident_last()
     # 开机后台补文件身份（新导入的、上次退出后加的），不占首屏；
@@ -1454,6 +1534,7 @@ def _build_files_json(scope):
     files, root = snapshot()
     items = []
     miss = 0
+    miss_o = 0
     for p in files:
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         top = rel.split("/")[0]
@@ -1467,6 +1548,9 @@ def _build_files_json(scope):
         vm = _VMETA.get(fk) or {}
         if not dw:
             miss += 1
+        ow, oh = _origd.get(fk, (0, 0))
+        if not ow:
+            miss_o += 1
         try:
             st = os.stat(p)
             mt = int(st.st_mtime)
@@ -1487,6 +1571,7 @@ def _build_files_json(scope):
             "rating": t["rating"],
             "note": t["note"],
             "w": dw, "h": dh,
+            "ow": ow, "oh": oh,
             "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
             "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
             "hdr": bool(vm.get("hdr")),
@@ -1494,6 +1579,8 @@ def _build_files_json(scope):
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
+    if miss_o:
+        start_origd_worker()     # 有文件还没量过原图像素，后台补（排序/分组要按真实尺寸）
     return items
 
 
