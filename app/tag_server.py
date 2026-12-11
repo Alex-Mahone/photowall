@@ -2670,34 +2670,48 @@ def ident_forget(paths):
 
 
 def _ident_files_build(files, limit=None):
-    """给还没身份记录（或 size+mtime 已变）的文件补 ident；返回 (补齐数, 换文件列表)。"""
+    """给还没身份记录（或 size+mtime 已变）的文件补 ident；返回 (补齐数, 换文件列表)。
+    整趟只开一个连接、每 100 个提交一次——一个文件一次 connect+commit 会让 7000 张的
+    首轮建库从半分钟拖到三分钟以上。"""
     changed = []
-    todo = []
-    for p in files:
-        try:
-            st = os.stat(p)
-        except OSError:
-            continue
-        row = _ident_row(p)
-        if row and int(row[3]) == int(st.st_size) and abs(float(row[4]) - st.st_mtime) < 0.001:
-            continue
-        todo.append((p, st, row))
-    if limit:
-        todo = todo[:limit]
-    done = 0
-    for p, st, row in todo:
-        fp = _file_fp(p, st) or ""
-        if row and row[2] and fp and row[2] != fp:
-            # 同一路径内容换了：文件是新的，旧标签是上一张图的，记下来让人决定
-            changed.append({"path": p, "old_fp": row[2], "new_fp": fp})
-            state = "changed"
-        else:
-            state = "ok"
-        if ident_touch(p, st=st, fp=fp, state=state):
-            done += 1
-        IDENT_PROG["done"] = done
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        rows = {r[0]: (r[1], r[2], r[3])
+                for r in con.execute("select path,fp,size,mtime from ident")}
+        todo = []
+        for p in files:
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            row = rows.get(p)
+            if row and int(row[1]) == int(st.st_size) and abs(float(row[2]) - st.st_mtime) < 0.001:
+                continue
+            todo.append((p, st, row))
+        if limit:
+            todo = todo[:limit]
         IDENT_PROG["total"] = len(todo)
-    return done, changed
+        now = datetime.now().isoformat(timespec="seconds")
+        for i, (p, st, row) in enumerate(todo, 1):
+            fp = _file_fp(p, st) or ""
+            state = "ok"
+            if row and row[0] and fp and row[0] != fp:
+                # 同一路径内容换了：文件是新的，旧标签是上一张图的，记下来让人决定
+                changed.append({"path": p, "old_fp": row[0], "new_fp": fp})
+                state = "changed"
+            vol, idx = _ntfs_id(p)
+            con.execute(
+                "insert or replace into ident(path,vol,idx,fp,size,mtime,state,updated)"
+                " values(?,?,?,?,?,?,?,?)",
+                (p, vol, idx, fp, int(st.st_size), float(st.st_mtime), state, now))
+            if i % 100 == 0:
+                con.commit()
+                IDENT_PROG["done"] = i
+        con.commit()
+        IDENT_PROG["done"] = len(todo)
+        return len(todo), changed
+    finally:
+        con.close()
 
 
 def _ident_build_job():
