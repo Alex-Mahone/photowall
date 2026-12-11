@@ -830,7 +830,8 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .arow.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .arow .acover{width:30px;height:30px;flex:none;border-radius:6px;object-fit:cover;background:var(--accent-soft)}
 .arow .acover.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
-.arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;line-height:1.35}
+.arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400}
 .arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
 .arow .adel{flex:none;border:none;background:transparent;color:var(--sub);font-size:13px;cursor:pointer;padding:0 2px;opacity:0}
 .arow:hover .adel{opacity:1}
@@ -3135,12 +3136,20 @@ async function removeFromAlbum(aid){
  if($('lb').classList.contains('show'))drawAlbums();
 }
 /* ---------- 移动到文件夹：真正搬文件（不是相册那种虚拟分组） ---------- */
+/* 只列四个顶层分类，选中后由后端按日期/类型自动落到子目录（用户要求「只要这四个」）。 */
+const MOVE_CATS=['01_拍摄照片','02_拍摄视频','03_网络素材','04_其他视频'];
+const MOVE_HINT={
+ '01_拍摄照片':'按拍摄日期归档：年 / 年-月',
+ '02_拍摄视频':'按拍摄日期归档：年 / 年-月',
+ '03_网络素材':'按类型归档：GIF动图 / 表情与段子图 / 网络图片',
+ '04_其他视频':'按拍摄日期归档：年-月'
+};
 let moveTarget={mode:'batch'},moveAnchor=null;
 async function openMovePicker(mode,btn){
  $('albumPop').classList.remove('show');   /* 两个弹层互斥，见 openAlbumPicker */
  moveTarget={mode:mode};
  moveAnchor=btn||null;
- $('movePopTitle').textContent=(mode==='batch'?('把所选 '+selected.size+' 张移动到'):'把这张移动到')+'文件夹';
+ $('movePopTitle').textContent=(mode==='batch'?('把所选 '+selected.size+' 张移动到'):'把这张移动到')+'分类';
  const box=$('movePopList');
  box.innerHTML='<div class="treehint">读取文件夹…</div>';
  $('movePop').classList.add('show');
@@ -3148,7 +3157,7 @@ async function openMovePicker(mode,btn){
  let j=null;
  try{j=await (await fetch('/api/folders')).json()}catch(e){}
  if(!$('movePop').classList.contains('show'))return;
- const folders=(j&&j.folders)||[];
+ const folders=((j&&j.folders)||[]).filter(f=>f.depth===0&&MOVE_CATS.includes(f.name));
  window.__moveFolders=folders;
  $('movePopQ').value='';
  renderMoveFolders('');
@@ -3160,12 +3169,12 @@ function renderMoveFolders(q){
  const k=String(q||'').trim().toLowerCase();
  const list=k?folders.filter(f=>(f.name||'').toLowerCase().includes(k)||(f.path||'').toLowerCase().includes(k)):folders;
  box.innerHTML='';
- if(!list.length){box.innerHTML='<div class="treehint">没有匹配的文件夹。</div>';placeMovePop();return}
+ if(!list.length){box.innerHTML='<div class="treehint">没有匹配的分类。</div>';placeMovePop();return}
  list.forEach(f=>{
   const row=document.createElement('div');row.className='arow';
-  row.title=f.path||'库根目录';
-  row.innerHTML='<div class="acover ph" style="margin-left:'+(f.depth*12)+'px">📁</div>'
-   +'<span class="an">'+esc(f.name)+'</span><span class="ac">'+f.count+'</span>';
+  row.title=(f.path||'')+'\n'+(MOVE_HINT[f.name]||'');
+  row.innerHTML='<div class="acover ph">📁</div>'
+   +'<span class="an">'+esc(f.name)+'<em class="mvhint">'+esc(MOVE_HINT[f.name]||'')+'</em></span><span class="ac">'+f.count+'</span>';
   row.onclick=()=>doMove(f.path);
   box.appendChild(row);
  });
@@ -3267,7 +3276,10 @@ async function doMove(target){
   }else closeLb();
  }
  /* 提示放在重载和大图收尾之后：视图重排要一两秒，早弹会被刷掉；带撤销时多留一会儿 */
- toast('已移动 '+moved.length+' 张到 '+(j.target&&j.target!=='.'?('「'+j.target+'」'):'库根目录')
+ const cat=String(j.target||'').trim();
+ const where=MOVE_CATS.includes(cat)?('「'+cat+'」（已按日期/类型归档）')
+  :(cat&&cat!=='.'?('「'+cat+'」'):'库根目录');
+ toast('已移动 '+moved.length+' 张到 '+where
   +(failed.length?('，'+failed.length+' 张没动：'+failed[0][1]):''),
   moved.length?{label:'撤销',fn:undoLastMove,keep:8000}:null);
 }

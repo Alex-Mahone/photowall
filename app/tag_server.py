@@ -946,15 +946,18 @@ def folder_list():
 def move_files(paths, target):
     """把库内的文件搬到库内的另一个目录（保持文件名，重名自动加 (2)）。
     搬完同步：标签/评分/备注（tags 表）、相册归属（album_items）、内存索引、缩略图缓存。
-    只允许库内互搬：跨库或搬到库外一律拒绝，避免动到用户别处的文件。"""
+    只允许库内互搬：跨库或搬到库外一律拒绝，避免动到用户别处的文件。
+    target 若是四个顶层分类之一，则按 `_smart_sub()` 自动落到日期/类型子目录里。"""
     root = lib_root()
     if not os.path.isdir(root):
         return {"ok": False, "error": "图库未连接"}
-    tgt = os.path.normpath(os.path.join(root, str(target or "").replace("/", os.sep)))
+    tnorm = str(target or "").replace("\\", "/").strip("/")
+    tgt = os.path.normpath(os.path.join(root, tnorm.replace("/", os.sep)))
     if os.path.normcase(tgt) != os.path.normcase(os.path.normpath(root)) and not _is_under(tgt, root):
         return {"ok": False, "error": "目标文件夹不在图库内"}
     if not os.path.isdir(tgt):
         return {"ok": False, "error": "目标文件夹不存在"}
+    smart = tnorm in SMART_CATS
 
     moved, failed = [], []
     con = sqlite3.connect(DB)
@@ -964,10 +967,19 @@ def move_files(paths, target):
             if p not in PATHSET or not os.path.isfile(p):
                 failed.append([p, "文件不存在或不在图库中"])
                 continue
-            if os.path.normcase(os.path.dirname(os.path.normpath(p))) == os.path.normcase(tgt):
+            dest_dir = tgt
+            if smart:
+                dest_dir = os.path.join(tgt, *_smart_sub(p, tnorm))
+                if not os.path.isdir(dest_dir):
+                    try:
+                        os.makedirs(dest_dir, exist_ok=True)
+                    except Exception as e:
+                        failed.append([p, "建目录失败：" + str(e)[:120]])
+                        continue
+            if os.path.normcase(os.path.dirname(os.path.normpath(p))) == os.path.normcase(dest_dir):
                 failed.append([p, "已经在这个文件夹里"])
                 continue
-            dest = os.path.join(tgt, _unique_name(tgt, os.path.basename(p)))
+            dest = os.path.join(dest_dir, _unique_name(dest_dir, os.path.basename(p)))
             ok = False
             err = ""
             for _ in range(4):                 # 缩略图/尺寸的后台线程可能正读着它，等一会儿再试
@@ -2480,6 +2492,48 @@ def _image_cam_shot(path):
 
 
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+# 「移动到文件夹」弹层只列这四个顶层分类；选中后由 _smart_sub() 决定落到哪一层
+SMART_CATS = ("01_拍摄照片", "02_拍摄视频", "03_网络素材", "04_其他视频")
+
+
+def _shot_dt(path, ext):
+    """拍摄时间：视频看容器元数据，图片看 EXIF，都没有就退回文件 mtime。"""
+    try:
+        if ext in VIDEO_EXT:
+            d = _video_shot(path)
+            if d:
+                return d
+        else:
+            _cam, shot = _image_cam_shot(path)
+            m = re.match(r"^((?:19|20)\d{2})-(\d{2})-(\d{2})", shot or "")
+            if m:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except Exception:
+        pass
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(path))
+    except OSError:
+        return datetime.now()
+
+
+def _smart_sub(path, cat):
+    """选中四个顶层分类后，这张图该落到它下面的哪一层（按本库既有的目录习惯）：
+    01 拍摄照片 / 02 拍摄视频 → 「年 / 年-月」；03 网络素材 → 三个类型目录；
+    04 其他视频 → 这个目录本来就是平的，只有「年-月」。"""
+    ext = os.path.splitext(path)[1].lower()
+    d = _shot_dt(path, ext)
+    y, ym = "%04d" % d.year, "%04d-%02d" % (d.year, d.month)
+    if cat == "03_网络素材":
+        if ext in (".gif", ".apng"):
+            return ["GIF动图"]
+        # 与导入同一套习惯：中文名的图文段子进「表情与段子图」，其余随机英文名进「网络图片」
+        if CJK_RE.search(os.path.splitext(os.path.basename(path))[0]):
+            return ["表情与段子图"]
+        return ["网络图片"]
+    if cat == "04_其他视频":
+        return [ym]
+    return [y, ym]
 
 
 def _import_target(path):
