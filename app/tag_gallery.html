@@ -2978,16 +2978,21 @@ function openAlbumPicker(mode,btn){
  $('albumPopNew').value='';$('albumPopNew').focus();
  placeAlbumPop();
 }
-/* 弹层贴在触发按钮正上方；上面放不下就翻到按钮下方，左右夹在窗口里 */
+/* 弹层贴在触发按钮正上方；上面放不下就翻到按钮下方，左右夹在窗口里。
+   右栏（aside.side）只有 ~300px，弹层固定 330 会两边都探出去；宽度改成跟着按钮所在那一栏走 */
 let albumAnchor=null;
 function placeAlbumPop(){
  const pop=$('albumPop');if(!pop||!pop.classList.contains('show'))return;
  const r=albumAnchor&&albumAnchor.getBoundingClientRect?albumAnchor.getBoundingClientRect():null;
+ const host=r?albumAnchor.closest('aside.side'):null;
+ const hr=host?host.getBoundingClientRect():null;
+ pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
  const pr=pop.getBoundingClientRect();
  let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
  let top=r?r.top-pr.height-10:innerHeight-pr.height-92;
  if(top<10)top=r?r.bottom+10:10;
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
+ if(hr)left=Math.max(hr.left+4,Math.min(hr.right-pr.width-4,left));
  pop.style.left=Math.round(left)+'px';
  pop.style.top=Math.round(top)+'px';
 }
