@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
