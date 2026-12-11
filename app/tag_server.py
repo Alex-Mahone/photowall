@@ -719,6 +719,26 @@ def save_dims():
         pass
 
 
+def transfer_cache(old, new):
+    """文件在库内换了路径：把尺寸记录和缩略图挪到新键上。
+    丢了这两样，RAW 在打包版里补不回尺寸（没 rawpy、PIL 也开不了），瀑布流就按 4:3 排，卡片跟邻居不一样大。"""
+    ko, kn = fid(old), fid(new)
+    with _dims_lock:
+        d = _dims.pop(ko, None)
+        if d:
+            _dims[kn] = d
+    src = os.path.join(THUMBS, ko + ".jpg")
+    if os.path.exists(src):
+        dst = os.path.join(THUMBS, kn + ".jpg")
+        try:
+            os.replace(src, dst)
+        except Exception:
+            try:
+                os.remove(src)
+            except Exception:
+                pass
+
+
 def dim_of(path):
     """读缩略图的像素尺寸即为原图比例（缩略图按比例缩，未裁切）。"""
     key = fid(path)
@@ -735,6 +755,13 @@ def dim_of(path):
             wh = (int(im.size[0]), int(im.size[1]))
     except Exception:
         wh = (0, 0)
+    if not (wh[0] and wh[1]) and os.path.splitext(path)[1].lower() in RAW_EXTS:
+        # 打包版没有 rawpy、PIL 也开不了 RAW：用 TIFF 头里的原始尺寸兜底（否则瀑布流按 4:3 排，卡片大小跟别人不一样）
+        try:
+            g = _tiff_exif_dict(path)
+            wh = (int(g.get("w") or 0), int(g.get("h") or 0))
+        except Exception:
+            wh = (0, 0)
     if wh[0] and wh[1]:
         with _dims_lock:
             _dims[key] = wh
@@ -983,15 +1010,8 @@ def move_files(paths, target):
                 con.commit()
             except Exception:
                 pass
-            # 缩略图/尺寸缓存按路径哈希存，旧键作废、新键交给后台补
-            with _dims_lock:
-                _dims.pop(fid(p), None)
-            tp = os.path.join(THUMBS, fid(p) + ".jpg")
-            if os.path.exists(tp):
-                try:
-                    os.remove(tp)
-                except Exception:
-                    pass
+            # 缩略图/尺寸缓存按路径哈希存：改名接着用，别丢（丢了 RAW 在打包版补不回来，卡片会变成 4:3 大小不一）
+            transfer_cache(p, dest)
             purge_video_cache(p)
             with _lib_lock:
                 try:
@@ -1066,14 +1086,7 @@ def move_back(pairs):
                 con.commit()
             except Exception:
                 pass
-            with _dims_lock:
-                _dims.pop(fid(cur), None)
-            tp = os.path.join(THUMBS, fid(cur) + ".jpg")
-            if os.path.exists(tp):
-                try:
-                    os.remove(tp)
-                except Exception:
-                    pass
+            transfer_cache(cur, orig)     # 缩略图/尺寸接着用，别丢
             purge_video_cache(cur)
             with _lib_lock:
                 try:
