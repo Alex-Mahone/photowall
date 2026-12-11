@@ -944,6 +944,12 @@ def init_db():
     start_dims_worker()
     start_devs_worker()
     load_ident_last()
+    # 开机后台补文件身份（新导入的、上次退出后加的），不占首屏；
+    # 放在 init_db 里是因为 PhotoWall.exe 走 desktop_app → core.init_db()，不进 __main__
+    try:
+        threading.Timer(4.0, start_ident_build).start()
+    except Exception:
+        pass
 
 
 def fid(path):
@@ -3985,8 +3991,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     init_db()
-    # 开机后台把还没身份记录的文件补一遍（新导入的、上次退出后加的），不占首屏
-    threading.Timer(3.0, start_ident_build).start()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = "http://127.0.0.1:%d" % PORT
     print("FILES", len(FILES), flush=True)
