@@ -1101,9 +1101,6 @@ body.devdrag *{cursor:move!important}
 .fb-sel{display:none;font-size:11.5px;color:var(--sub);line-height:1.8;margin:0 0 3px}
 .fb-sel.show{display:block}
 .fb-sel b{color:var(--accent);font-weight:600}
-.imp-pick{display:none;font-size:11.5px;color:var(--sub);line-height:1.7}
-.imp-pick.show{display:block}
-.imp-pick b{color:var(--accent);font-weight:600}
 .fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
 </style>
 </head>
@@ -1421,7 +1418,6 @@ body.devdrag *{cursor:move!important}
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
-    <div class="imp-pick" id="impPick"></div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
     <div class="imp-rule"><div class="rt">归类规则<span id="impRuleSub">按文件自身的信息逐张判断，不看文件夹名</span></div>
@@ -5117,14 +5113,6 @@ function impSelPaint(){
   }else{fs.classList.remove('show');fs.innerHTML=''}
  }
  if(IMP.step===2)$('impGo').textContent=n?('导入选中的 '+n+' 个文件夹'):'选定此文件夹';
- const pick=$('impPick');
- if(pick){
-  const d=IMP.dirs||[];
-  if(d.length>1){
-   pick.classList.add('show');
-   pick.innerHTML='已选 <b>'+d.length+'</b> 个文件夹：'+d.slice(0,4).map(p=>esc(p)).join('<br>')+(d.length>4?('<br>… 另外 '+(d.length-4)+' 个'):'');
-  }else{pick.classList.remove('show');pick.innerHTML=''}
- }
 }
 function impSelToggle(p){
  const i=IMP.sel.indexOf(p);
@@ -5135,7 +5123,6 @@ async function impScan(dirs,auto){
  const list=(Array.isArray(dirs)?dirs:[dirs]).map(s=>String(s==null?'':s).trim()).filter(Boolean);
  const dir=list[0]||'';
  IMP.dirs=list;IMP.path=dir;IMP.found=null;
- IMP.sel=list.slice();
  impSelPaint();
  if(!list.length){$('impScan').style.display='';$('impScan').innerHTML='还没有选择文件夹。';impStep(1);return}
  $('impPath').value=dir;
