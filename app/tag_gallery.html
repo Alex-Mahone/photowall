@@ -153,10 +153,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
    上下留白留在弹层自己身上（滚动区之外），滚到底也不会把最后一行切在边框上；
    左右留白交给里面那层 .sl，滚动条照样贴在右边缘，位置和以前一样 */
 .selpop{max-height:min(56vh,420px);overflow:hidden;overscroll-behavior:contain}
-.pop.selpop>.sl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:0 0 0 6px}
+.pop.selpop>.sl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:0 0 0 6px;scroll-snap-type:y mandatory}
 /* 项间距用 gap：通用 .opt 自带 margin-bottom:6px，最后一项再留一条会让下方空白比左右宽一圈 */
 .pop.selpop.show{display:flex;flex-direction:column;gap:2px}
-.selpop .opt{flex:0 0 auto}
+.selpop .opt{flex:0 0 auto;scroll-snap-align:start}
 /* 滚动条的槽必须透明：默认槽是整块卡片底色，贴着右缘就成了一条直角白条，把弹层圆角切掉 */
 .pop.selpop>.sl::-webkit-scrollbar{width:6px}
 .pop.selpop>.sl::-webkit-scrollbar-track{background:transparent}
