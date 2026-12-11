@@ -9,7 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#93b6e2; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
   --btn-radius:18px;
@@ -21,20 +21,20 @@
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-    --selbg:#49535f; --selbg2:#3c4551; --seldeep:#557492; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
+    --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:#93b6e2; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
 }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --selbg:#49535f; --selbg2:#3c4551; --seldeep:#557492; --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
+  --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1745,7 +1745,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:''};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'#739AC9',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -4970,7 +4970,7 @@ $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();appl
 $('devReset').onclick=()=>{
  Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、预览框粗细 2px（颜色跟随主题色）、网格框 #739AC9·4');
+ toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
