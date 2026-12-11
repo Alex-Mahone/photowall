@@ -209,6 +209,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fRatingPop .opt.on .devc{color:rgba(255,255,255,.85)}
 #fRatingPop .rate-none{font-size:12px;color:var(--fg)}
 #fRatingPop .opt.on .rate-none{color:#fff}
+/* 开发者面板把评分菜单切成「复选框」时才用到：老版勾选框 + 全选/清空脚注 */
+#fRatingPop .rateck{display:flex;align-items:center;gap:6px;padding:5px 4px;border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap}
+#fRatingPop .rateck:hover{background:var(--accent-soft)}
+#fRatingPop .rateck input{accent-color:var(--accent);width:14px;height:14px;margin:0;flex:none}
+#fRatingPop .rate-foot{display:flex;justify-content:flex-end;gap:10px;padding:7px 4px 1px;margin-top:4px;border-top:1px solid var(--border)}
+#fRatingPop .rate-link{border:0;background:none;color:var(--sub);font-size:11px;padding:0;line-height:1.4;opacity:.75}
+#fRatingPop .rate-link:hover{color:var(--accent);opacity:1;text-decoration:underline}
 .rate-stars{display:flex;align-items:center;flex:none;gap:1px}
 .rate-stars svg{width:14px;height:14px;display:block}
 .rate-stars svg path{fill:#f59e0b;stroke:none}
@@ -1392,6 +1399,9 @@ body.devdrag *{cursor:move!important}
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
+    <div class="dv-sec">评分菜单</div>
+    <div class="dv-row"><span class="dv-k">样式</span><div class="segmented" id="devRateSeg" style="flex:1"><button type="button" data-r="0">整行多选</button><button type="button" data-r="1">复选框</button></div></div>
+    <div class="dv-tip">复选框版带「全选 / 清空」脚注；整行版没有复选框，和设备下拉同款</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
     <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
   </div>
@@ -1839,10 +1849,10 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2044,6 +2054,10 @@ function applySettings(){
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
  if($('devBandSeg'))[...$('devBandSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.b==='1')===pill));
+ /* 评分菜单样式：整行多选 / 老版复选框（带全选·清空）。开关一变就重画一次，弹层开着也立刻换样 */
+ const rck=!!settings.rateCk;
+ if($('devRateSeg'))[...$('devRateSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===rck));
+ if($('fRatingPop')&&$('fRatingPop').classList.contains('show'))renderRatePop();
  syncDevRanges();   /* 自绘滑杆的填充长度（--p）跟着当前值重算一次 */
  placeDevPanel();
  $('hiddenTagName').textContent=hiddenName()||'隐藏';
@@ -3646,11 +3660,34 @@ function rateCounts(){
  DATA.forEach(x=>{const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++});
  return c;
 }
-/* 全部 + 六档一次画全：星星（或「未评分」）在左、张数顶到右缘，和大小/格式/设备同一套行样式 */
+/* 全部 + 六档一次画全：星星（或「未评分」）在左、张数顶到右缘，和大小/格式/设备同一套行样式。
+   开发者面板「评分菜单 · 样式」选复选框时，退回老版的勾选框 + 全选/清空脚注（不出「全部」行）。 */
 function renderRatePop(){
  const pop=$('fRatingPop');if(!pop)return;
  const cnt=rateCounts();
+ const ck=!!settings.rateCk;
  pop.replaceChildren();
+ if(ck){
+  pop.classList.add('rateckmode');
+  [5,4,3,2,1,0].forEach(r=>{
+   const lb=document.createElement('label');lb.className='rateck';lb.title=RATE_LABEL[r]+'（'+cnt[r]+' 张）';
+   const ip=document.createElement('input');ip.type='checkbox';ip.checked=RATE_SEL.has(r);ip.dataset.rate=r;
+   const st=document.createElement('span');st.className='rate-stars';
+   if(r){let h='';for(let i=0;i<r;i++)h+=starSVG(true);st.innerHTML=h}
+   else{st.className='rate-stars rate-none';st.textContent='未评分'}
+   ip.onchange=()=>{if(ip.checked)RATE_SEL.add(r);else RATE_SEL.delete(r);syncRateUI();render()};
+   lb.appendChild(ip);lb.appendChild(st);
+   pop.appendChild(lb);
+  });
+  const foot=document.createElement('div');foot.className='rate-foot';
+  const ea=document.createElement('button');ea.type='button';ea.className='rate-link';ea.textContent='全选';
+  const en=document.createElement('button');en.type='button';en.className='rate-link';en.textContent='清空';
+  ea.onclick=e=>{e.stopPropagation();setRates([0,1,2,3,4,5]);renderRatePop()};
+  en.onclick=e=>{e.stopPropagation();setRates([]);renderRatePop()};
+  foot.appendChild(ea);foot.appendChild(en);pop.appendChild(foot);
+  return;
+ }
+ pop.classList.remove('rateckmode');
  const mk=(r,label,n,isAll)=>{
   /* 六档都在时就是「全部」：只亮「全部」那一行，别让七行一片红 */
   const on=isAll?(RATE_SEL.size===6):(RATE_SEL.has(r)&&RATE_SEL.size<6);
@@ -5504,6 +5541,11 @@ $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettin
 $('devBandSeg').onclick=e=>{
  const b=e.target.closest('button[data-b]');if(!b)return;
  settings.bandPill=(b.dataset.b==='1');saveSettings();applySettings();
+};
+/* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
+$('devRateSeg').onclick=e=>{
+ const b=e.target.closest('button[data-r]');if(!b)return;
+ settings.rateCk=(b.dataset.r==='1');saveSettings();applySettings();
 };
 /* 间距：拖动时先改数值（标签即时变），停手 220ms 再重排一次——
    瀑布流/自适应是 JS 算的绝对位置，光改变量不重排不动 */
