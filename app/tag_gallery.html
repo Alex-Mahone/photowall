@@ -3064,6 +3064,7 @@ function placeAlbumPop(){
  const host=r?albumAnchor.closest('aside.side'):null;
  const hr=host?host.getBoundingClientRect():null;
  pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ pop.style.bottom='auto';              /* 同上：别让 .pop.fixed 的 bottom:92px 掺进高度计算 */
  const pr=pop.getBoundingClientRect();
  let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
  let top=r?r.top-pr.height-10:innerHeight-pr.height-92;
@@ -3124,7 +3125,7 @@ function renderMoveFolders(q){
  const k=String(q||'').trim().toLowerCase();
  const list=k?folders.filter(f=>(f.name||'').toLowerCase().includes(k)||(f.path||'').toLowerCase().includes(k)):folders;
  box.innerHTML='';
- if(!list.length){box.innerHTML='<div class="treehint">没有匹配的文件夹。</div>';return}
+ if(!list.length){box.innerHTML='<div class="treehint">没有匹配的文件夹。</div>';placeMovePop();return}
  list.forEach(f=>{
   const row=document.createElement('div');row.className='arow';
   row.title=f.path||'库根目录';
@@ -3133,6 +3134,7 @@ function renderMoveFolders(q){
   row.onclick=()=>doMove(f.path);
   box.appendChild(row);
  });
+ placeMovePop();   /* 目录是异步来的，行数变了要重摆一次，否则还按"读取文件夹…"那点高度定位 */
 }
 function placeMovePop(){
  const pop=$('movePop');if(!pop||!pop.classList.contains('show'))return;
@@ -3140,6 +3142,7 @@ function placeMovePop(){
  const host=r?moveAnchor.closest('aside.side'):null;
  const hr=host?host.getBoundingClientRect():null;
  pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ pop.style.bottom='auto';             /* .pop.fixed 带 bottom:92px，不清掉就和 top 一起把高度压成一条缝 */
  pop.style.transform='none';           /* 位置全由下面算，别叠 CSS 里的 translateX(-50%) */
  const pr=pop.getBoundingClientRect();
  let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
