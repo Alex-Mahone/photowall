@@ -3720,7 +3720,7 @@ window.addEventListener('mousemove',e=>{
 });
 window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan')}});
 $('btnFit').onclick=()=>setFitMode();
-$('btnRaw').onclick=()=>setZoom(true,null,1);
+$('btnRaw').onclick=()=>{lbMode='raw';setZoom(true,null,1)};
 $('btnRot').onclick=()=>rotateBy(90);
 /* 旋转只在看图时有意义：不动原文件，只转当前画面，翻到下一张自动回正 */
 function rotateBy(deg){
