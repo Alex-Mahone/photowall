@@ -1095,12 +1095,13 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
       font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
 .copybtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 /* 「拍摄模式」后那颗 i：点开列其余 EXIF 字段，主信息栏不再一行行铺开 */
-.ibtn{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:5px;
       border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
       padding:0;cursor:pointer;vertical-align:middle;flex:0 0 auto;
-      /* middle 对齐在中文行里会偏低 1.3px，往下压不准就上提 1px 补正 */
+      /* 11px 中文字的 em 框中心在 middle 对齐下偏低 1.75px：上提 2px 补正（补完实测差 0.25px，
+         比原来 13px 那颗大一圈，圆环和字重更配，也不会因为取整看着忽上忽下） */
       position:relative;top:-2px}
-.ibtn svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ibtn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
 .ibtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 .exifdim{color:var(--sub);font-size:10px;margin-top:2px;line-height:1.5;user-select:text;cursor:text}
 /* 其余 EXIF 字段的小浮层：贴着 i 出现，自己带滚动，不挤信息栏 */
