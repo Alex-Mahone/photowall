@@ -1075,7 +1075,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
    浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
 /* 「顶栏图标 · 自定义」：从开发者面板弹出来的第二块浮窗，只干这一件事，别挤在长面板里 */
-#icoPanel{position:fixed;top:70px;left:16px;width:316px;z-index:195;display:none;background:var(--card);
+#icoPanel{position:fixed;top:70px;left:16px;width:330px;z-index:195;display:none;background:var(--card);
  border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
 #icoPanel .dv-head{cursor:default}
 #icoPanel .dv-body{gap:0;padding:2px 12px 10px}
@@ -1084,12 +1084,12 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 #icoPanel .icg{display:flex;align-items:center;gap:9px;padding:6px 0;border-top:1px solid var(--border)}
 #icoPanel .icg:first-child,#icoPanel .dv-sec+.icg{border-top:0}
 #icoPanel .icg-t{flex:0 0 26px;font-size:12px;color:var(--fg);font-weight:600;margin:0;white-space:nowrap}
-#icoPanel .icg-seg{flex:0 0 auto;width:auto;margin-left:auto}
+#icoPanel .icg-seg{flex:0 0 auto;width:auto;order:2}
 #icoPanel .icg-seg button{flex:0 0 auto;padding:3px 13px;font-size:11px;line-height:16px;background:none;cursor:pointer;
  transition:background .12s ease,color .12s ease}
 #icoPanel .icg-seg button:hover{color:var(--fg)}
 #icoPanel .icg-seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
-#icoPanel .icg-icos{display:none;flex:0 1 auto;flex-wrap:nowrap;gap:5px;margin:0}
+#icoPanel .icg-icos{display:none;flex:0 1 auto;flex-wrap:nowrap;gap:5px;margin:0 0 0 auto;order:3}
 #icoPanel .icg.on .icg-icos{display:flex}
 #icoPanel .dv-ico{width:26px;height:26px}
 #icoPanel .dv-tip{margin-top:4px}
