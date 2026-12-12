@@ -36,7 +36,7 @@ try:
     pillow_heif.register_heif_opener()
 except Exception:
     pass
-from PIL import Image, ImageOps, ImageDraw, ImageFile
+from PIL import Image, ImageOps, ImageDraw, ImageFile, ExifTags
 
 # 有些照片文件传输中断被截断，默认会整张拒收；允许加载已下载的部分，至少能看到画面
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -2537,16 +2537,28 @@ def _tiff_exif(path):
                 else:
                     f.seek(struct.unpack(endian + "I", val)[0])
                     buf = f.read(total)
+
+                def one(off):
+                    if typ == 3:
+                        return struct.unpack(endian + "H", buf[off:off + 2])[0]
+                    if typ == 4:
+                        return struct.unpack(endian + "I", buf[off:off + 4])[0]
+                    if typ == 5:
+                        a, b = struct.unpack(endian + "II", buf[off:off + 8])
+                        return (a / b) if b else 0.0
+                    if typ == 9:
+                        return struct.unpack(endian + "i", buf[off:off + 4])[0]
+                    if typ == 10:                      # SRATIONAL：曝光补偿是负数就靠它
+                        a, b = struct.unpack(endian + "ii", buf[off:off + 8])
+                        return (a / b) if b else 0.0
+                    return None
+
                 if typ == 2:
                     return buf.split(b"\x00")[0].decode("utf-8", "ignore").strip()
-                if typ == 3:
-                    return struct.unpack(endian + "H", buf[:2])[0]
-                if typ == 4:
-                    return struct.unpack(endian + "I", buf[:4])[0]
-                if typ == 5:
-                    a, b = struct.unpack(endian + "II", buf[:8])
-                    return (a / b) if b else 0
-                return None
+                # GPS 经纬度是 3 个 RATIONAL，多值时给元组；单值仍旧给标量
+                if cnt <= 1:
+                    return one(0)
+                return tuple(one(i * size) for i in range(cnt))
 
             def read_ifd(offset, want):
                 f.seek(offset)
@@ -2576,13 +2588,14 @@ def _tiff_exif(path):
                         found[tag] = read_value(typ, cnt, val)
                 return found, ptrs
 
-            out = {}
-            v0, ptrs = read_ifd(first, {271, 272, 306, 256, 257, 274})
-            out.update(v0)
+            main, ptrs = read_ifd(first, _TIFF_MAIN)
+            exif, gps = {}, {}
             if 0x8769 in ptrs:
-                v1, _ = read_ifd(ptrs[0x8769],
-                                 {36867, 33434, 33437, 34855, 34867, 37386, 42036})
-                out.update(v1)
+                exif, _ = read_ifd(ptrs[0x8769], _TIFF_EXIF)
+            if 0x8825 in ptrs:
+                gps, _ = read_ifd(ptrs[0x8825], _TIFF_GPS)
+            out = {}
+            out.update(main)
             # 尺寸：IFD0 里没有就下钻 SubIFD（索尼 ARW 就是这样），取面积最大的那层当原图
             if not (out.get(256) and out.get(257)):
                 best = None
@@ -2595,7 +2608,7 @@ def _tiff_exif(path):
                         best = (w * h, w, h)
                 if best:
                     out[256], out[257] = best[1], best[2]
-            return out
+            return {"main": main, "exif": exif, "gps": gps}
     except Exception:
         return {}
 
@@ -2604,27 +2617,33 @@ def _tiff_exif_dict(path):
     d = _tiff_exif(path)
     if not d:
         return {}
+    main, exif, gps = d.get("main") or {}, d.get("exif") or {}, d.get("gps") or {}
+    m = dict(main)
+    m.update({k: v for k, v in exif.items() if k not in m})
     g = {}
-    if 271 in d:
-        g["make"] = d[271]
-    if 272 in d:
-        g["model"] = d[272]
+    if 271 in m:
+        g["make"] = m[271]
+    if 272 in m:
+        g["model"] = m[272]
     # TIFF 头里的 ImageWidth / ImageLength 就是原图尺寸：没装 rawpy 的打包版靠它补「尺寸」
-    if d.get(256) and d.get(257):
-        g["w"], g["h"] = d[256], d[257]
-    if d.get(274):
-        g["ori"] = d[274]
-    if 36867 in d:
-        g["shot"] = d[36867]
-    elif 306 in d:
-        g["shot"] = d[306]
+    if m.get(256) and m.get(257):
+        g["w"], g["h"] = m[256], m[257]
+    if m.get(274):
+        g["ori"] = m[274]
+    if 36867 in m:
+        g["shot"] = m[36867]
+    elif 306 in m:
+        g["shot"] = m[306]
     for tag, key in ((33434, "exposure"), (33437, "fnumber"), (37386, "focal"),
                      (42036, "lens")):
-        if tag in d:
-            g[key] = d[tag]
+        if tag in m:
+            g[key] = m[tag]
     for tag in (34855, 34867):
-        if tag in d:
-            g["iso"] = d[tag]
+        if tag in m:
+            g["iso"] = m[tag]
+    g["gps"] = _gps_text(gps)
+    g["mode"] = _mode_text(exif)
+    g["extra"] = _extra_rows(main, exif, gps)
     return g
 
 
@@ -2661,9 +2680,285 @@ def _apply_exif(g, info):
         pass
 
 
+# ---------- GPS / 拍摄模式 / 其余 EXIF ----------
+# 信息栏只放常用几行；其余字段全进「拍摄模式」后面那颗 i，点开才看，免得一屏塞满。
+_TIFF_MAIN = {256, 257, 271, 272, 274, 296, 305, 315, 270, 282, 283, 306, 51220}
+_TIFF_EXIF = {36867, 36868, 33434, 33437, 34855, 34867, 37386, 42036,
+              0x9204, 0x9207, 0x9208, 0x9209, 0x8822, 0xA402, 0xA403, 0xA405,
+              0xA001, 0x0128, 0xA406, 0xA408, 0xA409, 0xA40A, 0xA434}
+_TIFF_GPS = {1, 2, 3, 4, 5, 6, 7, 12, 13, 17, 29, 31}
+
+_METER_LBL = {0: "未知测光", 1: "平均测光", 2: "中央重点", 3: "点测光",
+              4: "多点测光", 5: "多区评价", 6: "局部测光", 255: "其他测光"}
+_FLASH_LBL = {0x00: "未闪光", 0x01: "闪光", 0x05: "闪光·未见回光", 0x07: "闪光·见回光",
+              0x08: "强制闪光", 0x09: "强制闪光", 0x0d: "强制闪光·未见回光",
+              0x0f: "强制闪光·见回光", 0x10: "关闭闪光", 0x14: "关闭闪光·未见回光",
+              0x18: "未闪光", 0x19: "闪光", 0x1d: "闪光·未见回光", 0x1f: "闪光·见回光",
+              0x20: "关闭闪光", 0x41: "闪光·红眼", 0x45: "闪光·红眼", 0x47: "闪光·红眼",
+              0x49: "强制闪光·红眼", 0x4d: "强制闪光·红眼", 0x4f: "强制闪光·红眼",
+              0x50: "关闭闪光", 0x58: "未闪光", 0x59: "闪光"}
+_WB_LBL = {0: "自动白平衡", 1: "手动白平衡"}
+_PROG_LBL = {0: "未定义", 1: "手动", 2: "程序自动", 3: "光圈优先", 4: "快门优先",
+             5: "景深优先", 6: "运动", 7: "人像", 8: "风景", 9: "夜景"}
+_EXPMODE_LBL = {0: "自动曝光", 1: "手动曝光", 2: "自动包围"}
+_LIGHT_LBL = {0: "未知光源", 1: "日光", 2: "荧光灯", 3: "钨丝灯", 4: "闪光灯", 9: "晴天",
+              10: "阴天", 11: "阴影", 12: "日光荧光灯", 13: "白炽灯", 14: "暖白荧光灯",
+              15: "冷白荧光灯", 17: "标准光 A", 18: "标准光 B", 19: "标准光 C",
+              20: "D55", 21: "D65", 22: "D75", 23: "D50", 24: "影棚钨丝", 255: "其他光源"}
+_COLOR_LBL = {1: "sRGB", 2: "Adobe RGB", 65535: "未校准"}
+_RESU_LBL = {1: "无单位", 2: "英寸", 3: "厘米"}
+_TONE_LBL = {0: "标准", 1: "低", 2: "高"}
+_SCENE_LBL = {0: "标准", 1: "风景", 2: "人像", 3: "夜景"}
+_ORI_LBL = {1: "正常", 2: "水平镜像", 3: "旋转 180°", 4: "垂直镜像",
+            5: "顺时针 90°+镜像", 6: "顺时针 90°", 7: "逆时针 90°+镜像", 8: "逆时针 90°"}
+_YCBCR_LBL = {1: "居中", 2: "共址"}
+_GPSSPEED_LBL = {"K": "公里/小时", "M": "英里/小时", "N": "节"}
+_ENUM_TAGS = {0x0213: _YCBCR_LBL, 0x0128: _RESU_LBL, 0x0112: _ORI_LBL, 0x8822: _PROG_LBL,
+              0xA001: _COLOR_LBL, 0xA402: _EXPMODE_LBL, 0xA403: _WB_LBL,
+              0x9208: _LIGHT_LBL, 0x9207: _METER_LBL, 0x9209: _FLASH_LBL,
+              0xA406: _SCENE_LBL, 0xA408: _TONE_LBL, 0xA409: _TONE_LBL, 0xA40A: _TONE_LBL}
+
+# 已经显示在主信息栏里的字段（尺寸/拍摄/相机/镜头/曝光/模式/GPS），i 里不再重复
+_SKIP_MAIN = {0x8769, 0x8825, 0x927C, 37500, 50341, 37121, 256, 257, 271, 272, 274, 306}
+_SKIP_EXIF = {36867, 36868, 33434, 33437, 34855, 34867, 37386, 42036, 40962, 40963,
+              0x9201, 0x9202,
+              0xA002, 0xA003, 0x9204, 0x9207, 0x9209, 0xA403,
+              37500, 0x927C, 40965, 0xA005, 37121}
+_SKIP_GPS = {1, 2, 3, 4, 5, 6, 7, 16, 17, 29}
+
+_EXTRA_LABELS = {
+    "Orientation": "方向", "Software": "软件", "DateTimeDigitized": "数字化时间",
+    "DateTime": "修改时间", "Artist": "作者", "Copyright": "版权",
+    "ImageDescription": "图像描述", "XResolution": "横向分辨率", "YResolution": "纵向分辨率",
+    "ResolutionUnit": "分辨率单位", "YCbCrPositioning": "色度位置", "WhitePoint": "白点",
+    "PrimaryChromaticities": "原色坐标", "YCbCrCoefficients": "色度系数",
+    "ReferenceBlackWhite": "黑白参考", "ExifVersion": "EXIF 版本",
+    "FlashpixVersion": "FlashPix 版本", "FlashPixVersion": "FlashPix 版本",
+    "ColorSpace": "色彩空间", "ExposureProgram": "拍摄程序", "ExposureMode": "曝光模式",
+    "LightSource": "光源", "FocalLengthIn35mmFilm": "35mm 等效焦距",
+    "DigitalZoomRatio": "数字变焦", "SubjectLocation": "主体位置",
+    "BrightnessValue": "亮度值", "MaxApertureValue": "最大光圈",
+    "ShutterSpeedValue": "快门速度(APEX)", "ApertureValue": "光圈(APEX)",
+    "SubsecTimeOriginal": "拍摄秒的小数", "SubsecTimeDigitized": "数字化秒的小数",
+    "OffsetTime": "时区", "OffsetTimeOriginal": "拍摄时区",
+    "OffsetTimeDigitized": "数字化时区", "UserComment": "用户注释",
+    "SensitivityType": "感光度类型", "RecommendedExposureIndex": "推荐曝光指数",
+    "SceneCaptureType": "场景类型", "SceneType": "场景类型位", "Contrast": "对比度",
+    "Saturation": "饱和度", "Sharpness": "锐度", "CustomRendered": "自定义处理",
+    "SensingMethod": "传感方式", "FileSource": "文件来源", "LensMake": "镜头厂商",
+    "LensSpecification": "镜头规格", "LensModel": "镜头", "Gamma": "伽马",
+    "BodySerialNumber": "机身编号", "LensSerialNumber": "镜头编号",
+    "SubjectDistance": "被摄距离", "SubjectDistanceRange": "被摄距离范围",
+    "ExposureIndex": "曝光指数", "Sharpness": "锐度", "FocalPlaneXResolution": "焦平面横向分辨率",
+    "FocalPlaneYResolution": "焦平面纵向分辨率", "FocalPlaneResolutionUnit": "焦平面单位",
+    "GPSSpeed": "速度", "GPSSpeedRef": "速度单位", "GPSHPositioningError": "定位误差",
+    "GPSImgDirection": "朝向", "GPSImgDirectionRef": "朝向参考", "GPSAltitude": "海拔",
+    "GPSAltitudeRef": "海拔基准", "GPSDateStamp": "GPS 日期", "GPSTimeStamp": "GPS 时间",
+    "GPSDOP": "精度因子", "GPSMapDatum": "坐标系", "GPSDestBearing": "目标方位",
+}
+
+
+def _txt(v):
+    if isinstance(v, (bytes, bytearray)):
+        v = bytes(v).decode("ascii", "ignore")
+    return str(v if v is not None else "").strip()
+
+
+def _fnum(v):
+    try:
+        if isinstance(v, (list, tuple)):
+            return float(v[0])
+        return float(v)
+    except Exception:
+        return None
+
+
+def _int_or_none(v):
+    if isinstance(v, (bytes, bytearray)):
+        return v[0] if v else 0
+    try:
+        return int(v)
+    except Exception:
+        return None
+
+
+def _fmt_val(v):
+    if v is None:
+        return ""
+    if isinstance(v, str):
+        s = v.strip()
+        return (s[:80] + "…") if len(s) > 80 else s
+    if isinstance(v, (bytes, bytearray)):
+        try:
+            s = bytes(v).decode("utf-8", "ignore").strip().strip("\x00").strip()
+        except Exception:
+            return ""
+        if not s or any(ord(c) < 32 for c in s):
+            return ""
+        return (s[:80] + "…") if len(s) > 80 else s
+    if isinstance(v, bool):
+        return "是" if v else "否"
+    if isinstance(v, (list, tuple)):
+        parts = [x for x in (_fmt_val(i) for i in v) if x]
+        if not parts:
+            return ""
+        return " · ".join(parts[:4]) + (" …" if len(parts) > 4 else "")
+    try:                                          # int / float / IFDRational
+        f = float(v)
+    except Exception:
+        s = str(v).strip()
+        return (s[:80] + "…") if len(s) > 80 else s
+    if abs(f - round(f)) < 1e-6:
+        return str(int(round(f)))
+    return ("%.4f" % f).rstrip("0").rstrip(".")
+
+
+def _enum_val(tag, v):
+    """枚举型字段换中文；闪光灯遇到表里没有的值按「有没有闪」兜底。"""
+    if tag == 0x9214 and isinstance(v, (list, tuple)) and len(v) == 4:   # SubjectArea
+        try:
+            x, y, w, h = (int(round(float(i))) for i in v)
+            return "%d, %d（%d×%d）" % (x, y, w, h)
+        except Exception:
+            return _fmt_val(v)
+    if tag == 0xA432 and isinstance(v, (list, tuple)) and len(v) >= 4:   # LensSpecification
+        try:
+            f1, f2, a1, a2 = (float(v[i]) for i in range(4))
+            dec = lambda x: ("%.2f" % x).rstrip("0").rstrip(".")
+            fl = (dec(f1) + " mm") if abs(f1 - f2) < 0.05 else (dec(f1) + "-" + dec(f2) + " mm")
+            ap = ("f/" + dec(a1)) if abs(a1 - a2) < 0.05 else ("f/" + dec(a1) + "-" + dec(a2))
+            return fl + " · " + ap
+        except Exception:
+            return _fmt_val(v)
+    if tag == 0x9205:                                  # MaxApertureValue：APEX → f/2.8
+        n = _fnum(v)
+        return "" if n is None else ("f/%.1f" % (2 ** (n / 2.0)))
+    tbl = _ENUM_TAGS.get(tag)
+    if tbl:
+        n = _int_or_none(v)
+        if n is not None:
+            if n in tbl:
+                return tbl[n]
+            if tag == 0x9209:
+                return "闪光" if (n & 1) else "未闪光"
+    return _fmt_val(v)
+
+
+def _gps_text(gps):
+    """GPS 子 IFD（PIL 和自读 TIFF 用的是同一套 tag 号）→ 坐标文本 + 海拔/朝向。"""
+    if not gps:
+        return None
+
+    def dms(v):
+        try:
+            a = list(v) if isinstance(v, (list, tuple)) else [v]
+            d = float(a[0])
+            m = float(a[1]) if len(a) > 1 else 0.0
+            s = float(a[2]) if len(a) > 2 else 0.0
+            return d + m / 60.0 + s / 3600.0
+        except Exception:
+            return None
+
+    lat, lon = dms(gps.get(2)), dms(gps.get(4))
+    if lat is None or lon is None:
+        return None
+    if _txt(gps.get(1)).upper().startswith("S"):
+        lat = -lat
+    if _txt(gps.get(3)).upper().startswith("W"):
+        lon = -lon
+    out = {"text": "%.6f, %.6f" % (lat, lon), "lat": round(lat, 6), "lon": round(lon, 6)}
+    alt = _fnum(gps.get(6))
+    if alt is not None and abs(alt) < 20000:
+        if _int_or_none(gps.get(5)) == 1:
+            alt = -alt
+        out["alt"] = int(round(alt))
+    d = _fnum(gps.get(17))
+    if d is not None:
+        out["dir"] = int(round(d)) % 360
+    return out
+
+
+def _mode_text(exif):
+    """「拍摄模式」一行：曝光补偿 · 测光 · 闪光 · 白平衡（0 EV 不显示）。"""
+    if not exif:
+        return ""
+    parts = []
+    b = _fnum(exif.get(0x9204))
+    if b is not None and abs(b) >= 0.05:
+        parts.append(("%+.2f" % b).rstrip("0").rstrip(".") + " EV")
+    for tag in (0x9207, 0x9209, 0xA403):
+        s = _enum_val(tag, exif.get(tag)) if exif.get(tag) is not None else ""
+        if s:
+            parts.append(s)
+    return " · ".join(parts)
+
+
+def _gps_val(tag, v):
+    """GPS 里几个带单位的：速度、定位误差、速度单位。"""
+    if tag == 12:
+        return _GPSSPEED_LBL.get(_txt(v).upper(), _txt(v))
+    if tag == 31:
+        n = _fnum(v)
+        return "" if n is None else "%.0f m" % n
+    if tag == 13:
+        n = _fnum(v)
+        return "" if (n is None or n == 0) else ("%.1f" % n)
+    return _fmt_val(v)
+
+
+def _extra_rows(main, exif, gps):
+    rows = []
+
+    def add(tag, val, kind):
+        if val is None or val == "" or val == b"":
+            return
+        if kind == "gps":
+            name = ExifTags.GPSTAGS.get(tag) or ("GPS " + str(tag))
+            lbl = _EXTRA_LABELS.get(name) or name
+            s = _gps_val(tag, val)
+        else:
+            name = ExifTags.TAGS.get(tag) or str(tag)
+            lbl = _EXTRA_LABELS.get(name) or name
+            s = _enum_val(tag, val)
+        if s:
+            rows.append([lbl, s])
+
+    for tag, val in (main or {}).items():
+        if tag not in _SKIP_MAIN:
+            add(tag, val, "main")
+    for tag, val in (exif or {}).items():
+        if tag not in _SKIP_EXIF:
+            add(tag, val, "exif")
+    for tag, val in (gps or {}).items():
+        if tag not in _SKIP_GPS:
+            add(tag, val, "gps")
+    return rows
+
+
 def _fill_exif(im, info):
     """从已打开的图片（JPEG/TIFF 或内嵌预览）读 EXIF。"""
+    try:
+        e = im.getexif()
+    except Exception:
+        e = None
+    if not e:
+        return
     _apply_exif(_exif_dict(im), info)
+    try:
+        exif = e.get_ifd(0x8769) or {}
+    except Exception:
+        exif = {}
+    try:
+        gps = e.get_ifd(0x8825) or {}
+    except Exception:
+        gps = {}
+    try:
+        main = dict(e.items())
+    except Exception:
+        main = {}
+    info["gps"] = _gps_text(gps)
+    info["mode"] = _mode_text(exif)
+    info["extra"] = _extra_rows(main, exif, gps)
 
 
 def exif_info(path):
@@ -2677,7 +2972,8 @@ def exif_info(path):
             "ext": ext.lstrip(".").upper(), "raw": ext in RAW_EXTS,
             "mb": round(os.path.getsize(path) / 1048576, 2),
             "w": 0, "h": 0, "shot": "", "camera": "", "lens": "",
-            "aperture": "", "shutter": "", "iso": "", "focal": ""}
+            "aperture": "", "shutter": "", "iso": "", "focal": "",
+            "gps": None, "mode": "", "extra": []}
     if ext in VIDEO_EXT:
         m = video_meta(path)
         tp = os.path.join(THUMBS, fid(path) + ".jpg")
@@ -2695,6 +2991,9 @@ def exif_info(path):
         g = _tiff_exif_dict(path)
         if g:
             _apply_exif(g, info)
+            info["gps"] = g.get("gps")
+            info["mode"] = g.get("mode") or ""
+            info["extra"] = g.get("extra") or []
         else:
             b = arw_preview_bytes(path)      # 非 TIFF 容器（如 CR3）退回内嵌预览
             if b:

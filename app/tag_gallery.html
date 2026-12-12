@@ -998,7 +998,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .tkids{margin-left:11px;padding-left:5px;border-left:1px solid var(--border);display:none}
 .tkids.open{display:block}
 /* 大图右侧拍摄参数 */
-.exifbox{display:grid;grid-template-columns:40px 1fr;gap:5px 9px;font-size:11px;line-height:1.6;margin-top:2px;min-height:120px}
+.exifbox{display:grid;grid-template-columns:minmax(40px,auto) 1fr;gap:5px 9px;font-size:11px;line-height:1.6;margin-top:2px;min-height:120px}
 /* 评分并入信息区第一行：exif 行容器用 display:contents 铺在同一网格里 */
 .exifrows{display:contents}
 /* 星星保持 16px，只在 11px 文字行里按中线对齐，不缩小字号 */
@@ -1017,6 +1017,24 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .copybtn{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
       font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
 .copybtn:hover{color:var(--accent);border-color:var(--accent-soft)}
+/* 「拍摄模式」后那颗 i：点开列其余 EXIF 字段，主信息栏不再一行行铺开 */
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;
+      border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
+      padding:0;cursor:pointer;vertical-align:middle;flex:0 0 auto}
+.ibtn svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ibtn:hover{color:var(--accent);border-color:var(--accent-soft)}
+.exifdim{color:var(--sub);font-size:10px;margin-top:2px;line-height:1.5;user-select:text;cursor:text}
+/* 其余 EXIF 字段的小浮层：贴着 i 出现，自己带滚动，不挤信息栏 */
+.exifmore{width:auto;min-width:212px;max-width:302px;padding:9px 11px 10px;border-radius:14px}
+.exifmore .em-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
+                font-size:11px;color:var(--sub);margin-bottom:7px}
+.exifmore .em-h b{font-weight:600;color:var(--fg)}
+.exifmore .em-x{cursor:pointer;font-size:14px;line-height:1;color:var(--sub);padding:0 1px}
+.exifmore .em-x:hover{color:var(--accent)}
+.exifmore .em-body{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11px;
+                   line-height:1.55;max-height:min(56vh,380px);overflow:auto}
+.exifmore .em-body .k{color:var(--sub);white-space:nowrap}
+.exifmore .em-body .v{color:var(--fg);word-break:break-word;user-select:text;cursor:text}
 /* 设置面板要滚很久，头部吸顶：面板有 20px 上内边距，用 top:-20px 把吸顶位置顶回面板上沿，
    再自己补上同样的 20px，滚动时「设置 / 关闭」不会被内容顶出去 */
 .panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border);position:sticky;top:-20px;z-index:3;background:var(--card);padding-top:20px;margin-top:-20px}
@@ -1386,6 +1404,11 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="album-new" style="margin-bottom:6px"><input type="text" id="movePopQ" placeholder="筛选文件夹，如 网络图片"></div>
     <div class="albumlist" id="movePopList"></div>
    </div>
+</div>
+
+<div class="pop fixed exifmore" id="exifMore">
+  <div class="em-h"><b>其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
+  <div class="em-body" id="exifMoreBody"></div>
 </div>
 
 
@@ -4868,6 +4891,7 @@ let exifSeq=0;
 /* 拍摄参数：按 id 缓存渲染结果 + 后台排队预取相邻几张。
    切图时命中缓存就同步落 DOM（一次重排），不再先写"读取…"再填内容——那两次高度变化正是侧栏闪的原因。 */
 const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
+const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>';
 function exifHtml(d){
  const rows=[];
  const add=(k,v)=>{if(v!=='' && v!=null)rows.push('<div class="exifk">'+k+'</div><div class="exifv">'+esc(v)+'</div>')};
@@ -4878,6 +4902,21 @@ function exifHtml(d){
  add('镜头',d.lens);
  const exp=[];if(d.aperture)exp.push(d.aperture);if(d.shutter)exp.push(d.shutter);if(d.iso)exp.push('ISO '+d.iso);if(d.focal)exp.push(d.focal);
  add('曝光',exp.join(' · '));
+ /* 拍摄模式：曝光补偿 · 测光 · 闪光 · 白平衡；后面那颗 i 点开看其余字段 */
+ const more=Array.isArray(d.extra)?d.extra:[];
+ if(d.mode||more.length){
+  rows.push('<div class="exifk">拍摄模式</div><div class="exifv">'+esc(d.mode||'—')+
+   (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
+ }
+ /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事 */
+ if(d.gps&&d.gps.text){
+  const sub=[];
+  if(d.gps.alt!=null)sub.push('海拔 '+d.gps.alt+' m');
+  if(d.gps.dir!=null)sub.push('朝向 '+d.gps.dir+'°');
+  rows.push('<div class="exifk">GPS</div><div class="exifv"><div class="pathrow"><span class="pv">'+esc(d.gps.text)+
+   '</span><button class="copybtn" type="button" title="复制坐标">复制</button></div>'+
+   (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
+ }
  add('格式',d.ext+(d.raw?' · RAW':''));
  add('大小',d.mb+' MB');
  /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
@@ -4885,12 +4924,37 @@ function exifHtml(d){
  if(pth)rows.push('<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
  return rows.join('')||'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
 }
+/* 其余 EXIF 字段按 id 存一份，i 点开时直接用，不再回头请求 */
+const EXIF_MORE=new Map();
+function cacheExif(id,d){EXIF_MORE.set(id,Array.isArray(d&&d.extra)?d.extra:[]);const html=exifHtml(d);EXIF_CACHE.set(id,html);return html}
+function closeExifMore(){const p=$('exifMore');if(p)p.classList.remove('show')}
+/* 贴着 i 弹在它左边；左边放不下就翻到右边，上下夹在窗口里 */
+function openExifMore(btn){
+ const x=shown[cur],rows=(x&&EXIF_MORE.get(x.id))||[];
+ if(!rows.length){toast('这张没有更多 EXIF 信息');return}
+ const p=$('exifMore'),body=$('exifMoreBody');
+ body.innerHTML=rows.map(r=>'<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>').join('');
+ p.style.visibility='hidden';p.classList.add('show');
+ const br=btn.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
+ let left=br.left-pw-8;
+ if(left<8)left=Math.min(innerWidth-pw-8,br.right+8);
+ const top=Math.max(8,Math.min(innerHeight-ph-8,br.top+br.height/2-ph/2));
+ p.style.left=Math.round(left)+'px';p.style.right='auto';p.style.top=Math.round(top)+'px';
+ p.style.visibility='';
+}
+$('exifMoreX').onclick=closeExifMore;
+document.addEventListener('mousedown',e=>{
+ if(!$('exifMore').classList.contains('show'))return;
+ if($('exifMore').contains(e.target))return;
+ if(e.target.closest&&e.target.closest('.ibtn'))return;
+ closeExifMore();
+},true);
 /* 串行排队，别和预览解码抢 IO（RAW 读尺寸要走 LibRaw） */
 function pumpExif(){
  if(exifBusy||!exifQ.length)return;
  exifBusy=true;
  const id=exifQ.shift();exifPending.add(id);
- fetch('/api/exif/'+id).then(r=>r.ok?r.json():Promise.reject()).then(d=>EXIF_CACHE.set(id,exifHtml(d)))
+ fetch('/api/exif/'+id).then(r=>r.ok?r.json():Promise.reject()).then(d=>cacheExif(id,d))
   .catch(()=>{}).finally(()=>{exifPending.delete(id);exifBusy=false;setTimeout(pumpExif,40)});
 }
 function exifWarm(id){
@@ -4899,14 +4963,14 @@ function exifWarm(id){
 }
 async function drawExif(x){
  const seq=++exifSeq,box=$('exifRows');
+ closeExifMore();
  const hit=EXIF_CACHE.get(x.id);
  if(hit){box.innerHTML=hit;return}
  try{
   const r=await fetch('/api/exif/'+x.id);
   if(!r.ok)throw 0;
   const d=await r.json();
-  const html=exifHtml(d);
-  EXIF_CACHE.set(x.id,html);
+  const html=cacheExif(x.id,d);
   if(seq!==exifSeq)return;
   box.innerHTML=html;
  }catch(e){
@@ -5266,6 +5330,8 @@ function copyPathText(s){
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(ok).catch(fb)}else fb();
 }
 $('exifRows').addEventListener('click',e=>{
+ const ib=e.target.closest&&e.target.closest('.ibtn');
+ if(ib){e.preventDefault();e.stopPropagation();openExifMore(ib);return}
  const b=e.target.closest&&e.target.closest('.copybtn');if(!b)return;
  const pv=b.parentElement&&b.parentElement.querySelector('.pv');if(pv)copyPathText(pv.textContent);
 });
@@ -5281,7 +5347,7 @@ $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
 /* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
 let lbTempId=null;
-function closeLb(){if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
+function closeLb(){closeExifMore();if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
  mpvClose();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
  l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnFit').style.display='';$('btnRaw').style.display='';
@@ -5784,6 +5850,8 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 其他拍摄信息浮层开着时，Esc 先收它，别一下退出大图 */
+ if(e.key==='Escape'&&$('exifMore').classList.contains('show')){e.preventDefault();closeExifMore();return}
  /* 加入相册弹层开着时，Esc 先关它（别顺手把选中的图也清了） */
  if(e.key==='Escape'&&$('albumPop').classList.contains('show')){e.preventDefault();$('albumPop').classList.remove('show');return}
  if(e.key==='Escape'&&$('movePop').classList.contains('show')){e.preventDefault();$('movePop').classList.remove('show');return}
