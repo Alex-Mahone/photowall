@@ -267,7 +267,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   /* 并进卡片后横向铺满一条，不再按「每行 5 个」分组，避免 280 宽下每组各自换行、排得参差 */
   flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start}
 .batch .btagfield .tagquick .tqrow{display:contents}
-.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:300px;box-sizing:border-box;
+.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:320px;box-sizing:border-box;
  flex-direction:column;align-items:stretch;gap:6px;padding:9px 10px;background:var(--card);border:1px solid var(--border);
  border-radius:11px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
 .batch.tagopen .btagfield{display:flex;animation:popIn .16s ease-out}
@@ -290,11 +290,15 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch button:not(.primary){white-space:nowrap;padding:3px 8px;font-size:12px;gap:4px;background:var(--card)}
 /* 批量栏标签胶囊：与大图侧栏 .tq 同一观感——可见边框 + 强调色浅底。
    必须写在 .batch button:not(.primary) 之后并提高权重，否则会被那条的白底覆盖成「边框没了」。 */
-.batch .tagquick .tq{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);padding:5px 11px;font-size:12px;border-radius:7px}
+.batch .tagquick .tq{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);
+  padding:3px 8px;font-size:12px;line-height:1;border-radius:6px;box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;min-height:24px;height:24px}
+/* 「收起/···」跟标签同高同字号：之前它按 button 默认 13px 行高算出 26px，和 30px 的胶囊对不齐 */
+.batch .tagquick .tq.more{background:transparent;border-color:var(--border);color:var(--sub);
+  padding:3px 9px;font-size:12px;line-height:1;min-height:24px;height:24px}
 .batch .tagquick .tq:hover{background:var(--accent);color:#fff}
 .batch .tagquick .tq.applied{opacity:.5}
 .batch .tagquick .tq.pick{background:var(--accent);color:#fff}
-.batch .tagquick .tq.more{background:transparent;border-color:var(--border);color:var(--sub)}
 .batch .tagquick .tq.more:hover{background:var(--card);color:var(--fg)}
 .batch #batchAdd{display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;font-size:12px;white-space:nowrap;line-height:1}
 .batch #batchAdd svg{display:block;width:14px;height:14px}
@@ -5801,7 +5805,7 @@ function placeBatchTagPanel(){
  const b=$('batch'),f=b&&b.querySelector('.btagfield'),a=$('batchAdd');
  if(!b||!f||!a||!b.classList.contains('tagopen'))return;
  const br=b.getBoundingClientRect(),ar=a.getBoundingClientRect();
- const w=f.offsetWidth||300;
+ const w=f.offsetWidth||320;
  const left=Math.max(6,Math.min(br.width-w-6,ar.left+ar.width/2-br.left-w/2));
  f.style.left=Math.round(left)+'px';
 }
