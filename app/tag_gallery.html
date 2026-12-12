@@ -972,7 +972,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .arow .acover{width:30px;height:30px;flex:none;border-radius:6px;object-fit:cover;background:var(--accent-soft)}
 .arow .acover.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
 .arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;line-height:1.35}
-.arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400}
+.arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
 .arow .adel{flex:none;border:none;background:transparent;color:var(--sub);font-size:13px;cursor:pointer;padding:0 2px;opacity:0}
 .arow:hover .adel{opacity:1}
@@ -4139,6 +4139,18 @@ function renderMoveFolders(q){
 }
 function placeMovePop(){
  const pop=$('movePop');if(!pop||!pop.classList.contains('show'))return;
+ /* 从批量条上的「移动」打开时：跟批量条同宽、左右对齐、压在整条正上方 */
+ const bar=$('batch');
+ if(moveTarget&&moveTarget.mode==='batch'&&bar&&bar.classList.contains('show')){
+  const br=bar.getBoundingClientRect();
+  pop.style.width=Math.round(br.width)+'px';
+  pop.style.bottom='auto';
+  pop.style.transform='none';
+  const pm=pop.getBoundingClientRect();
+  pop.style.left=Math.round(br.left+br.width/2-pm.width/2)+'px';
+  pop.style.top=Math.round(br.top-pm.height-9)+'px';
+  return;
+ }
  const r=moveAnchor&&moveAnchor.getBoundingClientRect?moveAnchor.getBoundingClientRect():null;
  const host=r?moveAnchor.closest('aside.side'):null;
  const hr=host?host.getBoundingClientRect():null;
