@@ -5921,6 +5921,7 @@ async function impFinish(j){
   (j.dups?('，本批重复跳过 '+(j.dups||0)+' 个'):'')+
   (j.failed?('，<span style="color:var(--danger)">失败 '+(j.failed||0)+' 个</span>'):'')+
   (j.deleted_dups?('，其中 <b>'+(j.deleted_dups||0)+'</b> 个重复件的原件已送回收站'):'')+
+  (j.dup_mismatch?('，<span style="color:var(--danger)">'+(j.dup_mismatch||0)+' 个只是同名同大小、内容不同，没删</span>'):'')+
   (j.deleted?('，原文件已送回收站 '+(j.deleted||0)+' 个'):'')+'。'+
   ((j.errors&&j.errors.length)?('<br><span style="color:var(--sub)">出错示例：'+j.errors.map(e=>esc(e[0])+'（'+esc(e[1])+'）').join('；')+'</span>'):'')+
   '<br><span style="color:var(--sub)">缩略图在后台补，回到列表稍等就能看到。</span>';

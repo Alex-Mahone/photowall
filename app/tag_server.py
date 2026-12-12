@@ -3096,7 +3096,7 @@ def _media_walk(root, only_new=False):
         本地一个字节都没有，硬拷只会得到空壳或直接报错。
     """
     items, skip, stub, dup_src = [], 0, 0, []
-    keys, by_size = set(), {}
+    keys, by_size = {}, {}
     if only_new:
         files, _ = snapshot()
         for p in files:
@@ -3104,7 +3104,7 @@ def _media_walk(root, only_new=False):
                 st = os.stat(p)
             except OSError:
                 continue
-            keys.add((os.path.basename(p).lower(), st.st_size))
+            keys.setdefault((os.path.basename(p).lower(), st.st_size), p)
             by_size.setdefault(st.st_size, []).append(p)
     lib = LIB
     # 可以一次选好几个根（用户在浏览框里勾了几个文件夹）；互相包含的只走外层一遍
@@ -3141,15 +3141,22 @@ def _media_walk(root, only_new=False):
                     continue
                 if keys:
                     if bk in keys:
-                        # 库里已经有同一份（同名同大小）：记下来，用户勾了「送回收站」时要连它一起清
-                        dup_src.append(p)
+                        # 库里已经有同一份（同名同大小）：记下来，用户勾了「送回收站」时要连它一起清。
+                        # 带上库内那一份的路径——真删之前还要比一次内容，名字+大小只是"疑似"
+                        dup_src.append((p, keys[bk]))
                         skip += 1
                         continue
                     same = by_size.get(st.st_size)
                     if same:
                         fp = _file_fp(p, st)
-                        if fp and any(_file_fp(q) == fp for q in same[:FP_GROUP_MAX]):
-                            dup_src.append(p)          # 改了名的同一份，也一样处理
+                        hit = None
+                        if fp:
+                            for q in same[:FP_GROUP_MAX]:
+                                if _file_fp(q) == fp:
+                                    hit = q
+                                    break
+                        if hit:
+                            dup_src.append((p, hit))    # 改了名的同一份，也一样处理
                             skip += 1
                             continue
                 batch.add(bk)
@@ -3364,7 +3371,7 @@ def _imp_snapshot():
             return {"ok": True, "state": "idle"}
         out = {k: job.get(k) for k in
                ("id", "state", "dir", "total", "done", "current", "counts",
-                "skipped", "dups", "failed", "deleted", "deleted_dups",
+                "skipped", "dups", "failed", "deleted", "deleted_dups", "dup_mismatch",
                 "only_new", "delete_src", "delete_dup")}
         out["errors"] = list(job.get("errors") or [])[-5:]
         out["error_count"] = len(job.get("errors") or [])
@@ -3447,10 +3454,22 @@ def _imp_worker(job):
         # 判重跳过的原件：库里已经有同一份，勾了「送回收站」就一并清掉，
         # 否则用户导完一批，源目录里那些「其实已经在库里」的原件还得手工收拾
         if job.get("delete_dup") and job.get("dups_src"):
-            for p in job["dups_src"]:
+            for p, twin in job["dups_src"]:
                 if _IMP_STOP[0]:
                     break
-                job["current"] = "清理重复：" + os.path.basename(p)
+                job["current"] = "复核并清理重复：" + os.path.basename(p)
+                # 「名字+大小相同」只是疑似：删之前再拿库内那一份比一次内容指纹
+                # （大小 + 头尾各 64KB + 中段 1/4·1/2·3/4 各 64KB），不一致就不删，只记一笔
+                try:
+                    a = _dup_fp(p)
+                    b = _dup_fp(twin)
+                except OSError:
+                    a = b = None
+                if not a or a != b:
+                    job["dup_mismatch"] += 1
+                    if len(job["errors"]) < 40:
+                        job["errors"].append([os.path.basename(p), "内容和库里那份不一致，没删"])
+                    continue
                 ok, msg = to_recycle_bin(p)
                 if ok:
                     job["deleted_dups"] += 1
@@ -3532,7 +3551,8 @@ def imp_start(src, only_new, delete_src, delete_dup=False):
                "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
                "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
                "skipped": skip, "stub": stub, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
-               "dups_src": dup_src, "deleted_dups": 0, "delete_dup": bool(delete_dup),
+               "dups_src": dup_src, "deleted_dups": 0, "dup_mismatch": 0,
+               "delete_dup": bool(delete_dup),
                "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
         _IMP_STOP[0] = False
         with _IMP_LOCK:
