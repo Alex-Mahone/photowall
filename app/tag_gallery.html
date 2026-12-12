@@ -278,6 +278,11 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch .tagquick .tq.more:hover{background:var(--card);color:var(--fg)}
 .batch #batchAdd{display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;font-size:12px;white-space:nowrap;line-height:1}
 .batch #batchAdd svg{display:block;width:14px;height:14px}
+#batchMode.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#batchMode.on:hover{background:var(--accent);color:#fff}
+/* 多选模式：卡片右上角的复选框收起来，左键点图即选中 */
+html.multi .card .pick{display:none}
+html.multi .card{cursor:pointer}
 .batch #batchDel{border-color:var(--danger);color:var(--danger);background:transparent}
 .batch #batchDel:hover{background:rgba(220,38,38,.07)}
 /* 清空选择：从条带里拆出来，独立一枚胶囊贴在批量条右侧（位置由 JS 按条带实际宽度算） */
@@ -1029,6 +1034,13 @@ html.devmode #devPanel{display:flex}
 .dv-foot button{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
   font-size:11px;padding:3px 9px;cursor:pointer}
 .dv-foot button:hover{color:var(--fg);border-color:var(--sub)}
+/* 底部拖高把手：整条都能拖，中间画一小段横杠当提示 */
+.dv-grip{flex:none;height:9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;
+  touch-action:none;border-radius:0 0 10px 10px}
+.dv-grip::before{content:"";width:34px;height:2px;border-radius:2px;background:var(--border)}
+.dv-grip:hover::before{background:var(--sub)}
+body.devresize{cursor:ns-resize;user-select:none}
+body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 #devPanel .segmented{flex:1}
 #devPanel .segmented button{flex:1;padding:4px 0;font-size:11px;cursor:pointer;background:none}
 #devPanel .segmented button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -1246,7 +1258,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="按文件日期筛选（导入时保留了原 mtime）" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="dp-row"><input type="date" id="fDateFrom" aria-label="起始日期"><span class="dp-sep">至</span><input type="date" id="fDateTo" aria-label="结束日期"></div><div class="dp-acts"><button type="button" class="fb-chip" id="fDateClear">清空</button><button type="button" class="primary fb-chip" id="fDateOk">确定</button></div></div></div>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
+  <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="primary" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
    <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
@@ -1517,6 +1529,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
   </div>
   <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
+  <div class="dv-grip" id="dvGrip" title="拖动调整面板高度（双击复位）" aria-label="调整高度" role="separator"></div>
 </div>
 
 <button id="toTop" class="totop" type="button" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
@@ -1603,6 +1616,8 @@ html.morecolor .imp-counts b{color:var(--c)}
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
 const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
 let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
+/* 多选模式：左键点图即选中、右键看大图、Shift 点首尾连选一段（复选框收起） */
+let MULTI=false,MULTI_ANCHOR=null;
 let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
 /* 界面侧缓存纪元：磁盘上的缩略图修好了、但服务端版本号没变时，改这一行就能让 WebView
    丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
@@ -1985,10 +2000,10 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,devH:0};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,devH:0};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2076,13 +2091,43 @@ function placeDevPanel(){
  const hasPos=typeof x==='number'&&typeof y==='number'&&isFinite(x)&&isFinite(y);
  /* 限高要按「这一版要落在哪个 top」算：拖到下面时可用高度跟着变矮，内容才滚得动 */
  const wantTop=hasPos?Math.max(4,y):70;
- p.style.maxHeight=Math.max(260,innerHeight-wantTop-16)+'px';
+ const avail=Math.max(260,innerHeight-wantTop-16);
+ p.style.maxHeight=avail+'px';
+ /* 手动拖过高度就按拉好的来（超窗口再收回去），没拖过就随内容 */
+ const dh=Math.round(+settings.devH||0);
+ p.style.height=dh>0?Math.min(dh,avail)+'px':'';
  if(hasPos){
   p.style.left=Math.max(4,Math.min(innerWidth-p.offsetWidth-4,x))+'px';
   p.style.top=Math.max(4,Math.min(innerHeight-p.offsetHeight-4,y))+'px';
   p.style.right='auto';
  }else{p.style.left='';p.style.top='';p.style.right=''}
 }
+/* 开发者面板底边拖高：上下拉改高度，松手落 settings.devH；双击把手回到随内容 */
+(function(){
+ const g=$('dvGrip'),p=$('devPanel');if(!g||!p)return;
+ let on=false,sy=0,sh=0;
+ const maxH=()=>Math.max(240,innerHeight-p.getBoundingClientRect().top-16);
+ g.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  e.preventDefault();on=true;sy=e.clientY;sh=p.getBoundingClientRect().height;
+  try{g.setPointerCapture(e.pointerId)}catch(_){}
+  document.body.classList.add('devresize');
+ });
+ g.addEventListener('pointermove',e=>{
+  if(!on)return;
+  const h=Math.max(200,Math.min(maxH(),sh+(e.clientY-sy)));
+  p.style.maxHeight=maxH()+'px';p.style.height=h+'px';
+ });
+ const end=e=>{
+  if(!on)return;on=false;
+  try{g.releasePointerCapture(e.pointerId)}catch(_){}
+  document.body.classList.remove('devresize');
+  settings.devH=Math.round(p.getBoundingClientRect().height);saveSettings();
+ };
+ g.addEventListener('pointerup',end);
+ g.addEventListener('pointercancel',end);
+ g.addEventListener('dblclick',()=>{settings.devH=0;p.style.height='';saveSettings();placeDevPanel()});
+})();
 /* 开发者面板的自绘滑杆：--p 决定渐变里主题色画到哪一段（原生 accent-color 没法把滑块做成白色） */
 function syncRangeFill(el){
  if(!el||el.type!=='range')return;
@@ -2936,14 +2981,23 @@ function card(x,p){
  const d=document.createElement('div');
  d.className='card'+(list?' list':'')+(selected.has(x.id)?' sel':'')+(isHidden(x)?' is-hidden':'');
  d.dataset.id=x.id;
- d.onclick=()=>{
+ d.onclick=e=>{
   if(Date.now()-DRAG.firedAt<700)return;   /* 刚拖过一张，别顺手把灯箱也打开 */
+  if(MULTI){multiPick(x,e);return}          /* 多选模式：左键就是勾选，Shift 连选 */
+  openLb(x.id);
+ };
+ /* 多选模式下右键看大图（其余情况右键什么也不做，和以前一样） */
+ d.oncontextmenu=e=>{
+  if(!MULTI)return;
+  e.preventDefault();e.stopPropagation();
   openLb(x.id);
  };
  /* 按住就记下起点和这次要拖的批（选中里就整批拖，没选中就拖这一张） */
  d.onpointerdown=e=>{
   if(e.button!==0)return;
   if(e.target.closest&&e.target.closest('button,a,input,textarea'))return;
+  /* 多选模式下只有「已经选中」的卡片能起拖，否则一按就走选中逻辑 */
+  if(MULTI&&!selected.has(x.id))return;
   DRAG.armed=true;DRAG.x=e.clientX;DRAG.y=e.clientY;DRAG.ids=dragIdsFor(x);
  };
  const ph=document.createElement('div');ph.className='ph';
@@ -4268,8 +4322,38 @@ const BATCH_EYEOFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.
 const BATCH_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-1.5 4-6 9-6s9 4.5 9 6-4 6-9 6-9-4.5-9-6z"/><circle cx="12" cy="12" r="2.4"/></svg>';
 /* 批量标签「先选中后打标」的待打标集合：在这里先占位声明，updateBatch 里会用到 */
 var batchPick=new Set();
-function updateBatch(){const b=$('batch'),n=selected.size;b.classList.toggle('show',n>0);b.setAttribute('aria-hidden',n>0?'false':'true');
- $('batchCount').textContent='已选 '+n+' 张';
+/* 多选：点一下就切换；按住 Shift 点则把「锚点 → 这一张」之间整段都选上（和资源管理器一样） */
+function multiPick(x,e){
+ if(e&&e.shiftKey&&MULTI_ANCHOR!=null){
+  const i=shown.findIndex(y=>y.id===x.id),a=shown.findIndex(y=>y.id===MULTI_ANCHOR);
+  if(i>=0&&a>=0){
+   const lo=Math.min(i,a),hi=Math.max(i,a);
+   for(let k=lo;k<=hi;k++)selected.add(shown[k].id);
+   MULTI_ANCHOR=x.id;
+   repaintSel();updateBatch();return;
+  }
+ }
+ if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
+ MULTI_ANCHOR=x.id;
+ repaintSel();updateBatch();
+}
+/* 不重排整面墙，只把现有卡片和 selected 对齐（连选会一次动很多张） */
+function repaintSel(){
+ /* id 是十六进制串（不是数字），必须按字符串比对，别 Number() */
+ document.querySelectorAll('#grid .card').forEach(c=>c.classList.toggle('sel',selected.has(c.dataset.id)));
+}
+function setMulti(on){
+ MULTI=!!on;
+ if(!MULTI)MULTI_ANCHOR=null;
+ document.documentElement.classList.toggle('multi',MULTI);
+ const btn=$('batchMode');
+ if(btn){btn.classList.toggle('on',MULTI);btn.setAttribute('aria-pressed',MULTI?'true':'false')}
+ updateBatch();
+}
+function updateBatch(){const b=$('batch'),n=selected.size;
+ b.classList.toggle('show',n>0||MULTI);   /* 多选模式开着就常驻，不然没选中时找不到开关 */
+ b.setAttribute('aria-hidden',(n>0||MULTI)?'false':'true');
+ $('batchCount').textContent=n?('已选 '+n+' 张'):(MULTI?'多选模式':'已选 0 张');
  /* 选择清空时，还没落盘的待打标词也一起清掉，别留到下一批选图里 */
  if(!n){batchPick.clear();$('batchTag').value='';renderBatchChips();hideBatchTagQuick()}
  /* 隐藏钮：选中项全都已隐藏时，图标和提示切成「取消隐藏所选」 */
@@ -4289,6 +4373,7 @@ function updateBatch(){const b=$('batch'),n=selected.size;b.classList.toggle('sh
  $('batchClear').classList.toggle('show',n>0);
  placeBatchClear();
 }
+$('batchMode').onclick=e=>{e.stopPropagation();setMulti(!MULTI)};
 function placeBatchClear(){
  const b=$('batch'),c=$('batchClear');if(!b||!c)return;
  const rb=b.getBoundingClientRect();
