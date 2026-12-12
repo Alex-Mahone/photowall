@@ -3384,7 +3384,7 @@ function updateScopeInfo(){
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
  const where=folderFilter?folderFilter.split('/').pop()
-   :(a?a.name:(tagFilter?tagFilter:(kw?'搜索“'+kw+'”':'全部文件夹')));
+   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?([...TAG_SEL][0]+(TAG_SEL.size>1?' 等 '+TAG_SEL.size+' 个标签':' 标签')):'全部文件夹')));
  el.textContent=shown.length+' 张 · '+where+(LIBINFO.name?' · '+LIBINFO.name:'')+' · 标签存本地 tags.db';
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
@@ -3392,7 +3392,7 @@ function updateScopeInfo(){
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,tagFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
+ return [folderFilter,albumFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -3412,7 +3412,7 @@ function render(opt){
  refreshTagChips();
  const anchor=soft?null:anchorNow(), prevKey=lastShownKey;
  const q=$('q').value.toLowerCase();
- shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&(!tagFilter||(x.tags||[]).includes(tagFilter))&&passFilter(x)&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
+ shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&passFilter(x)&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
  sortShown();
  updateScopeInfo();
  /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
@@ -4014,7 +4014,7 @@ function buildChips(){
    +'<span>'+esc(text)+'</span><span class="cnt">'+cnt+'</span>';
   b.onclick=fn;cc.appendChild(b);
  };
- const pick=v=>{cat=v;tagFilter='';buildChips();render()};
+ const pick=v=>{cat=v;buildChips();render()};
  mk('全部文件夹','',!cat,'','显示所有文件夹',DATA.length,()=>pick(''));
  tops.forEach(t=>mk(t,t,cat===t,'',t+'（整个目录）',countOf(t),()=>pick(cat===t?'':t)));
  if(cat){
@@ -4026,15 +4026,34 @@ function buildChips(){
  }
 }
 function mkChip(parent,text,val,on,fn,cls){const b=document.createElement('div');b.className='chip'+(cls?' '+cls:'')+(on?' on':'');b.textContent=text;b.onclick=()=>fn(val);parent.appendChild(b)}
+/* 顶部标签胶囊跟「标签」下拉是同一份选择（TAG_SEL）：点一下加进来，再点一下去掉，
+   可以同时选多个，带其中任一标签的都会留下；「全部标签」就是把它们一起清掉。 */
+function tagSelPick(t,on){
+ const s=$('fTag');if(!s)return;
+ const o=[...s.options].find(x=>x.value===t);
+ if(!o)return;
+ o.selected=!!on;
+ syncTagLabel();renderTagPop();render();
+}
 function refreshTagChips(){
- const tagCount={};DATA.forEach(x=>(x.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
  buildTags();
- const tc=$('tagChips');tc.innerHTML='';
- mkChip(tc,'全部标签','',!tagFilter,v=>{tagFilter='';refreshTagChips();render()});
+ const tagCount={};DATA.forEach(x=>(x.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+ const tc=$('tagChips');if(!tc)return;
+ tc.innerHTML='';
+ mkChip(tc,'全部标签','',!TAG_SEL.size,()=>{
+  const s=$('fTag');
+  if(s)[...s.options].forEach(o=>o.selected=false);
+  syncTagLabel();renderTagPop();render();
+ });
  Object.keys(tagCount).sort((a,b)=>tagCount[b]-tagCount[a]).forEach(t=>{
   if(!settings.showHidden&&t===hiddenName())return;
-  const b=document.createElement('div');b.className='chip tagchip'+(t===hiddenName()?' hidden-chip':'')+(tagFilter===t?' on':'');b.textContent=t+' ('+tagCount[t]+')';
-  b.onclick=()=>{tagFilter=tagFilter===t?'':t;refreshTagChips();render()};tc.appendChild(b);
+  const on=TAG_SEL.has(t);
+  const b=document.createElement('div');
+  b.className='chip tagchip'+(t===hiddenName()?' hidden-chip':'')+(on?' on':'');
+  b.textContent=t+' ('+tagCount[t]+')';
+  b.title=on?'再点一下取消「'+t+'」':'加上「'+t+'」（可多选）';
+  b.onclick=()=>tagSelPick(t,!on);
+  tc.appendChild(b);
  });
 }
 /* 标签筛选：多选，可同时勾「无标签」。原来的「无标签」开关升级成这里的一项 ——
@@ -4907,7 +4926,6 @@ function rateCounts(){
   if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return;
   if(albumFilter&&!(albumMap[x.id]||[]).includes(albumFilter))return;
   if(cat&&x.cat!==cat&&!String(x.cat||'').startsWith(cat+'/'))return;
-  if(tagFilter&&!(x.tags||[]).includes(tagFilter))return;
   if(!passFilter(x,{skipRate:true}))return;
   if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q))return;
   const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++;
