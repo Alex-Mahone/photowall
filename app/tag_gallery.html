@@ -786,19 +786,13 @@ body.sidedrag *{cursor:col-resize!important}
 /* 侧栏「标签 / 相册」两区的动作收成一行小圆钮（跟批量条同款），省纵向空间 */
 .side h3.hrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .side h3.hrow .hrow-t{margin-right:2px}
-.lbacts{display:flex;align-items:center;gap:8px;margin:0 0 2px}
-.side .lbacts+h3{border-top:0;padding-top:0;margin-top:12px}
-.lbi{width:32px;height:32px;padding:0;box-sizing:border-box;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--fg);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;transition:color .12s,border-color .12s,background .12s,filter .12s}
-.lbi svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.lbi#btnAddAlbum svg{width:19px;height:19px;stroke-width:1.75}
-.lbi#btnMoveFile svg{width:17px;height:17px;stroke-width:1.75}
-.lbi#lbTagAdd svg{width:17px;height:17px;stroke-width:1.8}
-.lbi:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.lbi.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.lbi.on:hover{filter:brightness(1.06)}
+.sedit{flex:0 0 auto;width:20px;height:20px;margin-left:2px;padding:0;border:0;border-radius:5px;background:none;color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:color .12s,background .12s}
+.sedit svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.sedit:hover{background:var(--accent-soft);color:var(--accent)}
+.sedit.on{color:var(--accent);background:var(--accent-soft)}
 /* 标签输入：做成贴着价签钮的浮窗，不再把侧栏内容往下顶 */
-.lbacts{position:relative;z-index:41}
-.side .tagfield{display:none;position:absolute;top:calc(100% + 8px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.sprows{position:relative;z-index:41}
+.side .tagfield{display:none;position:absolute;top:calc(100% + 6px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
 .side .tagfield .tagline{position:relative;display:block;width:100%}
 .side .tagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px;padding-right:38px}
 .side .tagfield .taggo{position:absolute;right:4px;right:3px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;margin:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
@@ -823,7 +817,7 @@ body.sidedrag *{cursor:col-resize!important}
 .taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
 /* 侧栏属性三行：标签 / 相册 / 所属文件夹，空着就摆一个 - 占位 */
 .sprows{margin:10px 0 2px}
-.sprow{display:flex;align-items:flex-start;gap:8px;padding:2px 0;font-size:11px}
+.sprow{position:relative;display:flex;align-items:flex-start;gap:8px;padding:2px 0;font-size:11px}
 .spk{flex:0 0 60px;white-space:nowrap;color:var(--sub);line-height:20px}
 .spv{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
@@ -1561,19 +1555,15 @@ html.morecolor .imp-counts b{color:var(--c)}
    <button id="lbxclose" title="退出沉浸模式（Esc）" aria-label="退出沉浸模式" onclick="exitImmersive()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <aside class="side">
-   <div class="lbacts">
-    <button type="button" class="lbi" id="lbTagAdd" title="添加标签" aria-label="添加标签"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
-    <button type="button" class="lbi" id="btnAddAlbum" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v7l2-2 2 2V4"/></svg></button>
-    <button type="button" class="lbi" id="btnMoveFile" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3-3-3"/></svg></button>
-    <div class="tagfield" id="tagfield">
-     <span class="tagline"><input type="text" id="tagInput" placeholder="输入标签，回车添加"><button type="button" class="taggo" id="tagGo" title="添加标签（回车）" aria-label="添加标签"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span>
-     <div class="tagquick" id="tagQuick"></div>
-    </div>
-   </div>
    <div class="sprows">
-    <div class="sprow"><span class="spk">标签</span><div class="spv" id="taglist"></div></div>
-    <div class="sprow"><span class="spk">相册</span><div class="spv" id="alblist"></div></div>
-    <div class="sprow"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div></div>
+    <div class="sprow"><span class="spk">标签</span><div class="spv" id="taglist"></div><button type="button" class="sedit" id="lbTagAdd" title="编辑标签" aria-label="编辑标签"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button>
+     <div class="tagfield" id="tagfield">
+      <span class="tagline"><input type="text" id="tagInput" placeholder="输入标签，回车添加"><button type="button" class="taggo" id="tagGo" title="添加标签（回车）" aria-label="添加标签"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span>
+      <div class="tagquick" id="tagQuick"></div>
+     </div>
+    </div>
+    <div class="sprow"><span class="spk">相册</span><div class="spv" id="alblist"></div><button type="button" class="sedit" id="btnAddAlbum" title="编辑所属相册" aria-label="编辑所属相册"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
+    <div class="sprow"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div><button type="button" class="sedit" id="btnMoveFile" title="移动到别的文件夹" aria-label="移动到别的文件夹"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
    </div>
    <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
