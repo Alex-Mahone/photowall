@@ -4148,7 +4148,11 @@ function renderMoveFolders(q){
  list.forEach(f=>{
   const row=document.createElement('div');row.className='arow';
   row.title=(f.path||'')+'\n'+(MOVE_HINT[f.name]||'');
-  row.innerHTML='<div class="acover ph">📁</div>'
+  /* 四个分类行用左栏那套分类图标（开发者面板「更多色彩」开着才有，跟树里保持一致），
+     子目录还是普通文件夹 */
+  const cm=catMetaOf(f.name), colored=cm&&document.documentElement.classList.contains('morecolor');
+  row.innerHTML='<div class="acover ph"'+(colored?' style="color:'+cm[2]+';background:'+cm[2]+'1f"':'')+'>'
+   +(colored?CAT_SVG(cm[3],17):'📁')+'</div>'
    +'<span class="an">'+esc(f.name)+'<em class="mvhint">'+esc(MOVE_HINT[f.name]||'')+'</em></span><span class="ac">'+f.count+'</span>';
   row.onclick=()=>doMove(f.path);
   box.appendChild(row);
