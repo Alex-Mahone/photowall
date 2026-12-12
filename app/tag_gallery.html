@@ -1077,7 +1077,7 @@ html.devmode #devPanel{display:flex}
 .dv-sw{width:16px;height:16px;flex:none;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.45);cursor:pointer}
 .dv-sw:hover{border-color:var(--fg)}
 .dv-sw.on{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--accent)}
-.dv-foot{display:flex;flex:none;justify-content:flex-end;border-top:1px solid var(--border);padding:7px 10px;
+.dv-foot{display:flex;flex:none;justify-content:flex-end;gap:6px;border-top:1px solid var(--border);padding:7px 10px;
   border-radius:0 0 10px 10px;background:var(--card)}
 .dv-foot button{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
   font-size:11px;padding:3px 9px;cursor:pointer}
@@ -1585,7 +1585,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-tip">复选框版带「全选 / 清空」脚注；整行版没有复选框，和设备下拉同款</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
   </div>
-  <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
+  <div class="dv-foot"><button type="button" id="devSaveDefault" title="把当前这一套样式记成你自己的默认（之后「重置默认」回到它）">设为默认</button><button type="button" id="devReset" title="回到默认（设过「设为默认」就回到那一套；Shift+点 = 连自定义默认一起清掉）">重置默认</button></div>
   <div class="dv-grip" id="dvGrip" title="拖动调整面板高度（双击复位）" aria-label="调整高度" role="separator"></div>
 </div>
 
@@ -2057,7 +2057,7 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,tagIco:0,devH:0};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,tagIco:0,customDefault:null,devH:0};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,filterIcon:false,tagIcon:true,tagIco:0,devH:0};
@@ -6636,10 +6636,21 @@ $('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySet
 $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();applySettings()};
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
-$('devReset').onclick=()=>{
- Object.assign(settings,DEV_DEFAULTS);saveSettings();applySettings();
+/* 把当前这一套外观记成「我的默认」：只快照 DEV_DEFAULTS 里那些键（主题色/圆角/间距/框线/各开关） */
+$('devSaveDefault').onclick=()=>{
+ const snap={};Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=settings[k]});
+ settings.customDefault=snap;saveSettings();
+ toast('已设为默认：以后点「重置默认」就回到这一套');
+};
+/* 重置默认：设过「设为默认」就回那一套，没设过就回出厂的 DEV_DEFAULTS；缺的键仍回落到出厂值 */
+$('devReset').onclick=(ev)=>{
+ /* Shift+点：连「我的默认」一起清掉，回到出厂那一套 */
+ if(ev&&ev.shiftKey&&settings.customDefault){settings.customDefault=null;saveSettings();}
+ const cd=(settings.customDefault&&typeof settings.customDefault==='object')?settings.customDefault:null;
+ Object.assign(settings,DEV_DEFAULTS,cd||{});
+ saveSettings();applySettings();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast('已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
+ toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
