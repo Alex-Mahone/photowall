@@ -908,7 +908,7 @@ body.filmdrag *{cursor:row-resize!important}
 .opt:hover{border-color:var(--accent);color:var(--accent)}
 .opt.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
 .pop .zoom2{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 10px}
-.pop .zoom2 button{border:0;background:transparent;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;padding:0;color:var(--sub)}
+.pop .zoom2 button{border:0;background:transparent;flex:0 0 22px;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;padding:0;color:var(--sub)}   /* flex:none：不加会被中间那条 range 挤成 15×22，圆角 50% 就成扁椭圆了 */
 .pop .zoom2 button:hover{background:var(--accent-soft);color:var(--accent)}
 .pop .zoom2 input[type=range]{flex:1}
 .pop .hintline{font-size:10px;color:var(--sub);margin-top:4px;line-height:1.6}
