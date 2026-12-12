@@ -781,6 +781,24 @@ body.sidedrag *{cursor:col-resize!important}
 .side h3:first-child{margin-top:0;padding-top:0;border-top:none}
 /* 「信息」标题右侧那颗小图标：就地选显示哪些项目（原来在开发者面板里，用户要求挪到信息栏自己身上） */
 .side h3.infoh{display:flex;align-items:center;justify-content:space-between;gap:6px}
+/* 侧栏「标签 / 相册」两区的动作收成一行小圆钮（跟批量条同款），省纵向空间 */
+.side h3.hrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.side h3.hrow .hrow-t{margin-right:2px}
+.lbacts{display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.side .lbacts+h3{border-top:0;padding-top:0;margin-top:12px}
+.lbi{width:32px;height:32px;padding:0;box-sizing:border-box;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--fg);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;transition:color .12s,border-color .12s,background .12s,filter .12s}
+.lbi svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.lbi#btnAddAlbum svg{width:19px;height:19px;stroke-width:1.75}
+.lbi#btnMoveFile svg{width:17px;height:17px;stroke-width:1.75}
+.lbi#lbTagAdd svg{width:18px;height:18px;stroke-width:1.8}
+.lbi:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.lbi.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lbi.on:hover{filter:brightness(1.06)}
+/* 标签输入：做成贴着价签钮的浮窗，不再把侧栏内容往下顶 */
+.lbacts{position:relative;z-index:41}
+.side .tagfield{display:none;position:absolute;top:calc(100% + 8px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:9px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.side .tagfield.open{display:block}
+.side .tagfield .tagquick{position:static;margin-top:7px;padding:0;border:0;box-shadow:none;background:transparent}
 .hbtn{flex:0 0 auto;width:16px;height:16px;padding:0;border:0;background:none;color:var(--sub);border-radius:5px;
       cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -794,6 +812,8 @@ body.sidedrag *{cursor:col-resize!important}
 .side .close+.close{margin-top:6px}
 .side .close:hover{border-color:var(--accent);color:var(--accent)}
 .taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
+/* 侧栏这两个列表空了就整块藏掉，别再空一行 */
+.side .taglist:empty{display:none;margin:0}
 .tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
 .tagx:hover{filter:brightness(.96)}
 .side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
@@ -1526,15 +1546,20 @@ html.morecolor .imp-counts b{color:var(--c)}
    <button id="lbxclose" title="退出沉浸模式（Esc）" aria-label="退出沉浸模式" onclick="exitImmersive()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <aside class="side">
-   <h3>标签</h3><div class="taglist" id="taglist"></div>
-   <div class="tagfield">
-    <input type="text" id="tagInput" placeholder="输入标签，回车添加">
-    <div class="tagquick" id="tagQuick"></div>
+   <div class="lbacts">
+    <button type="button" class="lbi" id="lbTagAdd" title="添加标签" aria-label="添加标签"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M14 10.9v4.6M11.7 13.2h4.6"/></svg></button>
+    <button type="button" class="lbi" id="btnAddAlbum" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v7l2-2 2 2V4"/></svg></button>
+    <button type="button" class="lbi" id="btnMoveFile" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3-3-3"/></svg></button>
+    <div class="tagfield" id="tagfield">
+     <input type="text" id="tagInput" placeholder="输入标签，回车添加">
+     <div class="tagquick" id="tagQuick"></div>
+    </div>
    </div>
+   <h3 id="hTag">标签</h3>
+   <div class="taglist" id="taglist"></div>
    <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
-   <h3>相册</h3><div class="taglist" id="alblist"></div>
-   <button class="close" id="btnAddAlbum">加入相册…</button>
-   <button class="close" id="btnMoveFile">移动到文件夹…</button>
+   <h3 id="hAlbum">相册</h3>
+   <div class="taglist" id="alblist"></div>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
    <h3 class="infoh">信息<button type="button" class="hbtn" id="btnInfoPick" title="选择信息栏显示哪些项目" aria-label="选择显示项目"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></button></h3>
    <div class="exifbox" id="exifbox">
@@ -4433,14 +4458,14 @@ function placeAlbumPop(){
  /* 侧栏那颗「加入相册…」是整行按钮：弹层跟它同宽同左，别再自己算 330/居中 */
  const wide=!!(r&&r.width>160);
  if(wide)pop.style.width=Math.round(r.width)+'px';
- else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-32))+'px':'';
  pop.style.bottom='auto';              /* 同上：别让 .pop.fixed 的 bottom:92px 掺进高度计算 */
  const pr=pop.getBoundingClientRect();
  let left=wide?r.left:(r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2);
  let top=r?r.top-pr.height-10:innerHeight-pr.height-92;
  if(top<10)top=r?r.bottom+10:10;
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
- if(hr)left=Math.max(hr.left+4,Math.min(hr.right-pr.width-4,left));
+ if(hr)left=Math.max(hr.left+16,Math.min(hr.right-pr.width-16,left));
  pop.style.left=Math.round(left)+'px';
  pop.style.top=Math.round(top)+'px';
 }
@@ -4548,7 +4573,7 @@ function placeMovePop(){
  /* 同上：侧栏整行「移动到文件夹…」按钮 → 弹层同宽同左 */
  const wide=!!(r&&r.width>160);
  if(wide)pop.style.width=Math.round(r.width)+'px';
- else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-32))+'px':'';
  pop.style.bottom='auto';             /* .pop.fixed 带 bottom:92px，不清掉就和 top 一起把高度压成一条缝 */
  pop.style.transform='none';           /* 位置全由下面算，别叠 CSS 里的 translateX(-50%) */
  const pr=pop.getBoundingClientRect();
@@ -4556,7 +4581,7 @@ function placeMovePop(){
  let top=r?r.top-pr.height-10:Math.round((innerHeight-pr.height)/2-20);
  if(top<10)top=r?r.bottom+10:10;
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
- if(hr)left=Math.max(hr.left+4,Math.min(hr.right-pr.width-4,left));
+ if(hr)left=Math.max(hr.left+16,Math.min(hr.right-pr.width-16,left));
  pop.style.left=Math.round(left)+'px';
  pop.style.top=Math.round(top)+'px';
 }
@@ -4650,7 +4675,7 @@ function drawAlbums(){
  const x=shown[cur],el=$('alblist');if(!el||!x)return;
  const ids=albumMap[x.id]||[];
  el.innerHTML='';
- if(!ids.length){el.innerHTML='<span style="color:var(--sub);font-size:11px">还没有加入相册</span>';return}
+ if(!ids.length){el.innerHTML='';syncSideHeads();return}
  ids.forEach(id=>{
   const a=albums.find(y=>y.id===id);if(!a)return;
   const b=document.createElement('span');b.className='tagx';b.textContent=a.name+' ×';
@@ -5167,7 +5192,14 @@ function mpvRectSoon(){
 })();
 function drawTags(){const x=shown[cur];const el=$('taglist');el.innerHTML='';(x.tags||[]).forEach(t=>{
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
- if(!(x.tags||[]).length)el.innerHTML='<span style="color:var(--sub);font-size:11px">还没有标签</span>';
+ if(!(x.tags||[]).length)el.innerHTML='';
+ syncSideHeads();
+}
+/* 侧栏两个小标题只在有内容（或标签输入区展开）时出现，避免空标题占行 */
+function syncSideHeads(){const x=shown[cur];const f=$('tagfield');
+ const hasT=!!(x&&(x.tags||[]).length);
+ const hasA=!!(x&&(albumMap[x.id]||[]).length);
+ const t=$('hTag'),a=$('hAlbum');if(t)t.style.display=hasT?'':'none';if(a)a.style.display=hasA?'':'none';
 }
 function drawStars(){
  const x=shown[cur],el=$('starpick');if(!el)return;
@@ -6374,6 +6406,8 @@ $('albumPopCreate').onclick=async()=>{
 $('albumPopNew').onkeydown=e=>{if(e.key==='Enter')$('albumPopCreate').click()};
 $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}openMovePicker('batch',$('batchMove'))};
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
+/* 标签输入区默认收起：点标题行那颗价签钮展开并聚焦 */
+$('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);syncSideHeads();if(on){showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}else{hideTagQuick()}};
 $('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
 $('btnNewAlbum').onclick=async()=>{
@@ -6937,6 +6971,8 @@ document.addEventListener('click',e=>{
  if(pop&&pop.classList.contains('show')&&!pop.contains(e.target)&&!inBtn(e.target))pop.classList.remove('show');
  const mp=$('movePop');
  if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
+ const tf=$('tagfield'),ta=$('lbTagAdd');
+ if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick();syncSideHeads()}
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
