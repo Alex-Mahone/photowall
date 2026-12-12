@@ -62,7 +62,7 @@ html{scroll-behavior:auto;scrollbar-gutter:stable}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 40px 16px;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:var(--btn-radius);padding:7px 14px;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .1s}
 button:hover{border-color:var(--accent);color:var(--accent)}
-button:active{transform:translateY(1px)}
+button:active{transform:translateY(var(--press-y,1px))}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.primary:hover{filter:brightness(1.06);color:#fff}
 button.danger{color:var(--danger);border-color:var(--danger)}
@@ -859,9 +859,6 @@ body.sidedrag *{cursor:col-resize!important}
 /* 「收起」两个字跟胶囊同字号；12px 的字距只留给「···」那三个点（点太小会糊成一条） */
 .tagquick .tq.more.moretxt{font-size:11px;letter-spacing:0;line-height:1.2}
 .tagquick .tq.applied{opacity:.45}
-/* 全局 button:active 会让胶囊按下时下移 1px：常用标签密集排在一起时，最后一行看着像被边缘啃掉一块，
-   这里给胶囊关掉这个位移（其余按钮照旧） */
-.tagquick .tq:active{transform:none}
 .starpick span{cursor:pointer;font-size:0;line-height:0;color:var(--border)}
 .starpick svg{width:16px;height:16px;display:block}
 .starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
@@ -1727,6 +1724,8 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-sec">标签排列</div>
     <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
     <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
+    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><input type="range" id="devPressY" min="0" max="4" step="1" value="1"></div>
+    <div class="dv-tip">所有按钮被按下时往下让多少（0 = 不动）；标签胶囊密排时 1px 最容易看出末行错位</div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -2276,13 +2275,13 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,
+ devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
@@ -2718,6 +2717,9 @@ function applySettings(){
  const mc=!!settings.moreColor;
  document.documentElement.classList.toggle('morecolor',mc);
  if($('devMoreColor')){$('devMoreColor').checked=mc;$('devMoreColorVal').textContent=mc?'开':'关'}
+ const py=Number.isFinite(+settings.pressY)?+settings.pressY:1;
+ document.documentElement.style.setProperty('--press-y',py+'px');
+ if($('devPressY')){$('devPressY').value=py;$('devPressYVal').textContent=py+'px'}
  const tp=!!settings.tagPack;
  document.documentElement.classList.toggle('tagpack',tp);
  if($('devTagPack')){$('devTagPack').checked=tp;$('devTagPackVal').textContent=tp?'开':'关'}
@@ -7195,6 +7197,7 @@ $('devBandSeg').onclick=e=>{
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
+$('devPressY').oninput=e=>{settings.pressY=+e.target.value;saveSettings();applySettings()};
 $('devTagPack').onchange=e=>{settings.tagPack=!!e.target.checked;saveSettings();applySettings();drawTags();
  if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'));placeTagField()}};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
