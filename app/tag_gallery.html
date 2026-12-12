@@ -848,7 +848,8 @@ body.sidedrag *{cursor:col-resize!important}
 .side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
 /* 标签输入框聚焦时弹出的常用标签胶囊：绝对定位浮层，不推挤下面的备注/相册 */
 .tagfield{position:relative}
-.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow-y:auto;scrollbar-gutter:stable}
+.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:246px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.tagquick::-webkit-scrollbar{width:0;height:0}
 .tagquick.show{display:flex}
 .tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
 .tagquick .tq:hover{border-color:var(--accent)}
