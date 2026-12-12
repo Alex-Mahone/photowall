@@ -56,6 +56,13 @@ VIDMETA = os.path.join(BASE_DIR, "videometa.json")  # 视频时长/编码/分辨
 DIMS = os.path.join(BASE_DIR, "dims.json")     # 宽高缓存：前端按真实比例排瀑布流，避免先占位再跳
 HTML = os.path.join(BASE_DIR, "tag_gallery.html")
 
+# 手机相册中转夹：iPhone 走 MTP，没有盘符，Win32 文件 API 打不开；在主进程里用 Shell COM 枚举
+# MTP 设备也不靠谱（实测一次卡 4 分钟不返回、一次直接返回空表），所以不直接读手机，
+# 改为盯住这个目录——用户在资源管理器里把手机里的月份文件夹拖进来，拷完这里就能扫描导入。
+PHONE_INBOX = os.environ.get("PHOTOWALL_PHONE_INBOX") or (
+    "D:\\iPhone导入" if os.path.isdir("D:\\") else os.path.join(os.path.expanduser("~"), "Pictures", "iPhone导入"))
+_PHONE = {"key": None, "since": 0.0}
+
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
 THUMB_VER = "2"
 _thumb_state = {"running": False, "done": 0, "total": 0, "failed": 0, "stage": "idle", "t0": 0}
@@ -4300,6 +4307,59 @@ def imp_scan(src, only_new):
             "cam_stub": stub, "dirs": roots}
 
 
+def phone_inbox_scan(root):
+    """中转夹里现有多少个文件夹/文件/字节。"""
+    dirs = files = total = 0
+    try:
+        with os.scandir(root) as it:
+            dirs = sum(1 for e in it if e.is_dir())
+    except OSError:
+        pass
+    for dp, _dns, fns in os.walk(root):
+        for fn in fns:
+            try:
+                total += os.path.getsize(os.path.join(dp, fn))
+            except OSError:
+                continue
+            files += 1
+    return dirs, files, total
+
+
+def phone_state():
+    """中转夹状态。stable=文件数/字节数连续 3 秒没变，说明资源管理器那头已经拷完了。"""
+    p = PHONE_INBOX
+    if not os.path.isdir(p):
+        return {"ok": True, "path": p, "exists": False, "dirs": 0, "files": 0, "bytes": 0, "stable": False}
+    dirs, files, total = phone_inbox_scan(p)
+    key = (dirs, files, total)
+    now = time.time()
+    if key != _PHONE["key"]:
+        _PHONE["key"] = key
+        _PHONE["since"] = now
+    stable = files > 0 and (now - _PHONE["since"]) >= 3.0
+    return {"ok": True, "path": p, "exists": True, "dirs": dirs, "files": files,
+            "bytes": total, "stable": stable}
+
+
+def phone_open(what):
+    p = PHONE_INBOX
+    if what == "inbox":
+        try:
+            os.makedirs(p, exist_ok=True)
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        try:
+            os.startfile(p)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "path": p}
+    try:
+        os.startfile("shell:MyComputerFolder")   # 手机就挂在「此电脑」下面
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True}
+
+
 def _quick_dirs():
     home = os.path.expanduser("~")
     out = []
@@ -4307,6 +4367,8 @@ def _quick_dirs():
         p = os.path.join(home, sub)
         if os.path.isdir(p):
             out.append({"name": name, "path": p})
+    if os.path.isdir(PHONE_INBOX):
+        out.append({"name": "手机中转", "path": PHONE_INBOX})
     return out
 
 
@@ -4647,6 +4709,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib":
             self.send_json(lib_payload())
             return
+        if path == "/api/phone/state":
+            self.send_json(phone_state())
+            return
         if path == "/api/health":
             self.send_json({"ok": True, "db": DB, "html": HTML, "files": len(FILES),
                             "raw_decode": RAW_OK, "thumb_ver": THUMB_VER,
@@ -4934,6 +4999,13 @@ class Handler(BaseHTTPRequestHandler):
             purge_video_cache(p)
             remove_from_index([p])
             self.send_json({"ok": True, "path": p})
+            return
+        if u.path == "/api/phone/open":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(phone_open(str(d.get("what") or "phone")))
             return
         if u.path == "/api/dups":
             act = "status"

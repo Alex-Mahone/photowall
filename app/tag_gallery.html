@@ -1393,6 +1393,10 @@ body.devdrag *{cursor:move!important}
 /* 四类计数排成一行：原来 2×2 每格要拉满半行宽，四个短名字配一条长色带显得拖沓 */
 .imp-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}
 .imp-counts span{display:flex;align-items:center;gap:5px;padding:5px 8px;background:var(--bg);border-radius:8px;color:var(--sub);min-width:0}
+.imp-phone{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:12px;color:var(--sub);line-height:18px}
+.imp-phone .ph-t{color:var(--fg);flex:none}
+.imp-phone .fb-chip{padding:2px 9px;font-size:11.5px}
+.imp-phone .ph-s{flex:1 1 100%;color:var(--sub);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts .impc-ico{display:none;flex:none}
 .imp-counts .impc-t{flex:1;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
@@ -1831,6 +1835,7 @@ html.morecolor .imp-counts b{color:var(--c)}
   <div class="imp-body">
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
+<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phOpenPhone">打开此电脑</button><button type="button" class="fb-chip" id="phOpenInbox">打开中转夹</button><button type="button" class="fb-chip" id="phUseInbox" disabled>扫描中转夹</button><span class="ph-s" id="phState">iPhone 走 MTP，没有盘符，所以下面的目录树里看不到；在「此电脑」里把手机里的月份文件夹拖进中转夹，这里会跟着报进度</span></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
@@ -6904,6 +6909,23 @@ $('btnLrSync').onclick=async()=>{
    「删除原文件」默认关，并且只删复制成功的那一张。 */
 const IMP={step:1,path:'',dirs:[],sel:[],onlyNew:true,found:null,timer:null,running:false,fbPath:'',fbParent:'',fbDirs:[]};
 const IMP_FOLDER_ICON='<svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.6l1.6 2h8.8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
+/* 手机中转夹：iPhone 是 MTP 设备，没有盘符，Win32 目录树里永远列不出来（Shell COM 枚举 MTP 也会卡住），
+   所以让用户在资源管理器里把手机文件夹拖进固定的中转夹，这里只负责盯着目录报进度、拷完就能扫 */
+let PH_TIMER=null;
+async function phFetchState(){const r=await fetch('/api/phone/state');return r.json()}
+async function phRefresh(){
+ try{
+  const j=await phFetchState(),btn=$('phUseInbox'),txt=$('phState');
+  if(!j.exists){txt.textContent='中转夹还没建：点「打开中转夹」会创建 '+j.path;btn.disabled=true;return}
+  btn.disabled=!(j.files>0);
+  const gb=j.bytes/1073741824,sz=gb>=1?gb.toFixed(2)+' GB':Math.max(0,Math.round(j.bytes/1048576))+' MB';
+  txt.textContent=j.files
+   ?j.path+' · '+j.dirs+' 个文件夹 · '+j.files+' 个文件 · '+sz+(j.stable?' · 拷贝已结束，可以扫描了':' · 还在拷…')
+   :j.path+' · 还是空的，把手机里的月份文件夹拖进来';
+ }catch(e){}
+}
+function phStart(){phRefresh();if(PH_TIMER)clearInterval(PH_TIMER);PH_TIMER=setInterval(phRefresh,2000)}
+function phStop(){if(PH_TIMER){clearInterval(PH_TIMER);PH_TIMER=null}}
 function impStep(n){
  IMP.step=n;
  [1,2,3].forEach(i=>{const s=$('impStep'+i);if(s)s.style.display=(i===n?'':'none')});
@@ -6924,7 +6946,7 @@ function impStep(n){
 function openImport(){
  const last=localStorage.getItem('implast')||'';
  IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;IMP.dirs=[];IMP.sel=[];
- $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');
+ $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');phStart();
  $('impClose').disabled=false;$('impDelSrc').checked=localStorage.getItem('impDel')==='1';
  $('impDelDup').checked=localStorage.getItem('impDelDup')==='1';
  $('impPath').value=last;
@@ -6939,7 +6961,7 @@ function openImport(){
 function closeImport(){
  if(IMP.running)return;
  if(IMP.timer){clearInterval(IMP.timer);IMP.timer=null}
- $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');
+ $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');phStop();
 }
 /* 选中清单：步2的行高亮、底部按钮文字、步1那条「已选 N 个文件夹」都由这里刷。
    底部这条是常驻的（固定 34px），文字太长就省略号，鼠标悬停看全名——勾选不再改弹窗高度。 */
@@ -7143,6 +7165,9 @@ $('impDelSrc').onchange=e=>localStorage.setItem('impDel',e.target.checked?'1':'0
 $('impDelDup').onchange=e=>localStorage.setItem('impDelDup',e.target.checked?'1':'0');
 $('impCancel').onclick=()=>{if(IMP.step===2){impStep(1);return}closeImport()};
 $('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
+$('phOpenPhone').onclick=()=>fetch('/api/phone/open',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"what":"phone"}'}).catch(()=>{});
+$('phOpenInbox').onclick=async()=>{try{await fetch('/api/phone/open',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"what":"inbox"}'})}catch(e){}phRefresh()};
+$('phUseInbox').onclick=async()=>{const j=await phFetchState();if(j.files)impScan(j.path)};
 $('impPath').onchange=e=>impScan(e.target.value);
 $('impPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();impScan(e.target.value)}};
 $('impGo').onclick=()=>{
