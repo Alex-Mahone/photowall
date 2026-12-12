@@ -73,7 +73,7 @@ function W($stage, $src, $sig) {
 W "picking" "" ""
 Add-Type -AssemblyName System.Windows.Forms
 $shell = New-Object -ComObject Shell.Application
-$f = $shell.BrowseForFolder(0, "选择手机里的文件夹（展开「此电脑」找 Apple iPhone → Internal Storage）", 0)
+$f = $shell.BrowseForFolder(0, "选择要导入的文件夹：手机在下面「此电脑」里，双击 Apple iPhone 进去", 0, "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}")
 if (-not $f) { W "cancelled" "" ""; exit }
 $p = $f.Self.Path
 if ($p -notlike "::*") { W "path" $p ""; exit }
