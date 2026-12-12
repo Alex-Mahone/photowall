@@ -822,11 +822,12 @@ body.sidedrag *{cursor:col-resize!important}
 /* 侧栏属性三行：标签 / 相册 / 所属文件夹，空着就摆一个 - 占位 */
 .sprows{margin:0 0 2px}
 /* 三行属性：名称自己占一行（小标题），值占满整行宽度——标签一行能多放几个，长目录名也少折一点 */
-.sprow{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 0 4px;font-size:11px}
+.sprow{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:3px 0 4px;font-size:11px}
 .spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
 .spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
 /* 单行版（相册 / 所属文件夹）：名称与值同一行，省一半高度 */
 .sprow.inl{flex-direction:row;align-items:center;gap:8px;padding:1px 0 3px}
+.sprow:not(.inl)+.sprow.inl{margin-top:3px}   /* 标签那一坨和下面的单行属性之间留一口气 */
 .sprow.inl .spk{flex:0 0 58px;line-height:20px}
 .sprow.inl .spv{width:auto;flex:1 1 auto;min-width:0;padding-right:24px;line-height:20px}
 .sprow.inl .sedit{top:50%;transform:translateY(-50%)}
