@@ -1767,6 +1767,10 @@ html.morecolor .imp-counts b{color:var(--c)}
       <div class="icg-icos" id="icoImport"></div>
       <div class="segmented icg-seg" id="devImportSeg"><button type="button" data-k="import" data-v="0">文字</button><button type="button" data-k="import" data-v="1">图标</button></div>
     </div>
+    <div class="icg" id="icgEditIco">
+      <span class="icg-t">编辑</span>
+      <div class="icg-icos" id="icoEditIco"></div>
+    </div>
     <div class="dv-tip">选「图标」才出候选条，点哪颗就换哪颗；选「文字」这颗钮就变成胶囊。改完即时生效</div>
   </div>
 </div>
@@ -2249,13 +2253,13 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
- btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},btnIcoSvg:{},infoRows:{}};
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
- btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},infoRows:{}};
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -2462,6 +2466,12 @@ const BTN_ICONS={
   ['文件夹入','<path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9 5-5m0 4.5V17h-4.5"/>'],
   ['加号框','<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3.2"/><path d="M12 8v8M8 12h8"/>'],
   ['下载托盘','<path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/><path d="M12 3.8v11.4M7.8 11.2 12 15.4l4.2-4.2"/>']
+ ],
+ /* 侧栏三行行末那颗小编辑笔的候选（标签 / 相册 / 所属文件夹共用同一颗） */
+ edit:[
+  ['斜笔','<path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/>'],
+  ['笔加底线','<path d="M4 20.4h16.2"/><path d="M4.9 15.5 15.6 4.8a2.1 2.1 0 0 1 3 3L7.8 18.4l-3.5.6z"/>'],
+  ['方框笔','<rect x="3.4" y="3.4" width="17.2" height="17.2" rx="3.6"/><path d="M9.2 14.8 9.9 12l5.2-5.2a1.5 1.5 0 0 1 2.1 2.1L12 14z"/>']
  ]
 };
 const BTN_META={
@@ -2471,7 +2481,9 @@ const BTN_META={
  sort:{id:'btnSort',pick:'icoSort',seg:'devSortSeg',flag:'sortIcon',name:'排序'},
  info:{id:'btnInfo',pick:'icoInfo',seg:'devInfoSeg',flag:'infoIcon',name:'信息'},
  layout:{id:'btnLayout',pick:'icoLayout',seg:'devLayoutSeg',flag:'layoutIcon',name:'布局'},
- import:{id:'btnImportPhotos',pick:'icoImport',seg:'devImportSeg',flag:'importIcon',name:'导入'}
+ import:{id:'btnImportPhotos',pick:'icoImport',seg:'devImportSeg',flag:'importIcon',name:'导入'},
+ /* 侧栏三行行末的编辑笔：没顶栏按钮、也没有文字态，只给候选条（id 用 null 占位） */
+ edit:{id:null,pick:'icoEditIco',seg:null,flag:'editIcon',name:'编辑'}
 };
 const BTN_IDS={},BTN_PICK={};
 Object.keys(BTN_META).forEach(k=>{BTN_IDS[k]=BTN_META[k].id;BTN_PICK[k]=BTN_META[k].pick});
@@ -2688,6 +2700,10 @@ function applySettings(){
  Object.keys(BTN_IDS).forEach(k=>{
   const el=$(BTN_IDS[k]),svg=el&&el.querySelector('.filt-ico');
   if(svg)svg.innerHTML=iconMarkup(k,btnIcoIdx(k));
+ });
+ /* 侧栏三行行末的编辑笔跟着「编辑」组走（三颗共用同一份选择） */
+ document.querySelectorAll('.sedit').forEach(b=>{
+  const sv=b.querySelector('svg');if(sv){sv.setAttribute('viewBox','0 0 24 24');sv.innerHTML=iconMarkup('edit',btnIcoIdx('edit'))}
  });
  buildBtnIcoPicks();
  Object.keys(BTN_PICK).forEach(k=>{
