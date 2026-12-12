@@ -11,7 +11,7 @@
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
-  --col-w:180px; --gap:16px; --radius:8px; --head-h:150px;
+  --col-w:180px; --gap:16px; --radius:8px;
   --btn-radius:18px;
   /* 灯箱胶片条「预览框」（当前这张的外框）：颜色/粗细可在开发者面板里调，默认跟主题色。
      不放在各个主题块里重复声明，用 var(--accent) 这样深浅主题各自取值 */
@@ -554,6 +554,10 @@ html.rz-nofx .card img{transition:none!important}
 /* 视频模式：去掉 16px 内边距，播放区铺满整个预览区左右两边（图片仍保留内边距）；
    flex-start 让它贴顶，底边正好停在控制栏上沿。 */
 .lbmain.vidmode{padding:0;overflow:hidden;align-items:flex-start}
+/* 从图片翻到视频时，只把 #big 藏起来是不够的：#bigbox 的行内宽高还留着上一张图的尺寸
+   （fitBig 写的），它照样在 flex 里占位，把视频区整个推到右边 —— 用户看到的
+   "视频画面跑偏、左边一大片空白" 就是这个。视频态直接把外层盒子从流里拿掉。 */
+.lbmain.vidmode #bigbox{display:none}
 /* 旋转：img 自己按「未旋转」的尺寸排，外面这层盒子按「旋转后」的视觉尺寸占位，
    这样 90°/270° 时占位也跟着变成长方形，滚动范围和居中都以盒子为准，不会切边。 */
 #bigbox{flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}
@@ -1575,22 +1579,11 @@ function mpvVolToggle(){
 /* 原来的原生音量浮层：控制栏和视频区是两个区域，控制栏在 mpv 面板下方、网页能收事件，
    所以直接自绘滑块就够了，这里保留空实现只为兼容旧的调用点。 */
 function volPopup(show){}
-/* 原生浮层拖动后轮询音量，同步前端图标/记住的值（鼠标事件不经过网页）。 */
-let volNativeTimer=null;
-function startVolNativePoll(){
- if(volNativeTimer)return;
- volNativeTimer=setInterval(()=>{
-  if(!mpvCurrent||mpvDead){return}
-  fetch('/api/volnative').then(r=>r.json()).then(j=>{
-   if(j&&j.volume!==null&&j.volume!==undefined){
-    const v=Math.max(0,Math.min(100,Number(j.volume)||0));
-    mpvLastVol=v>0?v:mpvLastVol;
-    mpvMuted=(v===0);
-    mpvVolUI();
-   }
-  }).catch(()=>{});
- },250);
-}
+/* 原生浮层拖动后的音量同步：这里原来还有一条 250ms 的 /api/volnative 轮询。
+   on_vol / on_volume 都是「先写 mpv 再投邮箱」，而 mpvPoll（500ms，/api/mpvpos）读的就是
+   mpv 真实 volume，已经覆盖这条路；那条轮询还在页面加载时就起了一个永不清理的定时器，
+   只有播放中才真发请求、每秒 4 次。v1.3.3 起删掉它，音量只剩 mpvpos 一条通道，
+   图标同步延迟 250ms → 500ms，功能不丢。 */
 function bindVolSlider(){
  const wrap=$('volwrap'),btn=$('mpvvol'),rng=$('mpvvolbar');
  if(!wrap||wrap.dataset.bound)return;
@@ -1610,7 +1603,6 @@ function bindVolSlider(){
  }
  wrap.dataset.bound='1';
  mpvVolUI();
- startVolNativePoll();
 }
 /* 播放键：mpv 掉线时点一下就重开，不用退出大图再进来。
    点下立刻翻转图标（乐观更新），不等 500ms 轮询回填，消除点击延迟感。 */
@@ -1918,6 +1910,7 @@ window.addEventListener('pagehide',()=>{
   sp.removeEventListener('pointermove',move);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);
   const nw=Math.round($('panelL').getBoundingClientRect().width);
   if(nw!==settings.treeW){settings.treeW=nw;saveSettings()}
+  measureLayout();
  };
  sp.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;e.preventDefault();
@@ -2186,8 +2179,8 @@ function syncBodyPad(){
  const on=document.documentElement.classList.contains('setopen');
  document.body.style.paddingRight=on?'16px':'calc(16px - var(--sbw,0px))';
 }
-function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();refreshThumbStat();if(typeof refreshIdent==='function')refreshIdent()}
-function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad()}
+function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();if(typeof refreshIdent==='function')refreshIdent()}
+function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad();measureLayout()}
 
 /* ---------- 分组 ---------- */
 /* groupOf 每渲染一次就要对每张图调一次（搜索/滚动都会走到），里面是 split + 两个正则，
@@ -2630,16 +2623,18 @@ function render(opt){
    b.onclick=()=>setGroupFilter(groupFilter,groupFilterLabel);
    g.querySelector('.empty').appendChild(b);
   }
+  measureLayout();
   syncFloat();return;
  }
  if(!soft)clearWall();
  buildGroups();
  computeLayout();
  paint(!soft,soft);
- if(soft){lastShownKey=shownKey();syncFloat();return}
+ if(soft){measureLayout();lastShownKey=shownKey();syncFloat();return}
  const same=prevKey===shownKey();
  lastShownKey=shownKey();
  if(same)restoreAnchor(anchor); else window.scrollTo(0,0);   /* 换了筛选就回顶部，只换排版才留在原位 */
+ measureLayout();
  syncFloat();
 }
 function clearWall(){
@@ -2842,7 +2837,19 @@ function card(x,p){
  return d;
 }
 /* ---------- 浮动日期 ---------- */
-function headH(){return $('head').offsetHeight}
+/* 表头高度与墙顶的文档坐标：滚动里不许再读布局。
+   原来 syncFloat / topmostGroup / paint 每帧各读一次 offsetHeight、rect，
+   而 placeCard 刚写完 left/top/width/height，下一次读就得连写一起重算 —— layout thrash。
+   7052 张的墙实测 p95 13.5ms 还撑得住（卡片是 absolute，一帧只排 80 个盒子、滚动中尺寸不变），
+   所以这是给以后加功能留余量，不是修 bug。量测点：render 重排后、resize 重排后、
+   筛选栏展开/收起、左栏拖宽松手。哪个漏了，症状是浮标整体偏一截，很好发现。 */
+var _headH=0,_gridTop=0;
+function measureLayout(){
+ const h=$('head'),g=$('grid');
+ if(h)_headH=h.offsetHeight;
+ if(g)_gridTop=g.getBoundingClientRect().top+window.scrollY;
+}
+function headH(){return _headH||($('head').offsetHeight)}
 let rafPending=false;
 function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();syncToTop();paint(false)})}
 /* 回到顶部按钮：超过一屏半才出现；灯箱打开时藏起来 */
@@ -2851,7 +2858,7 @@ function syncToTop(){
  const on=window.scrollY>900 && !document.documentElement.classList.contains('lbopen');
  b.classList.toggle('show',on);
 }
-function gridTopDoc(){return $('grid').getBoundingClientRect().top+window.scrollY}
+function gridTopDoc(){return _gridTop||($('grid').getBoundingClientRect().top+window.scrollY)}
 function topmostGroup(){
  const y0=headH()+4-gridTopDoc()+window.scrollY, y1=y0+window.innerHeight;
  let best=null;
@@ -2862,7 +2869,6 @@ function topmostGroup(){
  return best;
 }
 function syncFloat(){
- document.documentElement.style.setProperty('--head-h',(headH()+34)+'px');
  if(!groups.length)return;
  /* 连续墙上没有「整行」的概念了：取表头下方最靠上那张图所属的月份 */
  const y0=window.scrollY+headH()+4, y1=y0+window.innerHeight;
@@ -2906,6 +2912,7 @@ function relayoutForResize(){
   computeLayout();
   paint(false,true);
   restoreAnchor(anchor);
+  measureLayout();
   syncFloat();
  }finally{relayoutBusy=false}
  void root.offsetHeight;              /* 先让新坐标落地，再恢复过渡，否则第一帧就开始滑 */
@@ -2940,7 +2947,7 @@ new ResizeObserver(()=>{
  /* 这一刀也不能 paint(true)：clearWall + 重建卡片同样会闪，改成原地挪 */
  gridRoT=setTimeout(()=>{
   if(relayoutBusy||Date.now()-rzRelayoutAt<600)return;
-  if(shown.length){const a=anchorNow();computeLayout();paint(false,true);restoreAnchor(a)}
+  if(shown.length){const a=anchorNow();computeLayout();paint(false,true);restoreAnchor(a);measureLayout()}
  },120);
 }).observe($('grid'));
 
@@ -4998,7 +5005,7 @@ $('fNoTag').onchange=()=>{syncFilterState();render()};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';$('fNoTag').checked=false;renderDevPop();syncSelLabels();syncFilterState();render()};
-$('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState()};
+$('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
 /* 打标按钮：输入框里的词（点选的常用标签已经写成文字，和手敲的合在一起）落到所选图片上 */
 $('batchAdd').onclick=async()=>{
  const list=batchWords();
