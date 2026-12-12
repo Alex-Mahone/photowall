@@ -1062,6 +1062,8 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
    再自己补上同样的 20px，滚动时「设置 / 关闭」不会被内容顶出去 */
 .panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--border);position:sticky;top:-20px;z-index:3;background:var(--card);padding-top:20px;margin-top:-20px}
 .panel-head h2{font-size:17px;font-weight:650}
+.panel-x{width:28px;height:28px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--sub);display:inline-flex;align-items:center;justify-content:center}
+.panel-x:hover{background:var(--hover,rgba(0,0,0,.06));color:var(--fg)}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
@@ -1565,7 +1567,7 @@ html.morecolor .imp-counts b{color:var(--c)}
   </div>
 </aside>
 <aside class="panel" id="panel">
-  <div class="panel-head"><h2>设置</h2><button id="btnCloseSettings">关闭</button></div>
+  <div class="panel-head"><h2>设置</h2><button id="btnCloseSettings" class="panel-x" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="set-item">
     <span class="title">同步与标签数据</span>
     <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start">
