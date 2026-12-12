@@ -802,7 +802,10 @@ body.sidedrag *{cursor:col-resize!important}
 .sedit.on{color:var(--accent);background:var(--accent-soft)}
 /* 标签输入：做成贴着价签钮的浮窗，不再把侧栏内容往下顶 */
 .sprows{position:relative;z-index:41}
-.side .tagfield{display:none;position:absolute;top:calc(100% + 6px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.side .tagfield{display:none;position:fixed;left:0;top:0;width:267px;z-index:196;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+/* 用 fixed 定位（坐标由 placeTagField() 在展开时算好写进去）：
+   侧栏 .side 是 overflow-y:auto 的滚动容器，以前把浮窗挂在行内 absolute，
+   打标后标签行变高、内容超出就触发侧栏滚动，浮窗跟着跳，最下面一行点着点着就跑了、也点不到。 */
 .side .tagfield .tagline{position:relative;display:block;width:100%}
 .side .tagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px;padding-right:38px}
 .side .tagfield .taggo{position:absolute;right:4px;right:3px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;margin:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
@@ -6482,12 +6485,18 @@ $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}o
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
 /* 标签输入区默认收起：点标题行那颗价签钮展开并聚焦 */
 $('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);
- if(on){
-  /* 浮窗位置在展开这一刻钉死：打上标签会把「标签」行撑高（换到第二行），
-     若还挂在 top:100% 上，整块浮窗会跟着下移，鼠标底下的胶囊就跑到别处了。 */
-  f.style.top=Math.round(f.parentElement.getBoundingClientRect().height+6)+'px';
-  showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)
- }else{f.style.top='';hideTagQuick()}};
+ if(on){placeTagField();showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}
+ else{hideTagQuick()}};
+/* 展开时按「标签」行的位置算一次视口坐标：之后行怎么变高、侧栏滚不滚，浮窗都不动 */
+function placeTagField(){
+ const f=$('tagfield');if(!f)return;
+ const row=f.parentElement,r=row.getBoundingClientRect(),hr=document.querySelector('.side').getBoundingClientRect();
+ const w=Math.max(200,Math.round(r.width));
+ f.style.position='fixed';
+ f.style.width=w+'px';
+ f.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left)))+'px';
+ f.style.top=Math.round(Math.min(innerHeight-60,r.bottom+6))+'px';
+}
 $('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
 $('btnNewAlbum').onclick=async()=>{
@@ -7052,7 +7061,7 @@ document.addEventListener('click',e=>{
  const mp=$('movePop');
  if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
  const tf=$('tagfield'),ta=$('lbTagAdd');
- if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');tf.style.top='';ta.classList.remove('on');hideTagQuick()}
+ if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick()}
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
