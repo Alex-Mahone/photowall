@@ -2491,15 +2491,33 @@ function closeIcoPanel(){const p=$('icoPanel');if(p)p.classList.remove('show')}
 function openIcoPanel(){
  const p=$('icoPanel');if(!p)return;
  p.classList.add('show');
- /* 默认贴开发者面板右边，右边放不下就翻到左边；左边要让开左侧浏览栏，别压到它底下 */
+ /* 先挑位置再夹进视口：贴开发者面板右边 → 贴左边 → 居中；
+    避让左侧浏览栏（pinleft）作为下界，尽量不压大图右侧信息栏，实在放不下就以视口为准。
+    注意：信息栏 .side 在大图里是靠右的，早先拿它当下界会把面板顶到屏幕外。 */
+ const w=p.offsetWidth,h=p.offsetHeight,gap=10,vw=innerWidth,vh=innerHeight;
+ const L=$('splitL');
+ let leftMin=8;
+ if(L&&getComputedStyle(L).display!=='none'&&!document.body.classList.contains('notree')){
+  const lr=L.getBoundingClientRect();if(lr.width)leftMin=Math.max(8,Math.round(lr.right)+10);
+ }
+ const leftMax=Math.max(leftMin,vw-w-8);
  const dp=$('devPanel'),show=!!dp&&getComputedStyle(dp).display!=='none';
- const w=p.offsetWidth,gap=10,dpR=show?dp.getBoundingClientRect():null;
- let left=Math.round((innerWidth-w)/2);
- if(dpR){left=dpR.right+gap;if(left+w>innerWidth-8)left=dpR.left-w-gap}
+ const dpR=show?dp.getBoundingClientRect():null;
  const sb=document.querySelector('.side');
- const sbRight=sb?sb.getBoundingClientRect().right+10:8;
- left=Math.max(sbRight,Math.min(innerWidth-w-8,left));
- const top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,dpR?dpR.top:70));
+ const sbR=(sb&&sb.getBoundingClientRect().width>0)?sb.getBoundingClientRect():null;
+ const fits=x=>x>=leftMin&&x<=leftMax;
+ const hitSide=x=>!!sbR&&x+w>sbR.left-8&&x<sbR.right+8;
+ let left=Math.round((vw-w)/2);
+ if(dpR){
+  const r=Math.round(dpR.right)+gap,l=Math.round(dpR.left)-w-gap;
+  if(fits(r)&&!hitSide(r))left=r;
+  else if(fits(l)&&!hitSide(l))left=l;
+  else if(fits(r))left=r;
+  else if(fits(l))left=l;
+  else left=Math.min(leftMax,Math.max(leftMin,r));
+ }
+ left=Math.min(leftMax,Math.max(leftMin,left));
+ const top=Math.max(8,Math.min(vh-h-8,dpR?Math.round(dpR.top):70));
  p.style.left=Math.round(left)+'px';p.style.top=Math.round(top)+'px';
 }
 /* 内置候选最多放 4 个；-1 表示「用自定义的那张」 */
