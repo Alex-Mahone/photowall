@@ -3138,7 +3138,7 @@ def _media_walk(root, only_new=False):
                 bk = (fn.lower(), st.st_size)
                 if bk in batch:
                     # 本批里已经收过同名同大小的：仍然要比内容，撞名撞大小不等于同一份
-                    fp0 = _file_fp(p, st)
+                    fp0 = _dup_fp(p, st)
                     if fp0 and fp0 == batch[bk]:
                         skip += 1
                         continue
@@ -3150,28 +3150,28 @@ def _media_walk(root, only_new=False):
                         # 内容一致 → 判重跳过（抄下库内那一份的路径，删之前还要再比一次强指纹）；
                         # 内容不同 → 当新文件导，落盘时 _unique_name 会自动改名，不会覆盖。
                         twin = keys[bk]
-                        fp = _file_fp(p, st)
-                        if fp and _file_fp(twin) == fp:
+                        fp = _dup_fp(p, st)
+                        if fp and _dup_fp(twin) == fp:
                             dup_src.append((p, twin))
                             skip += 1
                             continue
-                        batch[bk] = _file_fp(p, st)
+                        batch[bk] = _dup_fp(p, st)
                         items.append(p)
                         continue
                     same = by_size.get(st.st_size)
                     if same:
-                        fp = _file_fp(p, st)
+                        fp = _dup_fp(p, st)
                         hit = None
                         if fp:
                             for q in same[:FP_GROUP_MAX]:
-                                if _file_fp(q) == fp:
+                                if _dup_fp(q) == fp:
                                     hit = q
                                     break
                         if hit:
                             dup_src.append((p, hit))    # 改了名的同一份，也一样处理
                             skip += 1
                             continue
-                batch.setdefault(bk, _file_fp(p, st))
+                batch.setdefault(bk, _dup_fp(p, st))
                 items.append(p)
     return items, skip, stub, dup_src
 
