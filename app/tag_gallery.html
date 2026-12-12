@@ -320,7 +320,8 @@ html.notagbar .chips-row{display:none}
   display:inline-flex;align-items:center;justify-content:center;min-height:24px;height:24px}
 /* 「收起/···」跟标签同高同字号：之前它按 button 默认 13px 行高算出 26px，和 30px 的胶囊对不齐 */
 .batch .tagquick .tq.more{background:transparent;border-color:var(--border);color:var(--sub);
-  padding:3px 9px;font-size:12px;line-height:1;min-height:24px;height:24px}
+  padding:3px 9px;font-size:12px;line-height:1;min-height:24px;height:24px;
+  display:inline-flex;align-items:center;justify-content:center}
 .batch .tagquick .tq:hover{background:var(--accent);color:#fff}
 .batch .tagquick .tq.applied{opacity:.5}
 .batch .tagquick .tq.pick{background:var(--accent);color:#fff}
@@ -832,7 +833,9 @@ body.sidedrag *{cursor:col-resize!important}
 .tagquick.show{display:flex}
 .tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
 .tagquick .tq:hover{border-color:var(--accent)}
-.tagquick .tq.more{background:none;border-color:var(--border);color:var(--sub);letter-spacing:1px;font-size:13px;line-height:1.1}
+.tagquick .tq.more{background:none;border-color:var(--border);color:var(--sub);padding:3px 8px;line-height:1.1;display:inline-flex;align-items:center;justify-content:center}
+/* 「更多」用三颗实心点，比 12px 的「···」字形粗一档，缩到 15px 也不糊 */
+.tagquick .tq.more svg{display:block;width:18px;height:18px;fill:currentColor;stroke:none}
 /* 「收起」两个字跟胶囊同字号；12px 的字距只留给「···」那三个点（点太小会糊成一条） */
 .tagquick .tq.more.moretxt{font-size:11px;letter-spacing:0;line-height:1.2}
 .tagquick .tq.applied{opacity:.45}
@@ -5347,6 +5350,7 @@ async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,ta
 function setTags(x,tags){saveMeta(x,{tags})}
 /* 常用标签胶囊：按全库使用次数排序，聚焦输入框即弹出；点胶囊直接给当前图打标 */
 let tagQuickMore=false;
+const MORE_DOTS='<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5.6" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="18.4" cy="12" r="2.1"/></svg>';
 function renderTagQuick(){
  const el=$('tagQuick');if(!el)return;
  const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
@@ -5367,7 +5371,8 @@ function renderTagQuick(){
  });
  if(all.length>10){
   const m=document.createElement('button');m.type='button';m.className='tq more';
-  m.textContent=tagQuickMore?'收起':'···';m.title=tagQuickMore?'收起常用标签':'展开更多常用标签';
+  if(tagQuickMore){m.textContent='收起'}else{m.innerHTML=MORE_DOTS}
+  m.title=tagQuickMore?'收起常用标签':'展开更多常用标签';
   m.classList.toggle('moretxt',tagQuickMore);
   m.onmousedown=e=>e.preventDefault();m.onclick=()=>{tagQuickMore=!tagQuickMore;renderTagQuick()};
   f.appendChild(m);
@@ -5452,7 +5457,8 @@ function renderBatchTagQuick(){
  }
  if(all.length>15){
   const m=document.createElement('button');m.type='button';m.className='tq more';
-  m.textContent=batchTagQuickMore?'收起':'···';m.title=batchTagQuickMore?'收起常用标签':'展开更多常用标签';
+  if(batchTagQuickMore){m.textContent='收起'}else{m.innerHTML=MORE_DOTS}
+  m.title=batchTagQuickMore?'收起常用标签':'展开更多常用标签';
   m.onmousedown=e=>e.preventDefault();m.onclick=()=>{batchTagQuickMore=!batchTagQuickMore;renderBatchTagQuick()};
   const row=document.createElement('div');row.className='tqrow';row.appendChild(m);f.appendChild(row);
  }
