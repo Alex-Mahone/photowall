@@ -17,6 +17,7 @@ import tempfile
 import random
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import webbrowser
 import ctypes
 from ctypes import wintypes
@@ -3263,6 +3264,34 @@ def _import_target(path):
     return os.path.join("03_网络素材", sub), "03"
 
 
+# 导入目标（相对目录 + 分类键）的结果缓存：浏览框里的分类计数已经按同样的判定算过一遍，
+# 导入时直接取，别让 EXIF / ffprobe 白跑第二遍——实测视频一个 ffprobe 就 80ms。
+_TGT_CACHE = {}
+_TGT_CACHE_MAX = 60000
+_TGT_CACHE_LOCK = threading.Lock()
+
+
+def _import_target_cached(path, st=None):
+    """带缓存的 `_import_target`。键里带 size 与 mtime，文件被换过就自然失效；
+    超过 6 万条整体清空（一张重算也就几毫秒，不如省下字典本身的开销）。"""
+    if st is None:
+        try:
+            st = os.stat(path)
+        except OSError:
+            st = None
+    key = (path, st.st_size, st.st_mtime_ns) if st is not None else (path, -1, -1)
+    with _TGT_CACHE_LOCK:
+        hit = _TGT_CACHE.get(key)
+    if hit is not None:
+        return hit
+    val = _import_target(path)
+    with _TGT_CACHE_LOCK:
+        if len(_TGT_CACHE) >= _TGT_CACHE_MAX:
+            _TGT_CACHE.clear()
+        _TGT_CACHE[key] = val
+    return val
+
+
 def _imp_snapshot():
     with _IMP_LOCK:
         job = _IMP["job"]
@@ -3279,51 +3308,85 @@ def _imp_snapshot():
     return out
 
 
+IMP_PREFETCH = 6          # 复制前预算目标目录的线程数：EXIF / ffprobe 是 I/O，6 条约 4 倍（流水线实测 3.1–4.2×）
+IMP_LOOKAHEAD = 192       # 一次最多预取这么多条，用户点停止时不用把剩下的都算完
+
+
+def _imp_probe(p):
+    """复制前要的两样东西：去重键 + 目标目录。都在这里算好，主线程只管落盘。
+    目标走 `_import_target_cached`：浏览框分类计数时算过就直接命中。"""
+    try:
+        st = os.stat(p)
+        key = (os.path.basename(p).lower(), st.st_size)
+    except OSError:
+        st, key = None, None
+    try:
+        rel, cat = _import_target_cached(p, st)
+    except Exception:
+        rel, cat = os.path.join("03_网络素材", "网络图片"), "03"
+    return rel, cat, key
+
+
 def _imp_worker(job):
     lib = job["lib"]
     seen = set()          # 本批已经复制过的 (文件名, 大小)：源里同一份东西出现两次只留一份
+    items = job["items"]
+    ex = ThreadPoolExecutor(max_workers=IMP_PREFETCH)
     try:
-        for p in job["items"]:
+        for start in range(0, len(items), IMP_LOOKAHEAD):
             if _IMP_STOP[0]:
                 job["state"] = "stopped"
                 break
-            name = os.path.basename(p)
-            try:
-                key = (name.lower(), os.stat(p).st_size)
-            except OSError:
-                key = None
-            if key and key in seen:
-                job["dups"] += 1
+            span = items[start:start + IMP_LOOKAHEAD]
+            futs = [ex.submit(_imp_probe, p) for p in span]
+            for p, fut in zip(span, futs):
+                if _IMP_STOP[0]:
+                    job["state"] = "stopped"
+                    break
+                name = os.path.basename(p)
+                try:
+                    rel, cat, key = fut.result()
+                except Exception as e:
+                    job["failed"] += 1
+                    if len(job["errors"]) < 40:
+                        job["errors"].append([name, str(e)[:200]])
+                    job["done"] += 1
+                    continue
+                if key and key in seen:
+                    job["dups"] += 1
+                    job["done"] += 1
+                    continue
+                dst_dir = os.path.join(lib, rel)
+                try:
+                    os.makedirs(dst_dir, exist_ok=True)
+                    dst = os.path.join(dst_dir, _unique_name(dst_dir, name))
+                    shutil.copy2(p, dst)          # copy2 保留 mtime，日期排序才不会全变今天
+                except Exception as e:
+                    job["failed"] += 1
+                    if len(job["errors"]) < 40:
+                        job["errors"].append([name, str(e)[:200]])
+                    job["done"] += 1
+                    continue
+                if key:
+                    seen.add(key)
+                job["counts"][cat] = job["counts"].get(cat, 0) + 1
+                if job["delete_src"]:
+                    ok, msg = to_recycle_bin(p)
+                    if ok:
+                        job["deleted"] += 1
+                    elif len(job["errors"]) < 40:
+                        job["errors"].append([name, "原文件删除失败：" + msg])
                 job["done"] += 1
-                continue
-            rel, cat = _import_target(p)
-            dst_dir = os.path.join(lib, rel)
-            try:
-                os.makedirs(dst_dir, exist_ok=True)
-                dst = os.path.join(dst_dir, _unique_name(dst_dir, name))
-                shutil.copy2(p, dst)          # copy2 保留 mtime，日期排序才不会全变今天
-            except Exception as e:
-                job["failed"] += 1
-                if len(job["errors"]) < 40:
-                    job["errors"].append([name, str(e)[:200]])
-                job["done"] += 1
-                continue
-            if key:
-                seen.add(key)
-            job["counts"][cat] = job["counts"].get(cat, 0) + 1
-            if job["delete_src"]:
-                ok, msg = to_recycle_bin(p)
-                if ok:
-                    job["deleted"] += 1
-                elif len(job["errors"]) < 40:
-                    job["errors"].append([name, "原文件删除失败：" + msg])
-            job["done"] += 1
-            job["current"] = name
+                job["current"] = name
     except Exception as e:
         job["state"] = "error"
         job["errors"].append(["-", str(e)[:300]])
     finally:
         job["current"] = ""
+        try:
+            ex.shutdown(wait=False, cancel_futures=True)
+        except TypeError:
+            ex.shutdown(wait=False)
         try:
             scan_lib()                         # 新文件进索引，缩略图/尺寸后台补
             start_thumb_worker()
@@ -3407,16 +3470,33 @@ _CAMSCAN = {"tok": 0, "running": False, "done": 0, "total": 0, "nocam": 0, "with
 _CAMSCAN_LOCK = threading.Lock()
 
 
-def _is_cloud_stub(path):
+def _is_cloud_stub(path, st=None):
     try:
-        return bool(getattr(os.stat(path), "st_file_attributes", 0) & CLOUD_STUB_ATTR)
+        st = st or os.stat(path)
+        return bool(getattr(st, "st_file_attributes", 0) & CLOUD_STUB_ATTR)
     except OSError:
         return False
 
 
+CAMSCAN_WORKERS = 6       # 分类计数也并行：视频 ffprobe 一个 80ms，单线程一批就差几倍
+
+
+def _cam_probe(p):
+    """分类计数的单张：先判云占位，再按导入同一套判定算目标目录（结果顺带进缓存给导入用）。"""
+    try:
+        st = os.stat(p)
+    except OSError:
+        st = None
+    if _is_cloud_stub(p, st):
+        return "c03", True          # 云占位读不到元数据，导入时会按普通图片落到 03
+    _rel, cat = _import_target_cached(p, st)
+    return "c" + str(cat), False
+
+
 def _cam_scan_start(items, skip=0):
     """后台逐张按「导入时真正用的那个判定」跑一遍（`_import_target`），把每一类会落多少张数清。
-    打开对话框不能等这个：单张 5ms 起、视频还要 ffprobe，整批几分钟，所以先给个总览再刷数字。"""
+    打开对话框不能等这个：单张几毫秒、视频还要 ffprobe，所以先给个总览再刷数字；
+    判定按 6 线程并行跑，结果同时留在 `_import_target_cached` 里，导入时不再重算。"""
     # 图片先跑、视频后跑：前者的数字十几秒就能出来，后者要等 ffprobe
     ordered = sorted(items, key=lambda p: 0 if os.path.splitext(p)[1].lower() in IMAGE_EXT else 1)
     with _CAMSCAN_LOCK:
@@ -3427,27 +3507,31 @@ def _cam_scan_start(items, skip=0):
 
     def work():
         tally = {"c01": 0, "c02": 0, "c03": 0, "c04": 0, "stub": 0}
-        for i, p in enumerate(ordered, 1):
-            if _CAMSCAN.get("tok") != tok:      # 又点了一次浏览，这一轮作废
-                return
-            try:
-                if _is_cloud_stub(p):
-                    # 云占位读不到元数据，导入时会按普通图片落到 03
+        ex = ThreadPoolExecutor(max_workers=CAMSCAN_WORKERS)
+        try:
+            futs = [ex.submit(_cam_probe, p) for p in ordered]
+            for i, fut in enumerate(futs, 1):
+                if _CAMSCAN.get("tok") != tok:      # 又点了一次浏览，这一轮作废
+                    return
+                try:
+                    k, stub = fut.result()
+                except Exception:
+                    k, stub = "c03", False
+                tally[k] = tally.get(k, 0) + 1
+                if stub:
                     tally["stub"] += 1
-                    tally["c03"] += 1
-                else:
-                    _rel, cat = _import_target(p)
-                    k = "c" + str(cat)
-                    tally[k] = tally.get(k, 0) + 1
-            except Exception:
-                tally["c03"] += 1
-            if i % 20 == 0 or i == len(ordered):
-                upd = {"done": i}
-                upd.update(tally)
-                _CAMSCAN.update(upd)
-        upd = {"running": False, "done": len(ordered)}
-        upd.update(tally)
-        _CAMSCAN.update(upd)
+                if i % 20 == 0 or i == len(ordered):
+                    upd = {"done": i}
+                    upd.update(tally)
+                    _CAMSCAN.update(upd)
+            upd = {"running": False, "done": len(ordered)}
+            upd.update(tally)
+            _CAMSCAN.update(upd)
+        finally:
+            try:
+                ex.shutdown(wait=False, cancel_futures=True)
+            except TypeError:
+                ex.shutdown(wait=False)
 
     try:
         threading.Thread(target=work, daemon=True).start()
