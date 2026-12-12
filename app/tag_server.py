@@ -64,6 +64,7 @@ PHONE_INBOX = os.environ.get("PHOTOWALL_PHONE_INBOX") or (
 _PHONE = {"key": None, "since": 0.0}
 PHONE_PICK = os.path.join(BASE_DIR, "phone_pick.json")
 PHONE_PICK_PS = os.path.join(BASE_DIR, "phone_pick.ps1")
+PHONE_PICK_LOG = os.path.join(BASE_DIR, "phone_pick.log")
 PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest)
 $ErrorActionPreference = "Stop"
 function W($stage, $src, $sig) {
@@ -143,8 +144,13 @@ $p = [PickFolder]::Pick("选择要导入的文件夹：手机在「此电脑」�
 if (-not $p) { W "cancelled" "" ""; exit }
 if ($p -notlike "::*") { W "path" $p ""; exit }
 W "copying" $p ""
-New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-[PickFolder]::CopyTo($p, $Dest)
+try {
+  $null = [IO.Directory]::CreateDirectory($Dest)
+  [PickFolder]::CopyTo($p, $Dest)
+} catch {
+  W "error" ($p + " | " + $_.Exception.Message)
+  exit
+}
 $last = ""; $same = 0; $t0 = Get-Date
 while ($true) {
   $sig = ""
@@ -4469,12 +4475,18 @@ def phone_pick_start():
         io.open(PHONE_PICK, "w", encoding="utf-8").write('{"stage":"picking","src":"","sig":""}')
     except OSError as e:
         return {"ok": False, "error": str(e)}
-    exe = shutil.which("pwsh") or shutil.which("powershell")
+    # 用系统自带的 Windows PowerShell 5.1：它一定在、且是完整桌面进程；
+    # 之前优先找 pwsh，PATH 里可能只有沙箱那份，弹不出窗口（实测脚本秒退、状态卡在 picking）。
+    cand = [r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            shutil.which("powershell"), shutil.which("pwsh")]
+    exe = next((c for c in cand if c and os.path.isfile(c)), None)
     if not exe:
         return {"ok": False, "error": "找不到 PowerShell"}
     try:
+        log = io.open(PHONE_PICK_LOG, "w", encoding="utf-8", errors="replace")
         subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
                           "-Out", PHONE_PICK, "-Dest", PHONE_INBOX],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as e:
         return {"ok": False, "error": str(e)}
