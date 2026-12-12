@@ -26,6 +26,7 @@ DB = os.path.join(DATA, "tags.db")
 THUMBS = os.path.join(DATA, "thumbs")
 DEV = os.path.join(DATA, "devices.json")
 DIMS = os.path.join(DATA, "origdims.json")
+VMETA = os.path.join(DATA, "videometa.json")
 SKIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skin_scan.json")
 VS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vid_skin.json")
 
@@ -36,13 +37,11 @@ PHONE = ("iphone", "huawei", "honor", "xiaomi", "redmi", "oppo", "vivo", "oneplu
 TABLET = ("ipad", "matepad", "tab")
 CAMERA = ("sony", "canon", "nikon", "fujifilm", "panasonic", "olympus", "leica", "ricoh",
           "hasselblad", "dji", "gopro", "insta360")
-# 常见手机/平板截屏分辨率（竖着存横着存都列一遍）
-SHOT_DIMS = {(750, 1334), (1334, 750), (1080, 1920), (1920, 1080), (1125, 2436), (2436, 1125),
-             (1170, 2532), (2532, 1170), (1242, 2688), (2688, 1242), (1284, 2778), (2778, 1284),
-             (1290, 2796), (2796, 1290), (1179, 2556), (2556, 1179), (1488, 2266), (2266, 1488),
-             (1668, 2388), (2388, 1668), (2048, 1536), (1536, 2048), (1620, 2160), (2160, 1620),
-             (1440, 2560), (2560, 1440), (1440, 3120), (3120, 1440), (1600, 2560), (2560, 1600),
-             (1080, 2400), (2400, 1080), (1080, 2340), (2340, 1080), (1220, 2712), (2712, 1220)}
+# 只在 iPhone 屏幕上出现的整像素分辨率（竖横都列）。1080x1920 这类通用尺寸不列：
+# 那是壁纸/安卓屏，拿它判截图会把大批网络图片误标。
+SHOT_DIMS = {(750, 1334), (1334, 750), (828, 1792), (1792, 828), (1125, 2436), (2436, 1125),
+             (1242, 2688), (2688, 1242), (1170, 2532), (2532, 1170), (1284, 2778), (2778, 1284),
+             (1290, 2796), (2796, 1290), (1179, 2556), (2556, 1179)}
 
 NSFW_MIN = 0.22        # 视频多帧最大肤色比>=此值：标 NSFW（对照样本：14 条成人视频命中 3，38 条普通视频 0 误报）
 REVIEW_VID = 0.15      # 视频：中等分进「待复核」
@@ -66,6 +65,17 @@ def is_gray(tp):
     return float(np.percentile(s, 92)) < 0.12 and float(s.mean()) < 0.06
 
 
+def is_dark(tp):
+    """整幅偏暗 → 夜景（缩略图均值明度很低）。"""
+    try:
+        im = Image.open(tp)
+        im.load()
+        v = np.asarray(im.convert("HSV"), dtype=np.uint8)[..., 2].astype(np.float32) / 255.0
+    except Exception:
+        return False
+    return float(v.mean()) < 0.13 and float(np.percentile(v, 90)) < 0.45
+
+
 def device_tag(dev):
     d = (dev or "").lower()
     if not d:
@@ -83,6 +93,7 @@ def main():
     dry = "--dry" in sys.argv
     dev = json.load(open(DEV, encoding="utf-8"))
     dims = json.load(open(DIMS, encoding="utf-8"))
+    vmeta = json.load(open(VMETA, encoding="utf-8")) if os.path.isfile(VMETA) else {}
     skin = {d["path"]: d for d in json.load(open(SKIN, encoding="utf-8"))}
     vs = {}
     if os.path.isfile(VS):
@@ -115,11 +126,30 @@ def main():
         w, h = dims.get(who, [0, 0])
         if w and h and h / max(1, w) >= 2.2:
             tags.append("长图")
-        if not dt and "01_拍摄照片" in p and ext in (".png", ".heic") and (w, h) in SHOT_DIMS:
+        if w and h and w / max(1, h) >= 2.6:
+            tags.append("全景")
+        # 截屏：iPhone 屏整像素尺寸 + 无相机 EXIF + PNG（相机拍不出这个尺寸）
+        if not dt and ext == ".png" and (w, h) in SHOT_DIMS:
             tags.append("截图")
+        # 录屏：视频分辨率和 iPhone 屏一致（iPhone 视频永远不是 19.5:9 的屏比例）
+        if ext in VIDEO_EXT and not dt and (w, h) in SHOT_DIMS:
+            tags.append("录屏")
         tp = os.path.join(THUMBS, who + ".jpg")
         if os.path.isfile(tp) and is_gray(tp):
             tags.append("黑白")
+        if ext in VIDEO_EXT:
+            m = vmeta.get(who) or {}
+            dur = m.get("dur") or 0
+            if dur and dur < 4:
+                tags.append("短视频")
+            elif dur and dur > 90:
+                tags.append("长视频")
+            if m and not m.get("ac"):
+                tags.append("无声")
+            if (m.get("w") or 0) >= 3800 or (m.get("h") or 0) >= 2100:
+                tags.append("4K")
+        elif os.path.isfile(tp) and is_dark(tp):
+            tags.append("夜景")
         # 露肤：视频用多帧最大，图片用单帧
         ratio = None
         if ext in VIDEO_EXT and p in vs:
