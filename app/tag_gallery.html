@@ -168,14 +168,12 @@ html.notagbar .chips-row{display:none}
 .datepop{padding:6px 0 0}
 /* 宽度跟着内容走：写死宽度会在年/月两侧留一大条空白（2026 年 + 6 这种短行尤其明显）。
    通用 .pop 的 14px 内边距也写在后面，同样只能靠 id 收拾掉。 */
-#fDatePop{width:max-content;min-width:0;max-width:190px;padding:6px 0 0}
-#fMonPop{width:max-content;min-width:0;max-width:190px;padding:6px 0}
-#fDatePop>.sl,#fMonPop>.sl{padding:0 2px}
+#fDatePop{width:max-content;min-width:0;max-width:190px;padding:4px}
+#fMonPop{width:max-content;min-width:0;max-width:190px;padding:4px}
+#fDatePop>.sl,#fMonPop>.sl{padding:0}
 .datepop .opt{padding:4px 4px;font-size:11.5px}
-.datepop .dp-acts{display:flex;justify-content:flex-end;padding:5px 6px;margin-top:2px;border-top:1px solid var(--border)}
-.datepop .fb-chip{padding:2px 8px;font-size:11px}
-#fDatePop .devn,#fMonPop .devn{flex:0 0 auto;min-width:0;white-space:nowrap}
-#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:10px;text-align:right;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;white-space:nowrap}
+#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:8px;text-align:right;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 #fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 两个下拉挨着放，中间留 2px，别把「日期」这一栏撑太宽 */
 .fitem>#fMonBtn{margin-left:2px}
@@ -1467,7 +1465,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="fitem"><span class="fk">设备</span><span class="selwrap"><select id="fDev" multiple hidden></select><button type="button" class="selbtn" id="fDevBtn" aria-haspopup="true" aria-expanded="false"><span id="fDevText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDevPop"></div></span></div>
     <div class="fitem"><span class="fk">备注</span><span class="selwrap"><select id="fNote" hidden><option value="">全部</option><option value="yes">有备注</option><option value="no">无备注</option></select><button type="button" class="selbtn" id="fNoteBtn" aria-haspopup="true" aria-expanded="false"><span id="fNoteText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fNotePop"></div></span></div>
     <div class="fitem"><span class="fk">标签</span><span class="selwrap"><select id="fTag" multiple hidden></select><button type="button" class="selbtn" id="fTagBtn" aria-haspopup="true" aria-expanded="false"><span id="fTagText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fTagPop"></div></span></div>
-    <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="先选年份；选了年才会出现月份" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="selbtn" id="fMonBtn" style="display:none" title="不选月份就是整年" aria-haspopup="true" aria-expanded="false"><span id="fMonText">全年</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="sl" id="fDateList"></div><div class="dp-acts"><button type="button" class="fb-chip" id="fDateClear">清空</button></div></div><div class="pop selpop monpop" id="fMonPop"><div class="sl" id="fMonList"></div></div></div>
+    <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="先选年份；选了年才会出现月份" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="selbtn" id="fMonBtn" style="display:none" title="不选月份就是整年" aria-haspopup="true" aria-expanded="false"><span id="fMonText">全年</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="sl" id="fDateList"></div></div><div class="pop selpop monpop" id="fMonPop"><div class="sl" id="fMonList"></div></div></div>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
   <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
@@ -4158,10 +4156,10 @@ function renderDatePop(){
  const wrap=$('fDateList');if(!wrap)return;
  const idx=dateIndex();
  wrap.replaceChildren();
- const mk=(label,n,on,pick)=>{
+ const mk=(label,n,on,pick,tip)=>{
   const b=document.createElement('button');b.type='button';
   b.className='opt'+(on?' on':'');
-  b.title=label+'（'+n+' 张）';
+  b.title=(tip||label)+'（'+n+' 张）';
   const nm=document.createElement('span');nm.className='devn';nm.textContent=label;
   const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
   b.appendChild(nm);b.appendChild(ct);
@@ -4172,7 +4170,7 @@ function renderDatePop(){
  mk('全部',DATA.length,!DATE_SEL.y,()=>{DATE_SEL={y:0,m:0}});
  [...idx.years.keys()].sort((a,b)=>b-a).forEach(y=>{
   const e=idx.years.get(y);
-  mk(y+' 年',e.n,DATE_SEL.y===y,()=>{DATE_SEL.y=y;DATE_SEL.m=0});   /* 换年一律回到整年 */
+  mk(String(y),e.n,DATE_SEL.y===y,()=>{DATE_SEL.y=y;DATE_SEL.m=0},y+' 年');   /* 换年一律回到整年 */
  });
 }
 function renderMonPop(){
@@ -6615,7 +6613,6 @@ $('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains
 $('fTagBtn').onclick=e=>{e.stopPropagation();if(!$('fTagPop').classList.contains('show'))renderTagPop();togglePop('fTagPop','fTagBtn')};
 $('fDateBtn').onclick=e=>{e.stopPropagation();if(!$('fDatePop').classList.contains('show'))renderDatePop();togglePop('fDatePop','fDateBtn')};
 $('fMonBtn').onclick=e=>{e.stopPropagation();if(!DATE_SEL.y)return;if(!$('fMonPop').classList.contains('show'))renderMonPop();togglePop('fMonPop','fMonBtn')};
-$('fDateClear').onclick=e=>{e.stopPropagation();DATE_SEL={y:0,m:0};renderDatePop();renderMonPop();syncDateLabel();render()};
 $('setDupBtn').onclick=()=>{closeSettings();setTimeout(openDup,120)};
 $('dupClose').onclick=()=>closeDup();
 $('dupDlg').addEventListener('click',e=>{if(e.target===$('dupDlg'))closeDup()});
