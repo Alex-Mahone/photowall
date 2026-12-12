@@ -2608,6 +2608,7 @@ def _tiff_exif(path):
                         best = (w * h, w, h)
                 if best:
                     out[256], out[257] = best[1], best[2]
+                    main[256], main[257] = best[1], best[2]
             return {"main": main, "exif": exif, "gps": gps}
     except Exception:
         return {}

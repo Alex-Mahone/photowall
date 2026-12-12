@@ -4891,7 +4891,7 @@ let exifSeq=0;
 /* 拍摄参数：按 id 缓存渲染结果 + 后台排队预取相邻几张。
    切图时命中缓存就同步落 DOM（一次重排），不再先写"读取…"再填内容——那两次高度变化正是侧栏闪的原因。 */
 const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
-const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>';
+const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11.3v5.2"/><circle cx="12" cy="7.7" r="1.5" fill="currentColor" stroke="none"/></svg>';
 function exifHtml(d){
  const rows=[];
  const add=(k,v)=>{if(v!=='' && v!=null)rows.push('<div class="exifk">'+k+'</div><div class="exifv">'+esc(v)+'</div>')};
