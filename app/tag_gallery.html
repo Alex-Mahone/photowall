@@ -1093,6 +1093,20 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 #icoPanel .icg.on .icg-icos{display:flex}
 #icoPanel .dv-ico{width:26px;height:26px}
 #icoPanel .dv-tip{margin-top:4px}
+/* 自定义图标（粘贴 SVG）用的小窗，和图标面板同一套皮 */
+#icoPanel .dv-ico.add{border-style:dashed;color:var(--sub)}
+#icoPanel .dv-ico.add:hover{color:var(--accent);border-color:var(--accent)}
+#icoEdit{position:fixed;left:16px;top:16px;width:330px;z-index:205;display:none;flex-direction:column;
+ background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+#icoEdit.show{display:flex}
+#ieText{height:96px;margin:9px 11px 0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;
+ background:var(--bg);color:var(--fg);font:12px/1.5 ui-monospace,Consolas,monospace;resize:vertical;min-height:68px}
+.ie-tip{font-size:10px;color:var(--sub);line-height:1.5;margin:6px 11px 0}
+.ie-a{display:flex;justify-content:flex-end;gap:6px;padding:9px 11px 11px}
+.ie-a button{padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:none;font-size:11px;cursor:pointer}
+.ie-a button:hover{border-color:var(--sub)}
+.ie-a button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ie-a button.primary:hover{filter:brightness(1.06)}
 #icoPanel.show{display:flex;flex-direction:column;max-height:74vh}
 #icoPanel .dv-body{overflow:auto}
 #devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
@@ -1716,6 +1730,14 @@ html.morecolor .imp-counts b{color:var(--c)}
   </div>
 </div>
 
+<!-- 自定义图标：粘一段 SVG 进来，存进 settings.btnIcoSvg，按钮与候选条立刻用它 -->
+<div id="icoEdit" aria-hidden="true">
+  <div class="dv-head"><span>自定义图标 · <b id="ieName"></b></span><button type="button" id="ieClose" title="关闭（Esc）" aria-label="关闭">×</button></div>
+  <textarea id="ieText" spellcheck="false" placeholder="粘贴 SVG：path / circle / rect 都行，也可以直接贴整个 &lt;svg&gt;…&lt;/svg&gt;（自动取里面的形状）"></textarea>
+  <div class="ie-tip">按 24×24 的网格画，描边粗细跟着按钮走（1.8px）；清空后保存 = 去掉自定义</div>
+  <div class="ie-a"><button type="button" id="ieDel">删除</button><button type="button" id="ieSave" class="primary">保存并使用</button></div>
+</div>
+
 <button id="toTop" class="totop" type="button" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
 <div id="toast"></div>
 <!-- 删除二次确认：自绘弹出框，替掉浏览器原生 confirm（原生样式与界面不一致、且不可定制） -->
@@ -2186,7 +2208,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
- btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},infoRows:{}};
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
@@ -2367,22 +2389,21 @@ document.addEventListener('input',e=>{const t=e.target;if(t&&t.type==='range'&&t
 const BTN_ICONS={
  filter:[
   ['漏斗','<path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/>'],
-  ['漏斗带横线','<path d="M4.2 5.5h15.6l-5.9 7.3v5.9l-3.8-2v-3.9z"/><path d="M8.4 9.4h7.2"/>'],
-  ['双漏斗','<path d="M3.2 5.8h8.4l-3.3 4.5v3.7L5.7 12.5v-2.1z"/><path d="M11.2 5.8h9.6l-3.7 5v4.2l-3-1.7v-2.4z"/>'],
-  ['三横筛','<path d="M3.6 6h16.8M6.4 12h11.2M9.4 18h5.2"/>']
+  ['漏斗带滴','<path d="M3.8 4.6h16.4l-6.3 7.4v4.6l-3.8-2v-2.6z"/><path d="M12 21.2c0-1.6 1.9-2.6 1.9-4a1.9 1.9 0 1 0-3.8 0c0 1.4 1.9 2.4 1.9 4z"/>'],
+  ['三横递减','<path d="M3.6 6.6h16.8M6.4 12h11.2M9.6 17.4h4.8"/>'],
+  ['实心漏斗','<path d="M3.6 5.2h16.8l-6.5 7.7v6.7l-3.9-2v-4.7z" fill="currentColor" stroke="none"/>']
  ],
  tag:[
   ['价签','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
   ['价签加号','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M10.2 9.2v5.4M7.5 11.9h5.4"/>'],
   ['书签','<path d="M6 3.5h12v17l-6-4.4-6 4.4z"/>'],
   ['折角便签','<path d="M4 3.5h9.8L20 9.7v10.8H4z"/><path d="M13.8 3.5v6.2H20"/>'],
-  ['归档盒','<path d="M3.2 8.4h17.6v10.4a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M2.4 4.4h19.2v4h-19.2z"/>'],
-  ['双标签','<path d="M2.8 7.4h7.4v9.2H2.8z"/><path d="M13.8 7.4h7.4v9.2h-7.4z"/><path d="M2.8 10.6h4.2"/>']
+  ['标签栏','<path d="M3.6 6.4h16.8M3.6 12h16.8M3.6 17.6h9.6"/><circle cx="18" cy="17.6" r="1.4"/>']
  ],
  set:[
   ['滑杆','<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/>'],
   ['齿轮','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
-  ['三点','<circle cx="12" cy="5.8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.2" r="1.6"/>']
+  ['开关','<rect x="2.8" y="7" width="18.4" height="10" rx="5"/><circle cx="15.8" cy="12" r="2.9"/>']
  ],
  sort:[
   ['排序线','<path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/>'],
@@ -2391,7 +2412,7 @@ const BTN_ICONS={
  ],
  info:[
   ['显示器','<rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/>'],
-  ['圆 i','<circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.4"/><circle cx="12" cy="7.9" r="1.1"/>'],
+  ['i 方块','<rect x="3.4" y="3.4" width="17.2" height="17.2" rx="4.2"/><path d="M12 10.9v6.1"/><circle cx="12" cy="8" r="1.15"/>'],
   ['信息卡','<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.4"/><path d="M7.4 9.2h9.2M7.4 12.6h9.2M7.4 16h5.4"/>']
  ],
  layout:[
@@ -2431,18 +2452,43 @@ function openIcoPanel(){
  const top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,dpR?dpR.top:70));
  p.style.left=Math.round(left)+'px';p.style.top=Math.round(top)+'px';
 }
+/* 内置候选最多放 4 个；-1 表示「用自定义的那张」 */
+const BTN_ICO_MAX=4;
+function icoSvgMap(){if(!settings.btnIcoSvg||typeof settings.btnIcoSvg!=='object')settings.btnIcoSvg={};return settings.btnIcoSvg}
 function btnIcoIdx(k){
  const arr=BTN_ICONS[k]||[];
- const v=+(((settings.btnIco||{})[k])||0);
+ const raw=(settings.btnIco||{})[k];
+ if(raw===-1&&icoSvgMap()[k])return -1;
+ const v=+((raw==null||raw===-1)?0:raw);
  return Math.max(0,Math.min(arr.length-1,v));
+}
+function iconMarkup(k,i){
+ if(i===-1)return icoSvgMap()[k]||'';
+ const arr=BTN_ICONS[k]||[];const it=arr[Math.max(0,Math.min(arr.length-1,i))];
+ return it?it[1]:'';
+}
+function iconName(k,i){
+ if(i===-1)return '自定义';
+ const arr=BTN_ICONS[k]||[];const it=arr[Math.max(0,Math.min(arr.length-1,i))];
+ return it?it[0]:'';
 }
 function buildBtnIcoPicks(){
  Object.keys(BTN_PICK).forEach(k=>{
-  const box=$(BTN_PICK[k]);if(!box||box.children.length)return;
-  BTN_ICONS[k].forEach((it,i)=>{
-   const b=document.createElement('button');b.type='button';b.className='dv-ico';b.dataset.k=k;b.dataset.i=i;b.title=it[0];
-   b.innerHTML=CAT_SVG(it[1],14);box.appendChild(b);
+  const box=$(BTN_PICK[k]);if(!box)return;
+  box.innerHTML='';
+  const mine=icoSvgMap()[k];
+  (BTN_ICONS[k]||[]).slice(0,BTN_ICO_MAX).forEach((it,i)=>{
+   const b=document.createElement('button');b.type='button';b.className='dv-ico';
+   b.dataset.k=k;b.dataset.i=i;b.title=it[0];b.innerHTML=CAT_SVG(it[1],14);box.appendChild(b);
   });
+  if(mine){
+   const b=document.createElement('button');b.type='button';b.className='dv-ico';
+   b.dataset.k=k;b.dataset.i='-1';b.title='自定义（点一下选用，点 ⊕ 可改）';
+   b.innerHTML=CAT_SVG(mine,14);box.appendChild(b);
+  }
+  const add=document.createElement('button');add.type='button';add.className='dv-ico add';
+  add.dataset.k=k;add.dataset.add='1';add.title=mine?'改自定义图标':'自定义：粘贴一段 SVG';
+  add.innerHTML=CAT_SVG('<path d="M12 6.4v11.2M6.4 12h11.2"/>',12);box.appendChild(add);
  });
 }
 function buildInfoRowPicks(){
@@ -2601,7 +2647,7 @@ function applySettings(){
  });
  Object.keys(BTN_IDS).forEach(k=>{
   const el=$(BTN_IDS[k]),svg=el&&el.querySelector('.filt-ico');
-  if(svg)svg.innerHTML=BTN_ICONS[k][btnIcoIdx(k)][1];
+  if(svg)svg.innerHTML=iconMarkup(k,btnIcoIdx(k));
  });
  buildBtnIcoPicks();
  Object.keys(BTN_PICK).forEach(k=>{
@@ -2610,7 +2656,7 @@ function applySettings(){
  });
  if($('icoSummary')){
   $('icoSummary').textContent=Object.keys(BTN_META)
-   .map(k=>BTN_META[k].name+(ICO_ON[k]?'·图标':'·文字')).join(' ');
+   .map(k=>BTN_META[k].name+(ICO_ON[k]?'·'+iconName(k,btnIcoIdx(k)):'·文字')).join(' ');
  }
  /* 信息栏显示哪些项目（只同步面板和评分行；缓存与重画交给 refreshInfoRows，避免初始化时抢跑） */
  buildInfoRowPicks();
@@ -6117,6 +6163,8 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 自定义图标编辑窗最上层，Esc 先收它 */
+ if(e.key==='Escape'&&$('icoEdit').classList.contains('show')){e.preventDefault();closeIcoEdit();return}
  /* 顶栏图标小窗开着时，Esc 先收它 */
  if(e.key==='Escape'&&$('icoPanel').classList.contains('show')){e.preventDefault();closeIcoPanel();return}
  /* 信息栏项目浮层开着时，Esc 先收它 */
@@ -6935,11 +6983,53 @@ $('devBandSeg').onclick=e=>{
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
+let ICO_EDIT_K=null;
+function closeIcoEdit(){const p=$('icoEdit');if(p)p.classList.remove('show');ICO_EDIT_K=null}
+function openIcoEdit(k,anchor){
+ const p=$('icoEdit');if(!p||!BTN_META[k])return;
+ ICO_EDIT_K=k;
+ $('ieName').textContent=BTN_META[k].name;
+ $('ieText').value=icoSvgMap()[k]||'';
+ p.classList.add('show');
+ const r=anchor.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
+ p.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left-30)))+'px';
+ p.style.top=Math.round(Math.max(8,Math.min(innerHeight-h-8,r.bottom+8)))+'px';
+ try{$('ieText').focus()}catch(e){}
+}
+/* 允许直接贴整个 <svg>：只留里面的形状，样式由按钮统一给 */
+function cleanSvg(txt){
+ const t=String(txt||'').trim();
+ if(!t)return '';
+ if(/<svg[\s>]/i.test(t)){
+  try{
+   const d=new DOMParser().parseFromString(t,'image/svg+xml'),el=d.querySelector('svg');
+   if(el&&el.innerHTML.trim())return el.innerHTML.trim();
+  }catch(e){}
+ }
+ return t;
+}
+function saveIcoEdit(value){
+ const k=ICO_EDIT_K;if(!k)return;
+ const v=cleanSvg(value);
+ const map=Object.assign({},icoSvgMap());
+ if(v){
+  map[k]=v;
+  settings.btnIco=Object.assign({},settings.btnIco||{});
+  settings.btnIco[k]=-1;
+  settings[BTN_META[k].flag]=true;
+ }else{
+  delete map[k];
+  if((settings.btnIco||{})[k]===-1){settings.btnIco=Object.assign({},settings.btnIco||{});settings.btnIco[k]=0}
+ }
+ settings.btnIcoSvg=map;
+ closeIcoEdit();saveSettings();applySettings();
+}
 function onIcoPick(e){
  const b=e.target.closest('.dv-ico[data-k]');if(!b)return;
  const k=b.dataset.k;if(!BTN_ICONS[k])return;
+ if(b.dataset.add){openIcoEdit(k,b);return}
  settings.btnIco=Object.assign({},settings.btnIco||{});
- settings.btnIco[k]=+b.dataset.i||0;
+ settings.btnIco[k]=b.dataset.i==='-1'?-1:(+b.dataset.i||0);
  if(BTN_META[k])settings[BTN_META[k].flag]=true;
  saveSettings();applySettings();
 }
@@ -7042,12 +7132,19 @@ $('devReset').onclick=(ev)=>{
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
  toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
-$('dvClose').onclick=()=>{settings.devMode=false;closeIcoPanel();saveSettings();applySettings()};
+$('dvClose').onclick=()=>{settings.devMode=false;closeIcoPanel();closeIcoEdit();saveSettings();applySettings()};
 /* 顶栏图标系统：开发者面板里点开独立小窗 */
 $('btnOpenIco').onclick=e=>{e.preventDefault();e.stopPropagation();
  if($('icoPanel').classList.contains('show'))closeIcoPanel();else openIcoPanel();
 };
 $('icoClose').onclick=closeIcoPanel;
+$('ieClose').onclick=closeIcoEdit;
+$('ieDel').onclick=()=>saveIcoEdit('');
+$('ieSave').onclick=()=>saveIcoEdit($('ieText').value);
+$('ieText').addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeIcoEdit()}
+ else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveIcoEdit(e.target.value)}
+});
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
 (function(){
  const h=$('dvHead'),p=$('devPanel');if(!h||!p)return;
