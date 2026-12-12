@@ -260,8 +260,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch .bend{display:inline-flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--border)}
 .batch input[type=text]{padding:5px 9px;font-size:12px;background:var(--card)}
 /* 批量标签输入框聚焦时上浮常用标签选单（交互与大图侧栏一致，但给所有选中项打标） */
-/* 标签输入框不再常驻条带：点「打标」才在按钮上方浮出来（和「加入相册」一个路数） */
-.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:280px;box-sizing:border-box;
+/* 标签输入框不再常驻条带：点「打标」才在按钮上方浮出来（和「加入相册」一个路数）
+   常用标签不再单独一个浮层、和输入框分成上下两块，直接并进同一张卡片里、排在输入框上面 */
+.batch .btagfield .tagquick{position:static;left:auto;right:auto;top:auto;bottom:auto;width:100%;max-width:100%;
+  order:-1;padding:0 0 9px;margin:0;background:none;border:0;border-radius:0;box-shadow:none;max-height:196px;
+  /* 并进卡片后横向铺满一条，不再按「每行 5 个」分组，避免 280 宽下每组各自换行、排得参差 */
+  flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start}
+.batch .btagfield .tagquick .tqrow{display:contents}
+.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:300px;box-sizing:border-box;
  flex-direction:column;align-items:stretch;gap:6px;padding:9px 10px;background:var(--card);border:1px solid var(--border);
  border-radius:11px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
 .batch.tagopen .btagfield{display:flex;animation:popIn .16s ease-out}
@@ -5740,7 +5746,7 @@ function placeBatchTagPanel(){
  const b=$('batch'),f=b&&b.querySelector('.btagfield'),a=$('batchAdd');
  if(!b||!f||!a||!b.classList.contains('tagopen'))return;
  const br=b.getBoundingClientRect(),ar=a.getBoundingClientRect();
- const w=f.offsetWidth||280;
+ const w=f.offsetWidth||300;
  const left=Math.max(6,Math.min(br.width-w-6,ar.left+ar.width/2-br.left-w/2));
  f.style.left=Math.round(left)+'px';
 }
