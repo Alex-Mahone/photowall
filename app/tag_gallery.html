@@ -228,8 +228,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 批量操作条：底部悬浮，不占布局——选中后浮在网格之上，网格位置完全不动；
    出现/消失只做轻微上浮 + 淡入淡出（用户 2026-12-07：位置挪到底部、过渡别太突兀） */
 /* 批量条带与右下角回顶按钮同一水平线：都是 42px 高、距底 24px；条带两端做成圆角胶囊 */
-.batch{position:fixed;left:calc(var(--ox,0px) + (100% - var(--ox,0px))/2);bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  width:max-content;max-width:calc(100vw - var(--ox,0px) - 32px);box-sizing:border-box;min-height:42px;
+.batch{position:fixed;left:0;bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;min-height:42px;
   /* 左右 4px + 边框 1px = 上下那 5px（42 高含 2px 边框、内含 40）：首尾 32px 圆按钮圆心正好落在两端半圆心上 */
   padding:0 4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
   opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,8px) scale(.99);
@@ -4383,10 +4383,11 @@ function updateBatch(){const b=$('batch'),n=selected.size;
   hb.title=allHidden?'取消隐藏所选':'隐藏所选';
   hb.setAttribute('aria-label',hb.title);
  }
- /* 左栏常驻时，条带要在「内容区」里居中，否则左端会伸到树栏底下被整块盖住（「已」字被吃掉） */
+ /* 条带水平居中：直接量可见照片区的真实左右边（左栏常驻/浮层、滚动条、窗口宽度变化都跟着走） */
  const pl=document.querySelector('.panelL'),pr=pl?pl.getBoundingClientRect():null;
  b.style.setProperty('--ox',(pr&&pr.left<1&&pr.right>0?Math.round(pr.right):0)+'px');
  const w=document.querySelector('.wall');if(w)w.classList.toggle('batch-open',n>0);
+ placeBatchBar();
  /* 清空选择是独立胶囊：贴条带右侧，优先保证不出窗口 */
  $('batchClear').classList.toggle('show',n>0);
  placeBatchClear();
@@ -4411,12 +4412,26 @@ function syncBatchBtnOn(){
  ['batch','albumPop','movePop'].forEach(id=>{const el=$(id);if(el)mo.observe(el,{attributes:true,attributeFilter:['class']})});
  syncBatchBtnOn();
 })();
+function placeBatchBar(){
+ const b=$('batch');if(!b||!b.classList.contains('show'))return;
+ const area=document.querySelector('.wall')||document.querySelector('main');
+ const ar=area&&area.getBoundingClientRect();
+ const w=b.getBoundingClientRect().width||b.offsetWidth;
+ if(!w)return;
+ const L=ar&&ar.width>0?Math.max(0,Math.round(ar.left)):0;
+ const R=ar&&ar.width>0?Math.min(innerWidth,Math.round(ar.right)):innerWidth;
+ b.style.maxWidth=Math.max(240,R-L-16)+'px';
+ /* CSS 里 .batch.show 自带 translate(-50%)：这里只给中心点，半宽由那一步扣 */
+ const cx=Math.round(Math.max(L+w/2+8,Math.min(innerWidth-w/2-8,(L+R)/2)));
+ b.style.left=cx+'px';
+}
 function placeBatchClear(){
  const b=$('batch'),c=$('batchClear');if(!b||!c)return;
  const rb=b.getBoundingClientRect();
  const w=c.offsetWidth||78;
  c.style.left=Math.max(8,Math.min(innerWidth-w-8,rb.right+10))+'px';
 }
+window.addEventListener('resize',()=>{if($('batch').classList.contains('show'))placeBatchBar()});
 window.addEventListener('resize',()=>{if($('batch').classList.contains('show'))placeBatchClear()});
 function byId(id){return DATA.find(x=>x.id===id)}
 let lbSeq=0,lbTimer=0;
