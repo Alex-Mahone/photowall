@@ -1720,6 +1720,9 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-tip">亮缝交叉处看着像浮着黑点：噪点把均匀亮缝打散、暗线让分隔改由边说话，两条各开各的，也能一起开</div>
     <div class="dv-sec">内联日期</div>
     <div class="dv-row"><span class="dv-k">外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
+    <div class="dv-sec">标签排列</div>
+    <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
+    <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -2269,13 +2272,13 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
+ devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
@@ -2711,6 +2714,9 @@ function applySettings(){
  const mc=!!settings.moreColor;
  document.documentElement.classList.toggle('morecolor',mc);
  if($('devMoreColor')){$('devMoreColor').checked=mc;$('devMoreColorVal').textContent=mc?'开':'关'}
+ const tp=!!settings.tagPack;
+ document.documentElement.classList.toggle('tagpack',tp);
+ if($('devTagPack')){$('devTagPack').checked=tp;$('devTagPackVal').textContent=tp?'开':'关'}
  /* 内联日期的胶囊外框：关掉就只剩文字，贴着图片上方那条窄带写 */
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
@@ -5258,11 +5264,45 @@ function mpvRectSoon(){
  });
  sp.addEventListener('dblclick',()=>{apply(300);settings.lbSideW=300;saveSettings();if(mpvCurrent)mpvRect()});
 })();
+/* 标签智能排列（开发者面板「标签排列 · 智能排列」，html.tagpack 开着才生效）。
+   不按原顺序硬排：每行从剩下的胶囊里挨个找"还放得下的"，放不下就跳过去找更窄的顶上，
+   被跳过的那颗顺延到下一行——每行都尽量吃到容器右边缘，整体行数通常比原顺序少一行。
+   顺序大体保留，只有为了填满才被提前/顺延；排不出更好结果时不动 DOM。 */
+function packChips(el){
+ if(!el||!document.documentElement.classList.contains('tagpack'))return;
+ const kids=[...el.children];
+ if(kids.length<2)return;
+ const avail=el.clientWidth;if(avail<40)return;            /* 收起来的浮窗量不到宽度，等显示后再排 */
+ const cs=getComputedStyle(el),gap=parseFloat(cs.columnGap||cs.gap)||0;
+ const W=kids.map(b=>b.getBoundingClientRect().width);
+ if(W.some(w=>!w))return;
+ const rowOf=b=>Math.round(b.getBoundingClientRect().top);
+ const before=new Set(kids.map(rowOf)).size;
+ if(before<2)return;
+ /* 一、按宽度从大到小往行里塞（First-Fit Decreasing）：大块先落位，小碎块最后正好补缝，
+    这样才可能比"按原顺序硬铺"少一行。 */
+ let rows=[];
+ [...W.keys()].sort((a,b)=>W[b]-W[a]||a-b).forEach(i=>{
+  for(const r of rows){const used=r.sum+(r.items.length?gap:0)+W[i];if(used<=avail+0.5){r.items.push(i);r.sum=used;return}}
+  rows.push({items:[i],sum:W[i]});
+ });
+ if(rows.length>=before)return;                             /* 省不出行数就不动，宁可保持原顺序 */
+ /* 二、顺序尽量别乱：行内按原序号排、行间按各行最小序号排——先来的还在前面，只是断行位置换了 */
+ const norm=rs=>{const t=rs.map(r=>({items:r.items.slice().sort((a,b)=>a-b),sum:r.sum}));
+  t.sort((a,b)=>a.items[0]-b.items[0]);return t};
+ const best=norm(rows);
+ const flat=rs=>[].concat(...rs.map(r=>r.items));
+ const f=document.createDocumentFragment();
+ flat(best).forEach(i=>f.appendChild(kids[i]));
+ el.appendChild(f);
+}
 function drawTags(){const x=shown[cur];const el=$('taglist');if(!el||!x)return;el.innerHTML='';
  const ts=x.tags||[];
  if(!ts.length){el.innerHTML='<span class="spnone">-</span>';return}
  ts.forEach(t=>{
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
+ packChips(el);                                          /* 侧栏刚展开时可能还量不到宽度，下一帧再试一次 */
+ requestAnimationFrame(()=>packChips(el));
 }
 /* 所属文件夹：取路径的上一级目录名，鼠标停住看全路径 */
 function drawDir(){const x=shown[cur],el=$('dirlist');if(!el||!x)return;el.innerHTML='';
@@ -5443,7 +5483,7 @@ function renderTagQuick(){
  }
  el.replaceChildren(f);
 }
-function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show')}
+function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show');packChips($('tagQuick'))}
 function hideTagQuick(){$('tagQuick').classList.remove('show')}
 /* 批量栏常用标签：点一下先"选中"，再点打标按钮才真正打上。
    这样一次可以攒好几个词、确认无误再落盘（用户要求：先选中标签 → 图上出现选中标签 → 点打标）。
@@ -7118,6 +7158,8 @@ $('devBandSeg').onclick=e=>{
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
+$('devTagPack').onchange=e=>{settings.tagPack=!!e.target.checked;saveSettings();applySettings();drawTags();
+ if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'))}};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
 let ICO_EDIT_K=null;
 function closeIcoEdit(){const p=$('icoEdit');if(p)p.classList.remove('show');ICO_EDIT_K=null}
