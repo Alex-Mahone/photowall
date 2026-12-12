@@ -3095,7 +3095,7 @@ def _media_walk(root, only_new=False):
       · 云文件（iCloud/OneDrive 只留了索引、内容还在云端）单独计数、不进导入列表：
         本地一个字节都没有，硬拷只会得到空壳或直接报错。
     """
-    items, skip, stub = [], 0, 0
+    items, skip, stub, dup_src = [], 0, 0, []
     keys, by_size = set(), {}
     if only_new:
         files, _ = snapshot()
@@ -3141,17 +3141,20 @@ def _media_walk(root, only_new=False):
                     continue
                 if keys:
                     if bk in keys:
+                        # 库里已经有同一份（同名同大小）：记下来，用户勾了「送回收站」时要连它一起清
+                        dup_src.append(p)
                         skip += 1
                         continue
                     same = by_size.get(st.st_size)
                     if same:
                         fp = _file_fp(p, st)
                         if fp and any(_file_fp(q) == fp for q in same[:FP_GROUP_MAX]):
+                            dup_src.append(p)          # 改了名的同一份，也一样处理
                             skip += 1
                             continue
                 batch.add(bk)
                 items.append(p)
-    return items, skip, stub
+    return items, skip, stub, dup_src
 
 
 def _date_from_name(name):
@@ -3361,7 +3364,7 @@ def _imp_snapshot():
             return {"ok": True, "state": "idle"}
         out = {k: job.get(k) for k in
                ("id", "state", "dir", "total", "done", "current", "counts",
-                "skipped", "dups", "failed", "deleted", "only_new", "delete_src")}
+                "skipped", "dups", "failed", "deleted", "deleted_dups", "only_new", "delete_src")}
         out["errors"] = list(job.get("errors") or [])[-5:]
         out["error_count"] = len(job.get("errors") or [])
         t1 = job.get("t1") or time.time()
@@ -3440,6 +3443,19 @@ def _imp_worker(job):
                         job["errors"].append([name, "原文件删除失败：" + msg])
                 job["done"] += 1
                 job["current"] = name
+        # 判重跳过的原件：库里已经有同一份，勾了「送回收站」就一并清掉，
+        # 否则用户导完一批，源目录里那些「其实已经在库里」的原件还得手工收拾
+        if job["delete_src"] and job.get("dups_src"):
+            for p in job["dups_src"]:
+                if _IMP_STOP[0]:
+                    break
+                job["current"] = "清理重复：" + os.path.basename(p)
+                ok, msg = to_recycle_bin(p)
+                if ok:
+                    job["deleted_dups"] += 1
+                elif len(job["errors"]) < 40:
+                    job["errors"].append([os.path.basename(p), "重复件删除失败：" + msg])
+            job["current"] = ""
     except Exception as e:
         job["state"] = "error"
         job["errors"].append(["-", str(e)[:300]])
@@ -3505,8 +3521,8 @@ def imp_start(src, only_new, delete_src):
             return {"ok": False, "error": "已经有一个导入任务在跑，等它结束或先停止"}
         _IMP_BUSY[0] = True        # 遍历要几秒，这期间再点一次不能起第二个线程
     try:
-        items, skip, stub = _media_walk(roots, only_new=bool(only_new))
-        if not items:
+        items, skip, stub, dup_src = _media_walk(roots, only_new=bool(only_new))
+        if not items and not (delete_src and dup_src):
             return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
                     "skipped": skip, "stub": stub}
         job = {"id": "%d" % int(time.time() * 1000), "state": "running",
@@ -3515,6 +3531,7 @@ def imp_start(src, only_new, delete_src):
                "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
                "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
                "skipped": skip, "stub": stub, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
+               "dups_src": dup_src, "deleted_dups": 0,
                "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
         _IMP_STOP[0] = False
         with _IMP_LOCK:
@@ -3699,12 +3716,12 @@ def imp_scan(src, only_new):
         return {"ok": False, "error": err}
     if not roots:
         return {"ok": False, "error": "请先选一个文件夹"}
-    items, skip, stub = _media_walk(roots, only_new=bool(only_new))
+    items, skip, stub, dup_src = _media_walk(roots, only_new=bool(only_new))
     imgs = [p for p in items if os.path.splitext(p)[1].lower() in IMAGE_EXT]
     if items:
         _cam_scan_start(items, skip=skip)
     return {"ok": True, "total": len(items), "images": len(imgs),
-            "videos": len(items) - len(imgs), "skipped": skip,
+            "videos": len(items) - len(imgs), "skipped": skip, "dup_src": len(dup_src),
             "cam_stub": stub, "dirs": roots}
 
 
