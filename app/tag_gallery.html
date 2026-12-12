@@ -4010,27 +4010,49 @@ function updateFilmArrows(){
  if(l)l.onclick=()=>go(-1);
  if(r)r.onclick=()=>go(1);
 })();
+/* 拖动期间把原生面板立刻推到新位置：`mpvFit()` 只改网页里的内联尺寸，
+   原生视频窗要等 `mpvRect()` 这次 POST 才会挪。拖动时只 fit 不 rect，面板就停在
+   旧的（更大的）位置，把鼠标和拖拽带一起盖住 —— 用户看到的「拖着拖着被遮挡/拖不动」。
+   pointermove 一帧能来好几次，节流到 60ms 足够跟手，松手再补一次精确值。 */
+let _rectT=0;
+function mpvRectSoon(){
+ if(!mpvCurrent)return;
+ const now=performance.now();
+ if(now-_rectT<60)return;
+ _rectT=now;mpvRect();
+}
 /* 顶边拖动改胶片条高度：只动预览区，右侧信息栏不跟着缩。
-   高度落 settings.lbFilmH（56–240），下次开图沿用；视频态每动一下就把 mpv 面板重算一次。 */
+   高度落 settings.lbFilmH（56–240），下次开图沿用；视频态每动一下就把 mpv 面板重算+推位置。 */
 (function(){
  const grip=$('filmgrip'),el=$('film');if(!grip||!el)return;
  const MINF=56,MAXF=240;
- const apply=h=>{el.style.setProperty('--film-h',h+'px');if(mpvCurrent)mpvFit(mpvCurrent);updateFilmArrows()};
+ const apply=h=>{
+  el.style.setProperty('--film-h',h+'px');
+  if(mpvCurrent){mpvFit(mpvCurrent);mpvRectSoon()}
+  updateFilmArrows();
+ };
  const h0=+settings.lbFilmH||0;
  if(h0>=MINF&&h0<=MAXF)apply(h0);
- grip.addEventListener('mousedown',e=>{
-  e.preventDefault();
-  const y0=e.clientY,h0=el.getBoundingClientRect().height;
-  const move=ev=>{apply(Math.max(MINF,Math.min(MAXF,h0+y0-ev.clientY)))};
-  const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);
-    document.body.classList.remove('filmdrag');
-    document.body.style.userSelect='';document.body.style.cursor='';
-    if(mpvCurrent)mpvRect();
-    const nh=Math.round(el.getBoundingClientRect().height);
-    if(nh!==settings.lbFilmH){settings.lbFilmH=nh;saveSettings()}};
+ let on=false,y0=0,h0px=0;
+ const move=ev=>{if(!on)return;apply(Math.max(MINF,Math.min(MAXF,h0px+y0-ev.clientY)))};
+ const up=ev=>{
+  if(!on)return;on=false;
+  document.body.classList.remove('filmdrag');
+  document.body.style.userSelect='';document.body.style.cursor='';
+  try{grip.releasePointerCapture(ev.pointerId)}catch(_){}
+  grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);
+  if(mpvCurrent)mpvRect();
+  const nh=Math.round(el.getBoundingClientRect().height);
+  if(nh!==settings.lbFilmH){settings.lbFilmH=nh;saveSettings()}
+ };
+ grip.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;e.preventDefault();
+  on=true;y0=e.clientY;h0px=el.getBoundingClientRect().height;
   document.body.classList.add('filmdrag');
   document.body.style.userSelect='none';document.body.style.cursor='ns-resize';
-  document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+  /* 抓住指针：视频态原生窗口就在旁边，没有捕获时鼠标压上去事件就断了 */
+  try{grip.setPointerCapture(e.pointerId)}catch(_){}
+  grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up);
  });
 })();
 /* 信息栏宽度可拖动：拖 #lbSplitR 改 --side-w（240–560，并至少给预览区留 420px），
@@ -4043,7 +4065,7 @@ function updateFilmArrows(){
   const cap=Math.max(MIN,Math.min(MAX,window.innerWidth-KEEP));
   const px=Math.round(Math.max(MIN,Math.min(cap,w)));
   document.documentElement.style.setProperty('--side-w',px+'px');
-  if(mpvCurrent)mpvFit(mpvCurrent);
+  if(mpvCurrent){mpvFit(mpvCurrent);mpvRectSoon()}
   return px;
  };
  const w0=+settings.lbSideW||0;
