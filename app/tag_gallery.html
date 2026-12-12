@@ -5640,14 +5640,14 @@ document.onkeydown=e=>{
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
  if(e.key==='Escape'){
   closeAllPops();
-  /* 复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
+  /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
+  if(MULTI&&!$('lb').classList.contains('show')){
+   selected.clear();setMulti(false);render();toast('已退出多选模式');return;
+  }
+  /* 普通复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
      先于灯箱判定，但只在真正有选中时生效，没选中时行为完全不变。 */
   if(selected.size&&!$('lb').classList.contains('show')){
    selected.clear();updateBatch();render();return;
-  }
-  /* 选择已清空、还在多选模式里：再按一次 Esc 直接退模式（没选中时条带只剩「多选模式」那行字，容易卡在这儿） */
-  if(MULTI&&!$('lb').classList.contains('show')){
-   setMulti(false);toast('已退出多选模式');return;
   }
  }
  if(!$('lb').classList.contains('show'))return;
