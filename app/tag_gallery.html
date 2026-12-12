@@ -821,8 +821,14 @@ body.sidedrag *{cursor:col-resize!important}
 .side .close+.close{margin-top:6px}
 .side .close:hover{border-color:var(--accent);color:var(--accent)}
 .taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
-/* 侧栏这两个列表空了就整块藏掉，别再空一行 */
-.side .taglist:empty{display:none;margin:0}
+/* 侧栏属性三行：标签 / 相册 / 所属文件夹，空着就摆一个 - 占位 */
+.sprows{margin:10px 0 2px}
+.sprow{display:flex;align-items:flex-start;gap:8px;padding:2px 0;font-size:11px}
+.spk{flex:0 0 60px;white-space:nowrap;color:var(--sub);line-height:20px}
+.spv{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
+.spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
+.spv .spnone{color:var(--sub)}
+.spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
 .tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
 .tagx:hover{filter:brightness(.96)}
 .side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
@@ -1564,11 +1570,12 @@ html.morecolor .imp-counts b{color:var(--c)}
      <div class="tagquick" id="tagQuick"></div>
     </div>
    </div>
-   <h3 id="hTag">标签</h3>
-   <div class="taglist" id="taglist"></div>
+   <div class="sprows">
+    <div class="sprow"><span class="spk">标签</span><div class="spv" id="taglist"></div></div>
+    <div class="sprow"><span class="spk">相册</span><div class="spv" id="alblist"></div></div>
+    <div class="sprow"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div></div>
+   </div>
    <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
-   <h3 id="hAlbum">相册</h3>
-   <div class="taglist" id="alblist"></div>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
    <h3 class="infoh">信息<button type="button" class="hbtn" id="btnInfoPick" title="选择信息栏显示哪些项目" aria-label="选择显示项目"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></button></h3>
    <div class="exifbox" id="exifbox">
@@ -4684,7 +4691,7 @@ function drawAlbums(){
  const x=shown[cur],el=$('alblist');if(!el||!x)return;
  const ids=albumMap[x.id]||[];
  el.innerHTML='';
- if(!ids.length){el.innerHTML='';syncSideHeads();return}
+ if(!ids.length){el.innerHTML='<span class="spnone">-</span>';return}
  ids.forEach(id=>{
   const a=albums.find(y=>y.id===id);if(!a)return;
   const b=document.createElement('span');b.className='tagx';b.textContent=a.name+' ×';
@@ -5019,7 +5026,7 @@ function openLb(id){
  /* 大图里直接勾选：顶栏勾选框与卡片选中态是同一份 selected，切图时同步高亮 */
  $('btnLbPick').classList.toggle('on',selected.has(x.id));
  $('btnLbPick').title=selected.has(x.id)?'取消选中':'选中此图（可批量操作）';
- drawTags();drawStars();drawAlbums();drawExif(x);
+ drawTags();drawDir();drawStars();drawAlbums();drawExif(x);
  document.documentElement.classList.add('lbopen');
  lb.classList.add('show');   /* 先显示再铺胶片：display:none 时量不到尺寸，scrollLeft 会失效 */
  drawFilm();
@@ -5199,16 +5206,19 @@ function mpvRectSoon(){
  });
  sp.addEventListener('dblclick',()=>{apply(300);settings.lbSideW=300;saveSettings();if(mpvCurrent)mpvRect()});
 })();
-function drawTags(){const x=shown[cur];const el=$('taglist');el.innerHTML='';(x.tags||[]).forEach(t=>{
+function drawTags(){const x=shown[cur];const el=$('taglist');if(!el||!x)return;el.innerHTML='';
+ const ts=x.tags||[];
+ if(!ts.length){el.innerHTML='<span class="spnone">-</span>';return}
+ ts.forEach(t=>{
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
- if(!(x.tags||[]).length)el.innerHTML='';
- syncSideHeads();
 }
-/* 侧栏两个小标题只在有内容（或标签输入区展开）时出现，避免空标题占行 */
-function syncSideHeads(){const x=shown[cur];const f=$('tagfield');
- const hasT=!!(x&&(x.tags||[]).length);
- const hasA=!!(x&&(albumMap[x.id]||[]).length);
- const t=$('hTag'),a=$('hAlbum');if(t)t.style.display=hasT?'':'none';if(a)a.style.display=hasA?'':'none';
+/* 所属文件夹：取路径的上一级目录名，鼠标停住看全路径 */
+function drawDir(){const x=shown[cur],el=$('dirlist');if(!el||!x)return;el.innerHTML='';
+ const parts=((x.path||'')).split(/[\\/]/).filter(Boolean);
+ const name=parts.length>1?parts[parts.length-2]:'';
+ if(!name){el.innerHTML='<span class="spnone">-</span>';return}
+ const sp=document.createElement('span');sp.className='spdir';sp.textContent=name;
+ sp.title=parts.slice(0,-1).join('\\');el.appendChild(sp);
 }
 function drawStars(){
  const x=shown[cur],el=$('starpick');if(!el)return;
@@ -6419,7 +6429,7 @@ $('albumPopNew').onkeydown=e=>{if(e.key==='Enter')$('albumPopCreate').click()};
 $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}openMovePicker('batch',$('batchMove'))};
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
 /* 标签输入区默认收起：点标题行那颗价签钮展开并聚焦 */
-$('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);syncSideHeads();if(on){showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}else{hideTagQuick()}};
+$('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);if(on){showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}else{hideTagQuick()}};
 $('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
 $('btnNewAlbum').onclick=async()=>{
@@ -6984,7 +6994,7 @@ document.addEventListener('click',e=>{
  const mp=$('movePop');
  if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
  const tf=$('tagfield'),ta=$('lbTagAdd');
- if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick();syncSideHeads()}
+ if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick()}
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
