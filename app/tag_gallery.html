@@ -5722,7 +5722,7 @@ function openImport(){
  const last=localStorage.getItem('implast')||'';
  IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;IMP.dirs=[];IMP.sel=[];
  $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');
- $('impClose').disabled=false;$('impDelSrc').checked=false;
+ $('impClose').disabled=false;$('impDelSrc').checked=localStorage.getItem('impDel')==='1';
  $('impPath').value=last;
  $('impCounts').innerHTML='';$('impDone').innerHTML='';$('impCur').textContent='';
  $('impBar').style.width='0%';$('impPctNum').textContent='';$('impPctText').textContent='';
@@ -5928,6 +5928,9 @@ $('btnImportPhotos').onclick=openImport;
 /* 设置里已经撤掉「导入照片」入口，这里保留兼容：元素不在就跳过，别让初始化整段抛错 */
 if($('btnImportOpen'))$('btnImportOpen').onclick=()=>{closeSettings();openImport()};
 $('impClose').onclick=closeImport;
+/* 「导入后把原文件送入回收站」记住上次的选择：以前每次打开都重置成关，
+   于是勾过一次、下次忘了再勾，原件就一直躺在源目录里（一次漏勾 = 几千个文件白留） */
+$('impDelSrc').onchange=e=>localStorage.setItem('impDel',e.target.checked?'1':'0');
 $('impCancel').onclick=()=>{if(IMP.step===2){impStep(1);return}closeImport()};
 $('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
 $('impPath').onchange=e=>impScan(e.target.value);
