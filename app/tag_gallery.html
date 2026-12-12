@@ -1118,6 +1118,14 @@ body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 .dv-ico{width:26px;height:26px;padding:0;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .dv-ico:hover{border-color:var(--accent);color:var(--accent)}
 .dv-ico.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+/* 信息栏项目：两列小胶囊，亮着=显示，点暗=收走那一行 */
+.dv-infogrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:2px}
+.dv-infogrid button{border:1px solid var(--border);background:var(--card);color:var(--sub);
+                    border-radius:7px;font-size:11px;line-height:1.5;padding:3px 0;cursor:pointer;font-family:inherit}
+.dv-infogrid button:hover{border-color:var(--accent);color:var(--accent)}
+.dv-infogrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+/* 评分那一行要和其余信息行一起开关：display:contents 让它继续铺在同一张网格里 */
+.exifrow{display:contents}
 body.devdrag{cursor:move!important;user-select:none!important}
 body.devdrag *{cursor:move!important}
 .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
@@ -1461,7 +1469,7 @@ html.morecolor .imp-counts b{color:var(--c)}
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
    <h3>信息</h3>
    <div class="exifbox" id="exifbox">
-     <div class="exifk">评分</div><div class="exifv"><div class="starpick" id="starpick"></div></div>
+     <div class="exifrow" id="rowRating"><div class="exifk">评分</div><div class="exifv"><div class="starpick" id="starpick"></div></div></div>
      <div class="exifrows" id="exifRows"></div>
    </div>
   </aside>
@@ -1603,6 +1611,9 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-row"><span class="dv-k">标签</span><div class="segmented" id="devTagSeg" style="flex:1"><button type="button" data-t="0">文字</button><button type="button" data-t="1">圆形图标</button></div></div>
     <div class="dv-row"><span class="dv-k">标签图标</span><div class="dv-swrow" id="devTagIco"></div></div>
     <div class="dv-tip">「筛选」「标签」两颗钮各自选：文字胶囊，或和右边一排同尺寸的圆形图标；标签那几颗图标随便挑</div>
+    <div class="dv-sec">信息栏项目</div>
+    <div class="dv-infogrid" id="devInfoRows"></div>
+    <div class="dv-tip">点一下关掉就不显示那一行；「拍摄模式」关掉，它后面那颗 i 也一起收走</div>
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
@@ -2083,10 +2094,16 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,tagIco:0,customDefault:null,devH:0};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,tagIco:0,customDefault:null,devH:0,
+ infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,filterIcon:false,tagIcon:true,tagIco:0,devH:0};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
+ filterIcon:false,tagIcon:true,tagIco:0,devH:0,infoRows:{}};
+/* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
+const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
+ ['lens','镜头'],['expo','曝光'],['mode','拍摄模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
+function infoRowOn(k){return !(settings&&settings.infoRows&&settings.infoRows[k]===false)}
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2240,6 +2257,27 @@ function buildTagIcoPick(){
   b.innerHTML=CAT_SVG(it[1],14);box.appendChild(b);
  });
 }
+function buildInfoRowPicks(){
+ const box=$('devInfoRows');if(!box)return;
+ if(!box.children.length){
+  INFO_ROWS.forEach(([k,label])=>{
+   const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;
+   b.title='显示/隐藏信息栏里的「'+label+'」';box.appendChild(b);
+  });
+ }
+ [...box.children].forEach(b=>{
+  const on=infoRowOn(b.dataset.k);
+  b.classList.toggle('on',on);
+  b.setAttribute('aria-pressed',on?'true':'false');
+ });
+}
+/* 改了显示项：评分行、面板胶囊跟着走，拍摄参数缓存作废，正在看的那张立刻重画 */
+function refreshInfoRows(){
+ buildInfoRowPicks();
+ if($('rowRating'))$('rowRating').style.display=infoRowOn('rating')?'contents':'none';
+ try{EXIF_CACHE.clear();EXIF_MORE.clear()}catch(e){}
+ try{if($('lb').classList.contains('show')&&shown[cur])drawExif(shown[cur])}catch(e){}
+}
 function applySettings(){
  const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
  document.documentElement.style.setProperty('--col-w',s+'px');
@@ -2361,6 +2399,9 @@ function applySettings(){
  if(tsvg)tsvg.innerHTML=tagIconPath();
  buildTagIcoPick();
  if($('devTagIco'))[...$('devTagIco').children].forEach(b=>b.classList.toggle('on',+b.dataset.i===(+settings.tagIco||0)));
+ /* 信息栏显示哪些项目（只同步面板和评分行；缓存与重画交给 refreshInfoRows，避免初始化时抢跑） */
+ buildInfoRowPicks();
+ if($('rowRating'))$('rowRating').style.display=infoRowOn('rating')?'contents':'none';
  /* 标签栏显隐：关掉后整行标签收走，照片区自然上移 */
  const tb=settings.tagBar!==false;
  document.documentElement.classList.toggle('notagbar',!tb);
@@ -4896,25 +4937,26 @@ const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
 const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11.3v5.2"/><circle cx="12" cy="7.7" r="1.5" fill="currentColor" stroke="none"/></svg>';
 function exifHtml(d){
  const rows=[];
- const add=(k,v)=>{if(v!=='' && v!=null)rows.push('<div class="exifk">'+k+'</div><div class="exifv">'+esc(v)+'</div>')};
- add('尺寸',d.w&&d.h?d.w+' × '+d.h:'');
- if(d.video){add('时长',d.dur?fmtDur(d.dur):'');add('编码',d.vc)}
- add('拍摄',d.shot);
- add('相机',d.camera);
- add('镜头',d.lens);
+ /* 每一行都有个键，对应开发者面板「信息栏项目」里的那颗胶囊；关掉就不生成 */
+ const add=(key,label,v)=>{if(v!=='' && v!=null && infoRowOn(key))rows.push('<div class="exifk">'+label+'</div><div class="exifv">'+esc(v)+'</div>')};
+ add('size','尺寸',d.w&&d.h?d.w+' × '+d.h:'');
+ if(d.video){add('dur','时长',d.dur?fmtDur(d.dur):'');add('vc','编码',d.vc)}
+ add('shot','拍摄',d.shot);
+ add('camera','相机',d.camera);
+ add('lens','镜头',d.lens);
  const exp=[];if(d.aperture)exp.push(d.aperture);if(d.shutter)exp.push(d.shutter);if(d.iso)exp.push('ISO '+d.iso);if(d.focal)exp.push(d.focal);
- add('曝光',exp.join(' · '));
+ add('expo','曝光',exp.join(' · '));
  /* 拍摄模式：曝光补偿 · 测光 · 闪光 · 白平衡；后面那颗 i 点开看其余字段 */
  const more=Array.isArray(d.extra)?d.extra:[];
- if(d.mode){
+ if(infoRowOn('mode')&&d.mode){
   rows.push('<div class="exifk">拍摄模式</div><div class="exifv">'+esc(d.mode)+
    (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
- }else if(more.length){
+ }else if(infoRowOn('mode')&&more.length){
   /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
   rows.push('<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
  }
  /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事 */
- if(d.gps&&d.gps.text){
+ if(infoRowOn('gps')&&d.gps&&d.gps.text){
   const sub=[];
   if(d.gps.alt!=null)sub.push('海拔 '+d.gps.alt+' m');
   if(d.gps.dir!=null)sub.push('朝向 '+d.gps.dir+'°');
@@ -4922,12 +4964,14 @@ function exifHtml(d){
    '</span><button class="copybtn" type="button" title="复制坐标">复制</button></div>'+
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
- add('格式',d.ext+(d.raw?' · RAW':''));
- add('大小',d.mb+' MB');
+ add('format','格式',d.ext+(d.raw?' · RAW':''));
+ add('bytes','大小',d.mb+' MB');
  /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
  const pth=String(d.path||'');
- if(pth)rows.push('<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
- return rows.join('')||'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
+ if(pth&&infoRowOn('path'))rows.push('<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
+ if(rows.length)return rows.join('');
+ /* 一行都没有：要么这张真没参数，要么用户把项目全关了 —— 后者不该再报「没读取到」 */
+ return INFO_ROWS.every(([k])=>!infoRowOn(k))?'':'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
 }
 /* 其余 EXIF 字段按 id 存一份，i 点开时直接用，不再回头请求 */
 const EXIF_MORE=new Map();
@@ -6718,6 +6762,13 @@ $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();appl
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
 /* 把当前这一套外观记成「我的默认」：只快照 DEV_DEFAULTS 里那些键（主题色/圆角/间距/框线/各开关） */
+$('devInfoRows').onclick=e=>{
+ const b=e.target.closest&&e.target.closest('button');if(!b)return;
+ const k=b.dataset.k;if(!k)return;
+ const m=Object.assign({},settings.infoRows||{});
+ if(m[k]===false)delete m[k];else m[k]=false;   /* 只记关掉的键，清了就回落到「显示」 */
+ settings.infoRows=m;saveSettings();refreshInfoRows();
+};
 $('devSaveDefault').onclick=()=>{
  const snap={};Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=settings[k]});
  settings.customDefault=snap;saveSettings();
@@ -6729,7 +6780,7 @@ $('devReset').onclick=(ev)=>{
  if(ev&&ev.shiftKey&&settings.customDefault){settings.customDefault=null;saveSettings();}
  const cd=(settings.customDefault&&typeof settings.customDefault==='object')?settings.customDefault:null;
  Object.assign(settings,DEV_DEFAULTS,cd||{});
- saveSettings();applySettings();
+ saveSettings();applySettings();refreshInfoRows();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
  toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
