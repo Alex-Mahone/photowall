@@ -105,7 +105,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .tool-sep{width:1px;height:22px;background:var(--border);margin:0 2px}
 .chips-row{display:flex;gap:10px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
 .row-label{flex:none;color:var(--sub);font-size:11px;padding-top:6px;min-width:42px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:var(--press-y,1px)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:1px}   /* 按下位移 1px 的余量，写死不让版式跟着动 */
 #tagChips{max-height:58px;overflow:auto;padding-right:4px}
 .chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
@@ -802,7 +802,7 @@ body.sidedrag *{cursor:col-resize!important}
 .sedit.on{color:var(--accent);background:var(--accent-soft)}
 /* 标签输入：做成贴着价签钮的浮窗，不再把侧栏内容往下顶 */
 .sprows{position:relative;z-index:41}
-.side .tagfield{display:none;position:fixed;left:0;top:0;width:267px;z-index:196;box-sizing:border-box;padding:11px 12px calc(11px + var(--press-y,1px));background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.side .tagfield{display:none;position:fixed;left:0;top:0;width:267px;z-index:196;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
 /* 用 fixed 定位（坐标由 placeTagField() 在展开时算好写进去）：
    侧栏 .side 是 overflow-y:auto 的滚动容器，以前把浮窗挂在行内 absolute，
    打标后标签行变高、内容超出就触发侧栏滚动，浮窗跟着跳，最下面一行点着点着就跑了、也点不到。 */
@@ -833,7 +833,7 @@ body.sidedrag *{cursor:col-resize!important}
 /* 三行属性：名称自己占一行（小标题），值占满整行宽度——标签一行能多放几个，长目录名也少折一点 */
 .sprow{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:3px 0 4px;font-size:11px}
 .spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
-.spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px;padding-bottom:var(--press-y,1px)}
+.spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px;padding-bottom:1px}   /* 同上：固定 1px，调滑杆不动侧栏 */
 /* 单行版（相册 / 所属文件夹）：名称与值同一行，省一半高度 */
 .sprow.inl{flex-direction:row;align-items:center;gap:8px;padding:1px 0 3px}
 .sprow:not(.inl)+.sprow.inl{margin-top:3px}   /* 标签那一坨和下面的单行属性之间留一口气 */
@@ -848,7 +848,7 @@ body.sidedrag *{cursor:col-resize!important}
 .side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
 /* 标签输入框聚焦时弹出的常用标签胶囊：绝对定位浮层，不推挤下面的备注/相册 */
 .tagfield{position:relative}
-.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;padding-bottom:calc(8px + var(--press-y,1px));background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:246px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:246px;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
 .tagquick::-webkit-scrollbar{width:0;height:0}
 .tagquick.show{display:flex}
 .tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
@@ -1727,8 +1727,8 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-sec">标签排列</div>
     <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
     <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
-    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><input type="range" id="devPressY" min="0" max="4" step="1" value="1"></div>
-    <div class="dv-tip">所有按钮被按下时往下让多少（0 = 不动）；标签胶囊密排时 1px 最容易看出末行错位</div>
+    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><input type="range" id="devPressY" min="0" max="1" step="1" value="1"></div>
+    <div class="dv-tip">所有按钮被按下时往下让多少（只有 0 和 1px 两档，0 = 不动）；选 1px 时各胶囊容器底部已留好同样 1px 的余量，不会被切</div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -2720,7 +2720,7 @@ function applySettings(){
  const mc=!!settings.moreColor;
  document.documentElement.classList.toggle('morecolor',mc);
  if($('devMoreColor')){$('devMoreColor').checked=mc;$('devMoreColorVal').textContent=mc?'开':'关'}
- const py=Number.isFinite(+settings.pressY)?+settings.pressY:1;
+ const py=Math.max(0,Math.min(1,Number.isFinite(+settings.pressY)?+settings.pressY:1));   /* 只有 0 / 1 两档 */
  document.documentElement.style.setProperty('--press-y',py+'px');
  if($('devPressY')){$('devPressY').value=py;$('devPressYVal').textContent=py+'px'}
  const tp=!!settings.tagPack;
