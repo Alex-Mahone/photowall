@@ -198,12 +198,12 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #fKindPop,#fNotePop{width:max-content;min-width:0;padding:8px 0} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
-#fSizePop,#fExtPop,#fDevPop{width:max-content;max-width:320px;padding:8px 0}
-#fSizePop .opt,#fExtPop .opt,#fDevPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
+#fSizePop,#fExtPop,#fDevPop,#fTagPop{width:max-content;max-width:320px;padding:8px 0}
+#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fTagPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
 /* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
-#fSizePop .devn,#fExtPop .devn,#fDevPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fSizePop .devc,#fExtPop .devc,#fDevPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc{color:rgba(255,255,255,.85)}
+#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fTagPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fTagPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fTagPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
 #fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
 #fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
@@ -1511,7 +1511,7 @@ body.devdrag *{cursor:move!important}
    <div class="imp-scan" id="dupScan">正在按内容比对…</div>
    <div class="dup-list" id="dupList"></div>
   </div>
-  <div class="imp-foot"><span class="hint" id="dupHint"></span><span class="acts"><button type="button" class="fb-chip" id="dupKeepFirst" title="每组按修改时间保留最早的一张">每组留最早</button><button type="button" class="primary" id="dupDel" disabled>删除所选（回收站）</button></span></div>
+  <div class="imp-foot"><span class="hint" id="dupHint"></span><span class="acts"><button type="button" class="fb-chip" id="dupRescan" title="重新按内容扫一遍（改过库以后用）">重新扫描</button><button type="button" class="fb-chip" id="dupKeepFirst" title="每组按修改时间保留最早的一张">每组留最早</button><button type="button" class="primary" id="dupDel" disabled>删除所选（回收站）</button></span></div>
  </div>
 </div>
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
@@ -3384,12 +3384,17 @@ function openDup(){
  const dlg=$('dupDlg');dlg.classList.add('show');dlg.setAttribute('aria-hidden','false');
  DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';
  $('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';
- fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})})
-  .then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'});
+ /* 先看上次的结果：还热着就直接铺，不用每次开窗都重扫 */
+ fetch('/api/dups').then(r=>r.json()).then(j=>{
+  if(j&&(j.running||j.groups.length))paintDup(j);
+  else return fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})})
+   .then(r=>r.json()).then(x=>paintDup(x));
+ }).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'});
 }
 function closeDup(){
  $('dupDlg').classList.remove('show');$('dupDlg').setAttribute('aria-hidden','true');
  if(DUP_TIMER){clearTimeout(DUP_TIMER);DUP_TIMER=0}
+ if(DUP_IO){DUP_IO.disconnect();DUP_IO=null}
 }
 function pollDup(){
  DUP_TIMER=0;
@@ -3416,31 +3421,54 @@ function paintDup(j){
  dupDefaultSel(j);
  renderDupGroups();
 }
+/* 分批铺：6284 组一次性塞进 DOM 要 18 秒（一万两千多个 <img> 同时开请求），
+   这里每次只铺 30 组，滚到底再续 30 组，初始一屏只要几十毫秒。 */
+const DUP_CHUNK=30;
+let DUP_I=0,DUP_IO=null;
+function dupGroupEl(g){
+ const wrap=document.createElement('div');wrap.className='dupgrp';
+ const h=document.createElement('div');h.className='dupgrp-h';
+ h.innerHTML='<b>'+dupFmtMB(g.size/1048576)+'</b><span>'+g.items.length+' 份</span>'+
+  '<span class="dupwaste">可回收 '+dupFmtMB(g.size*(g.items.length-1)/1048576)+'</span>';
+ wrap.appendChild(h);
+ g.items.forEach((it,ii)=>{
+  const keep=(ii===0);
+  const row=document.createElement('label');row.className='dupitem'+(keep?' dim':'');
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=DUP_SEL.has(it.path);
+  cb.onchange=()=>{if(cb.checked)DUP_SEL.add(it.path);else DUP_SEL.delete(it.path);syncDupFoot()};
+  const im=document.createElement('img');im.loading='lazy';im.decoding='async';im.src=thumbUrl(it.id);im.alt='';
+  const main=document.createElement('div');main.className='di-main';
+  const nm=document.createElement('div');nm.className='di-name';nm.textContent=it.name;nm.title=it.path;
+  const sub=document.createElement('div');sub.className='di-sub';sub.textContent=dupFmtDate(it.mt)+' · '+it.path;
+  main.appendChild(nm);main.appendChild(sub);
+  row.appendChild(cb);row.appendChild(im);row.appendChild(main);
+  if(keep){const k=document.createElement('span');k.className='di-keep';k.textContent='保留';row.appendChild(k)}
+  wrap.appendChild(row);
+ });
+ return wrap;
+}
 function renderDupGroups(){
  const box=$('dupList');if(!DUP_J)return;
- box.replaceChildren();
- DUP_J.groups.forEach((g,gi)=>{
-  const wrap=document.createElement('div');wrap.className='dupgrp';
-  const h=document.createElement('div');h.className='dupgrp-h';
-  h.innerHTML='<b>'+dupFmtMB(g.size/1048576)+'</b><span>'+g.items.length+' 份</span>'+
-   '<span class="dupwaste">可回收 '+dupFmtMB(g.size*(g.items.length-1)/1048576)+'</span>';
-  wrap.appendChild(h);
-  g.items.forEach((it,ii)=>{
-   const keep=(ii===0);
-   const row=document.createElement('label');row.className='dupitem'+(keep?' dim':'');
-   const cb=document.createElement('input');cb.type='checkbox';cb.checked=DUP_SEL.has(it.path);
-   cb.onchange=()=>{if(cb.checked)DUP_SEL.add(it.path);else DUP_SEL.delete(it.path);syncDupFoot()};
-   const im=document.createElement('img');im.loading='lazy';im.decoding='async';im.src=thumbUrl(it.id);im.alt='';
-   const main=document.createElement('div');main.className='di-main';
-   const nm=document.createElement('div');nm.className='di-name';nm.textContent=it.name;nm.title=it.path;
-   const sub=document.createElement('div');sub.className='di-sub';sub.textContent=dupFmtDate(it.mt)+' · '+it.path;
-   main.appendChild(nm);main.appendChild(sub);
-   row.appendChild(cb);row.appendChild(im);row.appendChild(main);
-   if(keep){const k=document.createElement('span');k.className='di-keep';k.textContent='保留';row.appendChild(k)}
-   wrap.appendChild(row);
-  });
-  box.appendChild(wrap);
- });
+ if(DUP_IO){DUP_IO.disconnect();DUP_IO=null}
+ box.replaceChildren();DUP_I=0;
+ const sent=document.createElement('div');sent.id='dupMore';sent.className='dup-empty';
+ box.appendChild(sent);
+ appendDupChunk();
+ const root=document.querySelector('#dupDlg .imp-body');
+ DUP_IO=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))appendDupChunk()},{root:root,rootMargin:'400px'});
+ DUP_IO.observe(sent);
+}
+function appendDupChunk(){
+ const box=$('dupList'),sent=$('dupMore');
+ if(!DUP_J||!sent)return;
+ const end=Math.min(DUP_I+DUP_CHUNK,DUP_J.groups.length);
+ for(;DUP_I<end;DUP_I++)box.insertBefore(dupGroupEl(DUP_J.groups[DUP_I]),sent);
+ if(DUP_I>=DUP_J.groups.length){
+  if(DUP_IO){DUP_IO.disconnect();DUP_IO=null}
+  sent.remove();
+ }else{
+  sent.textContent='继续往下滚，再看 '+Math.min(DUP_CHUNK,DUP_J.groups.length-DUP_I)+' 组（共 '+DUP_J.groups.length+' 组）';
+ }
  syncDupFoot();
 }
 function syncDupFoot(){
@@ -3468,7 +3496,10 @@ async function dupDelete(){
  }finally{
   DUP_BUSY=false;DUP_SEL.clear();
   refreshAfterDelete();
-  if($('dupDlg').classList.contains('show'))openDup();
+  if($('dupDlg').classList.contains('show')){
+   DUP_J=null;$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';
+   $('dupScan').innerHTML='已处理。<b>点「重新扫描」</b>看剩下的重复文件。';
+  }
  }
 }
 async function load(){
@@ -5279,6 +5310,10 @@ document.onkeydown=e=>{
  }
  /* 导入照片对话框打开时，键盘只服务于它：Esc 先从浏览页退回选目录页，再按一次才关；
     导到一半不响应（要停得点「停止导入」）。其它键不拦，路径输入框照常能打字。 */
+ if($('dupDlg').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeDup()}
+  return;
+ }
  if($('impDlg').classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();if(IMP.step===2)impStep(1);else if(!IMP.running)closeImport()}
   return;
@@ -5362,6 +5397,7 @@ $('fDateOk').onclick=e=>{e.stopPropagation();togglePop('fDatePop','fDateBtn',fal
 $('btnDup').onclick=()=>openDup();
 $('dupClose').onclick=()=>closeDup();
 $('dupDlg').addEventListener('click',e=>{if(e.target===$('dupDlg'))closeDup()});
+$('dupRescan').onclick=()=>{DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';$('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'})};
 $('dupKeepFirst').onclick=()=>{if(DUP_J){dupDefaultSel(DUP_J);renderDupGroups()}};
 $('dupDel').onclick=()=>dupDelete();
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
