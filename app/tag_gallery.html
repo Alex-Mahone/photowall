@@ -2338,6 +2338,23 @@ function computeLayout(){
  else if(view.layout==='justified'){dropListHead();layoutJustified(wrapW,gp)}
  else if(view.layout==='grid'){dropListHead();layoutGridRows(wrapW,gp)}
  else {dropListHead();layoutMasonry(wrapW,gp)}
+ finishGroups();
+}
+/* 给每个分组算出「组底」（组内卡片的下边界最大值）。顶部日期浮标要判断「这一组是不是整组
+   都滚出屏幕了」，有了组底就能按 GPOS 二分，不用每帧把整面墙的卡片全比一遍。
+   POS 与 GPOS 都是按渲染顺序 push 的，这里顺路扫一遍即可，只在重排时跑。 */
+function finishGroups(){
+ if(!GPOS.length)return;
+ GPOS.forEach(g=>{g.y2=g.y});
+ let gi=0;
+ for(let i=0;i<POS.length;i++){
+  const p=POS[i];
+  if(p.band)continue;
+  while(gi<GPOS.length&&GPOS[gi].label!==p.label)gi++;
+  if(gi>=GPOS.length)break;
+  const b=p.y+p.h;
+  if(b>GPOS[gi].y2)GPOS[gi].y2=b;
+ }
 }
 /* 网格（正方形格子）：按"行"排，行为和自适应对齐——
    某一行里有新月份起始，就整行让出 24px 窄带放标签，同一行里换两个月就并排两个；
@@ -2623,7 +2640,11 @@ function render(opt){
  shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&(!tagFilter||(x.tags||[]).includes(tagFilter))&&passFilter(x)&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
  sortShown();
  updateScopeInfo();
- const hid=DATA.filter(isHidden).length;
+ /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
+    （settings 取值 + String + trim），7052 张就是 7052 次字符串拼接。这里把标签名提到循环外，
+    一次算完。 */
+ const hnHid=hiddenName();
+ const hid=hnHid?DATA.reduce((n,x)=>n+((x.tags||[]).includes(hnHid)?1:0),0):0;
  $('count').textContent='显示 '+shown.length+' / '+DATA.length+' 张'+(hid?' · 已隐藏 '+hid+' 张':''); const fc=$('folderChip');
  if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
@@ -2878,10 +2899,18 @@ function syncToTop(){
 function gridTopDoc(){return _gridTop||($('grid').getBoundingClientRect().top+window.scrollY)}
 function topmostGroup(){
  const y0=headH()+4-gridTopDoc()+window.scrollY, y1=y0+window.innerHeight;
+ /* 以前是把 POS 全遍历（7052 张就 7052 次比较）找最靠上的可见卡片。GPOS 是按 y 递增的
+    分组表（一个月才一条，整库也就十几~几十条），组首的 y 就是该组最靠上那张卡片的 y，
+    组底 y2 是组内卡片的下边界 —— 于是「y 最小、且 y2>表头下沿、且 y<屏幕底」的那一组，
+    就是旧实现会返回的那一张卡片所属的组，label 和张数完全一致。
+    注意组区间会互相重叠（瀑布流里前后两组在竖直方向交错），所以不能用二分，直接扫这点
+    组数比扫 7000 张便宜两个数量级。 */
  let best=null;
- for(const p of POS){
-  if(p.band||p.y+p.h<=y0||p.y>=y1)continue;
-  if(!best||p.y<best.y)best=p;
+ for(let i=0;i<GPOS.length;i++){
+  const g=GPOS[i];
+  if(g.y>=y1)break;
+  if((g.y2||g.y)<=y0)continue;
+  if(!best||g.y<best.y)best=g;    /* 组首 y 相同时保留先出现的那组，和旧实现取第一个命中一致 */
  }
  return best;
 }
@@ -3179,7 +3208,15 @@ function buildChips(){
  const cats=[...new Set(DATA.map(x=>String(x.cat||'')))].filter(Boolean).sort();
  const tops=[...new Set(cats.map(c=>c.split('/')[0]))].sort();
  const cc=$('catChips');cc.innerHTML='';
- const countOf=p=>DATA.filter(x=>!p||x.cat===p||String(x.cat||'').startsWith(p+'/')).length;
+ /* 分类计数：一次遍历把每张图的所有上级前缀各加 1（分类 a/b/c 计入 a、a/b、a/b/c），
+    之后 countOf 只查表。以前是每个分类节点各 filter 一遍全库，节点一多就是十几万次比较。 */
+ const catCnt=new Map();
+ DATA.forEach(x=>{
+  const c=String(x.cat||'');if(!c)return;
+  let acc='';
+  for(const seg of c.split('/')){acc=acc?acc+'/'+seg:seg;catCnt.set(acc,(catCnt.get(acc)||0)+1)}
+ });
+ const countOf=p=>p?(catCnt.get(p)||0):DATA.length;
  const mk=(text,val,on,cls,title,cnt,fn)=>{
   const b=document.createElement('div');
   b.className='chip folder'+(on?' on':'')+(cls?' '+cls:'');
