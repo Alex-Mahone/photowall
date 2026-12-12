@@ -497,7 +497,7 @@ html.rz-nofx .card img{transition:none!important}
 #lb{display:none;position:fixed;inset:0;width:100%;background:var(--bg);color:var(--fg);z-index:100;flex-direction:column}
 #lb.show{display:flex}
 .lbtop{flex:0 0 50px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border-bottom:1px solid var(--border)}
-.lbtop .meta{min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden}
+.lbtop .meta{min-width:0;display:flex;align-items:baseline;gap:10px;overflow:hidden}
 #lbstat{font-size:11px;color:var(--accent);white-space:nowrap}
 #lbname{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
 .lbtop .meta .tbtn.back{align-self:center;width:26px;height:26px;margin-left:-4px;margin-right:-2px}
@@ -1166,9 +1166,13 @@ body.devdrag *{cursor:move!important}
 .imp-cur{font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:18px}
 .imp-counts{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}
 .imp-counts span{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--bg);border-radius:8px;color:var(--sub)}
-.imp-counts .impc-ico{display:flex;flex:none}
+.imp-counts .impc-ico{display:none;flex:none}
 .imp-counts .impc-t{flex:1;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
+/* 开发者面板「更多色彩」打开后才有：四类各配一个彩色图标 + 极浅同色底（--tint 由 JS 写在行内） */
+html.morecolor .imp-counts span{background:var(--tint,var(--bg))}
+html.morecolor .imp-counts .impc-ico{display:flex;color:var(--c)}
+html.morecolor .imp-counts b{color:var(--c)}
 .imp-done{font-size:12.5px;line-height:1.9}
 .fb-head{display:flex;gap:8px;align-items:center}
 .fb-head button{padding:5px 10px;font-size:12px}
@@ -1488,6 +1492,9 @@ body.devdrag *{cursor:move!important}
     <div class="dv-sec">预览条未选中</div>
     <div class="dv-row"><span class="dv-k">压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
     <div class="dv-tip">100% = 和当前这张一样亮；数值越小，非当前那张越灰</div>
+    <div class="dv-sec">更多色彩</div>
+    <div class="dv-row"><span class="dv-k">上色 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
+    <div class="dv-tip">导入完成那四格：关着是灰底纯文字，打开后每类带彩色图标和同色浅底</div>
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
@@ -1964,11 +1971,11 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
- devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,
+ devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2167,6 +2174,10 @@ function applySettings(){
   $('devFilmW').value=fw;$('devFilmWVal').textContent=fw+'px';
   $('devFilmDim').value=fd;$('devFilmDimVal').textContent=fd+'%';
  }
+ /* 更多色彩：导入完成那四格彩色图标 + 浅色底，默认关（灰底纯文字） */
+ const mc=!!settings.moreColor;
+ document.documentElement.classList.toggle('morecolor',mc);
+ if($('devMoreColor')){$('devMoreColor').checked=mc;$('devMoreColorVal').textContent=mc?'开':'关'}
  /* 内联日期的胶囊外框：关掉就只剩文字，贴着图片上方那条窄带写 */
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
@@ -5889,10 +5900,11 @@ function impPaint(j){
   ['03','网络素材','#17a673','<circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.6 2.4 2.6 14.8 0 17.2M12 3.4c-2.6 2.4-2.6 14.8 0 17.2"/>'],
   ['04','其他视频','#b4762f','<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M3 9h18M7.5 4.5v4.5M16.5 4.5v4.5"/><path d="m10.5 12.5 4 2.4-4 2.4z"/>']
  ];
+ /* 默认只有「名称 + 张数」两列；彩色图标与浅色底由开发者面板「更多色彩」决定（html.morecolor） */
  $('impCounts').innerHTML=IMP_CATS
-  .map(([k,n,col,path])=>'<span style="background:'+col+'14"><i class="impc-ico" style="color:'+col+'">'+
+  .map(([k,n,col,path])=>'<span style="--c:'+col+';--tint:'+col+'14"><i class="impc-ico">'+
    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>'+
-   '</i><span class="impc-t">'+n+'</span><b style="color:'+col+'">'+(c[k]||0)+'</b></span>').join('');
+   '</i><span class="impc-t">'+k+' '+n+'</span><b>'+(c[k]||0)+'</b></span>').join('');
 }
 function impPoll(){
  if(IMP.timer)clearInterval(IMP.timer);
@@ -6184,6 +6196,8 @@ $('devBandSeg').onclick=e=>{
  const b=e.target.closest('button[data-b]');if(!b)return;
  settings.bandPill=(b.dataset.b==='1');saveSettings();applySettings();
 };
+/* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
+$('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
 /* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
 $('devRateSeg').onclick=e=>{
  const b=e.target.closest('button[data-r]');if(!b)return;
