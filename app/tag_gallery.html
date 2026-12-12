@@ -5661,7 +5661,7 @@ document.onkeydown=e=>{
   closeAllPops();
   /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
   if(MULTI&&!$('lb').classList.contains('show')){
-   selected.clear();setMulti(false);render();toast('已退出多选模式');return;
+   selected.clear();setMulti(false);render();return;
   }
   /* 普通复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
      先于灯箱判定，但只在真正有选中时生效，没选中时行为完全不变。 */
