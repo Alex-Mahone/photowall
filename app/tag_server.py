@@ -2867,7 +2867,10 @@ def _gps_text(gps):
         lat = -lat
     if _txt(gps.get(3)).upper().startswith("W"):
         lon = -lon
-    out = {"text": "%.6f, %.6f" % (lat, lon), "lat": round(lat, 6), "lon": round(lon, 6)}
+    # 坐标带半球字母（用户：经纬度没有 N 和 S）：30.305917 N, 120.218994 E
+    out = {"text": "%.6f %s, %.6f %s" % (abs(lat), "S" if lat < 0 else "N",
+                                         abs(lon), "W" if lon < 0 else "E"),
+           "lat": round(lat, 6), "lon": round(lon, 6)}
     alt = _fnum(gps.get(6))
     if alt is not None and abs(alt) < 20000:
         if _int_or_none(gps.get(5)) == 1:

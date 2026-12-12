@@ -554,7 +554,7 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 .lbtop .meta{min-width:0;display:flex;align-items:baseline;gap:10px;overflow:hidden}
 #lbstat{font-size:11px;color:var(--accent);white-space:nowrap}
 #lbname{font-size:13px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
-.lbtop .meta .tbtn.back{align-self:center;width:26px;height:26px;margin-left:-4px;margin-right:-2px}
+.lbtop>.tbtn.back{width:30px;height:30px;margin-left:-8px;margin-right:-2px}
 #lbcats{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbtop .sp{flex:1}
 /* 顶栏按钮统一成图标：30×30 圆角方块，只有悬停/选中才出现底色，文字全部进 title */
@@ -770,6 +770,17 @@ body.sidedrag{cursor:col-resize!important;user-select:none!important}
 body.sidedrag *{cursor:col-resize!important}
 .side h3{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.06em;margin:18px 0 7px;padding-top:14px;border-top:1px solid var(--border)}
 .side h3:first-child{margin-top:0;padding-top:0;border-top:none}
+/* 「信息」标题右侧那颗小图标：就地选显示哪些项目（原来在开发者面板里，用户要求挪到信息栏自己身上） */
+.side h3.infoh{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.hbtn{flex:0 0 auto;width:16px;height:16px;padding:0;border:0;background:none;color:var(--sub);border-radius:5px;
+      cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hbtn:hover{color:var(--accent);background:var(--accent-soft)}
+.infopick{width:224px;padding:9px 10px 10px;border-radius:14px}
+.infopick .ip-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--sub);margin-bottom:7px}
+.infopick .ip-h b{font-weight:600;color:var(--fg)}
+.infopick .ip-x{cursor:pointer;font-size:14px;line-height:1;color:var(--sub);padding:0 1px}
+.infopick .ip-x:hover{color:var(--accent)}
 .side .close{float:none;display:block;width:100%;background:var(--bg);border:1px solid var(--border);color:var(--fg);border-radius:7px;padding:6px 9px;cursor:pointer;font-size:11px}
 .side .close+.close{margin-top:6px}
 .side .close:hover{border-color:var(--accent);color:var(--accent)}
@@ -1119,11 +1130,11 @@ body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 .dv-ico:hover{border-color:var(--accent);color:var(--accent)}
 .dv-ico.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 /* 信息栏项目：两列小胶囊，亮着=显示，点暗=收走那一行 */
-.dv-infogrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:2px}
-.dv-infogrid button{border:1px solid var(--border);background:var(--card);color:var(--sub);
-                    border-radius:7px;font-size:11px;line-height:1.5;padding:3px 0;cursor:pointer;font-family:inherit}
-.dv-infogrid button:hover{border-color:var(--accent);color:var(--accent)}
-.dv-infogrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.ipgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.ipgrid button{border:1px solid var(--border);background:var(--card);color:var(--sub);
+               border-radius:7px;font-size:11px;line-height:1.5;padding:3px 0;cursor:pointer;font-family:inherit}
+.ipgrid button:hover{border-color:var(--accent);color:var(--accent)}
+.ipgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 /* 评分那一行要和其余信息行一起开关：display:contents 让它继续铺在同一张网格里 */
 .exifrow{display:contents}
 body.devdrag{cursor:move!important;user-select:none!important}
@@ -1416,6 +1427,11 @@ html.morecolor .imp-counts b{color:var(--c)}
    </div>
 </div>
 
+<div class="pop fixed infopick" id="infoPick">
+  <div class="ip-h"><b>信息栏显示</b><span class="ip-x" id="infoPickX" role="button" aria-label="关闭">×</span></div>
+  <div class="ipgrid" id="infoRowsPick"></div>
+</div>
+
 <div class="pop fixed exifmore" id="exifMore">
   <div class="em-h"><b>其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
   <div class="em-body" id="exifMoreBody"></div>
@@ -1424,7 +1440,8 @@ html.morecolor .imp-counts b{color:var(--c)}
 
 <div id="lb">
  <div class="lbtop">
-  <div class="meta"><button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
+  <button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button>
+  <div class="meta"><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
   <span class="sp"></span>
   <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="0" max="1000" step="1" value="699" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
   <button class="tbtn" id="btnRot" title="旋转 90°（R）" aria-label="旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
@@ -1467,7 +1484,7 @@ html.morecolor .imp-counts b{color:var(--c)}
    <button class="close" id="btnAddAlbum">加入相册…</button>
    <button class="close" id="btnMoveFile">移动到文件夹…</button>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
-   <h3>信息</h3>
+   <h3 class="infoh">信息<button type="button" class="hbtn" id="btnInfoPick" title="选择信息栏显示哪些项目" aria-label="选择显示项目"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></button></h3>
    <div class="exifbox" id="exifbox">
      <div class="exifrow" id="rowRating"><div class="exifk">评分</div><div class="exifv"><div class="starpick" id="starpick"></div></div></div>
      <div class="exifrows" id="exifRows"></div>
@@ -1611,9 +1628,6 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-row"><span class="dv-k">标签</span><div class="segmented" id="devTagSeg" style="flex:1"><button type="button" data-t="0">文字</button><button type="button" data-t="1">圆形图标</button></div></div>
     <div class="dv-row"><span class="dv-k">标签图标</span><div class="dv-swrow" id="devTagIco"></div></div>
     <div class="dv-tip">「筛选」「标签」两颗钮各自选：文字胶囊，或和右边一排同尺寸的圆形图标；标签那几颗图标随便挑</div>
-    <div class="dv-sec">信息栏项目</div>
-    <div class="dv-infogrid" id="devInfoRows"></div>
-    <div class="dv-tip">点一下关掉就不显示那一行；「拍摄模式」关掉，它后面那颗 i 也一起收走</div>
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
@@ -2102,7 +2116,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  filterIcon:false,tagIcon:true,tagIco:0,devH:0,infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
- ['lens','镜头'],['expo','曝光'],['mode','拍摄模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
+ ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
 function infoRowOn(k){return !(settings&&settings.infoRows&&settings.infoRows[k]===false)}
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
@@ -2258,7 +2272,7 @@ function buildTagIcoPick(){
  });
 }
 function buildInfoRowPicks(){
- const box=$('devInfoRows');if(!box)return;
+ const box=$('infoRowsPick');if(!box)return;
  if(!box.children.length){
   INFO_ROWS.forEach(([k,label])=>{
    const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;
@@ -4949,7 +4963,7 @@ function exifHtml(d){
  /* 拍摄模式：曝光补偿 · 测光 · 闪光 · 白平衡；后面那颗 i 点开看其余字段 */
  const more=Array.isArray(d.extra)?d.extra:[];
  if(infoRowOn('mode')&&d.mode){
-  rows.push('<div class="exifk">拍摄模式</div><div class="exifv">'+esc(d.mode)+
+  rows.push('<div class="exifk">模式</div><div class="exifv">'+esc(d.mode)+
    (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
  }else if(infoRowOn('mode')&&more.length){
   /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
@@ -5397,7 +5411,7 @@ $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
 /* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
 let lbTempId=null;
-function closeLb(){closeExifMore();if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
+function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
  mpvClose();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
  l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnFit').style.display='';$('btnRaw').style.display='';
@@ -5900,6 +5914,8 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 信息栏项目浮层开着时，Esc 先收它 */
+ if(e.key==='Escape'&&$('infoPick').classList.contains('show')){e.preventDefault();closeInfoPick();return}
  /* 其他拍摄信息浮层开着时，Esc 先收它，别一下退出大图 */
  if(e.key==='Escape'&&$('exifMore').classList.contains('show')){e.preventDefault();closeExifMore();return}
  /* 加入相册弹层开着时，Esc 先关它（别顺手把选中的图也清了） */
@@ -6762,13 +6778,36 @@ $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();appl
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
 /* 把当前这一套外观记成「我的默认」：只快照 DEV_DEFAULTS 里那些键（主题色/圆角/间距/框线/各开关） */
-$('devInfoRows').onclick=e=>{
+/* 信息栏「显示哪些项目」：贴在标题那颗小图标旁边弹出，点一下切一项 */
+function closeInfoPick(){const p=$('infoPick');if(p)p.classList.remove('show')}
+function openInfoPick(btn){
+ const p=$('infoPick'),w=btn.getBoundingClientRect();
+ p.style.visibility='hidden';p.classList.add('show');
+ const pw=p.offsetWidth,ph=p.offsetHeight;
+ let left=w.left-pw-8;                       /* 侧栏贴右边，默认往左弹 */
+ if(left<8)left=Math.min(innerWidth-pw-8,w.right+8);
+ const top=Math.max(8,Math.min(innerHeight-ph-8,w.top-8));
+ p.style.left=Math.round(left)+'px';p.style.right='auto';p.style.top=Math.round(top)+'px';
+ p.style.visibility='';
+}
+$('btnInfoPick').onclick=e=>{
+ e.preventDefault();e.stopPropagation();
+ if($('infoPick').classList.contains('show'))closeInfoPick();else openInfoPick($('btnInfoPick'));
+};
+$('infoPickX').onclick=closeInfoPick;
+$('infoRowsPick').onclick=e=>{
  const b=e.target.closest&&e.target.closest('button');if(!b)return;
  const k=b.dataset.k;if(!k)return;
  const m=Object.assign({},settings.infoRows||{});
  if(m[k]===false)delete m[k];else m[k]=false;   /* 只记关掉的键，清了就回落到「显示」 */
  settings.infoRows=m;saveSettings();refreshInfoRows();
 };
+document.addEventListener('mousedown',e=>{
+ if(!$('infoPick').classList.contains('show'))return;
+ if($('infoPick').contains(e.target))return;
+ if(e.target.closest&&e.target.closest('#btnInfoPick'))return;
+ closeInfoPick();
+},true);
 $('devSaveDefault').onclick=()=>{
  const snap={};Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=settings[k]});
  settings.customDefault=snap;saveSettings();
