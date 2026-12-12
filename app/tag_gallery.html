@@ -548,9 +548,9 @@ html.rz-nofx .card img{transition:none!important}
 
 
 /* 动态日期（固定在顶部信息栏，不压图片） */
-.date-float{display:none;align-items:center;gap:7px;margin-top:9px;font-size:11px;color:var(--sub);width:fit-content;padding:3px 11px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.10)}
+.date-float{display:none;align-items:center;gap:7px;margin-top:9px;font-size:11px;color:var(--sub);width:fit-content;height:26px;box-sizing:border-box;padding:0 11px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.10)}
 /* 「无框」：动态模式这条浮动日期也只剩文字，跟内联日期带一致 */
-html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radius:0;padding:0;margin-top:9px}
+html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radius:0;padding:0;height:26px;box-sizing:border-box;margin-top:9px}
 .date-float.show{display:flex}
 /* 原来的小圆点是给「无框」纯文字当项目符号的，套进胶囊后像多打了一个点，去掉 */
 .date-float:before{display:none}
