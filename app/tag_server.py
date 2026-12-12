@@ -3115,7 +3115,7 @@ def _media_walk(root, only_new=False):
         if any(_norm_path(r) == _norm_path(q) or _is_under(r, q) for q in picked):
             continue
         picked.append(r)
-    batch = set()      # 本批已收的（名字+大小）：几个选中目录互为副本时只导一份
+    batch = {}         # 本批已收的（名字+大小）-> 它的内容指纹：几个选中目录互为副本时只导一份
     for base in picked:
         for dp, dns, fns in os.walk(base):
             # 隐藏目录、系统目录、以及库自身（选了个包含整理库的大目录时别把库倒进库）
@@ -3137,14 +3137,26 @@ def _media_walk(root, only_new=False):
                     continue
                 bk = (fn.lower(), st.st_size)
                 if bk in batch:
-                    skip += 1
-                    continue
+                    # 本批里已经收过同名同大小的：仍然要比内容，撞名撞大小不等于同一份
+                    fp0 = _file_fp(p, st)
+                    if fp0 and fp0 == batch[bk]:
+                        skip += 1
+                        continue
                 if keys:
                     if bk in keys:
-                        # 库里已经有同一份（同名同大小）：记下来，用户勾了「送回收站」时要连它一起清。
-                        # 带上库内那一份的路径——真删之前还要比一次内容，名字+大小只是"疑似"
-                        dup_src.append((p, keys[bk]))
-                        skip += 1
+                        # 同名同大小：库里可能已经有同一份，也可能只是撞名撞大小（不同相机各自的
+                        # IMG_0001、同一尺寸导出）。跳过之前必须比一次内容——只按名字+大小跳过，
+                        # 撞上的那份真文件就永远进不了库，而且没有任何提示。
+                        # 内容一致 → 判重跳过（抄下库内那一份的路径，删之前还要再比一次强指纹）；
+                        # 内容不同 → 当新文件导，落盘时 _unique_name 会自动改名，不会覆盖。
+                        twin = keys[bk]
+                        fp = _file_fp(p, st)
+                        if fp and _file_fp(twin) == fp:
+                            dup_src.append((p, twin))
+                            skip += 1
+                            continue
+                        batch[bk] = _file_fp(p, st)
+                        items.append(p)
                         continue
                     same = by_size.get(st.st_size)
                     if same:
@@ -3159,7 +3171,7 @@ def _media_walk(root, only_new=False):
                             dup_src.append((p, hit))    # 改了名的同一份，也一样处理
                             skip += 1
                             continue
-                batch.add(bk)
+                batch.setdefault(bk, _file_fp(p, st))
                 items.append(p)
     return items, skip, stub, dup_src
 
@@ -3390,7 +3402,8 @@ def _imp_probe(p):
     目标走 `_import_target_cached`：浏览框分类计数时算过就直接命中。"""
     try:
         st = os.stat(p)
-        key = (os.path.basename(p).lower(), st.st_size)
+        # 去重键带上内容指纹：同名同大小但内容不同的是两份东西，不能算「本批重复」
+        key = (os.path.basename(p).lower(), st.st_size, _file_fp(p, st) or "")
     except OSError:
         st, key = None, None
     try:
