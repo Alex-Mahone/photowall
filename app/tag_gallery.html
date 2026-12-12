@@ -122,18 +122,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 #btnFilter.on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 /* 顶栏三颗钮（筛选 / 标签 / 设置）走同一套：文字胶囊 ↔ 32px 圆形图标，各自记自己的图标序号。
    切哪一边只换 class，不动排布；图标内容由 BTN_ICONS 里那组候选换着画 */
-#btnFilter .filt-ico,#btnTagBar .filt-ico,#btnSettings .filt-ico{display:none}
-html.filter-icon #btnFilter,
-html.tag-icon #btnTagBar,
-html.set-icon #btnSettings{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px}
-html.filter-icon #btnFilter .filt-txt,
-html.tag-icon #btnTagBar .filt-txt,
-html.set-icon #btnSettings .filt-txt{display:none}
-html.filter-icon #btnFilter .filt-ico,
-html.tag-icon #btnTagBar .filt-ico,
-html.set-icon #btnSettings .filt-ico{display:block}
-/* 设置钮文字态：.icon-btn 会把宽度钉在 32px，这里放开 */
-html:not(.set-icon) #btnSettings{width:auto;height:34px;padding:0 11px;border-radius:18px}
+/* 顶栏钮的两种形态都由按钮自己的 data-bmode 决定，加一颗钮不用再写一套选择器 */
+.filt-ico{display:none}
+button[data-bmode="icon"]{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px}
+button[data-bmode="icon"] .filt-txt{display:none}
+button[data-bmode="icon"] .filt-ico{display:block}
+button[data-bmode="text"]{width:auto;height:34px;padding:0 11px;display:inline-flex;align-items:center;justify-content:center;border-radius:18px}
+button[data-bmode="text"] .filt-txt{display:inline}
 html.notagbar .chips-row{display:none}
 .fitem{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-left:1px solid var(--border);min-height:26px}
 .fitem:first-child{border-left:0;padding-left:0}
@@ -1080,19 +1075,24 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
    浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
 /* 「顶栏图标 · 自定义」：从开发者面板弹出来的第二块浮窗，只干这一件事，别挤在长面板里 */
-#icoPanel{position:fixed;top:70px;left:16px;width:252px;z-index:195;display:none;background:var(--card);
+#icoPanel{position:fixed;top:70px;left:16px;width:374px;z-index:195;display:none;background:var(--card);
  border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
 #icoPanel .dv-head{cursor:default}
-#icoPanel .dv-body{gap:0;padding:2px 10px 10px}
-/* 一组 = 标题 + 形态段控同一行，图标条下一行铺满，三组之间一条细线 */
-#icoPanel .icg{padding:8px 0 9px;border-top:1px solid var(--border)}
-#icoPanel .icg:first-child{border-top:0}
-#icoPanel .icg-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#icoPanel .icg-t{font-size:12px;color:var(--fg);font-weight:600}
-#icoPanel .segmented button{padding:3px 11px;font-size:11px;line-height:16px}
-#icoPanel .icg-icos{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
-#icoPanel .dv-ico{width:28px;height:28px}
-#icoPanel .dv-tip{margin-top:2px}
+#icoPanel .dv-body{gap:0;padding:2px 12px 10px}
+#icoPanel .dv-sec{margin-top:2px}
+/* 一组就一行：名称 · 候选图标条 ·「文字 / 图标」段控，三者并排（文字态时候选条收起，段控靠右） */
+#icoPanel .icg{display:flex;align-items:center;gap:9px;padding:6px 0;border-top:1px solid var(--border)}
+#icoPanel .icg:first-child,#icoPanel .dv-sec+.icg{border-top:0}
+#icoPanel .icg-t{flex:0 0 26px;font-size:12px;color:var(--fg);font-weight:600;margin:0;white-space:nowrap}
+#icoPanel .icg-seg{flex:0 0 auto;width:auto;margin-left:auto}
+#icoPanel .icg-seg button{flex:0 0 auto;padding:3px 13px;font-size:11px;line-height:16px;background:none;cursor:pointer;
+ transition:background .12s ease,color .12s ease}
+#icoPanel .icg-seg button:hover{color:var(--fg)}
+#icoPanel .icg-seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#icoPanel .icg-icos{display:none;flex:0 1 auto;flex-wrap:nowrap;gap:5px;margin:0}
+#icoPanel .icg.on .icg-icos{display:flex}
+#icoPanel .dv-ico{width:26px;height:26px}
+#icoPanel .dv-tip{margin-top:4px}
 #icoPanel.show{display:flex;flex-direction:column;max-height:74vh}
 #icoPanel .dv-body{overflow:auto}
 #devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
@@ -1361,10 +1361,10 @@ html.morecolor .imp-counts b{color:var(--c)}
       <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <button id="btnFilter" title="筛选" aria-label="筛选"><span class="filt-txt">筛选</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
       <button id="btnTagBar" title="隐藏标签栏" aria-label="标签栏" aria-pressed="true"><span class="filt-txt">标签</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
-      <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
-      <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
-      <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
-      <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
+      <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
+      <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><span class="filt-txt">信息</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
+      <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><span class="filt-txt">布局</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
+      <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><span class="filt-txt">导入</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
   </div>
@@ -1677,19 +1677,42 @@ html.morecolor .imp-counts b{color:var(--c)}
 <div id="icoPanel" aria-hidden="true">
   <div class="dv-head" id="icoHead"><span>顶栏图标 · 自定义</span><button type="button" id="icoClose" title="关闭（Esc）" aria-label="关闭">×</button></div>
   <div class="dv-body">
-    <div class="icg">
-      <div class="icg-h"><span class="icg-t">筛选</span><div class="segmented" id="devFilterSeg"><button type="button" data-f="0">文字</button><button type="button" data-f="1">图标</button></div></div>
+    <div class="icg" id="icgFilter">
+      <span class="icg-t">筛选</span>
       <div class="icg-icos" id="icoFilter"></div>
+      <div class="segmented icg-seg" id="devFilterSeg"><button type="button" data-k="filter" data-v="0">文字</button><button type="button" data-k="filter" data-v="1">图标</button></div>
     </div>
-    <div class="icg">
-      <div class="icg-h"><span class="icg-t">标签</span><div class="segmented" id="devTagSeg"><button type="button" data-t="0">文字</button><button type="button" data-t="1">图标</button></div></div>
+    <div class="icg" id="icgTag">
+      <span class="icg-t">标签</span>
       <div class="icg-icos" id="icoTag"></div>
+      <div class="segmented icg-seg" id="devTagSeg"><button type="button" data-k="tag" data-v="0">文字</button><button type="button" data-k="tag" data-v="1">图标</button></div>
     </div>
-    <div class="icg">
-      <div class="icg-h"><span class="icg-t">设置</span><div class="segmented" id="devSetSeg"><button type="button" data-s="0">文字</button><button type="button" data-s="1">图标</button></div></div>
+    <div class="icg" id="icgSet">
+      <span class="icg-t">设置</span>
       <div class="icg-icos" id="icoSet"></div>
+      <div class="segmented icg-seg" id="devSetSeg"><button type="button" data-k="set" data-v="0">文字</button><button type="button" data-k="set" data-v="1">图标</button></div>
     </div>
-    <div class="dv-tip">点哪颗图标就换成那颗，并顺手把这颗钮切到图标态。三颗钮各自独立：文字态是胶囊（宽度跟着字走），图标态是 32px 正圆</div>
+    <div class="icg" id="icgSort">
+      <span class="icg-t">排序</span>
+      <div class="icg-icos" id="icoSort"></div>
+      <div class="segmented icg-seg" id="devSortSeg"><button type="button" data-k="sort" data-v="0">文字</button><button type="button" data-k="sort" data-v="1">图标</button></div>
+    </div>
+    <div class="icg" id="icgInfo">
+      <span class="icg-t">信息</span>
+      <div class="icg-icos" id="icoInfo"></div>
+      <div class="segmented icg-seg" id="devInfoSeg"><button type="button" data-k="info" data-v="0">文字</button><button type="button" data-k="info" data-v="1">图标</button></div>
+    </div>
+    <div class="icg" id="icgLayout">
+      <span class="icg-t">布局</span>
+      <div class="icg-icos" id="icoLayout"></div>
+      <div class="segmented icg-seg" id="devLayoutSeg"><button type="button" data-k="layout" data-v="0">文字</button><button type="button" data-k="layout" data-v="1">图标</button></div>
+    </div>
+    <div class="icg" id="icgImport">
+      <span class="icg-t">导入</span>
+      <div class="icg-icos" id="icoImport"></div>
+      <div class="segmented icg-seg" id="devImportSeg"><button type="button" data-k="import" data-v="0">文字</button><button type="button" data-k="import" data-v="1">图标</button></div>
+    </div>
+    <div class="dv-tip">选「图标」才出候选条，点哪颗就换哪颗；选「文字」这颗钮就变成胶囊。改完即时生效</div>
   </div>
 </div>
 
@@ -2162,12 +2185,14 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
- hnoise:0,hline:false,btnIco:{filter:0,tag:0,set:0},infoRows:{}};
+ hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
- btnIco:{filter:0,tag:0,set:0},infoRows:{}};
+ sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -2358,9 +2383,39 @@ const BTN_ICONS={
   ['滑杆','<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/>'],
   ['齿轮','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
   ['三点','<circle cx="12" cy="5.8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.2" r="1.6"/>']
+ ],
+ sort:[
+  ['排序线','<path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/>'],
+  ['双向箭头','<path d="M8.4 4.6v14.8M5.8 7.2 8.4 4.6l2.6 2.6"/><path d="M15.6 19.4V4.6M13 16.8 15.6 19.4l2.6-2.6"/>'],
+  ['AZ','<path d="M3.4 17.6 7.2 6.4l3.8 11.2M5 13.6h4.4"/><path d="M14.4 6.4h5l-5 11.2h5.2"/>']
+ ],
+ info:[
+  ['显示器','<rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/>'],
+  ['圆 i','<circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.4"/><circle cx="12" cy="7.9" r="1.1"/>'],
+  ['信息卡','<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.4"/><path d="M7.4 9.2h9.2M7.4 12.6h9.2M7.4 16h5.4"/>']
+ ],
+ layout:[
+  ['四格','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/>'],
+  ['均分四格','<rect x="3.4" y="3.4" width="7.4" height="7.4" rx="1.6"/><rect x="13.2" y="3.4" width="7.4" height="7.4" rx="1.6"/><rect x="3.4" y="13.2" width="7.4" height="7.4" rx="1.6"/><rect x="13.2" y="13.2" width="7.4" height="7.4" rx="1.6"/>'],
+  ['两栏','<rect x="3.4" y="3.4" width="7.6" height="17.2" rx="1.6"/><rect x="13.4" y="3.4" width="7.2" height="17.2" rx="1.6"/>']
+ ],
+ import:[
+  ['文件夹入','<path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9 5-5m0 4.5V17h-4.5"/>'],
+  ['云上传','<path d="M7.2 18.6h10.2a3.4 3.4 0 0 0 .2-6.8 5.1 5.1 0 0 0-9.7-1.3 3.6 3.6 0 0 0-.7 8.1Z"/><path d="M12 20.6v-5.8M9.7 17l2.3-2.3 2.3 2.3"/>'],
+  ['加号框','<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3.2"/><path d="M12 8v8M8 12h8"/>']
  ]
 };
-const BTN_IDS={filter:'btnFilter',tag:'btnTagBar',set:'btnSettings'};
+const BTN_META={
+ filter:{id:'btnFilter',pick:'icoFilter',seg:'devFilterSeg',flag:'filterIcon',name:'筛选'},
+ tag:{id:'btnTagBar',pick:'icoTag',seg:'devTagSeg',flag:'tagIcon',name:'标签'},
+ set:{id:'btnSettings',pick:'icoSet',seg:'devSetSeg',flag:'setIcon',name:'设置'},
+ sort:{id:'btnSort',pick:'icoSort',seg:'devSortSeg',flag:'sortIcon',name:'排序'},
+ info:{id:'btnInfo',pick:'icoInfo',seg:'devInfoSeg',flag:'infoIcon',name:'信息'},
+ layout:{id:'btnLayout',pick:'icoLayout',seg:'devLayoutSeg',flag:'layoutIcon',name:'布局'},
+ import:{id:'btnImportPhotos',pick:'icoImport',seg:'devImportSeg',flag:'importIcon',name:'导入'}
+};
+const BTN_IDS={},BTN_PICK={};
+Object.keys(BTN_META).forEach(k=>{BTN_IDS[k]=BTN_META[k].id;BTN_PICK[k]=BTN_META[k].pick});
 function closeIcoPanel(){const p=$('icoPanel');if(p)p.classList.remove('show')}
 function openIcoPanel(){
  const p=$('icoPanel');if(!p)return;
@@ -2376,7 +2431,6 @@ function openIcoPanel(){
  const top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,dpR?dpR.top:70));
  p.style.left=Math.round(left)+'px';p.style.top=Math.round(top)+'px';
 }
-const BTN_PICK={filter:'icoFilter',tag:'icoTag',set:'icoSet'};
 function btnIcoIdx(k){
  const arr=BTN_ICONS[k]||[];
  const v=+(((settings.btnIco||{})[k])||0);
@@ -2532,13 +2586,19 @@ function applySettings(){
  /* 顶栏三颗钮：文字 / 图标 + 各自的图标序号（老设置里的 tagIco 顺手搬进 btnIco.tag） */
  if(!settings.btnIco||typeof settings.btnIco!=='object')settings.btnIco={};
  if(settings.btnIco.tag==null&&settings.tagIco!=null)settings.btnIco.tag=+settings.tagIco||0;
- const fico=!!settings.filterIcon,tico=settings.tagIcon!==false,sico=settings.setIcon!==false;
- document.documentElement.classList.toggle('filter-icon',fico);
- document.documentElement.classList.toggle('tag-icon',tico);
- document.documentElement.classList.toggle('set-icon',sico);
- if($('devFilterSeg'))[...$('devFilterSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.f==='1')===fico));
- if($('devTagSeg'))[...$('devTagSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.t==='1')===tico));
- if($('devSetSeg'))[...$('devSetSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.s==='1')===sico));
+ /* 七颗顶栏钮：文字 / 图标两态靠按钮自己的 data-bmode，形态段控与候选条跟着同步。
+    老设置里没有的键按「图标态」算（这几颗钮本来就是图标钮） */
+ const ICO_ON={};
+ Object.keys(BTN_META).forEach(k=>{ICO_ON[k]=settings[BTN_META[k].flag]!==false});
+ if(settings.filterIcon===false)ICO_ON.filter=false;      /* 筛选钮的老默认是文字 */
+ Object.keys(BTN_META).forEach(k=>{
+  const el=$(BTN_IDS[k]),m=BTN_META[k];
+  if(el)el.dataset.bmode=ICO_ON[k]?'icon':'text';
+  const seg=$(m.seg);
+  if(seg)[...seg.querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===ICO_ON[k]));
+  const box=$(m.pick);
+  if(box)box.parentElement.classList.toggle('on',ICO_ON[k]);
+ });
  Object.keys(BTN_IDS).forEach(k=>{
   const el=$(BTN_IDS[k]),svg=el&&el.querySelector('.filt-ico');
   if(svg)svg.innerHTML=BTN_ICONS[k][btnIcoIdx(k)][1];
@@ -2549,9 +2609,8 @@ function applySettings(){
   [...box.children].forEach(b=>b.classList.toggle('on',+b.dataset.i===btnIcoIdx(k)));
  });
  if($('icoSummary')){
-  const NM={filter:'筛选',tag:'标签',set:'设置'};
-  const one=(k,on)=>NM[k]+(on?' · 图标（'+BTN_ICONS[k][btnIcoIdx(k)][0]+'）':' · 文字');
-  $('icoSummary').textContent=[one('filter',fico),one('tag',tico),one('set',sico)].join('／');
+  $('icoSummary').textContent=Object.keys(BTN_META)
+   .map(k=>BTN_META[k].name+(ICO_ON[k]?'·图标':'·文字')).join(' ');
  }
  /* 信息栏显示哪些项目（只同步面板和评分行；缓存与重画交给 refreshInfoRows，避免初始化时抢跑） */
  buildInfoRowPicks();
@@ -6881,26 +6940,18 @@ function onIcoPick(e){
  const k=b.dataset.k;if(!BTN_ICONS[k])return;
  settings.btnIco=Object.assign({},settings.btnIco||{});
  settings.btnIco[k]=+b.dataset.i||0;
- if(k==='filter')settings.filterIcon=true;
- else if(k==='tag')settings.tagIcon=true;
- else settings.setIcon=true;
+ if(BTN_META[k])settings[BTN_META[k].flag]=true;
  saveSettings();applySettings();
 }
 /* 候选条现在住在独立小窗里，两处都挂上，将来挪位置也不用再改 */
 $('devPanel').addEventListener('click',onIcoPick);
 $('icoPanel').addEventListener('click',onIcoPick);
-$('devTagSeg').onclick=e=>{
- const b=e.target.closest('button');if(!b||!b.dataset.t)return;
- settings.tagIcon=(b.dataset.t==='1');saveSettings();applySettings();
-};
-$('devFilterSeg').onclick=e=>{
- const b=e.target.closest('button');if(!b||!b.dataset.f)return;
- settings.filterIcon=(b.dataset.f==='1');saveSettings();applySettings();
-};
-$('devSetSeg').onclick=e=>{
- const b=e.target.closest('button');if(!b||!b.dataset.s)return;
- settings.setIcon=(b.dataset.s==='1');saveSettings();applySettings();
-};
+/* 形态段控：七组共用一条委托，data-k 指哪颗钮、data-v 指文字(0)/图标(1) */
+$('icoPanel').addEventListener('click',e=>{
+ const b=e.target.closest('.icg-seg button');if(!b)return;
+ const m=BTN_META[b.dataset.k];if(!m)return;
+ settings[m.flag]=(b.dataset.v==='1');saveSettings();applySettings();
+});
 /* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
 $('devRateSeg').onclick=e=>{
  const b=e.target.closest('button[data-r]');if(!b)return;
