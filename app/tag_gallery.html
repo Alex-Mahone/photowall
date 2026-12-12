@@ -1106,8 +1106,10 @@ body.devdrag *{cursor:move!important}
 .imp-rule .rn{flex:0 0 auto;min-width:58px;text-align:right;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 .imp-rule .rn:empty::before{content:'—';color:var(--sub);font-weight:400}
 /* 「重复文件」那一行里的删除选项：小号复选框，跟在说明后面 */
-.imp-rule .rdup{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:1px 7px 1px 5px;
- border:1px solid var(--border);border-radius:7px;cursor:pointer;white-space:nowrap;font-size:11px}
+/* 「重复文件」行右侧的删除选项：单独一列右对齐，跟下面的张数排成一条竖线，不挤在说明文字里 */
+.imp-rule .ropt{flex:0 0 auto;display:flex;justify-content:flex-end;align-items:baseline;padding:0 10px}
+.imp-rule .rdup{display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 4px;line-height:1.5;
+ border:1px solid var(--border);border-radius:6px;cursor:pointer;white-space:nowrap;font-size:11px}
 .imp-rule .rdup input{width:11px;height:11px;margin:0;accent-color:var(--accent);cursor:pointer}
 .imp-rule .rdup input:disabled{cursor:default}
 .imp-rule .rdup:has(input:checked){border-color:var(--danger);color:var(--danger)}
@@ -1520,7 +1522,7 @@ body.devdrag *{cursor:move!important}
      <div class="rr"><span class="rc">其他图片</span><span class="ar">→</span><span class="rv">03_网络素材 / GIF动图 · 表情与段子图 · 网络图片</span><b class="rn" id="rn03"></b></div>
      <div class="rr"><span class="rc">有拍摄时间的视频</span><span class="ar">→</span><span class="rv">02_拍摄视频 / 年</span><b class="rn" id="rn02"></b></div>
      <div class="rr"><span class="rc">没有拍摄时间的视频</span><span class="ar">→</span><span class="rv">04_其他视频 / 年-月</span><b class="rn" id="rn04"></b></div>
-     <div class="rr"><span class="rc">重复文件</span><span class="ar">→</span><span class="rv" title="同名同大小，或改了名但头尾内容一致，都算同一份">库里已有同一份，跳过不复制<label class="rdup"><input type="checkbox" id="impDelDup"><span>跳过的原件送回收站</span></label></span><b class="rn" id="rnDup"></b></div>
+     <div class="rr"><span class="rc">重复文件</span><span class="ar">→</span><span class="rv" title="同名同大小，或改了名但头尾内容一致，都算同一份">库里已有同一份，跳过不复制</span><span class="ropt"><label class="rdup" title="勾上后，这批判重跳过的原件在导入结束时一并送回收站"><input type="checkbox" id="impDelDup"><span>原件送回收站</span></label></span><b class="rn" id="rnDup"></b></div>
      <div class="rr"><span class="rc">云文件未下载</span><span class="ar">·</span><span class="rv">iCloud 只留了索引、内容还在云端，读不到也不拷，先在 iCloud 里下载好再导</span><b class="rn" id="rnStub"></b></div></div>
    </section>
    <section id="impStep2" style="display:none">
@@ -5805,7 +5807,7 @@ async function impScan(dirs,auto){
   if(!j.total){
    $('impScan').style.display='';
    $('impScan').innerHTML=(list.length>1?('选中的 '+list.length+' 个文件夹里，'):'这个文件夹里')+
-    (j.skipped?('<b>'+j.skipped+'</b> 个文件都已经导入过了，没有新文件'):'没有找到图片或视频')+'。';
+    (j.skipped?('<b>'+j.skipped+'</b> 个文件都已经导入过了，没有新文件；勾上「原件送回收站」可以只清一遍'):'没有找到图片或视频')+'。';
   }
   if(j.total)pollImpPlan();
  }catch(e){
