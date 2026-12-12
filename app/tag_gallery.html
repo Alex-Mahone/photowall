@@ -796,9 +796,16 @@ body.sidedrag *{cursor:col-resize!important}
 .lbi.on:hover{filter:brightness(1.06)}
 /* 标签输入：做成贴着价签钮的浮窗，不再把侧栏内容往下顶 */
 .lbacts{position:relative;z-index:41}
-.side .tagfield{display:none;position:absolute;top:calc(100% + 8px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:9px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.side .tagfield{display:none;position:absolute;top:calc(100% + 8px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.side .tagfield .tagline{position:relative;display:block;width:100%}
+.side .tagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px;padding-right:38px}
+.side .tagfield .taggo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;margin:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
+.side .tagfield .taggo svg{display:block;width:15px;height:15px}
+.side .tagfield .taggo:hover{background:var(--accent-soft);color:var(--accent)}
 .side .tagfield.open{display:block}
-.side .tagfield .tagquick{position:static;margin-top:7px;padding:0;border:0;box-shadow:none;background:transparent}
+.side .tagfield .tagquick{position:static;margin-top:9px;padding:0;border:0;box-shadow:none;background:transparent;max-height:196px;flex-wrap:wrap;gap:5px}
+/* 胶囊跟批量条打标面板那排逐项同值：1px 主题色描边、12px 字、3px 9px 内边距 */
+.side .tagfield .tagquick .tq{border-color:var(--accent);font-size:12px;padding:3px 9px}
 .hbtn{flex:0 0 auto;width:16px;height:16px;padding:0;border:0;background:none;color:var(--sub);border-radius:5px;
       cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -1547,11 +1554,11 @@ html.morecolor .imp-counts b{color:var(--c)}
   </div>
   <aside class="side">
    <div class="lbacts">
-    <button type="button" class="lbi" id="lbTagAdd" title="添加标签" aria-label="添加标签"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M14 10.9v4.6M11.7 13.2h4.6"/></svg></button>
+    <button type="button" class="lbi" id="lbTagAdd" title="添加标签" aria-label="添加标签"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
     <button type="button" class="lbi" id="btnAddAlbum" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v7l2-2 2 2V4"/></svg></button>
     <button type="button" class="lbi" id="btnMoveFile" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3-3-3"/></svg></button>
     <div class="tagfield" id="tagfield">
-     <input type="text" id="tagInput" placeholder="输入标签，回车添加">
+     <span class="tagline"><input type="text" id="tagInput" placeholder="输入标签，回车添加"><button type="button" class="taggo" id="tagGo" title="添加标签（回车）" aria-label="添加标签"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span>
      <div class="tagquick" id="tagQuick"></div>
     </div>
    </div>
@@ -5453,10 +5460,13 @@ function showBatchTagQuick(){if(!selected.size)return;renderBatchTagQuick();$('b
 function hideBatchTagQuick(){$('batchTagQuick').classList.remove('show')}
 $('tagInput').onfocus=showTagQuick;
 $('tagInput').onblur=hideTagQuick;
+function commitSideTag(){const el=$('tagInput'),v=(el.value||'').trim();if(!v)return;const x=shown[cur];if(x)saveMeta(x,{tags:[...new Set([...(x.tags||[]),v])]});el.value='';el.focus()}
 $('tagInput').onkeydown=e=>{
  if(e.key==='Escape'){hideTagQuick();e.target.blur();return}
- if(e.key==='Enter'){const v=e.target.value.trim();if(!v)return;const x=shown[cur];saveMeta(x,{tags:[...new Set([...(x.tags||[]),v])]});e.target.value=''}
+ if(e.key==='Enter'){e.preventDefault();commitSideTag()}
 };
+$('tagGo').onmousedown=e=>e.preventDefault();
+$('tagGo').onclick=()=>commitSideTag();
 $('noteInput').onblur=()=>{const x=shown[cur];if(x&&x.note!==$('noteInput').value)saveMeta(x,{note:$('noteInput').value})};
 function nav(d){if(!shown.length)return;openLb(shown[(cur+d+shown.length)%shown.length].id)}
 /* ---------- 画面适配 ----------
