@@ -115,6 +115,11 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 筛选栏展开时顶栏那颗「筛选」按钮跟着亮：浅底 + 主题色，表示当前这一行是它开出来的，再点一次收起 */
 #btnFilter.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 #btnFilter.on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+/* 开发者面板「筛选按钮」切成图标版：和右边一排图标钮同尺寸，文字收起 */
+#btnFilter .filt-ico{display:none}
+html.filter-icon #btnFilter{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+html.filter-icon #btnFilter .filt-txt{display:none}
+html.filter-icon #btnFilter .filt-ico{display:block}
 .fitem{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-left:1px solid var(--border);min-height:26px}
 .fitem:first-child{border-left:0;padding-left:0}
 .fk{font-size:12px;line-height:16px;color:var(--sub);white-space:nowrap}
@@ -1271,7 +1276,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
     <div class="actions">
       <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-      <button id="btnFilter">筛选</button>
+      <button id="btnFilter" title="筛选" aria-label="筛选"><span class="filt-txt">筛选</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v5.4l-3.6-1.9v-3.5z"/></svg></button>
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
@@ -1366,8 +1371,7 @@ html.morecolor .imp-counts b{color:var(--c)}
   <div class="grp"><label id="movePopTitle">移动到文件夹</label>
     <div class="album-new" style="margin-bottom:6px"><input type="text" id="movePopQ" placeholder="筛选文件夹，如 网络图片"></div>
     <div class="albumlist" id="movePopList"></div>
-    <div class="treehint" style="margin-top:6px">搬的是文件本身：标签、评分、备注和相册归属一起跟着走。</div>
-  </div>
+   </div>
 </div>
 
 
@@ -1555,6 +1559,9 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-sec">更多色彩</div>
     <div class="dv-row"><span class="dv-k">上色 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
     <div class="dv-tip">导入完成那四格：关着是灰底纯文字，打开后每类带彩色图标和同色浅底</div>
+    <div class="dv-sec">筛选按钮</div>
+    <div class="dv-row"><span class="dv-k">样式</span><div class="segmented" id="devFilterSeg" style="flex:1"><button type="button" data-f="0">文字</button><button type="button" data-f="1">图标</button></div></div>
+    <div class="dv-tip">顶栏那颗「筛选」：文字版，或换成和右边一排同尺寸的漏斗图标</div>
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
@@ -2035,10 +2042,10 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,devH:0};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,devH:0};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,devH:0};
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,filterIcon:false,devH:0};
  /* devMode 只在开发者模式下为真；accent 空 = 主题色跟随深浅主题（浅蓝/亮蓝）；selColor/filmColor 空 = 跟随主题；
     selW/filmW 单位 px；图片圆角只看 imgR（px），0 就是方角，不再有单独的方角/圆角开关；
     devX/devY 是浮窗被拖到的位置，null = 用默认位置（右上角） */
@@ -2287,6 +2294,9 @@ function applySettings(){
  /* 评分菜单样式：整行多选 / 老版复选框（带全选·清空）。开关一变就重画一次，弹层开着也立刻换样 */
  const rck=!!settings.rateCk;
  if($('devRateSeg'))[...$('devRateSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===rck));
+ const fico=!!settings.filterIcon;
+ if($('devFilterSeg'))[...$('devFilterSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.f==='1')===fico));
+ document.documentElement.classList.toggle('filter-icon',fico);
  if($('fRatingPop')&&$('fRatingPop').classList.contains('show'))renderRatePop();
  syncDevRanges();   /* 自绘滑杆的填充长度（--p）跟着当前值重算一次 */
  placeDevPanel();
@@ -6531,6 +6541,10 @@ $('devBandSeg').onclick=e=>{
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
+$('devFilterSeg').onclick=e=>{
+ const b=e.target.closest('button');if(!b||!b.dataset.f)return;
+ settings.filterIcon=(b.dataset.f==='1');saveSettings();applySettings();
+};
 /* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
 $('devRateSeg').onclick=e=>{
  const b=e.target.closest('button[data-r]');if(!b)return;
