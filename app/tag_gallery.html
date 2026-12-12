@@ -1075,7 +1075,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
    浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
 /* 「顶栏图标 · 自定义」：从开发者面板弹出来的第二块浮窗，只干这一件事，别挤在长面板里 */
-#icoPanel{position:fixed;top:70px;left:16px;width:374px;z-index:195;display:none;background:var(--card);
+#icoPanel{position:fixed;top:70px;left:16px;width:316px;z-index:195;display:none;background:var(--card);
  border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
 #icoPanel .dv-head{cursor:default}
 #icoPanel .dv-body{gap:0;padding:2px 12px 10px}
@@ -1095,6 +1095,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 #icoPanel .dv-tip{margin-top:4px}
 /* 自定义图标（粘贴 SVG）用的小窗，和图标面板同一套皮 */
 #icoPanel .dv-ico.add{border-style:dashed;color:var(--sub)}
+#icoPanel .dv-ico.ghost{visibility:hidden;border-color:transparent}
 #icoPanel .dv-ico.add:hover{color:var(--accent);border-color:var(--accent)}
 #icoEdit{position:fixed;left:16px;top:16px;width:330px;z-index:205;display:none;flex-direction:column;
  background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
@@ -2489,6 +2490,8 @@ function buildBtnIcoPicks(){
   const add=document.createElement('button');add.type='button';add.className='dv-ico add';
   add.dataset.k=k;add.dataset.add='1';add.title=mine?'改自定义图标':'自定义：粘贴一段 SVG';
   add.innerHTML=CAT_SVG('<path d="M12 6.4v11.2M6.4 12h11.2"/>',12);box.appendChild(add);
+  /* 补几个隐形格子，让各行的段控都落在同一条竖线上（不然 3 颗那几行会空一截） */
+  for(let i=box.children.length;i<5;i++){const g=document.createElement('span');g.className='dv-ico ghost';box.appendChild(g)}
  });
 }
 function buildInfoRowPicks(){
