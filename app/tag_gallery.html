@@ -1273,7 +1273,7 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="按文件日期筛选（导入时保留了原 mtime）" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="dp-row"><input type="date" id="fDateFrom" aria-label="起始日期"><span class="dp-sep">至</span><input type="date" id="fDateTo" aria-label="结束日期"></div><div class="dp-acts"><button type="button" class="fb-chip" id="fDateClear">清空</button><button type="button" class="primary fb-chip" id="fDateOk">确定</button></div></div></div>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
+  <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
    <div class="chips-row"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
@@ -4398,7 +4398,10 @@ function syncBatchBtnOn(){
  const b=$('batch');if(!b)return;
  const ap=$('albumPop'),mp=$('movePop');
  const set=(id,on)=>{const el=$(id);if(el)el.classList.toggle('on',!!on)};
- set('batchAdd',b.classList.contains('tagopen'));
+ const tagOpen=b.classList.contains('tagopen');
+ set('batchAdd',tagOpen);
+ const ab=$('batchAdd');
+ if(ab){ab.title=tagOpen?'取消打标（回车打标）':'打标';ab.setAttribute('aria-label',ab.title)}
  set('batchAlbum',!!(ap&&ap.classList.contains('show')&&albumTarget&&albumTarget.mode==='batch'));
  set('batchMove',!!(mp&&mp.classList.contains('show')&&moveTarget&&moveTarget.mode==='batch'));
 }
@@ -5741,7 +5744,7 @@ $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.co
 syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={from:'',to:''};$('fDateFrom').value='';$('fDateTo').value='';renderTagPop();syncTagLabel();syncDateLabel();renderDevPop();syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
-/* 打标按钮：第一次点只把输入框浮出来（同「加入相册」），面板开着再点才真正打标 */
+/* 打标：点图标只把输入框浮出来（同「加入相册」）；回车才打标，再点图标 = 取消打标 */
 function openBatchTagPanel(){
  const b=$('batch');if(!b)return;
  b.classList.add('tagopen');
@@ -5760,9 +5763,9 @@ function placeBatchTagPanel(){
  const left=Math.max(6,Math.min(br.width-w-6,ar.left+ar.width/2-br.left-w/2));
  f.style.left=Math.round(left)+'px';
 }
-$('batchAdd').onclick=async()=>{
+/* 真正打标：只在回车时触发 */
+async function applyBatchTagFromPanel(){
  if(!selected.size){toast('先选中图片');return}
- if(!$('batch').classList.contains('tagopen')){openBatchTagPanel();return}
  const list=batchWords();
  if(!list.length){toast('先写标签名');$('batchTag').focus();return}
  /* 先拍个标签快照：撤销时把这几张的 tags 原样写回去 */
@@ -5773,6 +5776,11 @@ $('batchAdd').onclick=async()=>{
  closeBatchTagPanel();
  if(!n){toast('所选都已带这些标签');return}
  toast('已给 '+n+' 张打上 '+list.length+' 个标签',{label:'撤销',keep:8000,fn:()=>undoBatchMeta(snap,'打标')});
+}
+$('batchAdd').onclick=async()=>{
+ if(!selected.size){toast('先选中图片');return}
+ if(!$('batch').classList.contains('tagopen')){openBatchTagPanel();return}
+ closeBatchTagPanel();   /* 面板开着再点图标 = 取消打标 */
 };
 /* 点别处把标签面板收起 */
 document.addEventListener('mousedown',e=>{
@@ -5786,7 +5794,7 @@ $('batchTag').oninput=()=>{renderBatchChips();renderBatchTagQuick()};
 $('batchTag').onblur=()=>setTimeout(hideBatchTagQuick,120);  /* 延迟收起，让选单里的词先点得到 */
 $('batchTag').onkeydown=e=>{
  if(e.key==='Escape'){e.preventDefault();closeBatchTagPanel();return}
- if(e.key==='Enter')$('batchAdd').click();
+ if(e.key==='Enter'){e.preventDefault();applyBatchTagFromPanel();return}
 };
 $('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
 $('batchAlbum').onclick=()=>{if(!selected.size){toast('先选中图片');return}openAlbumPicker('batch',$('batchAlbum'))};
