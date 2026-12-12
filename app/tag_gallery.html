@@ -1122,6 +1122,32 @@ body.devdrag *{cursor:move!important}
 .dupitem input{flex:none;accent-color:var(--accent)}
 .dupitem.dim{opacity:.62}
 .dup-empty{padding:16px;text-align:center;color:var(--sub);font-size:12px}
+/* 两份并排对比：左右各一栏，图上按比例缩，视频各自能播 */
+.cmp{position:fixed;inset:0;z-index:260;display:none;align-items:center;justify-content:center;
+ background:rgba(0,0,0,.62);padding:22px}
+.cmp.show{display:flex}
+.cmpbox{width:min(1320px,97vw);height:min(92vh,900px);background:var(--panel,#fff);border-radius:14px;
+ display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.cmp-head{display:flex;align-items:baseline;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex:none}
+.cmp-head h3{font-size:15px;font-weight:600;margin:0}
+.cmp-head #cmpSub{flex:1;min-width:0;font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-panes{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border)}
+.cmp-pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.cmp-cap{flex:none;padding:8px 12px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--border)}
+.cmp-cap b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-cap span{font-size:10.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-path{font-variant-numeric:tabular-nums}
+.cmp-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#0d0d0f;padding:6px}
+.cmp-stage img,.cmp-stage video{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:4px}
+.cmp-stage video{width:100%;height:100%;background:#000}
+.cmp-foot{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--border)}
+.cmp-foot .cmp-tag{flex:1;min-width:0;font-size:11px;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-foot .cmp-del{border-color:var(--danger);color:var(--danger)}
+.dupitem{cursor:default}
+.dupitem .di-cmp{flex:none;display:flex;align-items:center;gap:4px;border:1px solid var(--border);background:transparent;
+ color:var(--sub);border-radius:99px;padding:2px 9px;font-size:10.5px;cursor:pointer}
+.dupitem .di-cmp:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.dupitem .di-cmp svg{width:11px;height:11px}
 .impbar{height:7px;border-radius:99px;background:var(--border);overflow:hidden}
 .impbar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s ease}
 .imp-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub)}
@@ -1175,7 +1201,6 @@ body.devdrag *{cursor:move!important}
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
       <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
-      <button class="icon-btn" id="btnDup" title="查找相同文件（内容相同、名字不同）" aria-label="查找相同文件"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15V5.6A2 2 0 0 1 7 3.6h7.4"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
   </div>
@@ -1393,6 +1418,11 @@ body.devdrag *{cursor:move!important}
     <div class="desc" id="libDesc">读取中…</div>
   </div>
   <div class="set-item">
+    <span class="title">重复文件</span>
+    <div class="set-line"><span id="dupSetText" style="font-size:12px;color:var(--sub);white-space:nowrap">改名另存的同一份</span><button id="setDupBtn">开始查找</button></div>
+    <div class="desc">只读大小 + 头尾和中段各 64KB 的指纹，不读整份文件。结果成组列出，点「对比」把两份并排看（视频能各自播放），确认后再把多出来的那份送进回收站。</div>
+  </div>
+  <div class="set-item">
     <span class="title">缩略图缓存</span>
     <div class="set-line"><span id="thumbStatText" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
     <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。</div>
@@ -1512,6 +1542,23 @@ body.devdrag *{cursor:move!important}
    <div class="dup-list" id="dupList"></div>
   </div>
   <div class="imp-foot"><span class="hint" id="dupHint"></span><span class="acts"><button type="button" class="fb-chip" id="dupRescan" title="重新按内容扫一遍（改过库以后用）">重新扫描</button><button type="button" class="fb-chip" id="dupKeepFirst" title="每组按修改时间保留最早的一张">每组留最早</button><button type="button" class="primary" id="dupDel" disabled>删除所选（回收站）</button></span></div>
+ </div>
+</div>
+<div id="cmpDlg" class="cmp" aria-hidden="true">
+ <div class="cmpbox" role="dialog" aria-modal="true" aria-labelledby="cmpTitle">
+  <div class="cmp-head"><h3 id="cmpTitle">对比这两份</h3><span id="cmpSub"></span><button type="button" class="imp-x" id="cmpClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="cmp-panes">
+   <section class="cmp-pane" id="cmpA">
+    <div class="cmp-cap"><b id="cmpAName"></b><span id="cmpAMeta"></span><span class="cmp-path" id="cmpAPath"></span></div>
+    <div class="cmp-stage" id="cmpAStage"></div>
+    <div class="cmp-foot"><span class="cmp-tag" id="cmpATag"></span><button type="button" class="fb-chip" id="cmpAReveal">显示位置</button><button type="button" class="fb-chip cmp-del" id="cmpADel">删除这一个</button></div>
+   </section>
+   <section class="cmp-pane" id="cmpB">
+    <div class="cmp-cap"><b id="cmpBName"></b><span id="cmpBMeta"></span><span class="cmp-path" id="cmpBPath"></span></div>
+    <div class="cmp-stage" id="cmpBStage"></div>
+    <div class="cmp-foot"><span class="cmp-tag" id="cmpBTag"></span><button type="button" class="fb-chip" id="cmpBReveal">显示位置</button><button type="button" class="fb-chip cmp-del" id="cmpBDel">删除这一个</button></div>
+   </section>
+  </div>
  </div>
 </div>
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
@@ -3442,6 +3489,12 @@ function dupGroupEl(g){
   const sub=document.createElement('div');sub.className='di-sub';sub.textContent=dupFmtDate(it.mt)+' · '+it.path;
   main.appendChild(nm);main.appendChild(sub);
   row.appendChild(cb);row.appendChild(im);row.appendChild(main);
+  /* 「对比」：拿这一张和组里那张要保留的并排看（点保留那张就跟第二张比） */
+  const cmpb=document.createElement('button');cmpb.type='button';cmpb.className='di-cmp';
+  cmpb.title='和保留的那份并排对比';
+  cmpb.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>对比';
+  cmpb.onclick=e=>{e.preventDefault();e.stopPropagation();openCmp(g,ii)};
+  row.appendChild(cmpb);
   if(keep){const k=document.createElement('span');k.className='di-keep';k.textContent='保留';row.appendChild(k)}
   wrap.appendChild(row);
  });
@@ -3477,6 +3530,71 @@ function syncDupFoot(){
  $('dupDel').disabled=!DUP_SEL.size||DUP_BUSY;
  $('dupDel').textContent=DUP_SEL.size?('删除所选 '+DUP_SEL.size+' 个'):'删除所选（回收站）';
  $('dupHint').textContent=DUP_SEL.size?('已勾选 '+DUP_SEL.size+' 个 · 约 '+dupFmtMB(mb)+'，删除后进回收站，可还原'):'勾选要删的；每组第一张默认保留';
+}
+/* ---------- 两份并排对比 ---------- */
+let CMP=null,CMP_BUSY=false;
+function cmpMeta(it){
+ const rec=byId(it.id)||{};
+ const parts=[dupFmtMB(it.mb),dupFmtDate(it.mt)||'日期未知'];
+ if(rec.w&&rec.h)parts.push(rec.w+'×'+rec.h);
+ if(rec.dur)parts.push(fmtDur(rec.dur));
+ if(rec.cat)parts.push(rec.cat);
+ return parts.join(' · ');
+}
+function cmpFill(prefix,it,tag){
+ $(prefix+'Name').textContent=it.name;
+ $(prefix+'Meta').textContent=cmpMeta(it);
+ $(prefix+'Path').textContent=it.path;
+ $(prefix+'Tag').textContent=tag||'';
+ const st=$(prefix+'Stage');st.replaceChildren();
+ const rec=byId(it.id)||{};
+ const ext=String(rec.ext||String(it.name).split('.').pop()||'').toLowerCase();
+ if(rec.video||/^(mp4|mov|m4v|webm|avi|mkv|3gp)$/.test(ext)){
+  const v=document.createElement('video');
+  v.controls=true;v.preload='metadata';v.playsInline=true;v.src='/video/'+it.id+'?e='+CACHE_EPOCH;
+  st.appendChild(v);
+ }else{
+  const im=document.createElement('img');
+  im.alt='';im.decoding='async';
+  im.src=SLOW_EXT.has(ext)?previewUrl(it.id):imageUrl(it.id);
+  im.onerror=()=>{im.onerror=null;im.src=thumbUrl(it.id)};
+  st.appendChild(im);
+ }
+}
+function openCmp(g,idx){
+ const keep=g.items[0];
+ const other=g.items[idx]||g.items.find((_,i)=>i!==0)||g.items[0];
+ const a=keep,b=(other===keep)?(g.items[1]||keep):other;
+ CMP={g:g,a:a,b:b};
+ const d=$('cmpDlg');d.classList.add('show');d.setAttribute('aria-hidden','false');
+ $('cmpSub').textContent=g.items.length+' 份 · 每份 '+dupFmtMB(g.size/1048576)+' · 内容指纹一致';
+ cmpFill('cmpA',a,'保留（最早）');
+ cmpFill('cmpB',b,'待确认');
+}
+function closeCmp(){
+ const d=$('cmpDlg');d.classList.remove('show');d.setAttribute('aria-hidden','true');
+ ['cmpAStage','cmpBStage'].forEach(id=>{const st=$(id);if(st)st.replaceChildren()});  /* 停掉视频播放 */
+ CMP=null;
+}
+async function cmpDelete(side){
+ if(!CMP||CMP_BUSY)return;
+ const it=side==='A'?CMP.a:CMP.b;
+ if(!await confirmDelete('把这一份送进回收站？\n\n'+it.name,1))return;
+ CMP_BUSY=true;
+ try{
+  const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:it.path})});
+  const j=await r.json();
+  if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
+  toast('已送入回收站：'+it.name);
+  /* 就地把它从这一组里拿掉：组里只剩一份就整组撤掉，不重扫（重扫要几秒） */
+  const g=CMP.g;
+  g.items=g.items.filter(x=>x.path!==it.path);
+  if(g.items.length<2)DUP_J.groups=DUP_J.groups.filter(x=>x!==g);
+  DUP_SEL.delete(it.path);
+  closeCmp();
+  renderDupGroups();
+  refreshAfterDelete();
+ }finally{CMP_BUSY=false}
 }
 async function dupDelete(){
  if(!DUP_SEL.size||DUP_BUSY)return;
@@ -5327,6 +5445,10 @@ document.onkeydown=e=>{
  }
  /* 导入照片对话框打开时，键盘只服务于它：Esc 先从浏览页退回选目录页，再按一次才关；
     导到一半不响应（要停得点「停止导入」）。其它键不拦，路径输入框照常能打字。 */
+ if($('cmpDlg').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeCmp()}
+  return;
+ }
  if($('dupDlg').classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();closeDup()}
   return;
@@ -5411,12 +5533,18 @@ $('fDateFrom').onchange=()=>{DATE_SEL.from=$('fDateFrom').value||'';syncDateLabe
 $('fDateTo').onchange=()=>{DATE_SEL.to=$('fDateTo').value||'';syncDateLabel();render()};
 $('fDateClear').onclick=e=>{e.stopPropagation();DATE_SEL={from:'',to:''};$('fDateFrom').value='';$('fDateTo').value='';syncDateLabel();render()};
 $('fDateOk').onclick=e=>{e.stopPropagation();togglePop('fDatePop','fDateBtn',false)};
-$('btnDup').onclick=()=>openDup();
+$('setDupBtn').onclick=()=>{closeSettings();setTimeout(openDup,120)};
 $('dupClose').onclick=()=>closeDup();
 $('dupDlg').addEventListener('click',e=>{if(e.target===$('dupDlg'))closeDup()});
 $('dupRescan').onclick=()=>{DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';$('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'})};
 $('dupKeepFirst').onclick=()=>{if(DUP_J){dupDefaultSel(DUP_J);renderDupGroups()}};
 $('dupDel').onclick=()=>dupDelete();
+$('cmpClose').onclick=()=>closeCmp();
+$('cmpDlg').addEventListener('click',e=>{if(e.target===$('cmpDlg'))closeCmp()});
+$('cmpADel').onclick=()=>cmpDelete('A');
+$('cmpBDel').onclick=()=>cmpDelete('B');
+$('cmpAReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.a.path})}).catch(()=>{})};
+$('cmpBReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={from:'',to:''};$('fDateFrom').value='';$('fDateTo').value='';renderTagPop();syncTagLabel();syncDateLabel();renderDevPop();syncSelLabels();syncFilterState();render()};

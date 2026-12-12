@@ -2649,6 +2649,46 @@ def _file_fp(p, st=None):
         return None
 
 
+DUP_FP_CACHE = {}
+DUP_FP_MID = 65536            # 中段每处读 64KB
+
+
+def _dup_fp(p, st=None):
+    """查重专用强指纹：大小 + 头尾各 64KB + 中段 1/4·1/2·3/4 各 64KB 的 sha1。
+
+    没有直接给 `_file_fp` 加料：那个是导入时逐张算的，每多读一块就多一份 I/O。
+    查重只在「大小已经撞上」的候选上算，多读 192KB 换掉一类假阳性很划算 ——
+    有些录屏 MP4 的容器头（moov）和尾部索引完全一样、大小也一样，中间内容却不同，
+    只比头尾会把两份不同的视频判成同一份。
+    """
+    try:
+        if st is None:
+            st = os.stat(p)
+        key = (p, st.st_size, int(st.st_mtime))
+        hit = DUP_FP_CACHE.get(key)
+        if hit:
+            return hit
+        n = st.st_size
+        h = hashlib.sha1(str(n).encode("ascii"))
+        with open(p, "rb") as f:
+            h.update(f.read(FP_EDGE))
+            if n > 2 * FP_EDGE:
+                f.seek(-FP_EDGE, os.SEEK_END)
+                h.update(f.read(FP_EDGE))
+            for frac in (0.25, 0.5, 0.75):
+                off = int(n * frac)
+                if 0 < off < n - DUP_FP_MID:
+                    f.seek(off)
+                    h.update(f.read(DUP_FP_MID))
+        v = h.hexdigest()
+        if len(DUP_FP_CACHE) > FP_CACHE_MAX:
+            DUP_FP_CACHE.clear()
+        DUP_FP_CACHE[key] = v
+        return v
+    except OSError:
+        return None
+
+
 # ---------- 文件身份（ident）：让标签跟着文件走，而不是跟着路径走 ----------
 # 背景：tags / album_items 的主键都是路径。程序里搬文件时会成对改路径，但用户在资源管理器
 # 改名、挪目录、换盘符之后路径就断了，标签变成无主的孤儿记录；反过来同一路径换了一张新图，
@@ -3562,7 +3602,7 @@ def _cam_scan_start(items, skip=0):
 
 
 # ---------- 查找相同文件（内容相同、名字不同）----------
-# 只按大小分桶，再对同大小的文件算 `_file_fp`（大小 + 头尾各 64KB 的 sha1），
+# 只按大小分桶，再对同大小的文件算 `_dup_fp`（大小 + 头尾 + 中段三处各 64KB 的 sha1），
 # 不读整份文件：两万张的库扫一遍是「两万次 stat + 几千次 128KB 读」，几秒量级。
 # 不用全量哈希：同一个文件被改名存两份时头尾一定一致，而全量要读几十上百 GB。
 _DUPS = {"running": False, "tok": 0, "scanned": 0, "total": 0, "groups": [],
@@ -3621,7 +3661,7 @@ def _dup_scan_worker(tok):
                 return
             by_fp = {}
             for p, st in lst:
-                fp = _file_fp(p, st)
+                fp = _dup_fp(p, st)
                 done += 1
                 if fp:
                     by_fp.setdefault(fp, []).append((p, st))
