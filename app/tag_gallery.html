@@ -165,15 +165,17 @@ html.notagbar .chips-row{display:none}
 .selpop .opt:hover{background:var(--accent-soft);color:var(--accent)}
 .selpop .opt.on{background:var(--accent);color:#fff;font-weight:400}  /* 不加重字重：max-content 的弹层不能因为选中就变宽 */
 /* 日期筛选：年一栏，选了年右边才出现月一栏；月不选＝整年 */
-.datepop{width:132px;padding:6px 0 0}
-#fDatePop{width:132px}   /* 通用 .pop 是 286 宽，而且写在后面，只能靠 id 压住 */
-#fMonPop{width:112px}
-#fDatePop>.sl,#fMonPop>.sl{padding:0 5px}
-.datepop .opt{padding:4px 5px;font-size:11.5px}
-.datepop .dp-acts{display:flex;justify-content:flex-end;padding:6px 8px;margin-top:2px;border-top:1px solid var(--border)}
+.datepop{padding:6px 0 0}
+/* 宽度跟着内容走：写死宽度会在年/月两侧留一大条空白（2026 年 + 6 这种短行尤其明显）。
+   通用 .pop 的 14px 内边距也写在后面，同样只能靠 id 收拾掉。 */
+#fDatePop{width:max-content;min-width:0;max-width:190px;padding:6px 0 0}
+#fMonPop{width:max-content;min-width:0;max-width:190px;padding:6px 0}
+#fDatePop>.sl,#fMonPop>.sl{padding:0 2px}
+.datepop .opt{padding:4px 4px;font-size:11.5px}
+.datepop .dp-acts{display:flex;justify-content:flex-end;padding:5px 6px;margin-top:2px;border-top:1px solid var(--border)}
 .datepop .fb-chip{padding:2px 8px;font-size:11px}
-#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:8px;text-align:right;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fDatePop .devn,#fMonPop .devn{flex:0 0 auto;min-width:0;white-space:nowrap}
+#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:10px;text-align:right;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 #fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 两个下拉挨着放，中间留 2px，别把「日期」这一栏撑太宽 */
 .fitem>#fMonBtn{margin-left:2px}
