@@ -6459,7 +6459,13 @@ $('albumPopNew').onkeydown=e=>{if(e.key==='Enter')$('albumPopCreate').click()};
 $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}openMovePicker('batch',$('batchMove'))};
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
 /* 标签输入区默认收起：点标题行那颗价签钮展开并聚焦 */
-$('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);if(on){showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}else{hideTagQuick()}};
+$('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);
+ if(on){
+  /* 浮窗位置在展开这一刻钉死：打上标签会把「标签」行撑高（换到第二行），
+     若还挂在 top:100% 上，整块浮窗会跟着下移，鼠标底下的胶囊就跑到别处了。 */
+  f.style.top=Math.round(f.parentElement.getBoundingClientRect().height+6)+'px';
+  showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)
+ }else{f.style.top='';hideTagQuick()}};
 $('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
 $('btnNewAlbum').onclick=async()=>{
@@ -7024,7 +7030,7 @@ document.addEventListener('click',e=>{
  const mp=$('movePop');
  if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
  const tf=$('tagfield'),ta=$('lbTagAdd');
- if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick()}
+ if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');tf.style.top='';ta.classList.remove('on');hideTagQuick()}
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
