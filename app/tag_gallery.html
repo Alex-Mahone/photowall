@@ -812,7 +812,7 @@ body.sidedrag *{cursor:col-resize!important}
 .side .tagfield .taggo svg{display:block;width:14px;height:14px}
 .side .tagfield .taggo:hover{background:var(--accent-soft);color:var(--accent)}
 .side .tagfield.open{display:block}
-.side .tagfield .tagquick{position:static;margin-top:9px;padding:0;border:0;box-shadow:none;background:transparent;max-height:196px;flex-wrap:wrap;gap:5px}
+.side .tagfield .tagquick{position:static;margin-top:9px;padding:0;border:0;box-shadow:none;background:transparent;max-height:calc(100vh - 250px);flex-wrap:wrap;gap:5px}
 /* 胶囊跟批量条打标面板那排逐项同值：1px 主题色描边、12px 字、3px 9px 内边距 */
 .side .tagfield .tagquick .tq{border-color:var(--accent);font-size:12px;padding:3px 10px;border-radius:999px}
 .hbtn{flex:0 0 auto;width:16px;height:16px;padding:0;border:0;background:none;color:var(--sub);border-radius:5px;
@@ -5478,7 +5478,7 @@ function renderTagQuick(){
    if(((y.tags||[]).includes(t))===on)return;                         /* 保存失败就不动 UI */
    if(on)applied.delete(t);else applied.add(t);
    b.classList.toggle('applied',!on);b.title=(on?'添加标签：':'取消标签：')+t;
-   drawTags();buildChips();render();
+   drawTags();buildChips();render();placeTagField();       /* 标签行变高会带动浮窗，顺手重新落位 */
   };
   f.appendChild(b);
  });
@@ -6551,7 +6551,10 @@ function placeTagField(){
  f.style.position='fixed';
  f.style.width=w+'px';
  f.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left)))+'px';
- f.style.top=Math.round(Math.min(innerHeight-60,r.bottom+6))+'px';
+ /* 先按标签行下方落位、量出高度（高度会随常用标签行数变），再保证底部不出屏 */
+ f.style.top=Math.round(r.bottom+6)+'px';
+ const h=Math.round(f.getBoundingClientRect().height);
+ f.style.top=Math.max(8,Math.min(Math.min(innerHeight-60,r.bottom+6),innerHeight-8-h))+'px';
 }
 $('btnUndoMove').onclick=()=>undoLastMove();
 $('movePopQ').oninput=e=>renderMoveFolders(e.target.value);
@@ -7117,7 +7120,11 @@ document.addEventListener('click',e=>{
  const mp=$('movePop');
  if(mp&&mp.classList.contains('show')&&!mp.contains(e.target)&&!inBtn(e.target)&&!e.target.closest('.ctxmenu'))mp.classList.remove('show');
  const tf=$('tagfield'),ta=$('lbTagAdd');
- if(tf&&tf.classList.contains('open')&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick()}
+ /* 用事件派发时的路径判断"点在浮窗里"：点胶囊会让列表重建，e.target 可能已经脱离 DOM，
+    此时 tf.contains(e.target) 为假，浮窗会被误判成点击外部而整体收起 */
+ const path=e.composedPath?e.composedPath():[];
+ const inTag=path.includes(tf)||path.includes(ta);
+ if(tf&&tf.classList.contains('open')&&!inTag&&!tf.contains(e.target)&&!ta.contains(e.target)){tf.classList.remove('open');ta.classList.remove('on');hideTagQuick()}
 });
 function pickLayout(l){setView({layout:l});toggleLayoutPop(false)}
 $('popGrid').onclick=()=>pickLayout('grid');
@@ -7170,7 +7177,7 @@ $('devBandSeg').onclick=e=>{
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
 $('devTagPack').onchange=e=>{settings.tagPack=!!e.target.checked;saveSettings();applySettings();drawTags();
- if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'))}};
+ if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'));placeTagField()}};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
 let ICO_EDIT_K=null;
 function closeIcoEdit(){const p=$('icoEdit');if(p)p.classList.remove('show');ICO_EDIT_K=null}
