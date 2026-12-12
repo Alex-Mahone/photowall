@@ -1109,12 +1109,13 @@ body.devdrag *{cursor:move!important}
 .imp-rule .rn:empty::before{content:'—';color:var(--sub);font-weight:400}
 /* 「重复文件」那一行里的删除选项：小号复选框，跟在说明后面 */
 /* 「重复文件」行右侧的删除选项：单独一列右对齐，跟下面的张数排成一条竖线，不挤在说明文字里 */
-.imp-rule .ropt{flex:0 0 auto;display:flex;justify-content:flex-end;align-items:baseline;padding:0 10px}
-.imp-rule .rdup{display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 4px;line-height:1.5;
- border:1px solid var(--border);border-radius:6px;cursor:pointer;white-space:nowrap;font-size:11px}
-.imp-rule .rdup input{width:11px;height:11px;margin:0;accent-color:var(--accent);cursor:pointer}
+/* 只要小方框 + 文字，不要外框胶囊；整列按行中线对齐，别顶到上一行的基线上去 */
+.imp-rule .ropt{flex:0 0 auto;display:flex;justify-content:flex-end;align-items:center;align-self:center;padding:0 10px}
+.imp-rule .rdup{display:inline-flex;align-items:center;gap:5px;padding:0;line-height:1.2;
+ border:0;background:none;cursor:pointer;white-space:nowrap;font-size:11px;color:var(--sub)}
+.imp-rule .rdup input{width:12px;height:12px;margin:0;accent-color:var(--accent);cursor:pointer}
 .imp-rule .rdup input:disabled{cursor:default}
-.imp-rule .rdup:has(input:checked){border-color:var(--danger);color:var(--danger)}
+.imp-rule .rdup:has(input:checked){color:var(--danger)}
 .imp-rule .rdup:has(input:disabled){opacity:.45}
 /* 查找相同文件：一组一块，组内每张一行（勾选 = 会被删掉） */
 .dupbox{width:min(760px,94vw)}
