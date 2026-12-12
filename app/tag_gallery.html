@@ -820,11 +820,16 @@ body.sidedrag *{cursor:col-resize!important}
 .side .close:hover{border-color:var(--accent);color:var(--accent)}
 .taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
 /* 侧栏属性三行：标签 / 相册 / 所属文件夹，空着就摆一个 - 占位 */
-.sprows{margin:10px 0 2px}
+.sprows{margin:0 0 2px}
 /* 三行属性：名称自己占一行（小标题），值占满整行宽度——标签一行能多放几个，长目录名也少折一点 */
 .sprow{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 0 4px;font-size:11px}
 .spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
 .spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
+/* 单行版（相册 / 所属文件夹）：名称与值同一行，省一半高度 */
+.sprow.inl{flex-direction:row;align-items:center;gap:8px;padding:1px 0 3px}
+.sprow.inl .spk{flex:0 0 58px;line-height:20px}
+.sprow.inl .spv{width:auto;flex:1 1 auto;min-width:0;padding-right:24px;line-height:20px}
+.sprow.inl .sedit{top:50%;transform:translateY(-50%)}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
 .spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
@@ -1569,8 +1574,8 @@ html.morecolor .imp-counts b{color:var(--c)}
       <div class="tagquick" id="tagQuick"></div>
      </div>
     </div>
-    <div class="sprow"><span class="spk">相册</span><div class="spv" id="alblist"></div><button type="button" class="sedit" id="btnAddAlbum" title="编辑所属相册" aria-label="编辑所属相册"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
-    <div class="sprow"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div><button type="button" class="sedit" id="btnMoveFile" title="移动到别的文件夹" aria-label="移动到别的文件夹"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
+    <div class="sprow inl"><span class="spk">相册</span><div class="spv" id="alblist"></div><button type="button" class="sedit" id="btnAddAlbum" title="编辑所属相册" aria-label="编辑所属相册"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
+    <div class="sprow inl"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div><button type="button" class="sedit" id="btnMoveFile" title="移动到别的文件夹" aria-label="移动到别的文件夹"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
    </div>
    <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
@@ -4630,8 +4635,9 @@ function placeMovePop(){
  pop.style.transform='none';           /* 位置全由下面算，别叠 CSS 里的 translateX(-50%) */
  const pr=pop.getBoundingClientRect();
  let left=wide?r.left:(r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2);
- let top=r?r.top-pr.height-10:Math.round((innerHeight-pr.height)/2-20);
- if(top<10)top=r?r.bottom+10:10;
+ /* 优先在笔下方展开（和大图侧栏「加入相册」一致）；下方放不下才翻到上面 */
+ let top=r?r.bottom+10:Math.round((innerHeight-pr.height)/2-20);
+ if(r&&(top+pr.height>innerHeight-10))top=Math.max(10,r.top-pr.height-10);
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
  if(hr)left=Math.max(hr.left+16,Math.min(hr.right-pr.width-16,left));
  pop.style.left=Math.round(left)+'px';
