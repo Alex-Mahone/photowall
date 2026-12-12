@@ -271,12 +271,12 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
  flex-direction:column;align-items:stretch;gap:6px;padding:9px 10px;background:var(--card);border:1px solid var(--border);
  border-radius:11px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
 .batch.tagopen .btagfield{display:flex;animation:popIn .16s ease-out}
-.batch .btagfield input[type=text]{width:100%;box-sizing:border-box}
+.batch .btagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px}
 /* 输入框右侧那个回车图标：打标面板、加入相册共用，不碰键盘也能提交 */
 .batch .btagfield .tagline,.album-new .tagline{position:relative;display:block;width:100%}
 .batch .btagfield .tagline input[type=text],.album-new .tagline input[type=text]{padding-right:38px}
 .batch .btagfield .taggo,.album-new button.taggo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;margin:0;
- border:0;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+ border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
  background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
 .batch .btagfield .taggo svg,.album-new button.taggo svg{display:block;width:15px;height:15px}
 .batch .btagfield .taggo:hover,.batch .btagfield .taggo.on,
@@ -296,7 +296,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 批量栏标签胶囊：与大图侧栏 .tq 同一观感——可见边框 + 强调色浅底。
    必须写在 .batch button:not(.primary) 之后并提高权重，否则会被那条的白底覆盖成「边框没了」。 */
 .batch .tagquick .tq{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);
-  padding:3px 8px;font-size:12px;line-height:1;border-radius:6px;box-sizing:border-box;
+  padding:3px 9px;font-size:12px;line-height:1;border-radius:999px;box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;min-height:24px;height:24px}
 /* 「收起/···」跟标签同高同字号：之前它按 button 默认 13px 行高算出 26px，和 30px 的胶囊对不齐 */
 .batch .tagquick .tq.more{background:transparent;border-color:var(--border);color:var(--sub);
@@ -960,7 +960,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .album-new{display:flex;gap:6px}
 /* 新相册的输入框和旁边「新建」按钮同一套胶囊圆角，别一边方一边圆 */
-.album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:var(--btn-radius);border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
+.album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 .album-new input:focus{border-color:var(--accent)}
 .album-new button{flex:none;font-size:12px;padding:6px 10px}
 .arow{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;cursor:pointer;user-select:none}
