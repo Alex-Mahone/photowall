@@ -787,7 +787,7 @@ body.sidedrag *{cursor:col-resize!important}
 /* 侧栏「标签 / 相册」两区的动作收成一行小圆钮（跟批量条同款），省纵向空间 */
 .side h3.hrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .side h3.hrow .hrow-t{margin-right:2px}
-.sedit{flex:0 0 auto;width:20px;height:20px;margin-left:2px;padding:0;border:0;border-radius:5px;background:none;color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:color .12s,background .12s}
+.sedit{position:absolute;top:2px;right:0;width:20px;height:20px;padding:0;border:0;border-radius:5px;background:none;color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:color .12s,background .12s}
 .sedit svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .sedit:hover{background:var(--accent-soft);color:var(--accent)}
 .sedit.on{color:var(--accent);background:var(--accent-soft)}
@@ -818,9 +818,10 @@ body.sidedrag *{cursor:col-resize!important}
 .taglist{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px;min-height:24px}
 /* 侧栏属性三行：标签 / 相册 / 所属文件夹，空着就摆一个 - 占位 */
 .sprows{margin:10px 0 2px}
-.sprow{position:relative;display:flex;align-items:flex-start;gap:8px;padding:2px 0;font-size:11px}
-.spk{flex:0 0 60px;white-space:nowrap;color:var(--sub);line-height:20px}
-.spv{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
+/* 三行属性：名称自己占一行（小标题），值占满整行宽度——标签一行能多放几个，长目录名也少折一点 */
+.sprow{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 0 4px;font-size:11px}
+.spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
+.spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
 .spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
