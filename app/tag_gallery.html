@@ -4904,9 +4904,12 @@ function exifHtml(d){
  add('曝光',exp.join(' · '));
  /* 拍摄模式：曝光补偿 · 测光 · 闪光 · 白平衡；后面那颗 i 点开看其余字段 */
  const more=Array.isArray(d.extra)?d.extra:[];
- if(d.mode||more.length){
-  rows.push('<div class="exifk">拍摄模式</div><div class="exifv">'+esc(d.mode||'—')+
+ if(d.mode){
+  rows.push('<div class="exifk">拍摄模式</div><div class="exifv">'+esc(d.mode)+
    (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
+ }else if(more.length){
+  /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
+  rows.push('<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
  }
  /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事 */
  if(d.gps&&d.gps.text){
