@@ -544,7 +544,9 @@ html.rz-nofx .card img{transition:none!important}
 .zoombar input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .zoombar output{min-width:36px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .tbtn.danger:hover{background:rgba(196,43,28,.1);color:var(--danger)}
-.lbbody{flex:1;display:flex;min-height:0;padding-right:300px} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
+/* 信息栏宽度可拖动（拖 #lbSplitR 改 --side-w，松手落 settings.lbSideW）。
+   三处一起跟着走：正文让出的位置、信息栏本身、胶片条右边让出的 300px。 */
+.lbbody{flex:1;display:flex;min-height:0;padding-right:var(--side-w,300px)} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
 /* 画面适配：宽高比和窗口不一致时「铺满窄的那条边」——
    长图按宽度铺满、上下滚；超宽图按高度铺满、左右拖。
    所以这里默认就是可滚容器，且用 safe center（溢出时从左上开始，不会被居中裁掉一截）。
@@ -694,10 +696,19 @@ html.lbopen,html.setopen{scrollbar-gutter:auto}
 html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 信息栏贴边、和顶栏同色，不再是一块浮起来的圆角卡片 */
 /* 信息栏：内容超出时才滚，且不显示滚动条（滚轮照常可用），也不再为滚动条预留槽位 */
-.side{position:absolute;top:50px;right:0;bottom:0;width:300px;box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:16px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.side{position:absolute;top:50px;right:0;bottom:0;width:var(--side-w,300px);box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:16px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
 .side::-webkit-scrollbar{width:0;height:0;display:none}
 #lb.noside .side{display:none}
 #lb.noside .lbbody,#lb.immersive .lbbody{padding-right:0}
+/* 信息栏左缘的拖拽条：大图态且信息栏显示时贴在信息栏边上。
+   10px 里大部分放在信息栏这一侧——视频态 mpv 是原生窗口，会盖住预览区最后几个像素，
+   拖拽条全放在预览区一侧的话，那一半根本点不到（实测只能点中 3px）。 */
+#lbSplitR{position:absolute;top:50px;bottom:0;right:calc(var(--side-w,300px) - 9px);width:12px;
+          cursor:col-resize;z-index:7;touch-action:none;display:none}
+#lb.show #lbSplitR{display:block}
+#lb.noside #lbSplitR,#lb.immersive #lbSplitR{display:none}
+body.sidedrag{cursor:col-resize!important;user-select:none!important}
+body.sidedrag *{cursor:col-resize!important}
 .side h3{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.06em;margin:18px 0 7px;padding-top:14px;border-top:1px solid var(--border)}
 .side h3:first-child{margin-top:0;padding-top:0;border-top:none}
 .side .close{float:none;display:block;width:100%;background:var(--bg);border:1px solid var(--border);color:var(--fg);border-radius:7px;padding:6px 9px;cursor:pointer;font-size:11px}
@@ -728,11 +739,12 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 底线胶片条：不显示滚动条，鼠标滚轮上下滚就横向走。
    每格固定尺寸 + object-fit:cover：竖图不再被 max-width 夹窄后左右留出两条
    浅色衬底（用户截图里的"白线"），未选中的也不再压到 .55 那么淡。 */
-/* 胶片条只占预览区宽度：右边让开 300px 信息栏，隐藏信息栏时再铺满 */
-.filmwrap{position:relative;flex:0 0 auto;margin-right:300px}
+/* 胶片条只占预览区宽度：右边让开信息栏（宽度跟着 --side-w 走），隐藏信息栏时再铺满 */
+.filmwrap{position:relative;flex:0 0 auto;margin-right:var(--side-w,300px)}
 #lb.noside .filmwrap{margin-right:0}
-/* 顶边整条可拖：不加任何高亮/光带，只保留系统光标与拖动期间的鼠标锁定 */
-.filmgrip{position:absolute;top:0;left:0;right:0;height:10px;z-index:6;cursor:row-resize}
+/* 顶边整条可拖：不加任何高亮/光带，只保留系统光标与拖动期间的鼠标锁定。
+   高度给到 12px：视频态下 mpv 原生窗口贴着预览区下沿，太窄容易被它压掉。 */
+.filmgrip{position:absolute;top:0;left:0;right:0;height:12px;z-index:6;cursor:row-resize}
 body.filmdrag{cursor:row-resize!important;user-select:none!important}
 body.filmdrag *{cursor:row-resize!important}
 .filmnav{position:absolute;top:50%;translate:0 -50%;width:26px;height:26px;box-sizing:border-box;
@@ -1277,6 +1289,7 @@ body.devdrag *{cursor:move!important}
    </div>
   </aside>
  </div>
+ <div id="lbSplitR" title="左右拖动调整信息栏宽度；双击恢复 300"></div>
  <div class="filmwrap" id="filmwrap">
   <div class="filmgrip" id="filmgrip" title="上下拖动调整预览条高度"></div>
   <button class="filmnav l" id="filmPrev" title="向左滚动预览条" aria-label="向左滚动预览条"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
@@ -1628,7 +1641,11 @@ function mpvHeal(){
  const availW=Math.max(180,Math.round(main.width));
  const availH=Math.max(180,Math.round(main.height)-Math.round(barH));
  const cw=Math.round(parseFloat(w.style.width)||0),ch=Math.round(parseFloat(w.style.height)||0);
- if(Math.abs(cw-availW)>2||Math.abs(ch-(availH+Math.round(barH)))>2)mpvFit(mpvCurrent);
+ /* mpvbox 也要比：只比 wrap 的话，wrap 对上了、box 还停在上一份更大的尺寸，
+    原生面板就会比预览区多出一截，压住胶片条顶边那条拖拽带（实测视频态拖不动就是这个）。 */
+ const bw=Math.round(parseFloat(b.style.width)||0),bh=Math.round(parseFloat(b.style.height)||0);
+ if(Math.abs(cw-availW)>2||Math.abs(ch-(availH+Math.round(barH)))>2
+    ||Math.abs(bw-availW)>1||Math.abs(bh-availH)>1)mpvFit(mpvCurrent);
 }
 function mpvRect(){
  mpvHeal();
@@ -3993,21 +4010,62 @@ function updateFilmArrows(){
  if(l)l.onclick=()=>go(-1);
  if(r)r.onclick=()=>go(1);
 })();
-/* 顶边拖动改胶片条高度：只动预览区，右侧信息栏不跟着缩 */
+/* 顶边拖动改胶片条高度：只动预览区，右侧信息栏不跟着缩。
+   高度落 settings.lbFilmH（56–240），下次开图沿用；视频态每动一下就把 mpv 面板重算一次。 */
 (function(){
  const grip=$('filmgrip'),el=$('film');if(!grip||!el)return;
+ const MINF=56,MAXF=240;
+ const apply=h=>{el.style.setProperty('--film-h',h+'px');if(mpvCurrent)mpvFit(mpvCurrent);updateFilmArrows()};
+ const h0=+settings.lbFilmH||0;
+ if(h0>=MINF&&h0<=MAXF)apply(h0);
  grip.addEventListener('mousedown',e=>{
   e.preventDefault();
   const y0=e.clientY,h0=el.getBoundingClientRect().height;
-  const move=ev=>{const h=Math.max(56,Math.min(240,h0+y0-ev.clientY));
-    el.style.setProperty('--film-h',h+'px');updateFilmArrows()};
+  const move=ev=>{apply(Math.max(MINF,Math.min(MAXF,h0+y0-ev.clientY)))};
   const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);
     document.body.classList.remove('filmdrag');
-    document.body.style.userSelect='';document.body.style.cursor=''};
+    document.body.style.userSelect='';document.body.style.cursor='';
+    if(mpvCurrent)mpvRect();
+    const nh=Math.round(el.getBoundingClientRect().height);
+    if(nh!==settings.lbFilmH){settings.lbFilmH=nh;saveSettings()}};
   document.body.classList.add('filmdrag');
   document.body.style.userSelect='none';document.body.style.cursor='ns-resize';
   document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
  });
+})();
+/* 信息栏宽度可拖动：拖 #lbSplitR 改 --side-w（240–560，并至少给预览区留 420px），
+   松手落 settings.lbSideW，双击回 300。正文让位 / 信息栏 / 胶片条右边让位三处都吃这个变量。 */
+(function(){
+ const sp=$('lbSplitR');if(!sp)return;
+ const MIN=240,MAX=560,KEEP=420;
+ const side=()=>document.querySelector('#lb .side');
+ const apply=w=>{
+  const cap=Math.max(MIN,Math.min(MAX,window.innerWidth-KEEP));
+  const px=Math.round(Math.max(MIN,Math.min(cap,w)));
+  document.documentElement.style.setProperty('--side-w',px+'px');
+  if(mpvCurrent)mpvFit(mpvCurrent);
+  return px;
+ };
+ const w0=+settings.lbSideW||0;
+ if(w0>=MIN&&w0<=MAX)apply(w0);
+ let on=false,startX=0,startW=0;
+ const move=e=>{if(!on)return;apply(startW-(e.clientX-startX))};
+ const up=e=>{
+  if(!on)return;on=false;document.body.classList.remove('sidedrag');
+  try{sp.releasePointerCapture(e.pointerId)}catch(_){}
+  sp.removeEventListener('pointermove',move);sp.removeEventListener('pointerup',up);sp.removeEventListener('pointercancel',up);
+  if(mpvCurrent)mpvRect();
+  const nw=Math.round(side().getBoundingClientRect().width);
+  if(nw!==settings.lbSideW){settings.lbSideW=nw;saveSettings()}
+ };
+ sp.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;e.preventDefault();
+  on=true;startX=e.clientX;startW=side().getBoundingClientRect().width;
+  document.body.classList.add('sidedrag');
+  try{sp.setPointerCapture(e.pointerId)}catch(_){}
+  sp.addEventListener('pointermove',move);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
+ });
+ sp.addEventListener('dblclick',()=>{apply(300);settings.lbSideW=300;saveSettings();if(mpvCurrent)mpvRect()});
 })();
 function drawTags(){const x=shown[cur];const el=$('taglist');el.innerHTML='';(x.tags||[]).forEach(t=>{
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
