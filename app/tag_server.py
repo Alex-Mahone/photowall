@@ -2196,30 +2196,46 @@ def thumb_stats():
     return st
 
 
+THUMB_WORKERS = 3         # 缩略图并行线程数：实测 60 张 4.87s → 2.23s（2.2×）；4 线程 1.57s，但会跟界面抢 CPU
+
+
 def _thumb_worker(gen):
     files = list(FILES)
     _thumb_state.update({"running": True, "gen": gen, "done": 0, "total": len(files),
                          "failed": 0, "stage": "working", "t0": time.time()})
-    done = 0
-    for p in files:
-        if gen != _lib_gen[0]:
-            return      # 已换库，交给新任务；别把旧库进度写进当前状态
-        tp = os.path.join(THUMBS, fid(p) + ".jpg")
-        if os.path.exists(tp):
-            done += 1
-            _thumb_state["done"] = done
-            continue
-        # 用户正在看/点的时候让路，别抢 CPU
-        while time.time() - _LAST_ACT[0] < 1.2:
-            time.sleep(0.4)
+
+    def bump(failed=False):
+        with _thumb_lock:
+            if failed:
+                _thumb_state["failed"] = _thumb_state.get("failed", 0) + 1
+            _thumb_state["done"] = _thumb_state.get("done", 0) + 1
+
+    def run_part(part):
+        for p in part:
             if gen != _lib_gen[0]:
-                return
-        try:
-            make_thumb(p)
-        except Exception:
-            _thumb_state["failed"] += 1
-        done += 1
-        _thumb_state["done"] = done
+                return      # 已换库，交给新任务；别把旧库进度写进当前状态
+            tp = os.path.join(THUMBS, fid(p) + ".jpg")
+            if os.path.exists(tp):
+                bump()
+                continue
+            # 用户正在看/点的时候让路，别抢 CPU（几条线程一起停，一起等）
+            while time.time() - _LAST_ACT[0] < 1.2:
+                if gen != _lib_gen[0]:
+                    return
+                time.sleep(0.4)
+            try:
+                make_thumb(p)
+                bump()
+            except Exception:
+                bump(failed=True)
+
+    n = max(1, min(THUMB_WORKERS, len(files) or 1))
+    threads = [threading.Thread(target=run_part, args=(files[i::n],), daemon=True)
+               for i in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     with _thumb_lock:
         if gen == _lib_gen[0]:
             _thumb_state["running"] = False
