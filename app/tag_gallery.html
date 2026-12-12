@@ -776,7 +776,7 @@ body.sidedrag *{cursor:col-resize!important}
       cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .hbtn:hover{color:var(--accent);background:var(--accent-soft)}
-.infopick{width:224px;padding:9px 10px 10px;border-radius:14px}
+.pop.infopick{width:238px;padding:9px 10px 10px;border-radius:14px;z-index:140}
 .infopick .ip-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--sub);margin-bottom:7px}
 .infopick .ip-h b{font-weight:600;color:var(--fg)}
 .infopick .ip-x{cursor:pointer;font-size:14px;line-height:1;color:var(--sub);padding:0 1px}
@@ -1130,7 +1130,7 @@ body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 .dv-ico:hover{border-color:var(--accent);color:var(--accent)}
 .dv-ico.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 /* 信息栏项目：两列小胶囊，亮着=显示，点暗=收走那一行 */
-.ipgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.ipgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .ipgrid button{border:1px solid var(--border);background:var(--card);color:var(--sub);
                border-radius:7px;font-size:11px;line-height:1.5;padding:3px 0;cursor:pointer;font-family:inherit}
 .ipgrid button:hover{border-color:var(--accent);color:var(--accent)}
@@ -1427,7 +1427,7 @@ html.morecolor .imp-counts b{color:var(--c)}
    </div>
 </div>
 
-<div class="pop fixed infopick" id="infoPick">
+<div class="pop infopick" id="infoPick">
   <div class="ip-h"><b>信息栏显示</b><span class="ip-x" id="infoPickX" role="button" aria-label="关闭">×</span></div>
   <div class="ipgrid" id="infoRowsPick"></div>
 </div>
@@ -6784,10 +6784,13 @@ function openInfoPick(btn){
  const p=$('infoPick'),w=btn.getBoundingClientRect();
  p.style.visibility='hidden';p.classList.add('show');
  const pw=p.offsetWidth,ph=p.offsetHeight;
- let left=w.left-pw-8;                       /* 侧栏贴右边，默认往左弹 */
- if(left<8)left=Math.min(innerWidth-pw-8,w.right+8);
+ const side=document.querySelector('#lb .side');
+ const sl=side?side.getBoundingClientRect().left:w.left;
+ let left=sl-pw-10;                          /* 落在信息栏左边，别盖住要调的那几行 */
+ if(left<8)left=Math.max(8,Math.min(innerWidth-pw-8,w.left));
  const top=Math.max(8,Math.min(innerHeight-ph-8,w.top-8));
  p.style.left=Math.round(left)+'px';p.style.right='auto';p.style.top=Math.round(top)+'px';
+ p.style.bottom='auto';p.style.transform='none';
  p.style.visibility='';
 }
 $('btnInfoPick').onclick=e=>{
