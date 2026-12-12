@@ -514,16 +514,19 @@ html.rz-nofx .card img{transition:none!important}
 .card .badge-hidden{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}   /* 右上让给勾选框，角标挪到左上 */
 .card .badge-vid{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
-.card .ov{position:absolute;inset:auto 0 0 0;padding:26px 9px 8px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:1.45}
+.card .ov{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;
+ padding:14px 9px 9px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:0}
 .card:hover .ov{opacity:1}
-.card .ov .n{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .ov .mini{display:inline-block;background:rgba(255,255,255,.22);color:#fff;padding:0 5px;border-radius:4px;font-size:9px;margin:3px 3px 0 0;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .ov .n{flex:0 0 100%;display:block;font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ov .mini{display:inline-block;background:rgba(255,255,255,.22);color:#fff;padding:0 5px;border-radius:4px;font-size:9px;line-height:13px;margin:0;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 缩略图下方的信息行（对齐 Billfish：名称一行、类型/大小/尺寸一行） */
 .card .cap{display:none;flex:none;padding:5px 2px 0;line-height:1.35;text-align:center;overflow:hidden}
 .card.has-cap .cap{display:block}
 .card.has-cap:hover .ov{display:block}    /* 有信息行时仍要露标签：只省掉重复的名称，不整层关掉 */
 .card.capname .ov .n{display:none}
-.card.capname .ov{padding:14px 9px 4px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.26) 60%,transparent)}
+.card.capname .ov{display:flex;flex-wrap:wrap;align-items:center;gap:3px;line-height:0;padding:12px 9px 9px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.26) 60%,transparent)}
+/* 用 flex 排，行内盒的基线余白就没了，胶囊底边 = 内边距，左 9 / 下 9 才真正一样宽 */
+.card.capname .ov .mini{margin:0;line-height:13px}
 .card.list .ov{display:none}   /* 列表视图缩略图只有 44px，叠字看不清，名称/参数在右侧已有 */
 .card .cap .cn{display:block;font-size:11px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .cap .cm{display:block;font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
