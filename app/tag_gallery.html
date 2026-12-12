@@ -848,7 +848,7 @@ body.sidedrag *{cursor:col-resize!important}
 .side input[type=text]{width:100%;background:var(--bg);color:var(--fg);border-color:var(--border)}
 /* 标签输入框聚焦时弹出的常用标签胶囊：绝对定位浮层，不推挤下面的备注/相册 */
 .tagfield{position:relative}
-.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow-y:auto}
+.tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow-y:auto;scrollbar-gutter:stable}
 .tagquick.show{display:flex}
 .tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
 .tagquick .tq:hover{border-color:var(--accent)}
@@ -5268,17 +5268,25 @@ function mpvRectSoon(){
    不按原顺序硬排：每行从剩下的胶囊里挨个找"还放得下的"，放不下就跳过去找更窄的顶上，
    被跳过的那颗顺延到下一行——每行都尽量吃到容器右边缘，整体行数通常比原顺序少一行。
    顺序大体保留，只有为了填满才被提前/顺延；排不出更好结果时不动 DOM。 */
+function packSoon(el){
+ if(!el)return;
+ if(!document.documentElement.classList.contains('tagpack'))return;
+ el.style.visibility='hidden';
+ const done=()=>{el.style.visibility=''};
+ if(packChips(el)){done();return}
+ requestAnimationFrame(()=>{ if(packChips(el)){done();return} requestAnimationFrame(done) });
+}
 function packChips(el){
- if(!el||!document.documentElement.classList.contains('tagpack'))return;
+ if(!el||!document.documentElement.classList.contains('tagpack'))return false;
  const kids=[...el.children];
- if(kids.length<2)return;
- const avail=el.clientWidth;if(avail<40)return;            /* 收起来的浮窗量不到宽度，等显示后再排 */
+ if(kids.length<2)return true;
+ const avail=el.clientWidth;if(avail<40)return false;      /* 收起来的浮窗量不到宽度，等显示后再排 */
  const cs=getComputedStyle(el),gap=parseFloat(cs.columnGap||cs.gap)||0;
  const W=kids.map(b=>b.getBoundingClientRect().width);
- if(W.some(w=>!w))return;
+ if(W.some(w=>!w))return false;
  const rowOf=b=>Math.round(b.getBoundingClientRect().top);
  const before=new Set(kids.map(rowOf)).size;
- if(before<2)return;
+ if(before<2)return true;
  /* 一、按宽度从大到小往行里塞（First-Fit Decreasing）：大块先落位，小碎块最后正好补缝，
     这样才可能比"按原顺序硬铺"少一行。 */
  let rows=[];
@@ -5286,7 +5294,7 @@ function packChips(el){
   for(const r of rows){const used=r.sum+(r.items.length?gap:0)+W[i];if(used<=avail+0.5){r.items.push(i);r.sum=used;return}}
   rows.push({items:[i],sum:W[i]});
  });
- if(rows.length>=before)return;                             /* 省不出行数就不动，宁可保持原顺序 */
+ if(rows.length>=before)return true;                        /* 省不出行数就不动，宁可保持原顺序 */
  /* 二、顺序尽量别乱：行内按原序号排、行间按各行最小序号排——先来的还在前面，只是断行位置换了 */
  const norm=rs=>{const t=rs.map(r=>({items:r.items.slice().sort((a,b)=>a-b),sum:r.sum}));
   t.sort((a,b)=>a.items[0]-b.items[0]);return t};
@@ -5295,14 +5303,14 @@ function packChips(el){
  const f=document.createDocumentFragment();
  flat(best).forEach(i=>f.appendChild(kids[i]));
  el.appendChild(f);
+ return true;
 }
 function drawTags(){const x=shown[cur];const el=$('taglist');if(!el||!x)return;el.innerHTML='';
  const ts=x.tags||[];
  if(!ts.length){el.innerHTML='<span class="spnone">-</span>';return}
  ts.forEach(t=>{
  const b=document.createElement('span');b.className='tagx';b.textContent=t+' ×';b.onclick=()=>setTags(x,(x.tags||[]).filter(y=>y!==t));el.appendChild(b)});
- packChips(el);                                          /* 侧栏刚展开时可能还量不到宽度，下一帧再试一次 */
- requestAnimationFrame(()=>packChips(el));
+ packSoon(el);                                           /* 排好再露面，别让人看见"先铺一遍再换行" */
 }
 /* 所属文件夹：取路径的上一级目录名，鼠标停住看全路径 */
 function drawDir(){const x=shown[cur],el=$('dirlist');if(!el||!x)return;el.innerHTML='';
@@ -5483,7 +5491,7 @@ function renderTagQuick(){
  }
  el.replaceChildren(f);
 }
-function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show');packChips($('tagQuick'))}
+function showTagQuick(){renderTagQuick();$('tagQuick').classList.add('show')}
 function hideTagQuick(){$('tagQuick').classList.remove('show')}
 /* 批量栏常用标签：点一下先"选中"，再点打标按钮才真正打上。
    这样一次可以攒好几个词、确认无误再落盘（用户要求：先选中标签 → 图上出现选中标签 → 点打标）。
