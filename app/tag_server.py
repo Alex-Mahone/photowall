@@ -3364,7 +3364,8 @@ def _imp_snapshot():
             return {"ok": True, "state": "idle"}
         out = {k: job.get(k) for k in
                ("id", "state", "dir", "total", "done", "current", "counts",
-                "skipped", "dups", "failed", "deleted", "deleted_dups", "only_new", "delete_src")}
+                "skipped", "dups", "failed", "deleted", "deleted_dups",
+                "only_new", "delete_src", "delete_dup")}
         out["errors"] = list(job.get("errors") or [])[-5:]
         out["error_count"] = len(job.get("errors") or [])
         t1 = job.get("t1") or time.time()
@@ -3445,7 +3446,7 @@ def _imp_worker(job):
                 job["current"] = name
         # 判重跳过的原件：库里已经有同一份，勾了「送回收站」就一并清掉，
         # 否则用户导完一批，源目录里那些「其实已经在库里」的原件还得手工收拾
-        if job["delete_src"] and job.get("dups_src"):
+        if job.get("delete_dup") and job.get("dups_src"):
             for p in job["dups_src"]:
                 if _IMP_STOP[0]:
                     break
@@ -3510,7 +3511,7 @@ def _imp_roots(src):
     return roots, err
 
 
-def imp_start(src, only_new, delete_src):
+def imp_start(src, only_new, delete_src, delete_dup=False):
     roots, err = _imp_roots(src)
     if err:
         return {"ok": False, "error": err}
@@ -3522,7 +3523,7 @@ def imp_start(src, only_new, delete_src):
         _IMP_BUSY[0] = True        # 遍历要几秒，这期间再点一次不能起第二个线程
     try:
         items, skip, stub, dup_src = _media_walk(roots, only_new=bool(only_new))
-        if not items and not (delete_src and dup_src):
+        if not items and not (delete_dup and dup_src):
             return {"ok": False, "error": "这个文件夹里没有可导入的图片或视频（或都已导入）",
                     "skipped": skip, "stub": stub}
         job = {"id": "%d" % int(time.time() * 1000), "state": "running",
@@ -3531,7 +3532,7 @@ def imp_start(src, only_new, delete_src):
                "lib": LIB, "items": items, "total": len(items), "done": 0, "current": "",
                "counts": {"01": 0, "02": 0, "03": 0, "04": 0},
                "skipped": skip, "stub": stub, "dups": 0, "failed": 0, "deleted": 0, "errors": [],
-               "dups_src": dup_src, "deleted_dups": 0,
+               "dups_src": dup_src, "deleted_dups": 0, "delete_dup": bool(delete_dup),
                "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
         _IMP_STOP[0] = False
         with _IMP_LOCK:
@@ -4444,7 +4445,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(imp_start(d.get("dirs") or d.get("dir", ""), d.get("only_new", True),
-                                     d.get("delete_src", False)))
+                                     d.get("delete_src", False), d.get("delete_dup", False)))
             return
         if u.path == "/api/import_stop":
             _IMP_STOP[0] = True
