@@ -293,10 +293,12 @@ html.notagbar .chips-row{display:none}
 /* 输入框右侧那个回车图标：打标面板、加入相册共用，不碰键盘也能提交 */
 .batch .btagfield .tagline,.album-new .tagline{position:relative;display:block;width:100%}
 .batch .btagfield .tagline input[type=text],.album-new .tagline input[type=text]{padding-right:38px}
-.batch .btagfield .taggo,.album-new button.taggo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;margin:0;
+/* 三处标签输入框统一 30px 高：26px 的回车钮塞进去上下各 2px，和右端 2px 齐平 */
+.batch .btagfield .tagline input[type=text],.album-new .tagline input[type=text],.side .tagfield .tagline input[type=text]{height:30px}
+.batch .btagfield .taggo,.album-new button.taggo{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;margin:0;
  border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
  background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
-.batch .btagfield .taggo svg,.album-new button.taggo svg{display:block;width:15px;height:15px}
+.batch .btagfield .taggo svg,.album-new button.taggo svg{display:block;width:14px;height:14px}
 .batch .btagfield .taggo:hover,.batch .btagfield .taggo.on,
 .album-new button.taggo:hover,.album-new button.taggo.on{background:var(--accent);color:#fff}
 /* 相册那行：输入框改由 .tagline 包一层，wrapper 要顶满剩余宽度，输入框再撑满 wrapper，
@@ -790,7 +792,7 @@ body.sidedrag *{cursor:col-resize!important}
 .lbi svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .lbi#btnAddAlbum svg{width:19px;height:19px;stroke-width:1.75}
 .lbi#btnMoveFile svg{width:17px;height:17px;stroke-width:1.75}
-.lbi#lbTagAdd svg{width:18px;height:18px;stroke-width:1.8}
+.lbi#lbTagAdd svg{width:17px;height:17px;stroke-width:1.8}
 .lbi:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .lbi.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .lbi.on:hover{filter:brightness(1.06)}
@@ -799,13 +801,13 @@ body.sidedrag *{cursor:col-resize!important}
 .side .tagfield{display:none;position:absolute;top:calc(100% + 8px);left:0;width:100%;z-index:40;box-sizing:border-box;padding:11px 12px;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
 .side .tagfield .tagline{position:relative;display:block;width:100%}
 .side .tagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px;padding-right:38px}
-.side .tagfield .taggo{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;margin:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
-.side .tagfield .taggo svg{display:block;width:15px;height:15px}
+.side .tagfield .taggo{position:absolute;right:4px;right:3px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;margin:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--chip,#efefef);color:#9a9a9a;transition:background .15s,color .15s}
+.side .tagfield .taggo svg{display:block;width:14px;height:14px}
 .side .tagfield .taggo:hover{background:var(--accent-soft);color:var(--accent)}
 .side .tagfield.open{display:block}
 .side .tagfield .tagquick{position:static;margin-top:9px;padding:0;border:0;box-shadow:none;background:transparent;max-height:196px;flex-wrap:wrap;gap:5px}
 /* 胶囊跟批量条打标面板那排逐项同值：1px 主题色描边、12px 字、3px 9px 内边距 */
-.side .tagfield .tagquick .tq{border-color:var(--accent);font-size:12px;padding:3px 9px}
+.side .tagfield .tagquick .tq{border-color:var(--accent);font-size:12px;padding:3px 10px;border-radius:999px}
 .hbtn{flex:0 0 auto;width:16px;height:16px;padding:0;border:0;background:none;color:var(--sub);border-radius:5px;
       cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -828,7 +830,7 @@ body.sidedrag *{cursor:col-resize!important}
 .tagfield{position:relative}
 .tagquick{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;flex-wrap:wrap;gap:5px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow-y:auto}
 .tagquick.show{display:flex}
-.tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
+.tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
 .tagquick .tq:hover{border-color:var(--accent)}
 .tagquick .tq.more{background:none;border-color:var(--border);color:var(--sub);letter-spacing:1px;font-size:13px;line-height:1.1}
 /* 「收起」两个字跟胶囊同字号；12px 的字距只留给「···」那三个点（点太小会糊成一条） */
