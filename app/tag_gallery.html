@@ -784,6 +784,8 @@ body.sidedrag *{cursor:col-resize!important}
 .tagquick .tq{border:1px solid transparent;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
 .tagquick .tq:hover{border-color:var(--accent)}
 .tagquick .tq.more{background:none;border-color:var(--border);color:var(--sub);letter-spacing:1px;font-size:13px;line-height:1.1}
+/* 「收起」两个字跟胶囊同字号；12px 的字距只留给「···」那三个点（点太小会糊成一条） */
+.tagquick .tq.more.moretxt{font-size:11px;letter-spacing:0;line-height:1.2}
 .tagquick .tq.applied{opacity:.45}
 .starpick span{cursor:pointer;font-size:0;line-height:0;color:var(--border)}
 .starpick svg{width:16px;height:16px;display:block}
@@ -5012,6 +5014,7 @@ function renderTagQuick(){
  if(all.length>10){
   const m=document.createElement('button');m.type='button';m.className='tq more';
   m.textContent=tagQuickMore?'收起':'···';m.title=tagQuickMore?'收起常用标签':'展开更多常用标签';
+  m.classList.toggle('moretxt',tagQuickMore);
   m.onmousedown=e=>e.preventDefault();m.onclick=()=>{tagQuickMore=!tagQuickMore;renderTagQuick()};
   f.appendChild(m);
  }
