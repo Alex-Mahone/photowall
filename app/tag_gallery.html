@@ -267,11 +267,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
   /* 并进卡片后横向铺满一条，不再按「每行 5 个」分组，避免 280 宽下每组各自换行、排得参差 */
   flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;justify-content:center}
 .batch .btagfield .tagquick .tqrow{display:contents}
-.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:320px;box-sizing:border-box;
+.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:288px;box-sizing:border-box;
  flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px;background:var(--card);border:1px solid var(--border);
  /* 圆角跟着里面的胶囊走：11px 的直角卡片配一水儿药丸显得不搭，收到 16px 更统一 */
  border-radius:16px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
 .batch.tagopen .btagfield{display:flex;animation:popIn .16s ease-out}
+/* 面板开着就一直显示常用标签：原来靠 focus 才显示，焦点被抢走/窗口失焦就只剩一条输入框 */
+.batch.tagopen .btagfield .tagquick{display:flex}
 .batch .btagfield input[type=text]{width:100%;box-sizing:border-box;border-radius:999px}
 /* 输入框右侧那个回车图标：打标面板、加入相册共用，不碰键盘也能提交 */
 .batch .btagfield .tagline,.album-new .tagline{position:relative;display:block;width:100%}
@@ -4408,6 +4410,7 @@ function updateBatch(){const b=$('batch'),n=selected.size;
  b.style.setProperty('--ox',(pr&&pr.left<1&&pr.right>0?Math.round(pr.right):0)+'px');
  const w=document.querySelector('.wall');if(w)w.classList.toggle('batch-open',n>0);
  placeBatchBar();
+ if(b.classList.contains('tagopen'))placeBatchTagPanel();   /* 选中数变了条带宽度也变，面板要跟着重新对齐 */
  /* 清空选择是独立胶囊：贴条带右侧，优先保证不出窗口 */
  $('batchClear').classList.toggle('show',n>0);
  placeBatchClear();
@@ -5810,10 +5813,10 @@ function closeBatchTagPanel(){
 function placeBatchTagPanel(){
  const b=$('batch'),f=b&&b.querySelector('.btagfield'),a=$('batchAdd');
  if(!b||!f||!a||!b.classList.contains('tagopen'))return;
- const br=b.getBoundingClientRect(),ar=a.getBoundingClientRect();
- const w=f.offsetWidth||320;
- /* 对着打标圆钮居中；夹在窗口里而不是夹在条带里——卡片比条带宽，夹条带会被顶到最左、看着不居中 */
- const left=Math.max(8,Math.min(innerWidth-w-8,ar.left+ar.width/2-w/2));
+ const br=b.getBoundingClientRect();
+ const w=f.offsetWidth||288;
+ /* 对着整条批量条居中（条本身已经在照片区里居中），不是对着打标那颗钮 */
+ const left=Math.max(8,Math.min(innerWidth-w-8,br.left+br.width/2-w/2));
  f.style.left=Math.round(left-br.left)+'px';
 }
 /* 真正打标：只在回车时触发 */
