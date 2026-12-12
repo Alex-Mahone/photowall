@@ -116,6 +116,14 @@ public static class PickFolder {
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
   static extern void SHCreateItemFromParsingName(string path, IntPtr pbc, ref Guid riid,
       [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
+  static string Name(IShellItem item, uint sigdn) {
+    IntPtr p; item.GetDisplayName(sigdn, out p);
+    string s = Marshal.PtrToStringUni(p);
+    Marshal.FreeCoTaskMem(p);
+    return s;
+  }
+  // 返回 "解析名\n显示名"：设备里的文件夹解析名拿回来再 Namespace 是空的，
+  // 得靠显示名回设备树里按名字找（实测唯一稳的路子）。
   public static string Pick(string title) {
     IFileOpenDialog dlg = (IFileOpenDialog)new FileOpenDialogCo();
     dlg.SetOptions(0x20);
@@ -123,10 +131,7 @@ public static class PickFolder {
     int hr = dlg.Show(IntPtr.Zero);
     if (hr != 0) return null;
     IShellItem item; dlg.GetResult(out item);
-    IntPtr p; item.GetDisplayName(0x80028000, out p);
-    string s = Marshal.PtrToStringUni(p);
-    Marshal.FreeCoTaskMem(p);
-    return s;
+    return Name(item, 0x80028000) + "\n" + Name(item, 0);
   }
   public static void CopyTo(string srcName, string destDir) {
     Guid iid = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
@@ -140,19 +145,44 @@ public static class PickFolder {
 }
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
-$p = [PickFolder]::Pick("选择要导入的文件夹：手机在「此电脑」里，双击 Apple iPhone 进去")
-if (-not $p) { W "cancelled" "" ""; exit }
+$raw = [PickFolder]::Pick("选择要导入的文件夹：手机在「此电脑」里，双击 Apple iPhone 进去")
+if (-not $raw) { W "cancelled" "" ""; exit }
+$parts = $raw -split "`n", 2
+$p = $parts[0]
+$leaf = $parts[1]
 if ($p -notlike "::*") { W "path" $p ""; exit }
+$null = [IO.Directory]::CreateDirectory($Dest)
+$sh = New-Object -ComObject Shell.Application
+function Find-Child($folder, $name) {
+  for ($k = 0; $k -lt 40; $k++) {
+    $it = @($folder.Items()) | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+    if ($it) { return $it }
+    Start-Sleep -Milliseconds 400
+  }
+  return $null
+}
+$item = $null
+try {
+  $thispc = $sh.Namespace(17)
+  $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
+  if ($leaf -eq "Internal Storage") { W "error" "请再进一层，选具体那个月份文件夹"; exit }
+  $storage = Find-Child $dev.GetFolder "Internal Storage"
+  if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
+  $item = Find-Child $storage.GetFolder $leaf
+} catch {
+  W "error" ("设备树走查失败：" + $_.Exception.Message); exit
+}
+if (-not $item) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
 W "copying" $p ""
 try {
-  $null = [IO.Directory]::CreateDirectory($Dest)
-  [PickFolder]::CopyTo($p, $Dest)
+  $sh.Namespace($Dest).CopyHere($item, 20)
 } catch {
   W "error" ($p + " | " + $_.Exception.Message)
   exit
 }
 $last = ""; $same = 0; $t0 = Get-Date
 while ($true) {
+  [System.Windows.Forms.Application]::DoEvents()
   $sig = ""
   try {
     $items = @(Get-ChildItem -LiteralPath $Dest -Recurse -File -Force -ErrorAction SilentlyContinue)
@@ -162,8 +192,8 @@ while ($true) {
   } catch { }
   if ($sig -eq $last -and $sig -ne "") { $same++ } else { $same = 0; $last = $sig }
   W "copying" $p $sig
-  if ($same -ge 4 -and $sig -notlike "0/*") { break }
-  if (((Get-Date) - $t0).TotalMinutes -gt 90) { break }
+  if ($same -ge 8 -and $sig -notlike "0/*") { break }
+  if (((Get-Date) - $t0).TotalMinutes -gt 120) { break }
   Start-Sleep -Seconds 2
 }
 W "done" $p $last
