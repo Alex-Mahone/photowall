@@ -5579,7 +5579,9 @@ function renderBatchTagQuick(){
 function showBatchTagQuick(){if(!selected.size)return;renderBatchTagQuick();$('batchTagQuick').classList.add('show')}
 function hideBatchTagQuick(){$('batchTagQuick').classList.remove('show')}
 $('tagInput').onfocus=showTagQuick;
-$('tagInput').onblur=hideTagQuick;
+/* 失焦只在"没展开标签浮窗"时收起常用标签：浮窗开着就是给人点标签的，
+   点一下窗口外（输入框失焦）不该把它下面的标签整排抽走，只留一个空输入框 */
+$('tagInput').onblur=()=>{const f=$('tagfield');if(f&&f.classList.contains('open'))return;hideTagQuick()};
 function commitSideTag(){const el=$('tagInput'),v=(el.value||'').trim();if(!v)return;const x=shown[cur];if(x)saveMeta(x,{tags:[...new Set([...(x.tags||[]),v])]});el.value='';el.focus()}
 $('tagInput').onkeydown=e=>{
  if(e.key==='Escape'){hideTagQuick();e.target.blur();return}
