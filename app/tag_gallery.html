@@ -981,13 +981,21 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
 #devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
   background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:11px;
-  box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12px}
-html.devmode #devPanel{display:block}
+  box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12px;
+  /* 窗口不高时内容会顶出屏幕：整体限高、正文自己滚，别把「重置默认」和最后几项埋掉 */
+  flex-direction:column;max-height:calc(100vh - 86px);overflow:hidden}
+html.devmode #devPanel{display:flex}
 .dv-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;cursor:move;
   border-bottom:1px solid var(--border);font-weight:600;font-size:12px;user-select:none}
 .dv-head button{border:0;background:none;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:0 2px}
 .dv-head button:hover{color:var(--fg)}
-.dv-body{padding:9px 10px 10px;display:flex;flex-direction:column;gap:7px}
+.dv-body{padding:9px 10px 10px;display:flex;flex-direction:column;gap:7px;
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+.dv-body::-webkit-scrollbar{width:8px}
+.dv-body::-webkit-scrollbar-track{background:transparent}
+.dv-body::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border:1px solid transparent;background-clip:content-box;border-radius:6px}
+.dv-body::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
+:root[data-theme="dark"] .dv-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
 .dv-sec{font-size:11px;color:var(--sub)}
 .dv-row{display:flex;align-items:center;gap:8px}
 .dv-k{flex:0 0 82px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1016,7 +1024,8 @@ html.devmode #devPanel{display:block}
 .dv-sw{width:16px;height:16px;flex:none;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.45);cursor:pointer}
 .dv-sw:hover{border-color:var(--fg)}
 .dv-sw.on{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--accent)}
-.dv-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--border);margin:2px -10px -10px;padding:7px 10px}
+.dv-foot{display:flex;flex:none;justify-content:flex-end;border-top:1px solid var(--border);padding:7px 10px;
+  border-radius:0 0 10px 10px;background:var(--card)}
 .dv-foot button{border:1px solid var(--border);background:none;color:var(--sub);border-radius:6px;
   font-size:11px;padding:3px 9px;cursor:pointer}
 .dv-foot button:hover{color:var(--fg);border-color:var(--sub)}
@@ -1506,8 +1515,8 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-row"><span class="dv-k">样式</span><div class="segmented" id="devRateSeg" style="flex:1"><button type="button" data-r="0">整行多选</button><button type="button" data-r="1">复选框</button></div></div>
     <div class="dv-tip">复选框版带「全选 / 清空」脚注；整行版没有复选框，和设备下拉同款</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
-    <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
   </div>
+  <div class="dv-foot"><button type="button" id="devReset" title="回到默认的圆角、间距与两组框线">重置默认</button></div>
 </div>
 
 <button id="toTop" class="totop" type="button" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
@@ -2064,7 +2073,11 @@ function placeDevPanel(){
  const p=$('devPanel');if(!p)return;
  if(!p.getClientRects().length)return;
  const x=settings.devX,y=settings.devY;
- if(typeof x==='number'&&typeof y==='number'&&isFinite(x)&&isFinite(y)){
+ const hasPos=typeof x==='number'&&typeof y==='number'&&isFinite(x)&&isFinite(y);
+ /* 限高要按「这一版要落在哪个 top」算：拖到下面时可用高度跟着变矮，内容才滚得动 */
+ const wantTop=hasPos?Math.max(4,y):70;
+ p.style.maxHeight=Math.max(260,innerHeight-wantTop-16)+'px';
+ if(hasPos){
   p.style.left=Math.max(4,Math.min(innerWidth-p.offsetWidth-4,x))+'px';
   p.style.top=Math.max(4,Math.min(innerHeight-p.offsetHeight-4,y))+'px';
   p.style.right='auto';
@@ -2078,6 +2091,11 @@ function syncRangeFill(el){
  el.style.setProperty('--p',(mx>mn?((v-mn)/(mx-mn)*100):0).toFixed(2)+'%');
 }
 function syncDevRanges(){document.querySelectorAll('#devPanel input[type=range]').forEach(syncRangeFill)}
+/* 面板里滚动不要带着底下的照片墙一起动 */
+(function(){
+ const p=$('devPanel');if(!p)return;
+ p.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
+})();
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.type==='range'&&t.closest('#devPanel'))syncRangeFill(t)});
 function applySettings(){
  const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
