@@ -72,15 +72,79 @@ function W($stage, $src, $sig) {
 }
 W "picking" "" ""
 Add-Type -AssemblyName System.Windows.Forms
-$shell = New-Object -ComObject Shell.Application
-$f = $shell.BrowseForFolder(0, "选择要导入的文件夹：手机在下面「此电脑」里，双击 Apple iPhone 进去", 0, "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}")
-if (-not $f) { W "cancelled" "" ""; exit }
-$p = $f.Self.Path
+$cs = @"
+using System;
+using System.Runtime.InteropServices;
+public static class PickFolder {
+  [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IShellItem {
+    void BindToHandler(); void GetParent();
+    void GetDisplayName(uint sigdn, out IntPtr psz);
+    void GetAttributes(); void Compare();
+  }
+  [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IFileDialog {
+    [PreserveSig] int Show(IntPtr parent);
+    void SetFileTypes(); void SetFileTypeIndex(); void GetFileTypeIndex(); void Advise(); void Unadvise();
+    void SetOptions(uint fos); void GetOptions();
+    void SetDefaultFolder(); void SetFolder(); void GetFolder(); void GetCurrentSelection();
+    void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name); void GetFileName();
+    void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+    void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+    void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+    void GetResult(out IShellItem item);
+    void AddPlace(); void SetDefaultExtension(); void Close(); void SetClientGuid(); void ClearClientData(); void SetFilter();
+  }
+  [ComImport, Guid("d57c7288-d4ad-4768-be02-9d969532d960"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IFileOpenDialog : IFileDialog {
+    void GetResults(); void GetSelectedItems();
+  }
+  [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+  public class FileOpenDialogCo { }
+  [ComImport, Guid("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IFileOperation {
+    void Advise(); void Unadvise(); void SetOperationFlags(uint f); void SetProgressMessage(); void SetProgressDialog();
+    void SetProperties(); void SetOwnerWindow(); void ApplyPropertiesToItem(); void ApplyPropertiesToItems();
+    void RenameItem(); void RenameItems(); void MoveItem(); void MoveItems();
+    void CopyItem(IShellItem src, IShellItem dst, IntPtr sink);
+    void CopyItems(); void DeleteItem(); void DeleteItems(); void NewItem();
+    void PerformOperations(); void GetAnyOperationsAborted();
+  }
+  [ComImport, Guid("3ad05575-8857-4850-9277-11b85bdb8e09")]
+  public class FileOperationCo { }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+  static extern void SHCreateItemFromParsingName(string path, IntPtr pbc, ref Guid riid,
+      [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
+  public static string Pick(string title) {
+    IFileOpenDialog dlg = (IFileOpenDialog)new FileOpenDialogCo();
+    dlg.SetOptions(0x20);
+    dlg.SetTitle(title);
+    int hr = dlg.Show(IntPtr.Zero);
+    if (hr != 0) return null;
+    IShellItem item; dlg.GetResult(out item);
+    IntPtr p; item.GetDisplayName(0x80028000, out p);
+    string s = Marshal.PtrToStringUni(p);
+    Marshal.FreeCoTaskMem(p);
+    return s;
+  }
+  public static void CopyTo(string srcName, string destDir) {
+    Guid iid = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+    IShellItem src; SHCreateItemFromParsingName(srcName, IntPtr.Zero, ref iid, out src);
+    IShellItem dst; SHCreateItemFromParsingName(destDir, IntPtr.Zero, ref iid, out dst);
+    IFileOperation op = (IFileOperation)new FileOperationCo();
+    op.SetOperationFlags(0x0010 | 0x0200);
+    op.CopyItem(src, dst, IntPtr.Zero);
+    op.PerformOperations();
+  }
+}
+"@
+Add-Type -TypeDefinition $cs -Language CSharp
+$p = [PickFolder]::Pick("选择要导入的文件夹：手机在「此电脑」里，双击 Apple iPhone 进去")
+if (-not $p) { W "cancelled" "" ""; exit }
 if ($p -notlike "::*") { W "path" $p ""; exit }
 W "copying" $p ""
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-$dest = $shell.Namespace($Dest)
-$dest.CopyHere($f.Self, 16)
+[PickFolder]::CopyTo($p, $Dest)
 $last = ""; $same = 0; $t0 = Get-Date
 while ($true) {
   $sig = ""
@@ -93,7 +157,7 @@ while ($true) {
   if ($sig -eq $last -and $sig -ne "") { $same++ } else { $same = 0; $last = $sig }
   W "copying" $p $sig
   if ($same -ge 4 -and $sig -notlike "0/*") { break }
-  if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
+  if (((Get-Date) - $t0).TotalMinutes -gt 90) { break }
   Start-Sleep -Seconds 2
 }
 W "done" $p $last
