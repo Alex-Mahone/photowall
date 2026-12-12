@@ -61,6 +61,9 @@ HTML = os.path.join(BASE_DIR, "tag_gallery.html")
 # 改为盯住这个目录——用户在资源管理器里把手机里的月份文件夹拖进来，拷完这里就能扫描导入。
 PHONE_INBOX = os.environ.get("PHOTOWALL_PHONE_INBOX") or (
     "D:\\iPhone导入" if os.path.isdir("D:\\") else os.path.join(os.path.expanduser("~"), "Pictures", "iPhone导入"))
+# 手机照片的暂存区：选完手机文件夹先拷到这里，再当成普通文件夹走原有扫描/归类/查重。
+# 对用户不可见（导入框里只有一个「浏览…」的路径框），下次选手机或关掉导入框就清掉。
+PHONE_STAGE = os.path.join(BASE_DIR, "phone_stage")
 _PHONE = {"key": None, "since": 0.0}
 PHONE_PICK = os.path.join(BASE_DIR, "phone_pick.json")
 PHONE_PICK_PS = os.path.join(BASE_DIR, "phone_pick.ps1")
@@ -4496,13 +4499,26 @@ def phone_open(what):
     return {"ok": True}
 
 
+def phone_stage_clean():
+    """清掉手机暂存区：导入框关掉、或下一次重新选手机时调。"""
+    try:
+        if os.path.isdir(PHONE_STAGE):
+            shutil.rmtree(PHONE_STAGE, ignore_errors=True)
+    except OSError:
+        pass
+    return {"ok": True}
+
+
 def phone_pick_start():
     """起一个 STA 的 PowerShell 弹系统文件夹选择框：里面能选到手机（MTP 设备）。
-    选到设备（:: 开头的 shell 路径）就让 Shell 自己 CopyHere 拷进中转夹，
+    选到设备（:: 开头的 shell 路径）就让 Shell 自己 CopyHere 拷进暂存区，
     进度/完成都写进 phone_pick.json，页面轮询这个文件——服务端不碰 MTP 枚举。"""
     try:
+        phone_stage_clean()
+        os.makedirs(PHONE_STAGE, exist_ok=True)
         io.open(PHONE_PICK_PS, "w", encoding="utf-8-sig", newline="").write(PHONE_PICK_PS_TEXT)
-        io.open(PHONE_PICK, "w", encoding="utf-8").write('{"stage":"picking","src":"","sig":""}')
+        io.open(PHONE_PICK, "w", encoding="utf-8").write(
+            json.dumps({"stage": "picking", "src": "", "sig": "", "dest": PHONE_STAGE}, ensure_ascii=False))
     except OSError as e:
         return {"ok": False, "error": str(e)}
     # 用系统自带的 Windows PowerShell 5.1：它一定在、且是完整桌面进程；
@@ -4515,7 +4531,7 @@ def phone_pick_start():
     try:
         log = io.open(PHONE_PICK_LOG, "w", encoding="utf-8", errors="replace")
         subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
-                          "-Out", PHONE_PICK, "-Dest", PHONE_INBOX],
+                          "-Out", PHONE_PICK, "-Dest", PHONE_STAGE],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as e:
@@ -4524,14 +4540,14 @@ def phone_pick_start():
 
 
 def phone_pick_state():
-    st = {"stage": "none", "src": "", "sig": ""}
+    st = {"stage": "none", "src": "", "sig": "", "dest": PHONE_STAGE}
     try:
         with io.open(PHONE_PICK, encoding="utf-8") as f:
             st.update(json.load(f))
     except Exception:
         pass
     st["ok"] = True
-    st["dest"] = PHONE_INBOX
+    st.setdefault("dest", PHONE_STAGE)
     return st
 
 
@@ -4542,10 +4558,7 @@ def _quick_dirs():
         p = os.path.join(home, sub)
         if os.path.isdir(p):
             out.append({"name": name, "path": p})
-    if os.path.isdir(PHONE_INBOX):
-        out.append({"name": "手机中转", "path": PHONE_INBOX})
     return out
-
 
 def imp_fs_listing(p):
     p = (p or "").strip()
@@ -5187,6 +5200,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(phone_open(str(d.get("what") or "phone")))
+            return
+        if u.path == "/api/phone/stage_clean":
+            self.send_json(phone_stage_clean())
             return
         if u.path == "/api/dups":
             act = "status"
