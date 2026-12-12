@@ -120,16 +120,20 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 筛选栏展开时顶栏那颗「筛选」按钮跟着亮：浅底 + 主题色，表示当前这一行是它开出来的，再点一次收起 */
 #btnFilter.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 #btnFilter.on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-/* 开发者面板「筛选按钮」切成图标版：和右边一排图标钮同尺寸，文字收起 */
-#btnFilter .filt-ico{display:none}
-html.filter-icon #btnFilter{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-html.filter-icon #btnFilter .filt-txt{display:none}
-html.filter-icon #btnFilter .filt-ico{display:block}
-/* 「标签」开关：开发者面板里单独设文字/圆形图标，不跟筛选联动；关掉后整行标签栏收走 */
-#btnTagBar .filt-ico{display:none}
-html.tag-icon #btnTagBar{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px}
-html.tag-icon #btnTagBar .filt-txt{display:none}
-html.tag-icon #btnTagBar .filt-ico{display:block}
+/* 顶栏三颗钮（筛选 / 标签 / 设置）走同一套：文字胶囊 ↔ 32px 圆形图标，各自记自己的图标序号。
+   切哪一边只换 class，不动排布；图标内容由 BTN_ICONS 里那组候选换着画 */
+#btnFilter .filt-ico,#btnTagBar .filt-ico,#btnSettings .filt-ico{display:none}
+html.filter-icon #btnFilter,
+html.tag-icon #btnTagBar,
+html.set-icon #btnSettings{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px}
+html.filter-icon #btnFilter .filt-txt,
+html.tag-icon #btnTagBar .filt-txt,
+html.set-icon #btnSettings .filt-txt{display:none}
+html.filter-icon #btnFilter .filt-ico,
+html.tag-icon #btnTagBar .filt-ico,
+html.set-icon #btnSettings .filt-ico{display:block}
+/* 设置钮文字态：.icon-btn 会把宽度钉在 32px，这里放开 */
+html:not(.set-icon) #btnSettings{width:auto;height:34px;padding:0 11px;border-radius:18px}
 html.notagbar .chips-row{display:none}
 .fitem{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-left:1px solid var(--border);min-height:26px}
 .fitem:first-child{border-left:0;padding-left:0}
@@ -1075,6 +1079,22 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 /* 开发者面板：默认不渲染，html.devmode 才出现（Ctrl+Alt+D）。
    浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
+/* 「顶栏图标 · 自定义」：从开发者面板弹出来的第二块浮窗，只干这一件事，别挤在长面板里 */
+#icoPanel{position:fixed;top:70px;left:16px;width:252px;z-index:195;display:none;background:var(--card);
+ border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+#icoPanel .dv-head{cursor:default}
+#icoPanel .dv-body{gap:0;padding:2px 10px 10px}
+/* 一组 = 标题 + 形态段控同一行，图标条下一行铺满，三组之间一条细线 */
+#icoPanel .icg{padding:8px 0 9px;border-top:1px solid var(--border)}
+#icoPanel .icg:first-child{border-top:0}
+#icoPanel .icg-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#icoPanel .icg-t{font-size:12px;color:var(--fg);font-weight:600}
+#icoPanel .segmented button{padding:3px 11px;font-size:11px;line-height:16px}
+#icoPanel .icg-icos{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+#icoPanel .dv-ico{width:28px;height:28px}
+#icoPanel .dv-tip{margin-top:2px}
+#icoPanel.show{display:flex;flex-direction:column;max-height:74vh}
+#icoPanel .dv-body{overflow:auto}
 #devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
   background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:11px;
   box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12px;
@@ -1345,7 +1365,7 @@ html.morecolor .imp-counts b{color:var(--c)}
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
       <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
-      <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
+      <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
   </div>
   <div class="filters" id="filters">
@@ -1639,10 +1659,8 @@ html.morecolor .imp-counts b{color:var(--c)}
     <div class="dv-row"><span class="dv-k">上色 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
     <div class="dv-tip">导入完成那四格：关着是灰底纯文字，打开后每类带彩色图标和同色浅底</div>
     <div class="dv-sec">顶栏按钮</div>
-    <div class="dv-row"><span class="dv-k">筛选</span><div class="segmented" id="devFilterSeg" style="flex:1"><button type="button" data-f="0">文字</button><button type="button" data-f="1">图标</button></div></div>
-    <div class="dv-row"><span class="dv-k">标签</span><div class="segmented" id="devTagSeg" style="flex:1"><button type="button" data-t="0">文字</button><button type="button" data-t="1">圆形图标</button></div></div>
-    <div class="dv-row"><span class="dv-k">标签图标</span><div class="dv-swrow" id="devTagIco"></div></div>
-    <div class="dv-tip">「筛选」「标签」两颗钮各自选：文字胶囊，或和右边一排同尺寸的圆形图标；标签那几颗图标随便挑</div>
+    <div class="dv-row"><span class="dv-k">图标系统</span><button type="button" class="dv-reset" id="btnOpenIco" style="flex:0 0 auto">调整…</button></div>
+    <div class="dv-tip" id="icoSummary"></div>
     <div class="dv-sec">筛选菜单</div>
     <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
@@ -1653,6 +1671,26 @@ html.morecolor .imp-counts b{color:var(--c)}
   </div>
   <div class="dv-foot"><button type="button" id="devSaveDefault" title="把当前这一套样式记成你自己的默认（之后「重置默认」回到它）">设为默认</button><button type="button" id="devReset" title="回到默认（设过「设为默认」就回到那一套；Shift+点 = 连自定义默认一起清掉）">重置默认</button></div>
   <div class="dv-grip" id="dvGrip" title="拖动调整面板高度（双击复位）" aria-label="调整高度" role="separator"></div>
+</div>
+
+<!-- 顶栏图标系统：从开发者面板那颗「打开…」弹出来，三颗钮各自选形态 + 图标样式 -->
+<div id="icoPanel" aria-hidden="true">
+  <div class="dv-head" id="icoHead"><span>顶栏图标 · 自定义</span><button type="button" id="icoClose" title="关闭（Esc）" aria-label="关闭">×</button></div>
+  <div class="dv-body">
+    <div class="icg">
+      <div class="icg-h"><span class="icg-t">筛选</span><div class="segmented" id="devFilterSeg"><button type="button" data-f="0">文字</button><button type="button" data-f="1">图标</button></div></div>
+      <div class="icg-icos" id="icoFilter"></div>
+    </div>
+    <div class="icg">
+      <div class="icg-h"><span class="icg-t">标签</span><div class="segmented" id="devTagSeg"><button type="button" data-t="0">文字</button><button type="button" data-t="1">图标</button></div></div>
+      <div class="icg-icos" id="icoTag"></div>
+    </div>
+    <div class="icg">
+      <div class="icg-h"><span class="icg-t">设置</span><div class="segmented" id="devSetSeg"><button type="button" data-s="0">文字</button><button type="button" data-s="1">图标</button></div></div>
+      <div class="icg-icos" id="icoSet"></div>
+    </div>
+    <div class="dv-tip">点哪颗图标就换成那颗，并顺手把这颗钮切到图标态。三颗钮各自独立：文字态是胶囊（宽度跟着字走），图标态是 32px 正圆</div>
+  </div>
 </div>
 
 <button id="toTop" class="totop" type="button" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
@@ -2123,12 +2161,13 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,tagIco:0,customDefault:null,devH:0,
- hnoise:0,hline:false,infoRows:{}};
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ hnoise:0,hline:false,btnIco:{filter:0,tag:0,set:0},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,
- filterIcon:false,tagIcon:true,tagIco:0,devH:0,hnoise:0,hline:false,infoRows:{}};
+ filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
+ btnIco:{filter:0,tag:0,set:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -2298,19 +2337,58 @@ function syncDevRanges(){document.querySelectorAll('#devPanel input[type=range]'
  p.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
 })();
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.type==='range'&&t.closest('#devPanel'))syncRangeFill(t)});
-/* 标签按钮可选图标（24 网格，stroke 由 CAT_SVG 统一给） */
-const TAG_ICONS=[
- ['价签','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
- ['价签带横线','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7 10.5h6.2M7 14h3.6"/>'],
- ['书签','<path d="M6 3.5h12v17l-6-4.4-6 4.4z"/>'],
- ['折角便签','<path d="M4 3.5h9.8L20 9.7v10.8H4z"/><path d="M13.8 3.5v6.2H20"/>']
-];
-function tagIconPath(){const i=Math.max(0,Math.min(TAG_ICONS.length-1,+settings.tagIco||0));return TAG_ICONS[i][1]}
-function buildTagIcoPick(){
- const box=$('devTagIco');if(!box||box.children.length)return;
- TAG_ICONS.forEach((it,i)=>{
-  const b=document.createElement('button');b.type='button';b.className='dv-ico';b.dataset.i=i;b.title=it[0];
-  b.innerHTML=CAT_SVG(it[1],14);box.appendChild(b);
+/* 顶栏图标系统：每颗钮一组候选（先给形状名，再给 24 网格的 path，stroke 由 CAT_SVG 统一给），
+   选中的序号存 settings.btnIco[键]，文字/图标两态各自记 filterIcon / tagIcon / setIcon */
+const BTN_ICONS={
+ filter:[
+  ['漏斗','<path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/>'],
+  ['漏斗带横线','<path d="M4.2 5.5h15.6l-5.9 7.3v5.9l-3.8-2v-3.9z"/><path d="M8.4 9.4h7.2"/>'],
+  ['双漏斗','<path d="M3.2 5.8h8.4l-3.3 4.5v3.7L5.7 12.5v-2.1z"/><path d="M11.2 5.8h9.6l-3.7 5v4.2l-3-1.7v-2.4z"/>'],
+  ['三横筛','<path d="M3.6 6h16.8M6.4 12h11.2M9.4 18h5.2"/>']
+ ],
+ tag:[
+  ['价签','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'],
+  ['价签加号','<path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M10.2 9.2v5.4M7.5 11.9h5.4"/>'],
+  ['书签','<path d="M6 3.5h12v17l-6-4.4-6 4.4z"/>'],
+  ['折角便签','<path d="M4 3.5h9.8L20 9.7v10.8H4z"/><path d="M13.8 3.5v6.2H20"/>'],
+  ['归档盒','<path d="M3.2 8.4h17.6v10.4a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M2.4 4.4h19.2v4h-19.2z"/>'],
+  ['双标签','<path d="M2.8 7.4h7.4v9.2H2.8z"/><path d="M13.8 7.4h7.4v9.2h-7.4z"/><path d="M2.8 10.6h4.2"/>']
+ ],
+ set:[
+  ['滑杆','<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/>'],
+  ['齿轮','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
+  ['三点','<circle cx="12" cy="5.8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.2" r="1.6"/>']
+ ]
+};
+const BTN_IDS={filter:'btnFilter',tag:'btnTagBar',set:'btnSettings'};
+function closeIcoPanel(){const p=$('icoPanel');if(p)p.classList.remove('show')}
+function openIcoPanel(){
+ const p=$('icoPanel');if(!p)return;
+ p.classList.add('show');
+ /* 默认贴开发者面板右边，右边放不下就翻到左边；左边要让开左侧浏览栏，别压到它底下 */
+ const dp=$('devPanel'),show=!!dp&&getComputedStyle(dp).display!=='none';
+ const w=p.offsetWidth,gap=10,dpR=show?dp.getBoundingClientRect():null;
+ let left=Math.round((innerWidth-w)/2);
+ if(dpR){left=dpR.right+gap;if(left+w>innerWidth-8)left=dpR.left-w-gap}
+ const sb=document.querySelector('.side');
+ const sbRight=sb?sb.getBoundingClientRect().right+10:8;
+ left=Math.max(sbRight,Math.min(innerWidth-w-8,left));
+ const top=Math.max(8,Math.min(innerHeight-p.offsetHeight-8,dpR?dpR.top:70));
+ p.style.left=Math.round(left)+'px';p.style.top=Math.round(top)+'px';
+}
+const BTN_PICK={filter:'icoFilter',tag:'icoTag',set:'icoSet'};
+function btnIcoIdx(k){
+ const arr=BTN_ICONS[k]||[];
+ const v=+(((settings.btnIco||{})[k])||0);
+ return Math.max(0,Math.min(arr.length-1,v));
+}
+function buildBtnIcoPicks(){
+ Object.keys(BTN_PICK).forEach(k=>{
+  const box=$(BTN_PICK[k]);if(!box||box.children.length)return;
+  BTN_ICONS[k].forEach((it,i)=>{
+   const b=document.createElement('button');b.type='button';b.className='dv-ico';b.dataset.k=k;b.dataset.i=i;b.title=it[0];
+   b.innerHTML=CAT_SVG(it[1],14);box.appendChild(b);
+  });
  });
 }
 function buildInfoRowPicks(){
@@ -2451,17 +2529,30 @@ function applySettings(){
  /* 评分菜单样式：整行多选 / 老版复选框（带全选·清空）。开关一变就重画一次，弹层开着也立刻换样 */
  const rck=!!settings.rateCk;
  if($('devRateSeg'))[...$('devRateSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===rck));
- const fico=!!settings.filterIcon;
- if($('devFilterSeg'))[...$('devFilterSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.f==='1')===fico));
+ /* 顶栏三颗钮：文字 / 图标 + 各自的图标序号（老设置里的 tagIco 顺手搬进 btnIco.tag） */
+ if(!settings.btnIco||typeof settings.btnIco!=='object')settings.btnIco={};
+ if(settings.btnIco.tag==null&&settings.tagIco!=null)settings.btnIco.tag=+settings.tagIco||0;
+ const fico=!!settings.filterIcon,tico=settings.tagIcon!==false,sico=settings.setIcon!==false;
  document.documentElement.classList.toggle('filter-icon',fico);
- const tico=settings.tagIcon!==false;
- if($('devTagSeg'))[...$('devTagSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.t==='1')===tico));
  document.documentElement.classList.toggle('tag-icon',tico);
- /* 标签钮用哪颗图标 */
- const tsvg=$('btnTagBar')&&$('btnTagBar').querySelector('.filt-ico');
- if(tsvg)tsvg.innerHTML=tagIconPath();
- buildTagIcoPick();
- if($('devTagIco'))[...$('devTagIco').children].forEach(b=>b.classList.toggle('on',+b.dataset.i===(+settings.tagIco||0)));
+ document.documentElement.classList.toggle('set-icon',sico);
+ if($('devFilterSeg'))[...$('devFilterSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.f==='1')===fico));
+ if($('devTagSeg'))[...$('devTagSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.t==='1')===tico));
+ if($('devSetSeg'))[...$('devSetSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.s==='1')===sico));
+ Object.keys(BTN_IDS).forEach(k=>{
+  const el=$(BTN_IDS[k]),svg=el&&el.querySelector('.filt-ico');
+  if(svg)svg.innerHTML=BTN_ICONS[k][btnIcoIdx(k)][1];
+ });
+ buildBtnIcoPicks();
+ Object.keys(BTN_PICK).forEach(k=>{
+  const box=$(BTN_PICK[k]);if(!box)return;
+  [...box.children].forEach(b=>b.classList.toggle('on',+b.dataset.i===btnIcoIdx(k)));
+ });
+ if($('icoSummary')){
+  const NM={filter:'筛选',tag:'标签',set:'设置'};
+  const one=(k,on)=>NM[k]+(on?' · 图标（'+BTN_ICONS[k][btnIcoIdx(k)][0]+'）':' · 文字');
+  $('icoSummary').textContent=[one('filter',fico),one('tag',tico),one('set',sico)].join('／');
+ }
  /* 信息栏显示哪些项目（只同步面板和评分行；缓存与重画交给 refreshInfoRows，避免初始化时抢跑） */
  buildInfoRowPicks();
  if($('rowRating'))$('rowRating').style.display=infoRowOn('rating')?'contents':'none';
@@ -5967,6 +6058,8 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ /* 顶栏图标小窗开着时，Esc 先收它 */
+ if(e.key==='Escape'&&$('icoPanel').classList.contains('show')){e.preventDefault();closeIcoPanel();return}
  /* 信息栏项目浮层开着时，Esc 先收它 */
  if(e.key==='Escape'&&$('infoPick').classList.contains('show')){e.preventDefault();closeInfoPick();return}
  /* 其他拍摄信息浮层开着时，Esc 先收它，别一下退出大图 */
@@ -6782,10 +6875,20 @@ $('devBandSeg').onclick=e=>{
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
-$('devTagIco').onclick=e=>{
- const b=e.target.closest('.dv-ico');if(!b)return;
- settings.tagIco=+b.dataset.i||0;saveSettings();applySettings();
-};
+/* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
+function onIcoPick(e){
+ const b=e.target.closest('.dv-ico[data-k]');if(!b)return;
+ const k=b.dataset.k;if(!BTN_ICONS[k])return;
+ settings.btnIco=Object.assign({},settings.btnIco||{});
+ settings.btnIco[k]=+b.dataset.i||0;
+ if(k==='filter')settings.filterIcon=true;
+ else if(k==='tag')settings.tagIcon=true;
+ else settings.setIcon=true;
+ saveSettings();applySettings();
+}
+/* 候选条现在住在独立小窗里，两处都挂上，将来挪位置也不用再改 */
+$('devPanel').addEventListener('click',onIcoPick);
+$('icoPanel').addEventListener('click',onIcoPick);
 $('devTagSeg').onclick=e=>{
  const b=e.target.closest('button');if(!b||!b.dataset.t)return;
  settings.tagIcon=(b.dataset.t==='1');saveSettings();applySettings();
@@ -6793,6 +6896,10 @@ $('devTagSeg').onclick=e=>{
 $('devFilterSeg').onclick=e=>{
  const b=e.target.closest('button');if(!b||!b.dataset.f)return;
  settings.filterIcon=(b.dataset.f==='1');saveSettings();applySettings();
+};
+$('devSetSeg').onclick=e=>{
+ const b=e.target.closest('button');if(!b||!b.dataset.s)return;
+ settings.setIcon=(b.dataset.s==='1');saveSettings();applySettings();
 };
 /* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
 $('devRateSeg').onclick=e=>{
@@ -6868,7 +6975,8 @@ document.addEventListener('mousedown',e=>{
  closeInfoPick();
 },true);
 $('devSaveDefault').onclick=()=>{
- const snap={};Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=settings[k]});
+ const snap={};const dc=v=>(v&&typeof v==='object')?JSON.parse(JSON.stringify(v)):v;
+ Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=dc(settings[k])});
  settings.customDefault=snap;saveSettings();
  toast('已设为默认：以后点「重置默认」就回到这一套');
 };
@@ -6877,12 +6985,18 @@ $('devReset').onclick=(ev)=>{
  /* Shift+点：连「我的默认」一起清掉，回到出厂那一套 */
  if(ev&&ev.shiftKey&&settings.customDefault){settings.customDefault=null;saveSettings();}
  const cd=(settings.customDefault&&typeof settings.customDefault==='object')?settings.customDefault:null;
- Object.assign(settings,DEV_DEFAULTS,cd||{});
+ const dflt=Object.assign({},DEV_DEFAULTS,cd||{});
+ Object.keys(dflt).forEach(k=>{settings[k]=(dflt[k]&&typeof dflt[k]==='object')?JSON.parse(JSON.stringify(dflt[k])):dflt[k]});
  saveSettings();applySettings();refreshInfoRows();
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
  toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
 };
-$('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()};
+$('dvClose').onclick=()=>{settings.devMode=false;closeIcoPanel();saveSettings();applySettings()};
+/* 顶栏图标系统：开发者面板里点开独立小窗 */
+$('btnOpenIco').onclick=e=>{e.preventDefault();e.stopPropagation();
+ if($('icoPanel').classList.contains('show'))closeIcoPanel();else openIcoPanel();
+};
+$('icoClose').onclick=closeIcoPanel;
 /* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
 (function(){
  const h=$('dvHead'),p=$('devPanel');if(!h||!p)return;
@@ -6911,7 +7025,7 @@ $('dvClose').onclick=()=>{settings.devMode=false;saveSettings();applySettings()}
 addEventListener('resize',()=>placeDevPanel());
 document.addEventListener('keydown',e=>{
  if(!(e.ctrlKey&&e.altKey&&(e.key==='d'||e.key==='D')))return;
- e.preventDefault();settings.devMode=!settings.devMode;saveSettings();applySettings();
+ e.preventDefault();settings.devMode=!settings.devMode;if(!settings.devMode)closeIcoPanel();saveSettings();applySettings();
  toast(settings.devMode?'开发者面板已打开（Ctrl+Alt+D 收起）':'开发者面板已关闭');
 });
 $('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
