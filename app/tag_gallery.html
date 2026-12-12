@@ -1098,9 +1098,9 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:5px;
       border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
       padding:0;cursor:pointer;vertical-align:middle;flex:0 0 auto;
-      /* 11px 中文字的 em 框中心在 middle 对齐下偏低 1.75px：上提 2px 补正（补完实测差 0.25px，
-         比原来 13px 那颗大一圈，圆环和字重更配，也不会因为取整看着忽上忽下） */
-      position:relative;top:-2px}
+      /* em 框重心不等于墨迹重心：11px 中文字的墨迹带是 487–496，2px 上提会让圆环齐到 485–495、
+         高出字面 1.45px（肉眼就是"偏高"）。收到 1px 后圆环 486–496、比字面高 0.45px，视觉正中。 */
+      position:relative;top:-1px}
 .ibtn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round}
 .ibtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 .exifdim{color:var(--sub);font-size:10px;margin-top:2px;line-height:1.5;user-select:text;cursor:text}
