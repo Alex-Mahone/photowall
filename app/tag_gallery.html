@@ -265,7 +265,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch .btagfield .tagquick{position:static;left:auto;right:auto;top:auto;bottom:auto;width:100%;max-width:100%;
   order:-1;padding:0 0 9px;margin:0;background:none;border:0;border-radius:0;box-shadow:none;max-height:196px;
   /* 并进卡片后横向铺满一条，不再按「每行 5 个」分组，避免 280 宽下每组各自换行、排得参差 */
-  flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;justify-content:center}
+  flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;justify-content:flex-start}
 .batch .btagfield .tagquick .tqrow{display:contents}
 .batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:288px;box-sizing:border-box;
  flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px;background:var(--card);border:1px solid var(--border);
@@ -4919,7 +4919,7 @@ function renderBatchTagQuick(){
  const el=$('batchTagQuick');if(!el)return;
  const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
  const all=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
- const list=batchTagQuickMore?all.slice(0,40):all.slice(0,10);
+ const list=batchTagQuickMore?all.slice(0,40):all.slice(0,15);
  const ids=[...selected],f=document.createDocumentFragment();
  /* 统计常用标签在选中项里已有的比例，全都有就置灰 */
  const selItems=ids.map(id=>byId(id)).filter(Boolean);
@@ -4940,7 +4940,7 @@ function renderBatchTagQuick(){
   list.slice(i,i+5).forEach(t=>row.appendChild(mk(t)));
   f.appendChild(row);
  }
- if(all.length>10){
+ if(all.length>15){
   const m=document.createElement('button');m.type='button';m.className='tq more';
   m.textContent=batchTagQuickMore?'收起':'···';m.title=batchTagQuickMore?'收起常用标签':'展开更多常用标签';
   m.onmousedown=e=>e.preventDefault();m.onclick=()=>{batchTagQuickMore=!batchTagQuickMore;renderBatchTagQuick()};
