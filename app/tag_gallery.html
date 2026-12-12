@@ -371,7 +371,7 @@ html.multi .card{cursor:pointer}
 /* 计数条与缩放 */
 .bar{display:none;justify-content:space-between;align-items:center;color:var(--sub);font-size:12px;margin:14px 0 4px;gap:14px;flex-wrap:wrap}
 /* 缩放只在「布局」弹层里，正文不再挂第二套 */
-.zoom2 output{min-width:38px;text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-size:11px}
+.zoom2 output{min-width:34px;padding-right:2px;text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-size:11px}
 
 /* 图库 */
 /* overflow-x:clip：兜底闸门——任何卡片/图片/投影都不许画到内容区右缘之外
@@ -907,10 +907,10 @@ body.filmdrag *{cursor:row-resize!important}
 .opt:disabled{opacity:.4;cursor:default;pointer-events:none}
 .opt:hover{border-color:var(--accent);color:var(--accent)}
 .opt.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
-.pop .zoom2{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 10px}
+.pop .zoom2{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:99px;padding:4px 9px 4px 4px}   /* 左内边距 4：减号钮中心到左缘 1+4+11=16，正好是胶囊端头圆弧的圆心（高 32） */
 .pop .zoom2 button{border:0;background:transparent;flex:0 0 22px;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;padding:0;color:var(--sub)}   /* flex:none：不加会被中间那条 range 挤成 15×22，圆角 50% 就成扁椭圆了 */
 .pop .zoom2 button:hover{background:var(--accent-soft);color:var(--accent)}
-.pop .zoom2 input[type=range]{flex:1}
+.pop .zoom2 input[type=range]{flex:1 1 0;min-width:0;width:0}   /* range 默认好像素宽 129，不许收缩就会把右边「140px」顶出胶囊 */
 .pop .hintline{font-size:10px;color:var(--sub);margin-top:4px;line-height:1.6}
 
 /* 设置抽屉 */
