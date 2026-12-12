@@ -5914,9 +5914,9 @@ async function impFinish(j){
  const go=$('impGo');go.classList.remove('danger');go.classList.add('primary');
  go.textContent='完成';go.disabled=false;$('impHint').textContent='';
  const c=j.counts||{};
- const line=(j.state==='stopped'?'已停止':(j.state==='error'?'出错停下':'导入完成'));
- $('impDone').innerHTML='<b>'+line+'</b>：处理 '+(j.done||0)+' 个，'+
-  '01 '+(c['01']||0)+' · 02 '+(c['02']||0)+' · 03 '+(c['03']||0)+' · 04 '+(c['04']||0)+
+ const line=(j.state==='stopped'?'已停止':(j.state==='error'?'出错停下':((j.total||0)?'导入完成':'清理完成')));
+ $('impDone').innerHTML='<b>'+line+'</b>：'+((j.total||0)?('处理 '+(j.done||0)+' 个，'+
+  '01 '+(c['01']||0)+' · 02 '+(c['02']||0)+' · 03 '+(c['03']||0)+' · 04 '+(c['04']||0)):'没有需要新导入的文件')+
   (j.skipped?('，跳过已在库中的 '+(j.skipped||0)+' 个'):'')+
   (j.dups?('，本批重复跳过 '+(j.dups||0)+' 个'):'')+
   (j.failed?('，<span style="color:var(--danger)">失败 '+(j.failed||0)+' 个</span>'):'')+
