@@ -62,6 +62,42 @@ HTML = os.path.join(BASE_DIR, "tag_gallery.html")
 PHONE_INBOX = os.environ.get("PHOTOWALL_PHONE_INBOX") or (
     "D:\\iPhone导入" if os.path.isdir("D:\\") else os.path.join(os.path.expanduser("~"), "Pictures", "iPhone导入"))
 _PHONE = {"key": None, "since": 0.0}
+PHONE_PICK = os.path.join(BASE_DIR, "phone_pick.json")
+PHONE_PICK_PS = os.path.join(BASE_DIR, "phone_pick.ps1")
+PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest)
+$ErrorActionPreference = "Stop"
+function W($stage, $src, $sig) {
+  $o = [ordered]@{ stage = $stage; src = $src; sig = $sig }
+  [IO.File]::WriteAllText($Out, ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+}
+W "picking" "" ""
+Add-Type -AssemblyName System.Windows.Forms
+$shell = New-Object -ComObject Shell.Application
+$f = $shell.BrowseForFolder(0, "选择手机里的文件夹（展开「此电脑」找 Apple iPhone → Internal Storage）", 0)
+if (-not $f) { W "cancelled" "" ""; exit }
+$p = $f.Self.Path
+if ($p -notlike "::*") { W "path" $p ""; exit }
+W "copying" $p ""
+New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+$dest = $shell.Namespace($Dest)
+$dest.CopyHere($f.Self, 16)
+$last = ""; $same = 0; $t0 = Get-Date
+while ($true) {
+  $sig = ""
+  try {
+    $items = @(Get-ChildItem -LiteralPath $Dest -Recurse -File -Force -ErrorAction SilentlyContinue)
+    $sum = ($items | Measure-Object -Property Length -Sum).Sum
+    if ($null -eq $sum) { $sum = 0 }
+    $sig = "$($items.Count)/$([int64]$sum)"
+  } catch { }
+  if ($sig -eq $last -and $sig -ne "") { $same++ } else { $same = 0; $last = $sig }
+  W "copying" $p $sig
+  if ($same -ge 4 -and $sig -notlike "0/*") { break }
+  if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
+  Start-Sleep -Seconds 2
+}
+W "done" $p $last
+"""
 
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
 THUMB_VER = "2"
@@ -4360,6 +4396,39 @@ def phone_open(what):
     return {"ok": True}
 
 
+def phone_pick_start():
+    """起一个 STA 的 PowerShell 弹系统文件夹选择框：里面能选到手机（MTP 设备）。
+    选到设备（:: 开头的 shell 路径）就让 Shell 自己 CopyHere 拷进中转夹，
+    进度/完成都写进 phone_pick.json，页面轮询这个文件——服务端不碰 MTP 枚举。"""
+    try:
+        io.open(PHONE_PICK_PS, "w", encoding="utf-8-sig", newline="").write(PHONE_PICK_PS_TEXT)
+        io.open(PHONE_PICK, "w", encoding="utf-8").write('{"stage":"picking","src":"","sig":""}')
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    exe = shutil.which("pwsh") or shutil.which("powershell")
+    if not exe:
+        return {"ok": False, "error": "找不到 PowerShell"}
+    try:
+        subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
+                          "-Out", PHONE_PICK, "-Dest", PHONE_INBOX],
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True}
+
+
+def phone_pick_state():
+    st = {"stage": "none", "src": "", "sig": ""}
+    try:
+        with io.open(PHONE_PICK, encoding="utf-8") as f:
+            st.update(json.load(f))
+    except Exception:
+        pass
+    st["ok"] = True
+    st["dest"] = PHONE_INBOX
+    return st
+
+
 def _quick_dirs():
     home = os.path.expanduser("~")
     out = []
@@ -4709,6 +4778,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib":
             self.send_json(lib_payload())
             return
+        if path == "/api/phone/pick_state":
+            self.send_json(phone_pick_state())
+            return
         if path == "/api/phone/state":
             self.send_json(phone_state())
             return
@@ -4999,6 +5071,9 @@ class Handler(BaseHTTPRequestHandler):
             purge_video_cache(p)
             remove_from_index([p])
             self.send_json({"ok": True, "path": p})
+            return
+        if u.path == "/api/phone/pick":
+            self.send_json(phone_pick_start())
             return
         if u.path == "/api/phone/open":
             try:
