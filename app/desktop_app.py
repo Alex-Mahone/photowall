@@ -1604,6 +1604,7 @@ def make_fullscreen_toggle(form):
     原生窗口：先记下边框/位置/最大化状态，退出时原样还原。
     """
     from System import Action
+    from System.Drawing import Rectangle
     from System.Windows.Forms import FormBorderStyle, FormWindowState, Screen
 
     st = {"on": False, "border": None, "bounds": None, "state": None, "top": False}
@@ -1617,7 +1618,12 @@ def make_fullscreen_toggle(form):
                 st["top"] = bool(form.TopMost)
                 form.WindowState = FormWindowState.Normal     # 先退出最大化再改边框
                 form.FormBorderStyle = FormBorderStyle(0)   # None 是 Python 关键字，用枚举值 0
-                form.Bounds = Screen.FromControl(form).Bounds
+                sc = Screen.FromControl(form)
+                r = sc.Bounds
+                form.Bounds = r
+                # 无边框全屏时 Windows 仍按 DWM extended frame 留 1px 透明边，
+                # 四周就透出一条桌面色；往外顶 2px 把这条缝推出屏幕
+                form.Bounds = Rectangle(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4)
                 form.TopMost = True
                 st["on"] = True
             elif not on and st["on"]:
