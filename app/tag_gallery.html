@@ -776,7 +776,7 @@ html.lbopen,html.setopen{scrollbar-gutter:auto}
 html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 信息栏贴边、和顶栏同色，不再是一块浮起来的圆角卡片 */
 /* 信息栏：内容超出时才滚，且不显示滚动条（滚轮照常可用），也不再为滚动条预留槽位 */
-.side{position:absolute;top:50px;right:0;bottom:0;width:var(--side-w,300px);box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:16px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.side{position:absolute;top:50px;right:0;bottom:0;width:var(--side-w,300px);box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:8px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
 .side::-webkit-scrollbar{width:0;height:0;display:none}
 #lb.noside .side{display:none}
 #lb.noside .lbbody,#lb.immersive .lbbody{padding-right:0}
