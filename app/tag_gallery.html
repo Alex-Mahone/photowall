@@ -1902,7 +1902,7 @@ let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
    丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
 const CACHE_EPOCH='20261205a';
 function thumbUrl(id){return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
-function imageUrl(id){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
+function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(full?'&full=1':'')}
 /* GIF 悬停播放：先用服务端的小动图（快），随后前端换成原图播完整动画 */
 function gifThumbUrl(id){return '/gifthumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
 /* 大图预览：RAW 走内嵌 JPEG（几十毫秒），HEIC 走转码缓存，其它格式就是原图。
@@ -5077,6 +5077,7 @@ function openLb(id){
   /* 原图几 MB、几千像素，同步解码会卡住整帧（实测打开第一张大图有 4 帧 100ms 级停顿）。
      decoding=async 让浏览器把解码挪出这一帧；顺带用 decode() 预热，失败也不影响显示。 */
   im.decoding='async';
+  lbFullId=null;                                       /* 换图：真解码缓存标记复位 */
   im.src=SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id);
   if(im.decode){try{im.decode().catch(()=>{})}catch(e){}}
   /* 只有真的慢（700ms 还没出画面）才提示，正常情况不再闪“正在解码” */
@@ -5618,10 +5619,18 @@ function mainBox(){
  const padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
  return {m,cw:m.clientWidth-padX,ch:m.clientHeight-padY};
 }
+/* 原图像素尺寸：RAW/HEIC 的大图是内嵌预览（1616 宽），100% 要按原图算，
+   否则「100%」只等于预览的 1:1，看着就"没放大"。JPEG 两者相同，走 ow/oh 也没差别。 */
+function origPx(){
+ const x=shown[cur],im=$('big');
+ const ow=+((x&&x.ow)||0),oh=+((x&&x.oh)||0);
+ if(ow>=1&&oh>=1)return [ow,oh];
+ return [im.naturalWidth,im.naturalHeight];
+}
 /* 适应窗口时的「每图片像素 = 多少屏幕像素」 */
 function fitScale(){
  const im=$('big'),{cw,ch}=mainBox();
- const iw=im.naturalWidth,ih=im.naturalHeight;
+ const [iw,ih]=origPx();
  if(cw<24||ch<24||!iw||!ih)return 0;
  return Math.min(cw/(rotOdd()?ih:iw),ch/(rotOdd()?iw:ih));
 }
@@ -5650,10 +5659,11 @@ $('zoomRange').addEventListener('input',()=>{
  const cx=r.left+r.width/2,cy=r.top+r.height/2;
  lbZoom=true;lbScale=v;m.classList.add('zoom');syncViewBtns();
  withAnchor(cx,cy,()=>applySize(v));
+ wantFullDecode();                        /* 滑块拉到 100% 也换成真解码图 */
 });
 function applySize(s){
  const box=$('bigbox'),im=$('big');
- const iw=im.naturalWidth,ih=im.naturalHeight;
+ const [iw,ih]=origPx();
  const vw=rotOdd()?ih:iw, vh=rotOdd()?iw:ih;
  let bw=Math.max(1,Math.round(vw*s)), bh=Math.max(1,Math.round(vh*s));
  box.style.width=bw+'px';box.style.height=bh+'px';
@@ -5714,6 +5724,21 @@ function withAnchor(clientX,clientY,fn){
  m.scrollLeft+=(r2.left+fx*r2.width)-clientX;
  m.scrollTop +=(r2.top +fy*r2.height)-clientY;
 }
+/* RAW 的大图先用内嵌 JPEG(1616) 秒开；一旦客户要看 1:1 或更大，就换成真解码的原图，
+   落地后按同一个倍率重摆一次——因为几何按「原图像素」算，换图不会跳，只是变清楚。
+   一张图只换一次（lbFullId），换图时复位。 */
+const RAWFULL=new Set(['arw','cr2','cr3','nef','dng','orf','raf','rw2','pef','srw']);
+let lbFullId=null;
+function wantFullDecode(){
+ const x=shown[cur],im=$('big');
+ if(!x||!im)return;
+ if(!RAWFULL.has(String(x.ext||'').toLowerCase()))return;     /* HEIC 等没有真解码通道，维持预览 */
+ if(!lbZoom||lbScale<0.98)return;                             /* 只在放到 1:1 附近才解码 */
+ if(lbFullId===x.id)return;
+ if(+x.ow&&im.naturalWidth>=+x.ow*0.98)return;                /* 已经是原图 */
+ lbFullId=x.id;zoomPending=lbScale;
+ im.src=imageUrl(x.id,true);
+}
 /* setZoom(true, ev, scale)：进/出「手动缩放」；scale 是「每图片像素的屏幕像素」，
    点图默认 1:1（scale=1），滚轮传自己算出的连续值。 */
 function setZoom(on,ev,scale){
@@ -5731,14 +5756,7 @@ function setZoom(on,ev,scale){
  if(enter){m.scrollLeft=0;m.scrollTop=0}
  if(ev&&im.naturalWidth>0)withAnchor(ev.clientX,ev.clientY,draw);
  else{draw();m.scrollLeft=Math.max(0,(m.scrollWidth-m.clientWidth)/2);m.scrollTop=Math.max(0,(m.scrollHeight-m.clientHeight)/2)}
- /* RAW 的大图是内嵌 JPEG 先秒开，1:1 看细节会糊：换成真解码的 2600 缓存，
-    落地后按同一个倍率重摆一次（读者眼睛还停在刚才那颗像素上）。
-    只在真正 1:1（scale=1）时换：滚轮换大小不换解码图，否则预览 2200 和真图 2600 分辨率不同，
-    同一个「58%」换完图会突然变大——百分比和画面就对不上了。 */
- if(enter&&scale===1&&x&&SLOW_EXT.has(String(x.ext||'').toLowerCase())&&!/^\/image\//.test(im.getAttribute('src')||'')){
-  zoomPending=lbScale;
-  im.src=imageUrl(x.id);
- }
+ wantFullDecode();
 }
 /* 滚轮直接缩放：向上放大、向下缩小，范围从「刚好装满窗口」到 8 倍；缩回到装满就自动退回适应窗口 */
 $('lbmain').addEventListener('wheel',e=>{

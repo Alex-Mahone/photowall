@@ -2107,9 +2107,11 @@ def raw_image(path, half=True):
         return None
 
 
-def raw_image_bytes(path):
-    """大图：全尺寸解码后按长边 2600 落盘缓存，二次打开秒开。"""
-    cache = os.path.join(RAWCACHE, fid(path) + ".jpg")
+def raw_image_bytes(path, full=False):
+    """大图：全尺寸解码后落盘缓存，二次打开秒开。
+    full=False 按长边 2600 缩（大图默认用这份，够全屏看）；
+    full=True  按原图像素出（1:1 看细节用，单独一份缓存，不动默认那张）。"""
+    cache = os.path.join(RAWCACHE, fid(path) + ("_full" if full else "") + ".jpg")
     if os.path.exists(cache):
         try:
             with open(cache, "rb") as f:
@@ -2120,7 +2122,8 @@ def raw_image_bytes(path):
     if im is None:
         return None
     try:
-        im = ImageOps.contain(im, (RAW_FULL_MAX, RAW_FULL_MAX))
+        if not full:
+            im = ImageOps.contain(im, (RAW_FULL_MAX, RAW_FULL_MAX))
         os.makedirs(RAWCACHE, exist_ok=True)
         tmp = "%s.%d.tmp" % (cache, threading.get_ident())
         im.save(tmp, "JPEG", quality=90)
@@ -3028,10 +3031,10 @@ def exif_info(path):
     return info
 
 
-def image_bytes(path):
+def image_bytes(path, full=False):
     ext = os.path.splitext(path)[1].lower()
     if ext in RAW_EXTS:
-        b = raw_image_bytes(path)
+        b = raw_image_bytes(path, full=full)
         if b:
             return b, "image/jpeg"
         b = arw_preview_bytes(path)
@@ -4498,7 +4501,7 @@ class Handler(BaseHTTPRequestHandler):
             if not p or not os.path.exists(p):
                 self.send_error(404)
                 return
-            r = image_bytes(p)
+            r = image_bytes(p, full=(q.get("full", ["0"])[0] in ("1", "true")))
             if not r:
                 self.send_error(404)
                 return

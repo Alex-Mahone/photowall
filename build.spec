@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PhotoWall 主程序打包配置（onedir）。在仓库根目录执行：pyinstaller build.spec"""
 import os
-from PyInstaller.utils.hooks import collect_data_files
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 ROOT = SPECPATH
 APP = os.path.join(ROOT, 'app')
@@ -14,17 +14,20 @@ datas = [
     (HELPER, 'transcode_helper'),
 ]
 datas += collect_data_files('pillow_heif')
+# RAW 真解码（LibRaw）：rawpy 把 raw_r.dll / vcomp140.dll 放在包目录里，必须一起带上
+datas += collect_data_files('rawpy')
+RAWBIN = collect_dynamic_libs('rawpy')
 
 a = Analysis(
     [os.path.join(APP, 'desktop_app.py')],
     pathex=[APP],
-    binaries=[],
+    binaries=RAWBIN,
     datas=datas,
-    hiddenimports=['pillow_heif', 'pillow_heif.HeifImagePlugin'],
+    hiddenimports=['pillow_heif', 'pillow_heif.HeifImagePlugin', 'rawpy', 'rawpy._rawpy', 'numpy'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter', 'matplotlib', 'numpy', 'scipy', 'pandas'],
+    excludes=['tkinter', 'matplotlib', 'scipy', 'pandas'],   # numpy 留给 rawpy
     noarchive=False,
     optimize=0,
 )

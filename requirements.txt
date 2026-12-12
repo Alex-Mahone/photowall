@@ -4,6 +4,7 @@ pywebview>=5.0
 pythonnet>=3.0
 Pillow>=10.0
 pillow-heif>=0.16
+rawpy>=0.28              # RAW 真解码（LibRaw）：1:1 看原图像素用；打包要一起带上 numpy
 bottle>=0.12
 # 打包
 pyinstaller>=6.0
