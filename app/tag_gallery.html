@@ -6929,6 +6929,7 @@ async function phPickPoll(){
  let j={};try{j=await (await fetch('/api/phone/pick_state')).json()}catch(e){}
  if(j.stage==='picking'){setTimeout(phPickPoll,700);return}
  if(j.stage==='cancelled'){PH_PICK=null;$('phState').textContent='已取消，没选文件夹';setTimeout(phRefresh,600);return}
+ if(j.stage==='error'){PH_PICK=null;$('phState').textContent='手机导入没成功：'+(String(j.src||'').split('|').pop()||'未知原因');return}
  if(j.stage==='path'){PH_PICK=null;if(j.src)impScan(j.src);return}
  if(j.stage==='done'){PH_PICK=null;if(j.dest)impScan(j.dest);else phRefresh();return}
  const m=String(j.sig||'').split('/'),n=m[0],b=Number(m[1]||0);
