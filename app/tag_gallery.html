@@ -5273,7 +5273,8 @@ function packSoon(el){
  if(!el)return;
  if(!document.documentElement.classList.contains('tagpack'))return;
  el.style.visibility='hidden';
- const done=()=>{el.style.visibility=''};
+ const done=()=>{el.style.visibility='';
+  if(el.id==='tagQuick'){const f=$('tagfield');if(f&&f.classList.contains('open'))placeTagField()}  /* 标签露出来之后高度才算准，再落一次位 */};
  if(packChips(el)){done();return}
  requestAnimationFrame(()=>{ if(packChips(el)){done();return} requestAnimationFrame(done) });
 }
@@ -6541,17 +6542,32 @@ $('batchMove').onclick=()=>{if(!selected.size){toast('先选中图片');return}o
 $('btnMoveFile').onclick=()=>{if(!shown[cur])return;openMovePicker('one',$('btnMoveFile'))};
 /* 标签输入区默认收起：点标题行那颗价签钮展开并聚焦 */
 $('lbTagAdd').onclick=()=>{const f=$('tagfield'),b=$('lbTagAdd');const on=f.classList.toggle('open');b.classList.toggle('on',on);
- if(on){placeTagField();showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}} ,0)}
+ if(on){placeTagField();showTagQuick();setTimeout(()=>{try{$('tagInput').focus()}catch(_){}},0);setTimeout(()=>{placeTagField();watchTagField()},0)}
  else{hideTagQuick()}};
+/* 浮窗高度会随常用标签行数变（打标后多一行、点「更多」展开）：一变大就重新落位，
+   保证底部永远不出屏、不被窗口边缘切掉 */
+let tagFieldRO=null;
+function watchTagField(){
+ const f=$('tagfield');if(!f)return;
+ if(!tagFieldRO&&window.ResizeObserver){
+  tagFieldRO=new ResizeObserver(()=>{ if(placingTagField)return; if(f.classList.contains('open'))placeTagField() });
+ }
+ tagFieldRO.disconnect();tagFieldRO.observe(f);
+}
+addEventListener('resize',()=>{const f=$('tagfield');if(f&&f.classList.contains('open'))placeTagField()});
 /* 展开时按「标签」行的位置算一次视口坐标：之后行怎么变高、侧栏滚不滚，浮窗都不动 */
+let placingTagField=false;
 function placeTagField(){
  const f=$('tagfield');if(!f)return;
+ placingTagField=true;setTimeout(()=>{placingTagField=false},0);
  const row=f.parentElement,r=row.getBoundingClientRect(),hr=document.querySelector('.side').getBoundingClientRect();
  const w=Math.max(200,Math.round(r.width));
  f.style.position='fixed';
  f.style.width=w+'px';
  f.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,r.left)))+'px';
  /* 先按标签行下方落位、量出高度（高度会随常用标签行数变），再保证底部不出屏 */
+ f.style.maxHeight=(innerHeight-16)+'px';
+ f.style.overflowY='auto';
  f.style.top=Math.round(r.bottom+6)+'px';
  const h=Math.round(f.getBoundingClientRect().height);
  f.style.top=Math.max(8,Math.min(Math.min(innerHeight-60,r.bottom+6),innerHeight-8-h))+'px';
