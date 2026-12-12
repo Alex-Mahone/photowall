@@ -60,7 +60,13 @@ HTML = os.path.join(BASE_DIR, "tag_gallery.html")
 THUMB_VER = "2"
 _thumb_state = {"running": False, "done": 0, "total": 0, "failed": 0, "stage": "idle", "t0": 0}
 _thumb_lock = threading.Lock()
-_LAST_ACT = [0.0]        # 最近一次界面请求时间，后台重建时给前台让路
+_LAST_ACT = [0.0]        # 最近一次「用户真的在动」的请求时间，后台重建时给前台让路
+# 页面自己定时拉的接口不算用户活动：一开视频就有 mpvpos 500ms / mpvrect 400ms / cursor 两条轮询，
+# 导入时还有 import_progress 500ms、分类计数 import_plan 1.2s —— 这些都算“用户在动”的话，
+# 缩略图补齐会被永久让路，表现为「导入完了墙上还是空的」。真正的滚动/点图会拉 /thumb、/api/files、/api/tags，仍然算。
+_PASSIVE_PATHS = ("/api/mpvpos", "/api/mpvrect", "/api/cursor",
+                  "/api/import_progress", "/api/import_plan",
+                  "/api/thumbstat", "/api/dimstat")
 
 # RAW 真解码（LibRaw）。没装 rawpy 时自动退回“读内嵌预览”模式。
 try:
@@ -3694,8 +3700,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        _LAST_ACT[0] = time.time()
         path = u.path
+        if path not in _PASSIVE_PATHS:          # 页面定时轮询不算用户活动，别把缩略图补齐饿死
+            _LAST_ACT[0] = time.time()
         q = parse_qs(u.query)
         if path in ("/", "/index.html"):
             self.send_file(HTML, "text/html; charset=utf-8", cache=False)
@@ -3942,7 +3949,8 @@ class Handler(BaseHTTPRequestHandler):
                               "http://localhost:%d" % port):
                 self.send_error(403)
                 return
-        _LAST_ACT[0] = time.time()
+        if u.path not in _PASSIVE_PATHS:         # 同上：mpvrect 这类跟随轮询不算用户活动
+            _LAST_ACT[0] = time.time()
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n).decode("utf-8")
         now = datetime.now().isoformat(timespec="seconds")
