@@ -776,7 +776,7 @@ body.sidedrag *{cursor:col-resize!important}
       cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .hbtn svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .hbtn:hover{color:var(--accent);background:var(--accent-soft)}
-.pop.infopick{width:238px;padding:9px 10px 10px;border-radius:14px;z-index:140}
+.pop.infopick{width:208px;padding:9px 10px 10px;border-radius:14px;z-index:140}
 .infopick .ip-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--sub);margin-bottom:7px}
 .infopick .ip-h b{font-weight:600;color:var(--fg)}
 .infopick .ip-x{cursor:pointer;font-size:14px;line-height:1;color:var(--sub);padding:0 1px}
@@ -1129,10 +1129,10 @@ body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 .dv-ico{width:26px;height:26px;padding:0;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .dv-ico:hover{border-color:var(--accent);color:var(--accent)}
 .dv-ico.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-/* 信息栏项目：两列小胶囊，亮着=显示，点暗=收走那一行 */
-.ipgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+/* 信息栏项目：小胶囊按字宽排，亮着=显示，点暗=收走那一行 */
+.ipgrid{display:flex;flex-wrap:wrap;gap:5px}
 .ipgrid button{border:1px solid var(--border);background:var(--card);color:var(--sub);
-               border-radius:7px;font-size:11px;line-height:1.5;padding:3px 0;cursor:pointer;font-family:inherit}
+               border-radius:7px;font-size:11px;line-height:1.5;padding:3px 9px;cursor:pointer;font-family:inherit}
 .ipgrid button:hover{border-color:var(--accent);color:var(--accent)}
 .ipgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 /* 评分那一行要和其余信息行一起开关：display:contents 让它继续铺在同一张网格里 */
