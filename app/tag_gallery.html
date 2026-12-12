@@ -1390,8 +1390,9 @@ body.devdrag *{cursor:move!important}
 .imp-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;color:var(--sub)}
 .imp-pct b{font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
 .imp-cur{font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:18px}
-.imp-counts{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}
-.imp-counts span{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--bg);border-radius:8px;color:var(--sub)}
+/* 四类计数排成一行：原来 2×2 每格要拉满半行宽，四个短名字配一条长色带显得拖沓 */
+.imp-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}
+.imp-counts span{display:flex;align-items:center;gap:5px;padding:5px 8px;background:var(--bg);border-radius:8px;color:var(--sub);min-width:0}
 .imp-counts .impc-ico{display:none;flex:none}
 .imp-counts .impc-t{flex:1;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
