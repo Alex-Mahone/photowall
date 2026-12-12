@@ -230,7 +230,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 批量条带与右下角回顶按钮同一水平线：都是 42px 高、距底 24px；条带两端做成圆角胶囊 */
 .batch{position:fixed;left:calc(var(--ox,0px) + (100% - var(--ox,0px))/2);bottom:24px;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   width:max-content;max-width:calc(100vw - var(--ox,0px) - 32px);box-sizing:border-box;min-height:42px;
-  padding:0 10px 0 16px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
+  /* 左右 4px + 边框 1px = 上下那 5px（42 高含 2px 边框、内含 40）：首尾 32px 圆按钮圆心正好落在两端半圆心上 */
+  padding:0 4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);
   opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,8px) scale(.99);
   transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear .18s}
 .batch.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);
@@ -257,9 +258,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .batch .bcount{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
 .batch .bgrow{display:none}
 .batch .bend{display:inline-flex;align-items:center;gap:10px;padding-left:12px;border-left:1px solid var(--border)}
-.batch input[type=text]{padding:3px 8px;font-size:12px;width:228px;background:var(--card)}
+.batch input[type=text]{padding:5px 9px;font-size:12px;background:var(--card)}
 /* 批量标签输入框聚焦时上浮常用标签选单（交互与大图侧栏一致，但给所有选中项打标） */
-.batch .btagfield{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;gap:4px}
+/* 标签输入框不再常驻条带：点「打标」才在按钮上方浮出来（和「加入相册」一个路数） */
+.batch .btagfield{position:absolute;display:none;left:0;bottom:calc(100% + 9px);z-index:60;width:280px;box-sizing:border-box;
+ flex-direction:column;align-items:stretch;gap:6px;padding:9px 10px;background:var(--card);border:1px solid var(--border);
+ border-radius:11px;box-shadow:0 10px 26px rgba(0,0,0,.22)}
+.batch.tagopen .btagfield{display:flex;animation:popIn .16s ease-out}
+.batch .btagfield input[type=text]{width:100%;box-sizing:border-box}
 /* 先点常用标签把词"选中"，再点右边的打标按钮才真正落到图片上。
    选中的词不再单独排一排胶囊（那样会把条带撑长、顶到「清空选择」上），
    改成以文字写进输入框，框宽固定不变，满了就在框里横向滚动。 */
@@ -4355,7 +4361,7 @@ function updateBatch(){const b=$('batch'),n=selected.size;
  b.setAttribute('aria-hidden',(n>0||MULTI)?'false':'true');
  $('batchCount').textContent=n?('已选 '+n+' 张'):(MULTI?'多选模式':'已选 0 张');
  /* 选择清空时，还没落盘的待打标词也一起清掉，别留到下一批选图里 */
- if(!n){batchPick.clear();$('batchTag').value='';renderBatchChips();hideBatchTagQuick()}
+ if(!n){batchPick.clear();$('batchTag').value='';renderBatchChips();hideBatchTagQuick();const bw=$('batch');if(bw)bw.classList.remove('tagopen')}
  /* 隐藏钮：选中项全都已隐藏时，图标和提示切成「取消隐藏所选」 */
  const hb=$('batchHide');
  if(hb){
@@ -5694,21 +5700,48 @@ $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.co
 syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={from:'',to:''};$('fDateFrom').value='';$('fDateTo').value='';renderTagPop();syncTagLabel();syncDateLabel();renderDevPop();syncSelLabels();syncFilterState();render()};
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
-/* 打标按钮：输入框里的词（点选的常用标签已经写成文字，和手敲的合在一起）落到所选图片上 */
+/* 打标按钮：第一次点只把输入框浮出来（同「加入相册」），面板开着再点才真正打标 */
+function openBatchTagPanel(){
+ const b=$('batch');if(!b)return;
+ b.classList.add('tagopen');
+ placeBatchTagPanel();
+ const inp=$('batchTag');if(inp){inp.value='';renderBatchChips();renderBatchTagQuick();inp.focus()}
+}
+function closeBatchTagPanel(){
+ const b=$('batch');if(!b)return;
+ b.classList.remove('tagopen');hideBatchTagQuick();
+}
+function placeBatchTagPanel(){
+ const b=$('batch'),f=b&&b.querySelector('.btagfield'),a=$('batchAdd');
+ if(!b||!f||!a||!b.classList.contains('tagopen'))return;
+ const br=b.getBoundingClientRect(),ar=a.getBoundingClientRect();
+ const w=f.offsetWidth||280;
+ const left=Math.max(6,Math.min(br.width-w-6,ar.left+ar.width/2-br.left-w/2));
+ f.style.left=Math.round(left)+'px';
+}
 $('batchAdd').onclick=async()=>{
+ if(!selected.size){toast('先选中图片');return}
+ if(!$('batch').classList.contains('tagopen')){openBatchTagPanel();return}
  const list=batchWords();
- if(!list.length||!selected.size)return;
+ if(!list.length){toast('先写标签名');$('batchTag').focus();return}
  const n=await applyBatchTags(list);
  $('batchTag').value='';
  renderBatchChips();renderBatchTagQuick();
- hideBatchTagQuick();
+ closeBatchTagPanel();
  toast(n?('已给 '+n+' 张打上 '+list.length+' 个标签'):'所选都已带这些标签');
 };
+/* 点别处把标签面板收起 */
+document.addEventListener('mousedown',e=>{
+ const b=$('batch');
+ if(!b||!b.classList.contains('tagopen'))return;
+ if(e.target.closest&&(e.target.closest('.btagfield')||e.target.closest('#batchAdd')))return;
+ closeBatchTagPanel();
+},true);
 $('batchTag').onfocus=showBatchTagQuick;
 $('batchTag').oninput=()=>{renderBatchChips();renderBatchTagQuick()};
 $('batchTag').onblur=()=>setTimeout(hideBatchTagQuick,120);  /* 延迟收起，让选单里的词先点得到 */
 $('batchTag').onkeydown=e=>{
- if(e.key==='Escape'){hideBatchTagQuick();e.target.blur();return}
+ if(e.key==='Escape'){e.preventDefault();closeBatchTagPanel();return}
  if(e.key==='Enter')$('batchAdd').click();
 };
 $('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
@@ -6246,7 +6279,7 @@ function replacePops(){
  POP_PAIRS.forEach(([p,b])=>{if($(p).classList.contains('show'))placePop($(p),$(b))});
 }
 window.addEventListener('scroll',replacePops,{passive:true});
-window.addEventListener('resize',()=>{replacePops();placeAlbumPop()});
+window.addEventListener('resize',()=>{replacePops();placeAlbumPop();placeBatchTagPanel()});
 document.addEventListener('click',e=>{
  const openPair=POP_PAIRS.find(([p])=>$(p).classList.contains('show'));
  if(!openPair)return;
