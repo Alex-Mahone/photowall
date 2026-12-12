@@ -66,7 +66,7 @@ _LAST_ACT = [0.0]        # 最近一次「用户真的在动」的请求时间�
 # 缩略图补齐会被永久让路，表现为「导入完了墙上还是空的」。真正的滚动/点图会拉 /thumb、/api/files、/api/tags，仍然算。
 _PASSIVE_PATHS = ("/api/mpvpos", "/api/mpvrect", "/api/cursor",
                   "/api/import_progress", "/api/import_plan",
-                  "/api/thumbstat", "/api/dimstat")
+                  "/api/thumbstat", "/api/dimstat", "/api/dups")
 
 # RAW 真解码（LibRaw）。没装 rawpy 时自动退回“读内嵌预览”模式。
 try:
@@ -3561,6 +3561,98 @@ def _cam_scan_start(items, skip=0):
         _CAMSCAN.update({"running": False})
 
 
+# ---------- 查找相同文件（内容相同、名字不同）----------
+# 只按大小分桶，再对同大小的文件算 `_file_fp`（大小 + 头尾各 64KB 的 sha1），
+# 不读整份文件：两万张的库扫一遍是「两万次 stat + 几千次 128KB 读」，几秒量级。
+# 不用全量哈希：同一个文件被改名存两份时头尾一定一致，而全量要读几十上百 GB。
+_DUPS = {"running": False, "tok": 0, "scanned": 0, "total": 0, "groups": [],
+         "err": "", "t0": 0.0, "elapsed": 0.0, "bytes": 0, "files": 0}
+_DUPS_LOCK = threading.Lock()
+DUP_MAX_GROUPS = 2000        # 组数上限：真到这一步说明库已经很乱了，先让人处理一批
+
+
+def dup_status():
+    with _DUPS_LOCK:
+        d = {k: _DUPS.get(k) for k in ("running", "scanned", "total", "err", "elapsed",
+                                       "bytes", "files")}
+        d["groups"] = list(_DUPS.get("groups") or [])
+    d["ok"] = True
+    return d
+
+
+def dup_stop():
+    with _DUPS_LOCK:
+        _DUPS["tok"] = int(_DUPS.get("tok") or 0) + 1
+        _DUPS.update({"running": False, "elapsed": round(time.time() - (_DUPS.get("t0") or time.time()), 1)})
+    return dup_status()
+
+
+def dup_scan_start():
+    with _DUPS_LOCK:
+        if _DUPS.get("running"):
+            return dup_status()          # 已经在扫，再来一次就当查询
+        tok = int(_DUPS.get("tok") or 0) + 1
+        _DUPS.update({"running": True, "tok": tok, "scanned": 0, "total": 0, "groups": [],
+                      "err": "", "t0": time.time(), "elapsed": 0.0, "bytes": 0, "files": 0})
+    threading.Thread(target=_dup_scan_worker, args=(tok,), daemon=True).start()
+    return dup_status()
+
+
+def _dup_scan_worker(tok):
+    try:
+        files, _lib = snapshot()
+        buckets = {}
+        for p in files:
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if st.st_size < 1024:        # 0 字节 / 极小文件（占位、空壳）不参与
+                continue
+            buckets.setdefault(st.st_size, []).append((p, st))
+        # 同大小候选：大的组先算（用户最想回收的是大文件）
+        cand = [kv for kv in buckets.items() if len(kv[1]) > 1]
+        cand.sort(key=lambda kv: -kv[0] * len(kv[1]))
+        with _DUPS_LOCK:
+            _DUPS["total"] = sum(len(lst) for _sz, lst in cand)
+        groups, done, wasted = [], 0, 0
+        for sz, lst in cand:
+            if _DUPS.get("tok") != tok:
+                return
+            by_fp = {}
+            for p, st in lst:
+                fp = _file_fp(p, st)
+                done += 1
+                if fp:
+                    by_fp.setdefault(fp, []).append((p, st))
+                if done % 20 == 0:
+                    with _DUPS_LOCK:
+                        _DUPS["scanned"] = done
+            for ps in by_fp.values():
+                if len(ps) < 2:
+                    continue
+                ps.sort(key=lambda q: (q[1].st_mtime, q[0]))      # 最早那张排第一，默认留它
+                groups.append({"size": sz, "items": [
+                    {"id": fid(q), "path": q, "name": os.path.basename(q),
+                     "mb": round(st2.st_size / 1048576.0, 2), "mt": int(st2.st_mtime)}
+                    for q, st2 in ps]})
+                wasted += sz * (len(ps) - 1)
+                if len(groups) >= DUP_MAX_GROUPS:
+                    break
+            with _DUPS_LOCK:
+                _DUPS["scanned"] = done
+                _DUPS["groups"] = groups
+        with _DUPS_LOCK:
+            _DUPS["groups"] = groups
+            _DUPS.update({"running": False, "scanned": done, "bytes": wasted,
+                          "files": sum(len(g["items"]) - 1 for g in groups),
+                          "elapsed": round(time.time() - (_DUPS.get("t0") or time.time()), 1)})
+    except Exception as e:
+        with _DUPS_LOCK:
+            _DUPS.update({"running": False, "err": str(e)[:200],
+                          "elapsed": round(time.time() - (_DUPS.get("t0") or time.time()), 1)})
+
+
 def imp_scan(src, only_new):
     roots, err = _imp_roots(src)
     if err:
@@ -3885,6 +3977,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/thumbstat":
             self.send_json(thumb_stats())
             return
+        if path == "/api/dups":
+            self.send_json(dup_status())
+            return
         if path == "/api/dimstat":
             files, _ = snapshot()
             have = sum(1 for p in files if fid(p) in _dims)
@@ -4207,6 +4302,20 @@ class Handler(BaseHTTPRequestHandler):
             purge_video_cache(p)
             remove_from_index([p])
             self.send_json({"ok": True, "path": p})
+            return
+        if u.path == "/api/dups":
+            act = "status"
+            try:
+                d = json.loads(body) if body.strip() else {}
+                act = (d.get("action") or "status") if isinstance(d, dict) else "status"
+            except Exception:
+                act = "status"
+            if act == "start":
+                self.send_json(dup_scan_start())
+            elif act == "stop":
+                self.send_json(dup_stop())
+            else:
+                self.send_json(dup_status())
             return
         if u.path == "/api/delete_batch":
             d = json.loads(body)
