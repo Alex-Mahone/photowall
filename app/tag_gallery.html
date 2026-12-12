@@ -5849,7 +5849,12 @@ $('batchTag').onkeydown=e=>{
  if(e.key==='Escape'){e.preventDefault();closeBatchTagPanel();return}
  if(e.key==='Enter'){e.preventDefault();applyBatchTagFromPanel();return}
 };
-$('batchClear').onclick=()=>{selected.clear();updateBatch();render()};
+/* 清空选择：多选模式下点它当作「退出多选」，跟 Esc 一致，一次做完 */
+$('batchClear').onclick=()=>{
+ selected.clear();
+ if(MULTI)setMulti(false);
+ updateBatch();render();
+};
 /* 加入相册：跟打标按钮同一套逻辑——点开弹层，弹层开着再点就是取消 */
 $('batchAlbum').onclick=()=>{
  if(!selected.size){toast('先选中图片');return}
