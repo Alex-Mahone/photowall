@@ -4098,10 +4098,13 @@ function placeAlbumPop(){
  const r=albumAnchor&&albumAnchor.getBoundingClientRect?albumAnchor.getBoundingClientRect():null;
  const host=r?albumAnchor.closest('aside.side'):null;
  const hr=host?host.getBoundingClientRect():null;
- pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ /* 侧栏那颗「加入相册…」是整行按钮：弹层跟它同宽同左，别再自己算 330/居中 */
+ const wide=!!(r&&r.width>160);
+ if(wide)pop.style.width=Math.round(r.width)+'px';
+ else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
  pop.style.bottom='auto';              /* 同上：别让 .pop.fixed 的 bottom:92px 掺进高度计算 */
  const pr=pop.getBoundingClientRect();
- let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
+ let left=wide?r.left:(r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2);
  let top=r?r.top-pr.height-10:innerHeight-pr.height-92;
  if(top<10)top=r?r.bottom+10:10;
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
@@ -4210,11 +4213,14 @@ function placeMovePop(){
  const r=moveAnchor&&moveAnchor.getBoundingClientRect?moveAnchor.getBoundingClientRect():null;
  const host=r?moveAnchor.closest('aside.side'):null;
  const hr=host?host.getBoundingClientRect():null;
- pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
+ /* 同上：侧栏整行「移动到文件夹…」按钮 → 弹层同宽同左 */
+ const wide=!!(r&&r.width>160);
+ if(wide)pop.style.width=Math.round(r.width)+'px';
+ else pop.style.width=(hr&&hr.width>200)?Math.round(Math.min(330,hr.width-14))+'px':'';
  pop.style.bottom='auto';             /* .pop.fixed 带 bottom:92px，不清掉就和 top 一起把高度压成一条缝 */
  pop.style.transform='none';           /* 位置全由下面算，别叠 CSS 里的 translateX(-50%) */
  const pr=pop.getBoundingClientRect();
- let left=r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2;
+ let left=wide?r.left:(r?r.left+r.width/2-pr.width/2:(innerWidth-pr.width)/2);
  let top=r?r.top-pr.height-10:Math.round((innerHeight-pr.height)/2-20);
  if(top<10)top=r?r.bottom+10:10;
  left=Math.max(10,Math.min(innerWidth-pr.width-10,left));
