@@ -5614,6 +5614,8 @@ document.onkeydown=e=>{
  /* 加入相册弹层开着时，Esc 先关它（别顺手把选中的图也清了） */
  if(e.key==='Escape'&&$('albumPop').classList.contains('show')){e.preventDefault();$('albumPop').classList.remove('show');return}
  if(e.key==='Escape'&&$('movePop').classList.contains('show')){e.preventDefault();$('movePop').classList.remove('show');return}
+ /* 打标面板开着时，Esc 先收面板（焦点不在输入框里也管用） */
+ if(e.key==='Escape'&&$('batch').classList.contains('tagopen')){e.preventDefault();closeBatchTagPanel();return}
  /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
     没字时行为不变，继续走下面的清选择/关灯箱 */
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
@@ -5623,6 +5625,10 @@ document.onkeydown=e=>{
      先于灯箱判定，但只在真正有选中时生效，没选中时行为完全不变。 */
   if(selected.size&&!$('lb').classList.contains('show')){
    selected.clear();updateBatch();render();return;
+  }
+  /* 选择已清空、还在多选模式里：再按一次 Esc 直接退模式（没选中时条带只剩「多选模式」那行字，容易卡在这儿） */
+  if(MULTI&&!$('lb').classList.contains('show')){
+   setMulti(false);toast('已退出多选模式');return;
   }
  }
  if(!$('lb').classList.contains('show'))return;
