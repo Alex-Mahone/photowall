@@ -859,6 +859,9 @@ body.sidedrag *{cursor:col-resize!important}
 /* 「收起」两个字跟胶囊同字号；12px 的字距只留给「···」那三个点（点太小会糊成一条） */
 .tagquick .tq.more.moretxt{font-size:11px;letter-spacing:0;line-height:1.2}
 .tagquick .tq.applied{opacity:.45}
+/* 全局 button:active 会让胶囊按下时下移 1px：常用标签密集排在一起时，最后一行看着像被边缘啃掉一块，
+   这里给胶囊关掉这个位移（其余按钮照旧） */
+.tagquick .tq:active{transform:none}
 .starpick span{cursor:pointer;font-size:0;line-height:0;color:var(--border)}
 .starpick svg{width:16px;height:16px;display:block}
 .starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
