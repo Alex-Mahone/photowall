@@ -1244,6 +1244,10 @@ body.devresize #devPanel{box-shadow:0 14px 38px rgba(0,0,0,.3)}
 .ipgrid button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 /* 评分那一行要和其余信息行一起开关：display:contents 让它继续铺在同一张网格里 */
 .exifrow{display:contents}
+/* 信息栏项目的排序：胶囊可以拖着换位置，拖动时半透明；评分行的落位格不占格 */
+.ipgrid button{cursor:grab}
+.ipgrid button.dragging{opacity:.4;cursor:grabbing}
+.exifslot{display:contents}
 body.devdrag{cursor:move!important;user-select:none!important}
 body.devdrag *{cursor:move!important}
 .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none}
@@ -2292,6 +2296,16 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
 function infoRowOn(k){return !(settings&&settings.infoRows&&settings.infoRows[k]===false)}
+/* 信息栏行的顺序：settings.infoOrder 存一份键数组（拖动「信息栏显示」里的胶囊改它）。
+   老配置没这个字段就按 INFO_ROWS 的默认顺序；后来新增的键补在末尾。 */
+function infoOrderKeys(){
+ const all=INFO_ROWS.map(r=>r[0]);
+ const saved=Array.isArray(settings&&settings.infoOrder)?settings.infoOrder:[];
+ const out=[];
+ saved.forEach(k=>{if(all.includes(k)&&!out.includes(k))out.push(k)});
+ all.forEach(k=>{if(!out.includes(k))out.push(k)});
+ return out;
+}
 /* 缝隙噪点：128×128 一张随机点阵，强弱直接写进 alpha；滑块换一档重画一张（16k 像素，毫秒级）。
    颗粒按亮度平方分布——多数点几乎透明，少数带一点重量，看着像胶片颗粒而不是脏点。
    深色主题下用白点，否则黑点在 #202020 上是看不见的。 */
@@ -2589,14 +2603,61 @@ function buildBtnIcoPicks(){
   for(let i=box.children.length;i<5;i++){const g=document.createElement('span');g.className='dv-ico ghost';box.appendChild(g)}
  });
 }
+/* 「信息栏显示」里的小胶囊可以拖着换位置：拖完把 DOM 顺序写进 settings.infoOrder，
+   信息栏（含评分行）立刻按新顺序重画。点一下仍然是显示/隐藏。 */
+let ipDragEl=null,ipDragMoved=0;
+function commitInfoOrder(){
+ const box=$('infoRowsPick');if(!box)return;
+ const keys=[...box.querySelectorAll('button[data-k]')].map(b=>b.dataset.k);
+ if(keys.length<2)return;
+ settings.infoOrder=keys;saveSettings();
+ try{EXIF_CACHE.clear();EXIF_MORE.clear()}catch(e){}
+ refreshInfoRows();
+}
+function bindInfoPickDnd(box){
+ if(!box||box.dataset.dnd)return;box.dataset.dnd='1';
+ const row=(el)=>{const b=el.closest&&el.closest('button[data-k]');return b};
+ box.addEventListener('dragstart',e=>{
+  const b=row(e.target);if(!b)return;
+  ipDragEl=b;ipDragMoved=0;b.classList.add('dragging');
+  if(e.dataTransfer){e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',b.dataset.k)}catch(_){}}
+ });
+ box.addEventListener('drag',()=>{ipDragMoved=1});
+ box.addEventListener('dragover',e=>{
+  if(!ipDragEl)return;e.preventDefault();
+  if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+  const over=row(e.target);if(!over||over===ipDragEl)return;
+  const r=over.getBoundingClientRect();
+  const midY=r.top+r.height/2,midX=r.left+r.width/2;
+  /* 同一排比左右、跨排比上下 —— 胶囊是多行折行排的，只看 Y 会在同一行里乱跳 */
+  const after=Math.abs(e.clientY-midY)<=r.height/2 ? (e.clientX>midX) : (e.clientY>midY);
+  if(after)over.after(ipDragEl);else over.before(ipDragEl);
+ });
+ box.addEventListener('drop',e=>{if(ipDragEl)e.preventDefault()});
+ box.addEventListener('dragend',()=>{
+  if(!ipDragEl)return;
+  ipDragEl.classList.remove('dragging');ipDragEl=null;
+  commitInfoOrder();
+  setTimeout(()=>{ipDragMoved=0},0);      /* 拖完浏览器可能还补一次 click，别让它把行关掉 */
+ });
+}
 function buildInfoRowPicks(){
  const box=$('infoRowsPick');if(!box)return;
- if(!box.children.length){
-  INFO_ROWS.forEach(([k,label])=>{
-   const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;
-   b.title='显示/隐藏信息栏里的「'+label+'」';box.appendChild(b);
-  });
- }
+ const label=Object.fromEntries(INFO_ROWS);
+ /* 每次都按 infoOrderKeys() 把胶囊重排一遍（缺的补、多的不管），
+    这样顺序表一变（拖动、恢复默认、换配置）面板就跟上；节点复用，不重建、不丢拖动中的元素 */
+ infoOrderKeys().forEach(k=>{
+  let b=[...box.children].find(x=>x.dataset&&x.dataset.k===k);
+  if(!b){
+   b=document.createElement('button');b.type='button';b.dataset.k=k;
+   b.draggable=true;box.appendChild(b);
+  }
+  const t=label[k]||k;
+  if(b.textContent!==t)b.textContent=t;
+  b.title='点一下显示/隐藏「'+t+'」；按住拖动可调整信息栏里的顺序';
+  box.appendChild(b);        /* 按顺序重新挂一遍：已有的节点也会被 appendChild 挪到后面 */
+ });
+ bindInfoPickDnd(box);
  [...box.children].forEach(b=>{
   const on=infoRowOn(b.dataset.k);
   b.classList.toggle('on',on);
@@ -5366,40 +5427,50 @@ let exifSeq=0;
 const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
 const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11.3v5.2"/><circle cx="12" cy="7.7" r="1.5" fill="currentColor" stroke="none"/></svg>';
 function exifHtml(d){
- const rows=[];
- /* 每一行都有个键，对应开发者面板「信息栏项目」里的那颗胶囊；关掉就不生成 */
- const add=(key,label,v)=>{if(v!=='' && v!=null && infoRowOn(key))rows.push('<div class="exifk">'+label+'</div><div class="exifv">'+esc(v)+'</div>')};
- add('size','尺寸',d.w&&d.h?d.w+' × '+d.h:'');
- if(d.video){add('dur','时长',d.dur?fmtDur(d.dur):'');add('vc','编码',d.vc)}
- add('shot','拍摄',d.shot);
- add('camera','相机',d.camera);
- add('lens','镜头',d.lens);
+ /* 每行一个键，对应「信息栏显示」里的那颗胶囊：既决定显不显示，也决定它排在第几行。
+    先把这一张图上能拿到的行都攒进 cells，再按 infoOrderKeys() 的顺序拼出来——
+    拖动胶囊 = 换 infoOrder，信息栏立刻跟着变。 */
+ const cells=new Map();
+ const cell=(key,label,v)=>{if(v===''||v==null||!infoRowOn(key))return;
+  cells.set(key,'<div class="exifk">'+label+'</div><div class="exifv">'+esc(v)+'</div>')};
+ cell('size','尺寸',d.w&&d.h?d.w+' × '+d.h:'');
+ if(d.video){cell('dur','时长',d.dur?fmtDur(d.dur):'');cell('vc','编码',d.vc)}
+ cell('shot','拍摄',d.shot);
+ cell('camera','相机',d.camera);
+ cell('lens','镜头',d.lens);
  const exp=[];if(d.aperture)exp.push(d.aperture);if(d.shutter)exp.push(d.shutter);if(d.iso)exp.push('ISO '+d.iso);if(d.focal)exp.push(d.focal);
- add('expo','曝光',exp.join(' · '));
+ cell('expo','曝光',exp.join(' · '));
  /* 拍摄模式：曝光补偿 · 测光 · 闪光 · 白平衡；后面那颗 i 点开看其余字段 */
  const more=Array.isArray(d.extra)?d.extra:[];
  if(infoRowOn('mode')&&d.mode){
-  rows.push('<div class="exifk">模式</div><div class="exifv">'+esc(d.mode)+
+  cells.set('mode','<div class="exifk">模式</div><div class="exifv">'+esc(d.mode)+
    (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
  }else if(infoRowOn('mode')&&more.length){
   /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
-  rows.push('<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
+  cells.set('mode','<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
  }
  /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事 */
  if(infoRowOn('gps')&&d.gps&&d.gps.text){
   const sub=[];
   if(d.gps.alt!=null)sub.push('海拔 '+d.gps.alt+' m');
   if(d.gps.dir!=null)sub.push('朝向 '+d.gps.dir+'°');
-  rows.push('<div class="exifk">GPS</div><div class="exifv"><div class="pathrow"><span class="pv">'+esc(d.gps.text)+
+  cells.set('gps','<div class="exifk">GPS</div><div class="exifv"><div class="pathrow"><span class="pv">'+esc(d.gps.text)+
    '</span><button class="copybtn" type="button" title="复制坐标">复制</button></div>'+
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
- add('format','格式',d.ext+(d.raw?' · RAW':''));
- add('bytes','大小',d.mb+' MB');
+ cell('format','格式',d.ext+(d.raw?' · RAW':''));
+ cell('bytes','大小',d.mb+' MB');
  /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
  const pth=String(d.path||'');
- if(pth&&infoRowOn('path'))rows.push('<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
- if(rows.length)return rows.join('');
+ if(pth&&infoRowOn('path')){
+  cells.set('path','<div class="exifk">位置</div><div class="exifv pathrow"><span class="pv">'+esc(pth)+'</span><button class="copybtn" type="button" title="复制完整路径">复制</button></div>');
+ }
+ const out=[];
+ infoOrderKeys().forEach(k=>{
+  if(k==='rating'){out.push('<div class="exifslot" data-slot="rating"></div>');return}   /* 评分行的落位格 */
+  const c=cells.get(k);if(c)out.push(c);
+ });
+ if(cells.size)return out.join('');
  /* 一行都没有：要么这张真没参数，要么用户把项目全关了 —— 后者不该再报「没读取到」 */
  return INFO_ROWS.every(([k])=>!infoRowOn(k))?'':'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
 }
@@ -5444,20 +5515,32 @@ function exifWarm(id){
  if(!id||EXIF_CACHE.has(id)||exifPending.has(id)||exifQ.includes(id))return;
  exifQ.push(id);pumpExif();
 }
+/* 评分行（#rowRating）是活的 DOM（星星要能点），不能跟着 innerHTML 一起被冲掉：
+   画之前先把它摘回 #exifbox 名下，画完再按落位格塞进去——这样它也能被拖动排序。 */
+function detachRatingRow(){
+ const r=$('rowRating'),eb=$('exifbox');
+ if(r&&eb&&r.parentElement!==eb)eb.appendChild(r);
+}
+function placeRatingRow(){
+ const box=$('exifRows'),r=$('rowRating');
+ if(!box||!r)return;
+ const slot=box.querySelector('[data-slot="rating"]');
+ if(slot&&slot.parentElement===box)slot.replaceWith(r);
+}
 async function drawExif(x){
  const seq=++exifSeq,box=$('exifRows');
- closeExifMore();
+ closeExifMore();detachRatingRow();
  const hit=EXIF_CACHE.get(x.id);
- if(hit){box.innerHTML=hit;return}
+ if(hit){box.innerHTML=hit;placeRatingRow();return}
  try{
   const r=await fetch('/api/exif/'+x.id);
   if(!r.ok)throw 0;
   const d=await r.json();
   const html=cacheExif(x.id,d);
   if(seq!==exifSeq)return;
-  box.innerHTML=html;
+  box.innerHTML=html;placeRatingRow();
  }catch(e){
-  if(seq===exifSeq){const html='<div class="exifk">信息</div><div class="exifv">读取失败</div>';EXIF_CACHE.set(x.id,html);box.innerHTML=html}
+  if(seq===exifSeq){const html='<div class="exifk">信息</div><div class="exifv">读取失败</div>';EXIF_CACHE.set(x.id,html);box.innerHTML=html;placeRatingRow()}
  }
 }
 async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,tags:x.tags||[],rating:x.rating||0,note:x.note||''},patch);
@@ -7345,6 +7428,7 @@ $('btnInfoPick').onclick=e=>{
 };
 $('infoPickX').onclick=closeInfoPick;
 $('infoRowsPick').onclick=e=>{
+ if(ipDragMoved){ipDragMoved=0;return}                  /* 刚拖完，不算点击 */
  const b=e.target.closest&&e.target.closest('button');if(!b)return;
  const k=b.dataset.k;if(!k)return;
  const m=Object.assign({},settings.infoRows||{});
