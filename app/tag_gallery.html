@@ -518,7 +518,10 @@ html.rz-nofx .card img{transition:none!important}
 /* 缩略图下方的信息行（对齐 Billfish：名称一行、类型/大小/尺寸一行） */
 .card .cap{display:none;flex:none;padding:5px 2px 0;line-height:1.35;text-align:center;overflow:hidden}
 .card.has-cap .cap{display:block}
-.card.has-cap:hover .ov{display:none}      /* 已有信息行就不再叠一层 hover 文字 */
+.card.has-cap:hover .ov{display:block}    /* 有信息行时仍要露标签：只省掉重复的名称，不整层关掉 */
+.card.capname .ov .n{display:none}
+.card.capname .ov{padding-top:10px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.26) 60%,transparent)}
+.card.list .ov{display:none}   /* 列表视图缩略图只有 44px，叠字看不清，名称/参数在右侧已有 */
 .card .cap .cn{display:block;font-size:11px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .cap .cm{display:block;font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 /* 列表布局：一行一张，左边小图，右侧名称与参数，最右日期 */
@@ -3535,14 +3538,14 @@ function card(x,p){
  if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
  /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
  const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
- ph.insertAdjacentHTML('beforeend','<div class="ov"><span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'+tags+'</div>');
  d.appendChild(ph);
  /* 缩略图下方信息行：名称一行，类型/大小/尺寸合成一行（对齐 Billfish） */
+ let capName=false;
  if(infoOn()||list){
   const f=infoFields();
   const cap=document.createElement('div');cap.className='cap';
   let inner='';
-  if(f.name||list)inner+='<span class="cn" title="'+esc(x.path)+'">'+esc(x.name)+'</span>';
+  if(f.name||list){inner+='<span class="cn" title="'+esc(x.path)+'">'+esc(x.name)+'</span>';capName=true}
   const meta=[];
   if(f.ext&&x.ext)meta.push(x.ext);
   if(f.size&&x.mb)meta.push(x.mb+' MB');
@@ -3551,6 +3554,11 @@ function card(x,p){
   cap.innerHTML=inner;
   d.appendChild(cap);
   d.classList.add('has-cap');
+  if(capName)d.classList.add('capname');
+ }
+ /* 悬停层：没信息行时照旧连名称一起浮；有名称行时只浮标签（名重复就省掉），没标签就不插这层 */
+ if(!capName||tags){
+  ph.insertAdjacentHTML('beforeend','<div class="ov"><span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'+tags+'</div>');
  }
  if(list){
   const dt=document.createElement('span');dt.className='ldate';dt.textContent=fmtDate(x);
