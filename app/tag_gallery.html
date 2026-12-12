@@ -120,6 +120,9 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 /* 筛选栏展开时顶栏那颗「筛选」按钮跟着亮：浅底 + 主题色，表示当前这一行是它开出来的，再点一次收起 */
 #btnFilter.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 #btnFilter.on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+/* 标签栏展示期间，顶栏这颗「标签」也保持点亮，跟筛选键同一套激活观感 */
+#btnTagBar.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#btnTagBar.on:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 /* 顶栏三颗钮（筛选 / 标签 / 设置）走同一套：文字胶囊 ↔ 32px 圆形图标，各自记自己的图标序号。
    切哪一边只换 class，不动排布；图标内容由 BTN_ICONS 里那组候选换着画 */
 /* 顶栏钮的两种形态都由按钮自己的 data-bmode 决定，加一颗钮不用再写一套选择器 */
@@ -2748,7 +2751,7 @@ function applySettings(){
  /* 标签栏显隐：关掉后整行标签收走，照片区自然上移 */
  const tb=settings.tagBar!==false;
  document.documentElement.classList.toggle('notagbar',!tb);
- if($('btnTagBar')){$('btnTagBar').setAttribute('aria-pressed',tb?'true':'false');$('btnTagBar').title=tb?'隐藏标签栏':'显示标签栏'}
+ if($('btnTagBar')){$('btnTagBar').classList.toggle('on',tb);$('btnTagBar').setAttribute('aria-pressed',tb?'true':'false');$('btnTagBar').title=tb?'隐藏标签栏':'显示标签栏'}
  if($('fRatingPop')&&$('fRatingPop').classList.contains('show'))renderRatePop();
  syncDevRanges();   /* 自绘滑杆的填充长度（--p）跟着当前值重算一次 */
  placeDevPanel();
