@@ -913,6 +913,9 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 .tnode .tw{width:13px;flex:none;text-align:center;color:var(--sub);transition:transform .14s ease;font-size:11px}
 .tnode.open .tw{transform:rotate(90deg)}
 .tnode .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tnode .tico{display:none;flex:none}
+/* 只给真有图标的那四行占位：空 i 不显示，否则 gap 会把根节点和年月行整体挤 5px */
+html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .tnode .cnt{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
 /* 左侧抽屉：文件夹 / 相册 两个页签 */
 .ltabs{display:flex;gap:4px;background:var(--accent-soft);padding:3px;border-radius:9px}
@@ -3759,6 +3762,16 @@ async function loadTree(){
  const r=await fetch('/api/tree?scope='+scope);
  TREE=await r.json();TREE_SCOPE=scope;return TREE;
 }
+/* 四个顶级目录（01–04）的图标与配色：导入完成那四格和左栏树共用一套，
+   只有开发者面板「更多色彩」打开时才画（html.morecolor） */
+const CAT_META=[
+ ['01','拍摄照片','#2f7cf6','<rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6.5 10 4.5h4l1.5 2"/>'],
+ ['02','拍摄视频','#e2478f','<rect x="2.5" y="6.5" width="12.5" height="11" rx="2.2"/><path d="m15 11 6-3.2v9.4L15 14"/>'],
+ ['03','网络素材','#17a673','<circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.6 2.4 2.6 14.8 0 17.2M12 3.4c-2.6 2.4-2.6 14.8 0 17.2"/>'],
+ ['04','其他视频','#b4762f','<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M3 9h18M7.5 4.5v4.5M16.5 4.5v4.5"/><path d="m10.5 12.5 4 2.4-4 2.4z"/>']
+];
+function catMetaOf(name){return CAT_META.find(m=>String(name).indexOf(m[0]+'_')===0)||null}
+const CAT_SVG=(path,size)=>'<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
 function renderTree(root){
  if(folderFilter){                     /* 先把筛选路径的展开链补进状态，再建树 */
   let p='';
@@ -3776,9 +3789,12 @@ function treeEl(n,isRoot){
  row.dataset.path=n.path;
  const tw=document.createElement('span');tw.className='tw';
  tw.textContent=n.children.length?'›':'';
+ const ic=document.createElement('i');ic.className='tico';
+ const cm=isRoot?null:catMetaOf(n.name);
+ if(cm){ic.style.setProperty('--c',cm[2]);ic.innerHTML=CAT_SVG(cm[3],13)}
  const nm=document.createElement('span');nm.className='tn';nm.textContent=n.name;
  const cnt=document.createElement('span');cnt.className='cnt';cnt.textContent=n.count;
- row.append(tw,nm,cnt);
+ row.append(tw,ic,nm,cnt);
  const kids=document.createElement('div');kids.className='tkids';
  n.children.forEach(c=>kids.appendChild(treeEl(c,false)));
  if(isRoot||treeOpen.has(n.path)){row.classList.add('open');kids.classList.add('open');treeOpen.add(n.path)}
@@ -5895,16 +5911,10 @@ function impPaint(j){
  $('impCur').textContent=j.current?('当前：'+j.current):'';
  const c=j.counts||{};
  /* 四类各配一个图标和一套色，扫一眼就能对上号（红框里那四格原来只有文字，看着一片灰） */
- const IMP_CATS=[
-  ['01','拍摄照片','#2f7cf6','<rect x="3" y="6.5" width="18" height="13" rx="2.4"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6.5 10 4.5h4l1.5 2"/>'],
-  ['02','拍摄视频','#e2478f','<rect x="2.5" y="6.5" width="12.5" height="11" rx="2.2"/><path d="m15 11 6-3.2v9.4L15 14"/>'],
-  ['03','网络素材','#17a673','<circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.6 2.4 2.6 14.8 0 17.2M12 3.4c-2.6 2.4-2.6 14.8 0 17.2"/>'],
-  ['04','其他视频','#b4762f','<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M3 9h18M7.5 4.5v4.5M16.5 4.5v4.5"/><path d="m10.5 12.5 4 2.4-4 2.4z"/>']
- ];
+ const IMP_CATS=CAT_META;
  /* 默认只有「名称 + 张数」两列；彩色图标与浅色底由开发者面板「更多色彩」决定（html.morecolor） */
  $('impCounts').innerHTML=IMP_CATS
-  .map(([k,n,col,path])=>'<span style="--c:'+col+';--tint:'+col+'14"><i class="impc-ico">'+
-   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>'+
+  .map(([k,n,col,path])=>'<span style="--c:'+col+';--tint:'+col+'14"><i class="impc-ico">'+CAT_SVG(path,13)+
    '</i><span class="impc-t">'+k+' '+n+'</span><b>'+(c[k]||0)+'</b></span>').join('');
 }
 function impPoll(){
