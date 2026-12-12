@@ -2092,17 +2092,83 @@ def arw_preview(path):
         return None
 
 
+_TONE_QS = (2, 10, 25, 50, 75, 90, 98)
+
+
+def _mono_curve(xs, ys, n=256):
+    """Fritsch-Carlson 单调三次插值，出 256 级 LUT：过锚点、不回头、端点外线性拖尾。"""
+    xs = [float(v) for v in xs]
+    ys = [float(v) for v in ys]
+    k = len(xs)
+    for i in range(1, k):
+        if xs[i] <= xs[i - 1] + 1e-3:
+            xs[i] = xs[i - 1] + 1e-3
+    m = [(ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) for i in range(k - 1)]
+    c = [0.0] * k
+    c[0] = m[0]
+    c[-1] = m[-1]
+    for i in range(1, k - 1):
+        c[i] = 0.0 if m[i - 1] * m[i] <= 0 else (m[i - 1] + m[i]) / 2.0
+    out = []
+    for g in range(n):
+        if g <= xs[0]:
+            v = ys[0] + (g - xs[0]) * 0.8
+        elif g >= xs[-1]:
+            v = ys[-1] + (g - xs[-1]) * 0.9
+        else:
+            i = 0
+            while i < k - 2 and g > xs[i + 1]:
+                i += 1
+            h = xs[i + 1] - xs[i]
+            t = (g - xs[i]) / h
+            t2 = t * t
+            t3 = t2 * t
+            v = ((2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * c[i]
+                 + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * c[i + 1])
+        out.append(0 if v < 0 else (255 if v > 255 else int(round(v))))
+    return out
+
+
+def _tone_match(im, ref):
+    """把真解码的 RAW 拉回相机内嵌 JPEG 的明暗。
+    解码出来的比内嵌 JPEG 暗约 0.6 倍（mean 90 vs 149），直接顶上去会在「预览→原图」时亮度跳一下。
+    取两张图亮度分位点做一条单调曲线，整幅过同一 LUT：色平衡沿用相机白平衡，不会偏色。"""
+    import numpy as np
+    w = 256
+    h = max(1, int(round(w * im.size[1] / float(im.size[0]))))
+    a = np.asarray(im.convert("RGB").resize((w, h), Image.BILINEAR), dtype=np.float32).mean(2)
+    b = np.asarray(ref.convert("RGB").resize((w, w), Image.BILINEAR), dtype=np.float32).mean(2)
+    lut = np.asarray(_mono_curve(np.percentile(a, _TONE_QS), np.percentile(b, _TONE_QS)),
+                     dtype=np.uint8)
+    return Image.fromarray(lut[np.asarray(im.convert("RGB"), dtype=np.uint8)])
+
+
 def raw_image(path, half=True):
     """用 LibRaw(rawpy) 真正解码 RAW。half=True 出半尺寸（约 3000px，0.1 秒级）。
-    注意：rawpy.postprocess 已按 EXIF 方向旋转好输出，不要再转一次。"""
+    注意：rawpy.postprocess 已按 EXIF 方向旋转好输出，不要再转一次。
+    解完顺手按内嵌 JPEG 对一遍明暗，否则切到 1:1 时画面会明显变暗。"""
     if not RAW_OK:
         return None
     try:
+        ref = None
         with _raw_sem:
             with rawpy.imread(path) as r:
                 rgb = r.postprocess(half_size=bool(half), use_camera_wb=True,
-                                    no_auto_bright=False, output_bps=8)
-        return Image.fromarray(rgb)
+                                    no_auto_bright=True, output_bps=8)
+                try:
+                    th = r.extract_thumb()
+                    if th.format == rawpy.ThumbFormat.JPEG:
+                        ref = Image.open(io.BytesIO(th.data))
+                        ref.load()
+                except Exception:
+                    ref = None
+        im = Image.fromarray(rgb)
+        if ref is not None:
+            try:
+                im = _tone_match(im, ref)
+            except Exception:
+                pass
+        return im
     except Exception:
         return None
 
@@ -2111,7 +2177,16 @@ def raw_image_bytes(path, full=False):
     """大图：全尺寸解码后落盘缓存，二次打开秒开。
     full=False 按长边 2600 缩（大图默认用这份，够全屏看）；
     full=True  按原图像素出（1:1 看细节用，单独一份缓存，不动默认那张）。"""
-    cache = os.path.join(RAWCACHE, fid(path) + ("_full" if full else "") + ".jpg")
+    cache = os.path.join(RAWCACHE, fid(path) + "_tone" + ("_full" if full else "") + ".jpg")
+    # 旧版缓存是未对色调的暗版，名字不同了就地清掉，不留双份
+    if not full:
+        for _old in (os.path.join(RAWCACHE, fid(path) + ".jpg"),
+                     os.path.join(RAWCACHE, fid(path) + "_full.jpg")):
+            try:
+                if os.path.exists(_old):
+                    os.remove(_old)
+            except Exception:
+                pass
     if os.path.exists(cache):
         try:
             with open(cache, "rb") as f:
