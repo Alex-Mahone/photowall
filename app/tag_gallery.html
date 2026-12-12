@@ -4034,7 +4034,10 @@ async function addToAlbum(aid){
  const j=await postAlbum({action:'add',id:aid,paths:paths});
  if(!j)return;
  const a=albums.find(x=>x.id===aid);
- toast('已加入相册「'+(a?a.name:'')+'」'+paths.length+' 张');
+ toast('已加入相册「'+(a?a.name:'')+'」'+paths.length+' 张',{label:'撤销',keep:8000,fn:async()=>{
+  const r=await postAlbum({action:'remove',id:aid,paths:paths});
+  if(r){renderAlbums();render();toast('已把 '+paths.length+' 张移出「'+(a?a.name:'')+'」')}
+ }});
  $('albumPop').classList.remove('show');
  renderAlbums();render();
  if($('lb').classList.contains('show'))drawAlbums();
@@ -4832,6 +4835,13 @@ function setBatchWords(words){
  renderBatchChips();
 }
 /* 真正落盘：给所有选中项补上这些词（已有的跳过），返回实际改动的张数 */
+/* 五个按钮（打标 / 加入相册 / 移动到文件夹 / 隐藏 / 删除）做完都弹一条能撤销的信息窗，8 秒消失。
+   打标和隐藏都是改 tags，撤销就把操作前的 tags 快照原样写回去。 */
+async function undoBatchMeta(snap,what){
+ for(const it of snap){if(it&&it.x)await saveMeta(it.x,{tags:(it.tags||[]).slice()},true)}
+ buildChips();render();
+ toast('已撤销刚才的'+what);
+}
 async function applyBatchTags(list){
  if(!selected.size||!list.length)return 0;
  const targets=[...selected].map(id=>byId(id)).filter(Boolean);
@@ -5755,11 +5765,14 @@ $('batchAdd').onclick=async()=>{
  if(!$('batch').classList.contains('tagopen')){openBatchTagPanel();return}
  const list=batchWords();
  if(!list.length){toast('先写标签名');$('batchTag').focus();return}
+ /* 先拍个标签快照：撤销时把这几张的 tags 原样写回去 */
+ const snap=[...selected].map(id=>byId(id)).filter(Boolean).map(x=>({x,tags:[...(x.tags||[])]}));
  const n=await applyBatchTags(list);
  $('batchTag').value='';
  renderBatchChips();renderBatchTagQuick();
  closeBatchTagPanel();
- toast(n?('已给 '+n+' 张打上 '+list.length+' 个标签'):'所选都已带这些标签');
+ if(!n){toast('所选都已带这些标签');return}
+ toast('已给 '+n+' 张打上 '+list.length+' 个标签',{label:'撤销',keep:8000,fn:()=>undoBatchMeta(snap,'打标')});
 };
 /* 点别处把标签面板收起 */
 document.addEventListener('mousedown',e=>{
@@ -5784,7 +5797,10 @@ $('albumPopCreate').onclick=async()=>{
  const paths=albumPickPaths();
  const j=await postAlbum({action:'create',name:name,paths:paths});
  if(!j)return;
- toast('已新建相册「'+name+'」并加入 '+paths.length+' 张');
+ toast('已新建相册「'+name+'」并加入 '+paths.length+' 张',{label:'撤销',keep:8000,fn:async()=>{
+  const r=await postAlbum({action:'delete',id:j.id});   /* 这次新建的：撤销就把相册连壳删掉 */
+  if(r){renderAlbums();render();toast('已撤销新建的相册「'+name+'」')}
+ }});
  $('albumPop').classList.remove('show');
  renderAlbums();render();
  if($('lb').classList.contains('show'))drawAlbums();
@@ -5807,53 +5823,83 @@ $('tabBtnFolder').onclick=()=>setLeftTab('folder');
 $('tabBtnAlbum').onclick=()=>setLeftTab('album');
 $('batchHide').onclick=async()=>{
  const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return}
- const ids=[...selected].filter(id=>byId(id));if(!ids.length)return;
+ const ids=[...selected].filter(id=>byId(id)).filter(Boolean);if(!ids.length)return;
  const shouldHide=ids.some(id=>!isHidden(byId(id)));
+ const snap=ids.map(id=>byId(id)).filter(Boolean).map(x=>({x,tags:[...(x.tags||[])]}));
  for(const id of ids){const x=byId(id);const tags=(x.tags||[]).filter(t=>t!==h);if(shouldHide)tags.push(h);await saveMeta(x,{tags},true)}
- toast((shouldHide?'已隐藏 ':'已取消隐藏 ')+ids.length+' 张');render();
+ render();
+ toast((shouldHide?'已隐藏 ':'已取消隐藏 ')+ids.length+' 张',{label:'撤销',keep:8000,fn:()=>undoBatchMeta(snap,shouldHide?'隐藏':'取消隐藏')});
 };
+/* 删除分两步：先 /api/delete_stage 把文件在同盘挪进暂存目录（秒级改名），
+   弹出 8 秒可撤销的信息窗；窗口过了（或用户又发了下一笔）才 /api/delete_purge 送进回收站。
+   以前直接送回收站，还原要走 Shell，撤不回来。 */
+let pendDelete={token:null,timer:null};
+function flushPendingDelete(){
+ const t=pendDelete;
+ pendDelete={token:null,timer:null};
+ if(t.timer)clearTimeout(t.timer);
+ if(t.token)postDeleteApi('/api/delete_purge',{token:t.token});
+}
+function postDeleteApi(url,body){
+ return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  .then(r=>r.json()).catch(()=>({ok:false}));
+}
+function schedulePurge(token){
+ const timer=setTimeout(()=>{
+  pendDelete={token:null,timer:null};
+  postDeleteApi('/api/delete_purge',{token:token});
+ },8000);
+ pendDelete={token:token,timer:timer};
+}
+async function undoDelete(token){
+ const t=pendDelete;
+ if(t.timer)clearTimeout(t.timer);
+ pendDelete={token:null,timer:null};
+ const j=await postDeleteApi('/api/delete_undo',{token:token});
+ if(!j||!j.ok){toast('撤销失败：'+((j&&j.error)||'这笔删除已经结束'));refreshAfterDelete();return}
+ const back=(j.back||[]).length;
+ await refreshAfterDelete();
+ toast('已撤销删除 '+back+' 张'+((j.failed||[]).length?('，'+j.failed.length+' 张没回来'):''));
+}
 $('batchDel').onclick=async()=>{
  if(!selected.size||delBusy)return;
  if(!await confirmDelete('删除所选图片？',selected.size))return;
  delBusy=true;
  try{
-  const paths=[...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
-  /* 服务端 /api/delete_batch 每次只处理前 10 个（paths[:10]）。原来这里把整批一次发过去，
-     选了 30 张实际只删掉 10 张：另外 20 张的数据还在，可卡片已经被 playbackDelete 播过删除动画
-     （animation ... both，停在缩小+透明那一帧），轻量重排又把它们原样留在墙上 ——
-     于是墙上出现一片"空着的格子"（左边空太大），隐形卡片上的选框也还在原地，点起来就错位。
-     现在按 10 个一批循环发，删完把残留的 .deleting 清掉。 */
-  const okPaths=[];const fails=[];
-  let failMsg='';
-  for(let i=0;i<paths.length;i+=10){
-   const chunk=paths.slice(i,i+10);
-   const r=await fetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:chunk})});
-   const j=await r.json();
-   if(!j.ok){chunk.forEach(p=>fails.push([p,j.error||'未知错误']));failMsg=failMsg||(j.error||'未知错误');continue}
-   const deleted=Array.isArray(j.deleted)?j.deleted:(j.paths||[]);
-   deleted.forEach(p=>okPaths.push(p));
-   (j.failed||[]).forEach(f=>{fails.push(f);failMsg=failMsg||(f[1]||'')});
+  const ids=[...selected].filter(id=>byId(id));
+  const paths=ids.map(id=>byId(id).path).filter(Boolean);
+  flushPendingDelete();          /* 上一笔还在撤销窗口里的，先归档，别两笔账叠着 */
+  const j=await postDeleteApi('/api/delete_stage',{paths:paths});
+  if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
+  const okPaths=Array.isArray(j.moved)?j.moved:[];
+  const fails=Array.isArray(j.failed)?j.failed:[];
+  const okSet=new Set(okPaths);
+  const doneIds=ids.filter(id=>{const x=byId(id);return x&&okSet.has(x.path)});
+  if(!okPaths.length){
+   toast('删除失败：'+((fails[0]&&fails[0][1])||'未知原因'));
+   return;
   }
-  const doneN=okPaths.length, okSet=new Set(okPaths);
-  if(fails.length){
-    const why=failMsg||(fails[0]&&fails[0][1])||'未知原因';
-    toast('已删除 '+doneN+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
-  }else toast('已删除 '+doneN+' 张到回收站');
   /* 真删掉的那些先演一遍删除动画（条纹伸开吞图 → 已删除 → 淡出），
      等它跑完再剔数据重排，否则卡片会在动画中途被 render 直接抹掉、看不到过程 */
-  const doneIds=[...selected].filter(id=>{const x=byId(id);return x&&okSet.has(x.path)});
   await playbackDelete(doneIds);
   // 只从选择里移除真删掉的，失败的保留选中，方便看清是哪张、重试
   doneIds.forEach(id=>selected.delete(id));
-  if(okPaths.length)DATA=DATA.filter(y=>!okSet.has(y.path));
+  DATA=DATA.filter(y=>!okSet.has(y.path));
   updateBatch();
-  /* 轻量重排：只让「被删图之后」的卡片挪位，前面的卡片坐标本来就不变、也就不会动。
-     不能等 refreshAfterDelete——它要先拉 7k 条 /api/files 再拉树，实测 1~2 秒 */
   render({soft:true});
   clearDeletingMarks();
+  if(fails.length){
+   const why=(fails[0]&&fails[0][1])||'未知原因';
+   toast('已删除 '+okPaths.length+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
+  }else{
+   toast('已删除 '+okPaths.length+' 张到回收站',{label:'撤销',keep:8000,fn:()=>undoDelete(j.token)});
+  }
+  schedulePurge(j.token);
   refreshAfterDelete();
  }finally{delBusy=false}
 };
+/* 关窗口/刷新前把还没归档的那笔收尾（撤不回来了，但别留在暂存目录里） */
+window.addEventListener('beforeunload',()=>{try{flushPendingDelete()}catch(e){}});
 $('btnDel').onclick=delCurrent;
 $('btnExport').onclick=async()=>{const r=await fetch('/api/export');const j=await r.json();
  const b=new Blob([JSON.stringify(j,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photo_tags.json';a.click();URL.revokeObjectURL(a.href)};

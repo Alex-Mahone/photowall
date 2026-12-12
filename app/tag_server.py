@@ -1156,6 +1156,162 @@ def remove_from_index(paths):
     _invalidate_files()   # 删完立刻让 /api/files 重新组装，否则列表里还留着已删的图
 
 
+# ---------- 批量删除：先暂存（8 秒内可撤销），窗口结束才送回收站 ----------
+# 直接送回收站是不可撤的（还原要走 Shell，不靠谱），所以先在图库同盘挪个名字到暂存目录：
+# 同盘 os.replace 是秒级改名，撤销就是改回去；用户没撤销、超时了才从原位送回收站
+# （这样回收站里看到的「原位置」才是对的，从回收站还原也能回对地方）。
+PEND_DEL_JSON = os.path.join(BASE_DIR, "pending_delete.json")
+_pend_lock = threading.Lock()
+
+
+def _pend_load():
+    try:
+        with io.open(PEND_DEL_JSON, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _pend_save(d):
+    try:
+        tmp = PEND_DEL_JSON + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, PEND_DEL_JSON)
+    except Exception:
+        traceback.print_exc()
+
+
+def _pend_stage_root(token):
+    # 暂存目录放在图库同盘、图库目录的隔壁：跨盘会退化成整份复制（几十 GB 的视频等不起）
+    root = lib_root()
+    drive, _ = os.path.splitdrive(root)
+    parent = os.path.dirname(root.rstrip("\\/")) or (drive + os.sep)
+    return os.path.join(parent, "_PhotoWall_待删", token)
+
+
+def delete_stage(paths):
+    token = datetime.now().strftime("%Y%m%d-%H%M%S") + "-%03d" % (int(time.time() * 1000) % 1000)
+    root = lib_root()
+    stage = _pend_stage_root(token)
+    items, failed = [], []
+    for p in paths or []:
+        if p not in PATHSET:
+            failed.append([p, "不在图库中"])
+            continue
+        if not os.path.isfile(p):
+            failed.append([p, "文件不存在"])
+            continue
+        dst = os.path.join(stage, os.path.relpath(p, root))
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.replace(p, dst)
+            items.append([p, dst])
+        except Exception as e:
+            # 跨盘 / 被占用：退回直接送回收站，至少「删」要做成（这张就不能撤了）
+            ok, msg = to_recycle_bin(p)
+            if ok:
+                items.append([p, ""])
+            else:
+                failed.append([p, msg or str(e)])
+    if items:
+        remove_from_index([p for p, _ in items])
+    with _pend_lock:
+        d = _pend_load()
+        d[token] = {"created": datetime.now().isoformat(timespec="seconds"),
+                    "stage": stage, "items": items}
+        _pend_save(d)
+    return {"ok": True, "token": token, "moved": [p for p, _ in items], "failed": failed}
+
+
+def _drop_meta(paths):
+    # 真正删掉时清理标签行、缩略图、视频缓存（与 /api/delete 一致）
+    for p in paths or []:
+        try:
+            con = sqlite3.connect(DB)
+            con.execute("delete from tags where path=?", (p,))
+            con.execute("delete from ident where path=?", (p,))
+            con.commit()
+            con.close()
+        except Exception:
+            pass
+        tp = os.path.join(THUMBS, fid(p) + ".jpg")
+        if os.path.exists(tp):
+            try:
+                os.remove(tp)
+            except Exception:
+                pass
+        purge_video_cache(p)
+
+
+def delete_undo(token):
+    with _pend_lock:
+        d = _pend_load()
+        rec = d.pop(token, None)
+        _pend_save(d)
+    if not rec:
+        return {"ok": False, "error": "这笔删除已经结束，不能再撤销"}
+    back, failed = [], []
+    for p, dst in rec.get("items") or []:
+        if not dst:
+            failed.append([p, "这张已直接进了回收站"])
+            continue
+        if not os.path.isfile(dst):
+            failed.append([p, "暂存文件已不在"])
+            continue
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            os.replace(dst, p)
+            back.append(p)
+        except Exception as e:
+            failed.append([p, str(e)])
+    if back:
+        scan_lib()          # 回到原位就重扫，墙上重新出现
+    shutil.rmtree(rec.get("stage") or "", ignore_errors=True)
+    return {"ok": True, "back": back, "failed": failed}
+
+
+def delete_purge(token):
+    with _pend_lock:
+        d = _pend_load()
+        rec = d.pop(token, None)
+        _pend_save(d)
+    if not rec:
+        return {"ok": True, "gone": 0, "failed": []}
+    gone, failed = [], []
+    for p, dst in rec.get("items") or []:
+        target = p
+        if dst:
+            if not os.path.isfile(dst):
+                failed.append([p, "暂存文件已不在"])
+                continue
+            try:
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                os.replace(dst, p)   # 先回原位再送回收站
+            except Exception:
+                target = dst         # 回不去就从暂存处删
+        ok, msg = to_recycle_bin(target)
+        if ok:
+            gone.append(p)
+        else:
+            failed.append([p, msg])
+    if gone:
+        _drop_meta(gone)
+    shutil.rmtree(rec.get("stage") or "", ignore_errors=True)
+    return {"ok": True, "gone": len(gone), "failed": failed}
+
+
+def delete_purge_all():
+    # 启动时把上次没跑完的「暂存删除」补进回收站（程序被杀 / 断电留下的）
+    d = _pend_load()
+    for token in list(d.keys()):
+        try:
+            delete_purge(token)
+        except Exception:
+            traceback.print_exc()
+
+
 # ---------- 移动到文件夹：库内物理搬文件，标签 / 相册 / 缩略图一起跟着搬 ----------
 def lib_root():
     return _libs["items"][_libs["current"]]["path"]
@@ -1655,6 +1811,10 @@ def set_lib(index=None, path=None):
 
 load_libs()
 scan_lib()
+try:
+    delete_purge_all()   # 上次没归档的暂存删除，启动时补送回收站
+except Exception:
+    traceback.print_exc()
 
 
 def cat_of(path, root=None):
@@ -4407,6 +4567,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(dup_stop())
             else:
                 self.send_json(dup_status())
+            return
+        if u.path == "/api/delete_stage":     # 批量条删除：先暂存，页面上给 8 秒可撤销窗口
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(delete_stage(d.get("paths") or []))
+            return
+        if u.path == "/api/delete_undo":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(delete_undo(str(d.get("token") or "")))
+            return
+        if u.path == "/api/delete_purge":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(delete_purge(str(d.get("token") or "")))
             return
         if u.path == "/api/delete_batch":
             d = json.loads(body)
