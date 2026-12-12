@@ -1042,7 +1042,9 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 /* 「拍摄模式」后那颗 i：点开列其余 EXIF 字段，主信息栏不再一行行铺开 */
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:5px;
       border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
-      padding:0;cursor:pointer;vertical-align:middle;flex:0 0 auto}
+      padding:0;cursor:pointer;vertical-align:middle;flex:0 0 auto;
+      /* middle 对齐在中文行里会偏低 1.3px，往下压不准就上提 1px 补正 */
+      position:relative;top:-2px}
 .ibtn svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .ibtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 .exifdim{color:var(--sub);font-size:10px;margin-top:2px;line-height:1.5;user-select:text;cursor:text}
