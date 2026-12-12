@@ -3527,6 +3527,7 @@ async function refreshAfterDelete(){
   const t=await loadTree();if(t)renderTree(t);
   /* 也走轻量重排：此时布局已定，服务端回来的列表与本地一致，重建整墙只会让前面的图白闪一次 */
   buildChips();buildExts();buildDevs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
+  clearDeletingMarks();
  }catch(e){console.error('refreshAfterDelete',e)}
 }
 /* ---------- 图库切换（本机盘 / 移动硬盘） ---------- */
@@ -4231,11 +4232,17 @@ function openLb(id){
  placeDevPanel();
 }
 /* 底部胶片条：只铺当前前后 40 张，翻页时增量换高亮，不每次重建 */
-let filmLo=-1,filmHi=-1;
+let filmLo=-1,filmHi=-1,filmSig='';
 function drawFilm(force){
  const el=$('film'),n=shown.length;
- if(!el||!n){if(el)el.replaceChildren();return}
+ if(!el||!n){if(el)el.replaceChildren();filmSig='';return}
  const lo=Math.max(0,cur-40),hi=Math.min(n,cur+40);
+ /* 胶片格的 data-i 是「在 shown 里的下标」，删除一张之后所有下标都会前移：
+   如果这时不重建，条上还是旧的一批缩略图（也就是"删完缩略图没更新"），
+   高亮按新下标去找又会落到隔壁那张（"选框位置错乱"）。
+   用「首尾 id + 总张数」当签名，删/加图时签名变了就强制重建。 */
+ const sig=n+'|'+((shown[0]&&shown[0].id)||'')+'|'+((shown[n-1]&&shown[n-1].id)||'');
+ if(sig!==filmSig)force=true;
  const edgeL=filmLo>0&&cur-filmLo<10, edgeR=filmHi<n&&filmHi-cur<10;
  /* 重建前先记下选中格在视口里的横向偏移：重建后把它拉回同一屏幕位置，
     这样翻页到窗口边缘、胶片条内容换了一批时，条也不会整根滑走 */
@@ -4258,7 +4265,7 @@ function drawFilm(force){
    it.onclick=()=>openLb(y.id);
    f.appendChild(it);
   }
-  el.replaceChildren(f);filmLo=lo;filmHi=hi;
+  el.replaceChildren(f);filmLo=lo;filmHi=hi;filmSig=sig;
  }else{
   el.querySelectorAll('.fitem.on').forEach(e=>e.classList.remove('on'));
   const t=el.querySelector('.fitem[data-i="'+cur+'"]');if(t)t.classList.add('on');
@@ -5070,6 +5077,15 @@ $('lb').addEventListener('click',e=>{
    等动画跑完才真正剔除数据 + 重排。多选时按 45ms 依次错开（最多错开 8 张），
    否则十几张同时闪一下，看不出删了哪几张。卡片已滚出 DOM 就直接跳过。 */
 let delBusy=false;
+/* 删除动画用 animation-fill-mode:both，元素会停在"缩到 0 + 透明"那一帧。
+   只要这张图最后没被真删掉（后端失败、批次被截断），它就会变成墙上的一个看不见的洞，
+   卡片上的选框却仍然在原位，点起来完全是错位的。所以每次删除收尾都清一遍这个类。 */
+function clearDeletingMarks(){
+ document.querySelectorAll('#grid .card.deleting').forEach(el=>{
+  el.classList.remove('deleting');
+  el.style.removeProperty('--dd');
+ });
+}
 function playbackDelete(ids){
  /* 没开“更多动效”就不播：直接走正常删除（立即消失 + 后续卡片瞬移让位） */
  if(!settings.moreMotion)return Promise.resolve();
@@ -5096,6 +5112,7 @@ async function delCurrent(){const x=shown[cur];if(!x)return;
      轻量重排只让后面的图挪位，不等 /api/files 回来；删光了才关灯箱。 */
   render({soft:true});
   updateBatch();
+  filmSig='';                 /* 下标全前移了：让 openLb 重建胶片条，别留着旧缩略图 */
   refreshAfterDelete();
   if(!shown.length){closeLb();return}
   openLb(shown[Math.min(cur,shown.length-1)].id);
@@ -5464,13 +5481,25 @@ $('batchDel').onclick=async()=>{
  delBusy=true;
  try{
   const paths=[...selected].map(id=>byId(id)).filter(Boolean).map(x=>x.path);
-  const r=await fetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths})});
-  const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
-  // 后端 deleted 是成功路径数组（旧版曾返回数字，用 Array.isArray 兜底防止抛异常阻断刷新）
-  const okPaths=Array.isArray(j.deleted)?j.deleted:(j.paths||[]);
-  const fails=j.failed||[], doneN=okPaths.length, okSet=new Set(okPaths);
+  /* 服务端 /api/delete_batch 每次只处理前 10 个（paths[:10]）。原来这里把整批一次发过去，
+     选了 30 张实际只删掉 10 张：另外 20 张的数据还在，可卡片已经被 playbackDelete 播过删除动画
+     （animation ... both，停在缩小+透明那一帧），轻量重排又把它们原样留在墙上 ——
+     于是墙上出现一片"空着的格子"（左边空太大），隐形卡片上的选框也还在原地，点起来就错位。
+     现在按 10 个一批循环发，删完把残留的 .deleting 清掉。 */
+  const okPaths=[];const fails=[];
+  let failMsg='';
+  for(let i=0;i<paths.length;i+=10){
+   const chunk=paths.slice(i,i+10);
+   const r=await fetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:chunk})});
+   const j=await r.json();
+   if(!j.ok){chunk.forEach(p=>fails.push([p,j.error||'未知错误']));failMsg=failMsg||(j.error||'未知错误');continue}
+   const deleted=Array.isArray(j.deleted)?j.deleted:(j.paths||[]);
+   deleted.forEach(p=>okPaths.push(p));
+   (j.failed||[]).forEach(f=>{fails.push(f);failMsg=failMsg||(f[1]||'')});
+  }
+  const doneN=okPaths.length, okSet=new Set(okPaths);
   if(fails.length){
-    const why=fails[0][1]||'未知原因';
+    const why=failMsg||(fails[0]&&fails[0][1])||'未知原因';
     toast('已删除 '+doneN+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
   }else toast('已删除 '+doneN+' 张到回收站');
   /* 真删掉的那些先演一遍删除动画（条纹伸开吞图 → 已删除 → 淡出），
@@ -5484,6 +5513,7 @@ $('batchDel').onclick=async()=>{
   /* 轻量重排：只让「被删图之后」的卡片挪位，前面的卡片坐标本来就不变、也就不会动。
      不能等 refreshAfterDelete——它要先拉 7k 条 /api/files 再拉树，实测 1~2 秒 */
   render({soft:true});
+  clearDeletingMarks();
   refreshAfterDelete();
  }finally{delBusy=false}
 };
