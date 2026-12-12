@@ -1048,7 +1048,8 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ibtn:hover{color:var(--accent);border-color:var(--accent-soft)}
 .exifdim{color:var(--sub);font-size:10px;margin-top:2px;line-height:1.5;user-select:text;cursor:text}
 /* 其余 EXIF 字段的小浮层：贴着 i 出现，自己带滚动，不挤信息栏 */
-.exifmore{width:auto;min-width:212px;max-width:302px;padding:9px 11px 10px;border-radius:14px}
+.exifmore{width:max-content;min-width:196px;max-width:302px;max-height:62vh;overflow:auto;z-index:140;
+          padding:9px 11px 10px;border-radius:14px}
 .exifmore .em-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
                 font-size:11px;color:var(--sub);margin-bottom:7px}
 .exifmore .em-h b{font-weight:600;color:var(--fg)}
@@ -1442,7 +1443,7 @@ html.morecolor .imp-counts b{color:var(--c)}
   <div class="ipgrid" id="infoRowsPick"></div>
 </div>
 
-<div class="pop fixed exifmore" id="exifMore">
+<div class="pop exifmore" id="exifMore">
   <div class="em-h"><b>其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
   <div class="em-body" id="exifMoreBody"></div>
 </div>
@@ -5047,10 +5048,14 @@ function openExifMore(btn){
  body.innerHTML=rows.map(r=>'<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>').join('');
  p.style.visibility='hidden';p.classList.add('show');
  const br=btn.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
- let left=br.left-pw-8;
- if(left<8)left=Math.min(innerWidth-pw-8,br.right+8);
+ /* 落在信息栏左边、贴着那颗 i：i 本身在侧栏右端，只按它算会整块压在信息栏上 */
+ const side=document.querySelector('#lb .side');
+ const sl=(side&&side.getBoundingClientRect().width)?side.getBoundingClientRect().left:null;
+ let left=sl?sl-pw-10:br.left-pw-8;
+ if(left<8)left=Math.max(8,Math.min(innerWidth-pw-8,br.right+8));
  const top=Math.max(8,Math.min(innerHeight-ph-8,br.top+br.height/2-ph/2));
  p.style.left=Math.round(left)+'px';p.style.right='auto';p.style.top=Math.round(top)+'px';
+ p.style.bottom='auto';p.style.transform='none';
  p.style.visibility='';
 }
 $('exifMoreX').onclick=closeExifMore;
