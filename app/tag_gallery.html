@@ -5418,13 +5418,18 @@ function renderTagQuick(){
  const x=shown[cur],applied=new Set((x&&x.tags)||[]),f=document.createDocumentFragment();
  list.forEach(t=>{
   const b=document.createElement('button');b.type='button';
-  b.className='tq'+(applied.has(t)?' applied':'');b.textContent=t;b.title='添加标签：'+t;
+  b.className='tq'+(applied.has(t)?' applied':'');b.textContent=t;b.title=(applied.has(t)?'取消标签：':'添加标签：')+t;
   b.onmousedown=e=>e.preventDefault();   /* 不让输入框失焦，面板保持展开 */
+  /* 点一下打上，再点一下取消——同一个胶囊来回切，不用滚回上面去点 × */
   b.onclick=async()=>{
-   const y=shown[cur];if(!y||applied.has(t))return;
-   await saveMeta(y,{tags:[...new Set([...(y.tags||[]),t])]},true);  /* 保存是异步的，等它把 tags 写回内存再刷新标签栏 */
-   if(!(y.tags||[]).includes(t))return;                              /* 保存失败就不动 UI */
-   drawTags();buildChips();render();applied.add(t);b.classList.add('applied');
+   const y=shown[cur];if(!y)return;
+   const on=(y.tags||[]).includes(t);
+   const next=on?(y.tags||[]).filter(v=>v!==t):[...new Set([...(y.tags||[]),t])];
+   await saveMeta(y,{tags:next},true);                                /* 保存是异步的，等它把 tags 写回内存再刷新标签栏 */
+   if(((y.tags||[]).includes(t))===on)return;                         /* 保存失败就不动 UI */
+   if(on)applied.delete(t);else applied.add(t);
+   b.classList.toggle('applied',!on);b.title=(on?'添加标签：':'取消标签：')+t;
+   drawTags();buildChips();render();
   };
   f.appendChild(b);
  });
