@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.3.5"
+VERSION = "1.3.6"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
@@ -1155,12 +1155,125 @@ def devices_json():
             "devices": lst}
 
 
+# ---------- 拍摄时间缓存：分组用「真实拍摄日」，不是文件修改时间 ----------
+# 01_拍摄照片/2026/ 这种只有年份的平铺目录里没有月份，以前只能拿 mtime 的月份补，
+# 于是「2026年10月 2790 张」其实是导出/拷贝那天算出来的月份（光 10-08 一天就有 1412 张）。
+# 机型那趟本来就要解 EXIF，这里把 DateTimeOriginal 一起留下；视频退容器 creation_time，
+# 再退文件名里的日期（本库手改的命名都是 2026_10_03_... 这种）。只扫「路径里没有月份」
+# 的文件，已经在 年-月 目录里的那些不用白读一遍盘。
+SHOTS = os.path.join(BASE_DIR, "shots.json")
+_shots = {}
+_shots_lock = threading.Lock()
+_shots_busy = [False]
+_MONDIR_RE = re.compile(r"^(?:19|20)\d{2}-\d{2}$")
+
+
+def load_shots():
+    global _shots
+    try:
+        with open(SHOTS, encoding="utf-8") as f:
+            raw = json.load(f)
+        _shots = {k: str(v or "") for k, v in raw.items() if isinstance(k, str)}
+    except Exception:
+        _shots = {}
+
+
+def save_shots():
+    try:
+        tmp = SHOTS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_shots, f, ensure_ascii=False)
+        os.replace(tmp, SHOTS)
+    except Exception:
+        pass
+
+
+def shots_remap(pairs):
+    """移动/改名后拍摄日跟着换键，否则到了新路径还要重新读一遍 EXIF。"""
+    if not pairs:
+        return
+    hit = 0
+    with _shots_lock:
+        for old, new in pairs:
+            k1, k2 = fid(old), fid(new)
+            if k1 in _shots:
+                _shots[k2] = _shots.pop(k1)
+                hit += 1
+    if hit:
+        save_shots()
+
+
+def has_month_dir(path):
+    """路径里已经有 2026-10 这种月份目录 → 月份本来就知道，不必读 EXIF。"""
+    return bool(_MONDIR_RE.match(os.path.basename(os.path.dirname(path)) or ""))
+
+
+def _probe_shot(path):
+    """一张文件的拍摄日 'YYYY-MM-DD'；取不到返回空串（也写进缓存，免得每次重扫）。"""
+    try:
+        ext = os.path.splitext(path)[1].lower()
+        d = None
+        if ext in VIDEO_EXT:
+            d = _video_shot(path)                  # 容器 creation_time → 文件名日期
+        else:
+            _cam, shot = _image_cam_shot(path)      # EXIF DateTimeOriginal
+            m = re.match(r"^((?:19|20)\d{2})[-:/](\d{1,2})[-:/](\d{1,2})", shot or "")
+            if m:
+                try:
+                    d = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                except ValueError:
+                    d = None
+            if d is None:
+                d = _date_from_name(os.path.basename(path))
+        if d and 1990 <= d.year <= 2100:
+            return "%04d-%02d-%02d" % (d.year, d.month, d.day)
+    except Exception:
+        pass
+    return ""
+
+
+def start_shots_worker():
+    """后台补拍摄日；和机型缓存一样「谁来要就补」，扫完让 /api/files 重算一次。"""
+    with _shots_lock:
+        if _shots_busy[0]:
+            return
+        _shots_busy[0] = True
+
+    def run():
+        changed = False
+        try:
+            files, _ = snapshot()
+            n = 0
+            for p in files:
+                if has_month_dir(p):
+                    continue
+                k = fid(p)
+                with _shots_lock:
+                    if k in _shots:
+                        continue
+                sd = _probe_shot(p)
+                with _shots_lock:
+                    _shots[k] = sd
+                changed = True
+                n += 1
+                if n % 200 == 0:
+                    save_shots()
+            if changed:
+                save_shots()
+        finally:
+            _shots_busy[0] = False
+            if changed:
+                _invalidate_files()
+    threading.Thread(target=run, daemon=True).start()
+
+
 def init_db():
     os.makedirs(THUMBS, exist_ok=True)
     os.makedirs(VIDCACHE, exist_ok=True)
     load_dims()
     load_origd()
     load_devs()
+    load_shots()
     load_videometa()
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS tags (
@@ -1627,6 +1740,7 @@ def move_files(paths, target):
         except Exception:
             pass
         devs_remap(moved)     # 机型缓存跟着新路径走，搬完不用重扫
+        shots_remap(moved)    # 拍摄日同理，别让搬过的图重新读一遍 EXIF
         _invalidate_files()   # 路径变了，/api/files 的缓存必须重算
     return {"ok": True, "moved": moved, "failed": failed,
             "target": os.path.relpath(tgt, root)}
@@ -1716,6 +1830,7 @@ def move_back(pairs):
         except Exception:
             pass
         devs_remap(moved)     # 搬回去也一样，机型缓存跟着路径换键
+        shots_remap(moved)    # 拍摄日也换键
         _invalidate_files()
     return {"ok": True, "moved": moved, "failed": failed}
 
@@ -1912,6 +2027,7 @@ def _build_files_json(scope):
     miss = 0
     miss_o = 0
     miss_cam = 0
+    miss_sd = 0
     for p in files:
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         top = rel.split("/")[0]
@@ -1938,6 +2054,9 @@ def _build_files_json(scope):
         except Exception:
             mt = ct = sz = 0
         add_ts = _iso_ts(seen.get(p, "")) or ct
+        sd = _shots.get(fk)
+        if sd is None and not has_month_dir(p):
+            miss_sd += 1               # 路径里没有月份、又还没读 EXIF：分组只能先拿 mtime 兜
         items.append({
             "id": fk,
             "name": os.path.basename(p),
@@ -1956,6 +2075,7 @@ def _build_files_json(scope):
             "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
             "hdr": bool(vm.get("hdr")),
             "cam": _devs.get(fk, ""),
+            "sd": sd or "",
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
@@ -1963,6 +2083,8 @@ def _build_files_json(scope):
         start_origd_worker()     # 有文件还没量过原图像素，后台补（排序/分组要按真实尺寸）
     if miss_cam:
         start_devs_worker()      # 有机型没扫到就补（导入/移动后的新路径全靠这条兜住）
+    if miss_sd:
+        start_shots_worker()     # 有文件还没读拍摄日就补（拍摄时间分组全靠它准）
     return items
 
 

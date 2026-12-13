@@ -3041,21 +3041,27 @@ function dimGroupOf(x){
  const l=['小于 1 MP','1–8 MP','8–20 MP','20–50 MP','50 MP 以上'][b];
  return{key:'d'+b,label:l,year:'',sort:'d'+b};
 }
-/* 拍摄时间：沿原路径日期逻辑（目录里的 2024-07 比文件时间更可信）
-   月份只有一套算法：路径里有 YYYY-MM 就认它；只有年份目录（01_拍摄照片/2026/ 这种
-   平铺的相册导出）就用该文件的修改月补上。分组和排序必须用同一份结果——以前排序只
-   看「年」、分组却拿修改时间补月，同一个年目录里按文件名打散后每个月各占一行，
-   于是「2026年10月 2790 张」底下只看到 4 张。 */
+/* 拍摄时间：越靠前越可信 → 路径里的 YYYY-MM 目录 → EXIF 拍摄日（后端 sd 字段）→
+   只有年份目录时用文件修改月兜 → 什么都没有按分类名。
+   以前只有「年目录 + 修改时间」两级：2026/ 这种相册导出平铺目录里，修改时间是导出/拷贝
+   那天，于是整组退化成按 UUID 文件名排，分组时每个月各占一行（「2026年10月 2790 张」
+   底下只看到 4 张）。现在拍摄日优先，修改时间只当最后兜底。排序和分组必须用同一份结果。 */
 const R_MONDIR=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/;
 const R_YRDIR=/(?:^|[\\/])(\d{4})(?=[\\/]|$)/;
+/* sd 是后端按 EXIF 拍的 "YYYY-MM-DD"；拿不到就空串 */
+function shotSd(x){const s=String((x&&x.sd)||'');return /^(?:19|20)\d{2}-\d{2}-\d{2}$/.test(s)?s:''}
 function shotMo(x){
+ const sd=shotSd(x);
+ if(sd){const mm=sd.slice(5,7);if(+mm>0&&+mm<13)return mm}
  const t=+x.mt||0;
  return t?('0'+(new Date(t*1000).getMonth()+1)).slice(-2):'';
 }
 function dateGroupOf(x){
  const s=String(x.rel||x.path||'');
+ const sd=shotSd(x);
  const m=R_MONDIR.exec(s);
  if(m){const yy=m[1],mm=('0'+m[2]).slice(-2);return{key:'d_'+yy+'-'+mm,label:yy+'年'+(+mm)+'月',year:yy,sort:yy+'-'+mm}}
+ if(sd){const yy=sd.slice(0,4),mm=sd.slice(5,7);return{key:'d_'+yy+'-'+mm,label:yy+'年'+(+mm)+'月',year:yy,sort:yy+'-'+mm}}
  const y=R_YRDIR.exec(s);
  if(y){
   const mm=shotMo(x);
@@ -3335,17 +3341,22 @@ function restoreAnchor(a){
    路径和文件名在同一个 DATA 对象里不会变，按对象缓存，每种排序键各存一份。 */
 const _skCache=new WeakMap();
 function shotKey(x){
+ const sd=shotSd(x);
  const c=x&&_skCache.get(x);
- if(c&&c.path===(x.rel||x.path))return c.v;
+ /* 缓存要连 sd/mt 一起验：拍摄日、修改时间都是后台补出来的，补上之后旧键必须失效 */
+ if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.mt===(+x.mt||0))return c.v;
  /* 必须只认「年-月」目录这一种：老的 /(\d{4})[-_/](\d{1,2})/ 会把 02_拍摄视频/2024/2024-10
     里的 "2024/2" 当成 2024 年 20 月，于是整个 2024 年的视频排序键全一样、退化成按文件名排，
     月份就散成一团（内联日期因此一行里蹦出好几个月份）。
-    只有年份目录时这里也要补上修改月，和 dateGroupOf 的分组口径保持一致。 */
+    只有年份目录时先认 EXIF 拍摄日，最后才用修改月兜，和 dateGroupOf 的分组口径保持一致。 */
  const s=String(x.rel||x.path||'');
  const m=R_MONDIR.exec(s);
  const y=R_YRDIR.exec(s);
- const v=m?(m[1]+'-'+('0'+m[2]).slice(-2)):(y?(y[1]+'-'+(shotMo(x)||'00')):'0000-00');
- if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),v:v});
+ let v;
+ if(m)v=m[1]+'-'+('0'+m[2]).slice(-2);
+ else if(sd)v=sd.slice(0,7);
+ else v=y?(y[1]+'-'+(shotMo(x)||'00')):'0000-00';
+ if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,mt:(+x.mt||0),v:v});
  return v;
 }
 function sortVal(x){
