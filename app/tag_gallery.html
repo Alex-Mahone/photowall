@@ -628,7 +628,7 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
    长图按宽度铺满、上下滚；超宽图按高度铺满、左右拖。
    所以这里默认就是可滚容器，且用 safe center（溢出时从左上开始，不会被居中裁掉一截）。
    尺寸由 fitBig() 按图片原始比例算，不用 object-fit 硬撑。 */
-.lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:#0e1116;
+.lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:var(--card);
         overflow:auto;overscroll-behavior:contain;align-items:safe center;justify-content:safe center}
 /* 视频模式：去掉 16px 内边距，播放区铺满整个预览区左右两边（图片仍保留内边距）；
    flex-start 让它贴顶，底边正好停在控制栏上沿。 */
