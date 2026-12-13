@@ -411,6 +411,12 @@ html.hline .wall .card .ph::after{content:"";position:absolute;inset:0;border-ra
 .bandpair{display:flex;align-items:center;gap:8px;overflow:visible;z-index:4}
 .bandpair .dayband{flex:0 0 auto}
 .wall.dynamic .bandpair{display:none}
+/* 日标签（轻量）：不画胶囊，只用左侧一条细竖线 + 小字。每天都有，但不能抢月组标签的戏 */
+.dayband.ov.dk{padding:0 0 0 8px;border-left:2px solid color-mix(in srgb,var(--accent) 38%,var(--border));
+ background:none;border-radius:0;box-shadow:none;height:auto!important;align-items:baseline;gap:5px}
+.dayband.ov.dk b{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.2px}
+.dayband.ov.dk span{font-size:10px;color:var(--sub);opacity:.85}
+html.band-plain .dayband.ov.dk{border-left:0;padding-left:0}
 /* 可点的分组标签：悬停变强调色，正在按它筛的时候保持高亮 */
 .dayband.pick{pointer-events:auto;cursor:pointer}
 .dayband.pick:hover b,.dayband.pick:hover span{color:var(--accent)}
@@ -3062,7 +3068,7 @@ function shotMo(x){
 }
 /* 月内再标到「日」的门槛：当月太少（一屏就过完）或某天不足 5 张，都不在墙上标日，
    免得整月只拍了两三天也到处是胶囊。只影响标签，不影响排序。 */
-const DAYBAND_MIN=5,MONTHBAND_MIN=30;
+const DAYH=20;                  /* 只有「日」标签的行：轻量带，比月组带矮一档 */
 function dayBandLabel(sd){return (+sd.slice(5,7))+'月'+(+sd.slice(8,10))+'日'}
 function dateGroupOf(x){
  const s=String(x.rel||x.path||'');
@@ -3173,19 +3179,20 @@ function layoutGridRows(wrapW,gp){
   if(indate)row.forEach((x,j)=>{
    const g=groupOf(x),l=g.label,prev=j?groupOf(row[j-1]).label:prevLabel;
    const sd=shotSd(x),pd=j?shotSd(row[j-1]):prevDay;
-   /* 当日 ≥5 张、当月 ≥30 张，才值得标到「日」 */
-   const dayOK=!!(sd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[l]||0)>=MONTHBAND_MIN);
+   /* 有拍摄日就标到日：不再按张数门槛，规则统一——每个月内每天都出，少的那天也出，
+     只是日标签做成轻量样式，不跟月组胶囊抢眼 */
+   const dayOK=!!sd;
    if(l&&l!==prev){
     const st={j:j,label:l,gkey:g.key,count:cntL[l]||0};
-    /* 月组第一天本身也够格标到日时，把日并到同一条带里并排显示（两个小胶囊一行），
-       不再把日吞掉，也不叠成两层占两倍高度 */
+    /* 月组第一天：月和日一行并排（月胶囊在左、日轻标签在右），不叠成两层 */
     if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd]};
     starts.push(st);return;
    }
    if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
   });
   const bandY=y;
-  if(starts.length)y+=BANDH;
+  const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
+  if(starts.length)y+=bandH;
   const rowY=y;
   starts.forEach((s,k0)=>{
    const j1=(k0+1<starts.length)?starts[k0+1].j:row.length;
@@ -3256,18 +3263,19 @@ function layoutJustified(wrapW,gp){
  if(indate)row.forEach((it,j)=>{
   const g=groupOf(it),prev=j?groupOf(row[j-1]).label:prevRowLabel;
   const sd=shotSd(it),pd=j?shotSd(row[j-1]):prevRowDay;
-  /* 当日 ≥5 张、当月 ≥30 张，才值得标到「日」 */
-  const dayOK=!!(sd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[g.label]||0)>=MONTHBAND_MIN);
+  /* 有拍摄日就标到日，不再按张数门槛；日标签用轻量样式，天天都有也不刺眼 */
+  const dayOK=!!sd;
   if(g.label&&g.label!==prev){
    const st={j:j,label:g.label,gkey:g.key,count:cntL[g.label]||0};
-   /* 月组第一天本身也够格标到日时，日并到同一条带里并排显示，不叠两层 */
+   /* 月组第一天：月和日一行并排，不叠两层 */
    if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd]};
    starts.push(st);return;
   }
   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
  });
  const bandY=y;
- if(indate&&starts.length)y+=BANDH;
+ const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
+ if(indate&&starts.length)y+=bandH;
  const rowY=y;
  let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
  const isLast=i>=shown.length;
@@ -3521,10 +3529,10 @@ function clearWall(){
    标签本来就写着这组是什么、多少张，点它去筛是最直接的动作。 */
 function bandEl(p){
  /* 一个胶囊；月组首日两种信息并排时，外层再包一层 .bandpair 横排两个胶囊（不叠行、不加高） */
- const cap=(label,count,gkey)=>{
+ const cap=(label,count,gkey,dk)=>{
   const d=document.createElement('div');
   const on=!!gkey&&gkey===groupFilter;
-  d.className='dayband'+(p.ov?' ov':'')+(gkey?' pick':'')+(on?' cur':'');
+  d.className='dayband'+(p.ov?' ov':'')+(dk?' dk':'')+(gkey?' pick':'')+(on?' cur':'');
   d.innerHTML='<b>'+esc(label)+'</b>'+(count?'<span>'+count+' 张</span>':'');
   if(gkey){
    d.title=on?'取消「只看这一组」':'只看这一组（'+label+'）';
@@ -3535,11 +3543,12 @@ function bandEl(p){
  if(p.extra){
   const w=document.createElement('div');
   w.className='bandpair';
-  w.appendChild(cap(p.label,p.count,p.gkey));
-  w.appendChild(cap(p.extra.label,p.extra.count,''));
+  w.appendChild(cap(p.label,p.count,p.gkey,false));
+  w.appendChild(cap(p.extra.label,p.extra.count,'',true));
   return w;
  }
- return cap(p.label,p.count,p.gkey);
+ /* 没有 gkey 的就是「日」标签，一律轻量（月组标签才用胶囊） */
+ return cap(p.label,p.count,p.gkey,!p.gkey);
 }
 /* 组筛选：只保留 groupOf(x).key === groupFilter 的图。空串表示不筛。
    换排序依据等于换了分组维度，旧键就没意义了，setView 里会一并清掉。 */
