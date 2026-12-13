@@ -3168,21 +3168,31 @@ function layoutGridRows(wrapW,gp){
   const starts=[];
   if(indate)row.forEach((x,j)=>{
    const g=groupOf(x),l=g.label,prev=j?groupOf(row[j-1]).label:prevLabel;
-   if(l&&l!==prev){starts.push({j:j,label:l,gkey:g.key,count:cntL[l]||0});return}
-   /* 月内换日：当日 ≥5 张、当月 ≥30 张，才在这天第一张上方补一条日胶囊 */
    const sd=shotSd(x),pd=j?shotSd(row[j-1]):prevDay;
-   if(sd&&sd!==pd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[l]||0)>=MONTHBAND_MIN)
-    starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
+   /* 当日 ≥5 张、当月 ≥30 张，才值得标到「日」 */
+   const dayOK=!!(sd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[l]||0)>=MONTHBAND_MIN);
+   if(l&&l!==prev){
+    starts.push({j:j,label:l,gkey:g.key,count:cntL[l]||0,row:0});
+    /* 月组第一天往往就是这个月图最多的那天：不能因为「这是月开始」把日吞掉，
+       日胶囊叠在月胶囊下面一层 */
+    if(dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd],row:1});
+    return;
+   }
+   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd],row:0});
   });
   const bandY=y;
-  if(starts.length)y+=BANDH;
+  const bandRows=starts.reduce((m,s)=>Math.max(m,(s.row||0)+1),0);
+  if(starts.length)y+=BANDH*bandRows;
   const rowY=y;
-  starts.forEach((s,k)=>{
-   const j1=(k+1<starts.length)?starts[k+1].j:row.length;
+  starts.forEach((s,k0)=>{
+   /* 同一点的月带、日带共用一个宽度：跨越到下一个「换了位置」的起始为止 */
+   let j1=row.length;
+   for(let k=k0+1;k<starts.length;k++){if(starts[k].j>s.j){j1=starts[k].j;break}}
    const x0=xs[s.j];
    const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+cw);
    const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
-   POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
+   const by=bandY+(s.row||0)*BANDH;
+   POS.push({key:'band:'+s.gkey+':'+s.label+':'+by,band:1,ov:1,x:bx,y:by,w:Math.max(56,x1-bx),h:20,
     label:s.label,count:s.count,gkey:s.gkey});
   });
   row.forEach((x,j)=>{
@@ -3245,14 +3255,20 @@ function layoutJustified(wrapW,gp){
  const starts=[];
  if(indate)row.forEach((it,j)=>{
   const g=groupOf(it),prev=j?groupOf(row[j-1]).label:prevRowLabel;
-  if(g.label&&g.label!==prev){starts.push({j:j,label:g.label,gkey:g.key,count:cntL[g.label]||0});return}
-  /* 月内换日：当日 ≥5 张、当月 ≥30 张，才在这天第一张上方补一条日胶囊 */
   const sd=shotSd(it),pd=j?shotSd(row[j-1]):prevRowDay;
-  if(sd&&sd!==pd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[g.label]||0)>=MONTHBAND_MIN)
-   starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
+  /* 当日 ≥5 张、当月 ≥30 张，才值得标到「日」 */
+  const dayOK=!!(sd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[g.label]||0)>=MONTHBAND_MIN);
+  if(g.label&&g.label!==prev){
+   starts.push({j:j,label:g.label,gkey:g.key,count:cntL[g.label]||0,row:0});
+   /* 月组第一天往往就是这个月图最多的那天：日胶囊叠在月胶囊下面一层，不吞掉 */
+   if(dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd],row:1});
+   return;
+  }
+  if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd],row:0});
  });
  const bandY=y;
- if(indate&&starts.length)y+=BANDH;
+ const bandRows=starts.reduce((m,s)=>Math.max(m,(s.row||0)+1),0);
+ if(indate&&starts.length)y+=BANDH*bandRows;
  const rowY=y;
  let h=(wrapW-(row.length-1)*gp)/Math.max(0.001,sum);
  const isLast=i>=shown.length;
@@ -3299,13 +3315,16 @@ function layoutJustified(wrapW,gp){
   x+=w+gp;
  });
  /* 把这一行里每个"新起一组"的小标签贴到那组第一张图的左上角 */
- starts.forEach((s,k)=>{
-  const j0=s.j,j1=(k+1<starts.length)?starts[k+1].j:row.length;
-  const x0=xs[j0];
+ starts.forEach((s,k0)=>{
+  /* 同一点的月带、日带共用一个宽度：跨越到下一个「换了位置」的起始为止 */
+  let j1=row.length;
+  for(let k=k0+1;k<starts.length;k++){if(starts[k].j>s.j){j1=starts[k].j;break}}
+  const x0=xs[s.j];
   const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+ws[row.length-1]);
  /* 胶囊按内容自适应宽度，靠右边那组起头时容易顶出墙外被裁掉，先往左收一点 */
  const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
-  POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
+  const by=bandY+(s.row||0)*BANDH;
+  POS.push({key:'band:'+s.gkey+':'+s.label+':'+by,band:1,ov:1,x:bx,y:by,w:Math.max(56,x1-bx),h:20,
    label:s.label,count:s.count,gkey:s.gkey});
  });
  prevRowGroup=groupOf(row[row.length-1]).key;
@@ -5258,7 +5277,10 @@ function openLb(id){
   mpvClose();
   try{vid.pause()}catch(e){}
   vid.removeAttribute('src');vid.style.display='none';im.style.display='';
-  im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');fitBig()};
+  /* 大图解码要先铺满才露：渐进式 JPEG 边解边画，先出现的只是顶上一窄条，
+     用户看到的就是"打开大图只有顶上一条、下面是白的"。所以 onload 前先藏着。 */
+  im.style.visibility='hidden';
+  im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');im.style.visibility='';fitBig()};
   im.onerror=()=>{
    if(tok!==lbSeq)return;
    clearTimeout(lbTimer);
