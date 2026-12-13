@@ -628,7 +628,7 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
    长图按宽度铺满、上下滚；超宽图按高度铺满、左右拖。
    所以这里默认就是可滚容器，且用 safe center（溢出时从左上开始，不会被居中裁掉一截）。
    尺寸由 fitBig() 按图片原始比例算，不用 object-fit 硬撑。 */
-.lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:var(--bg);
+.lbmain{flex:1;min-width:0;display:flex;padding:16px;position:relative;background:#0e1116;
         overflow:auto;overscroll-behavior:contain;align-items:safe center;justify-content:safe center}
 /* 视频模式：去掉 16px 内边距，播放区铺满整个预览区左右两边（图片仍保留内边距）；
    flex-start 让它贴顶，底边正好停在控制栏上沿。 */
@@ -5802,13 +5802,20 @@ function mainBox(){
  const padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
  return {m,cw:m.clientWidth-padX,ch:m.clientHeight-padY};
 }
-/* 原图像素尺寸：RAW/HEIC 的大图是内嵌预览（1616 宽），100% 要按原图算，
-   否则「100%」只等于预览的 1:1，看着就"没放大"。JPEG 两者相同，走 ow/oh 也没差别。 */
+/* 原图像素尺寸：方向一律跟 naturalWidth/Height 走——浏览器已经按 EXIF 转过，
+   而 ow/oh 是文件里的原始像素（竖拍存成 6000×4000 + orientation 8，看着应是 4000×6000）。
+   拿 ow/oh 算比例等于把竖图当横图，图缩在 972×648 的横框中间，四周一圈底色，用户看着
+   「预览比例不对、下面还多出一条白」（2026-12-13 用户截图 _DSC5914.JPG）。
+   RAW/HEIC 的大图是内嵌预览（1616 宽），100% 要按原图算，所以量级仍取 ow/oh：
+   方向跟 natural、大小按 ow/oh 放大同一个倍数（JPEG 两者同量级，倍数≈1）。 */
 function origPx(){
  const x=shown[cur],im=$('big');
+ const nw=+im.naturalWidth||0, nh=+im.naturalHeight||0;
  const ow=+((x&&x.ow)||0),oh=+((x&&x.oh)||0);
- if(ow>=1&&oh>=1)return [ow,oh];
- return [im.naturalWidth,im.naturalHeight];
+ if(!nw||!nh)return [ow,oh];
+ if(!ow||!oh)return [nw,nh];
+ const k=Math.max(ow,oh)/Math.max(nw,nh);
+ return [Math.round(nw*k),Math.round(nh*k)];
 }
 /* 适应窗口时的「每图片像素 = 多少屏幕像素」 */
 function fitScale(){
@@ -5870,18 +5877,27 @@ function syncLBCursor(){
  const over=m.scrollWidth>m.clientWidth+1||m.scrollHeight>m.clientHeight+1;
  im.style.cursor=over?'grab':'default';
 }
-function fitBig(){
+/* 上一次「适应」摆好时的画面区尺寸。退出 1:1 那一刻主区高度还没恢复（实测 670→680，
+   要 0.9s），当场去量会算出一个比窗口小一圈的盒（竖图 425×638，应为 432×648），
+   所以 hint=true 时先用这份尺寸摆，等 ResizeObserver 拿到真实尺寸再校正。 */
+let fitBoxSaved=null;
+function fitBig(hint){
  const m=$('lbmain'),im=$('big');
  if(!m||!im)return;
  m.classList.remove('overflowing');
  if(lbZoom||!im.naturalWidth||im.style.display==='none')return;
- const s=fitScale();
+ let cw,ch;
+ if(hint&&fitBoxSaved){cw=fitBoxSaved[0];ch=fitBoxSaved[1]}
+ else{const b=mainBox();cw=b.cw;ch=b.ch;fitBoxSaved=[cw,ch]}
+ const [iw,ih]=origPx();
+ if(cw<24||ch<24||!iw||!ih)return;
+ const s=Math.min(cw/(rotOdd()?ih:iw),ch/(rotOdd()?iw:ih));
  if(!s)return;
- const {cw,ch}=mainBox();
  let [bw,bh]=applySize(s);
  /* 取整别越界：铺满的那条边允许差 1px，不然会凭空冒出一条滚动条 */
- if(bw>cw&&bw-cw<2){applySize((cw/(rotOdd()?im.naturalHeight:im.naturalWidth)));bw=cw}
- if(bh>ch&&bh-ch<2){applySize((ch/(rotOdd()?im.naturalWidth:im.naturalHeight)));bh=ch}
+ const vw0=rotOdd()?ih:iw, vh0=rotOdd()?iw:ih;
+ if(bw>cw&&bw-cw<2){applySize((cw/vw0));bw=cw}
+ if(bh>ch&&bh-ch<2){applySize((ch/vh0));bh=ch}
  const over=(bw>cw+1||bh>ch+1);
  if(over)m.classList.add('overflowing');
  syncLBCursor();
@@ -5895,6 +5911,9 @@ function fitBigSoon(){clearTimeout(fitBigTimer);fitBigTimer=setTimeout(fitBig,80
    里 360ms 再补一次：全屏时先按"沉浸后、还没铺满"的中间尺寸缩一遍，再跳到全屏尺寸，
    看起来就是"全屏还抖一下"。resize 事件到达时窗口已经是最终尺寸，一次就够。 */
 window.addEventListener('resize',()=>{clearTimeout(fitBigTimer);requestAnimationFrame(fitBig)});
+/* 主区尺寸还有一类变化不走 window resize（退出 1:1、缩略图条显隐、工具条换行），
+   ResizeObserver 兜住：等它变成真实尺寸，再把大图重摆一次。 */
+new ResizeObserver(()=>{if(!lbZoom)requestAnimationFrame(fitBig)}).observe(document.getElementById('lbmain'));
 
 /* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
 let lbZoom=false,lbScale=0,lbMode='fit',zoomDrag=false,zoomPending=null,panSt=null;
@@ -5930,7 +5949,10 @@ function setZoom(on,ev,scale){
  if(!on){
   if(!lbZoom)return;
   lbZoom=false;lbScale=0;zoomPending=null;
-  m.classList.remove('zoom');syncViewBtns();fitBig();return;
+  m.classList.remove('zoom');syncViewBtns();
+  /* 退出 1:1 当着这一刻主区还没恢复高度，按上一次「适应」记下的画面区摆；真实尺寸由
+     ResizeObserver 补一次（窗口在 1:1 期间被改过也能跟上） */
+  fitBig(1);return;
  }
  const enter=!lbZoom;
  lbZoom=true;lbScale=Math.min(ZMAX,Math.max(ZMIN,scale||1));zoomPending=null;
