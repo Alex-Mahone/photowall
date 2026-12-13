@@ -3056,6 +3056,10 @@ function shotMo(x){
  const t=+x.mt||0;
  return t?('0'+(new Date(t*1000).getMonth()+1)).slice(-2):'';
 }
+/* 月内再标到「日」的门槛：当月太少（一屏就过完）或某天不足 5 张，都不在墙上标日，
+   免得整月只拍了两三天也到处是胶囊。只影响标签，不影响排序。 */
+const DAYBAND_MIN=5,MONTHBAND_MIN=30;
+function dayBandLabel(sd){return (+sd.slice(5,7))+'月'+(+sd.slice(8,10))+'日'}
 function dateGroupOf(x){
  const s=String(x.rel||x.path||'');
  const sd=shotSd(x);
@@ -3109,7 +3113,15 @@ function buildGroups(){
  groups=[...map.values()];
  /* 组序跟着该维度的自然顺序（日期 2025-05、大小档 s0/s1…），升降序对调 */
  const dir=view.sortDesc?-1:1;
- groups.sort((a,b)=>dir*SORT_COLL.compare(String(a.sort||''),String(b.sort||'')));
+ /* 没有拍摄日、只能按分类归堆的素材组（网络图片/GIF动图/未标日期）永远排在日期组之后，
+    跟升降序无关：「按拍摄时间」时它们不该跑到最前面（用户：前面怎么冒出一张长图）。 */
+ const isUndated=g=>{const k=String(g.key||'');return k.indexOf('d_cat_')===0||k==='d_unknown'};
+ groups.sort((a,b)=>{
+  const ua=isUndated(a),ub=isUndated(b);
+  if(ua!==ub)return ua?1:-1;
+  const c=SORT_COLL.compare(String(a.sort||''),String(b.sort||''));
+  return ua?c:dir*c;
+ });
 }
 function computeLayout(){
  POS=[];GPOS=[];
@@ -3146,15 +3158,21 @@ function layoutGridRows(wrapW,gp){
  const cw=(wrapW-gp*(cols-1))/cols;
  const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
  const seq=[];groups.forEach(g=>g.items.forEach(x=>seq.push(x)));
- const cntL={};seq.forEach(x=>{const l=groupOf(x).label;if(l)cntL[l]=(cntL[l]||0)+1});
+ const cntL={},dayCnt={};
+ seq.forEach(x=>{const g=groupOf(x);if(g.label)cntL[g.label]=(cntL[g.label]||0)+1;
+  const sd=shotSd(x);if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1});
  const indate=view.dateMode==='inline';
- let y=0,prevLabel=null;
+ let y=0,prevLabel=null,prevDay=null;
  for(let i=0;i<seq.length;i+=cols){
   const row=seq.slice(i,i+cols);
   const starts=[];
   if(indate)row.forEach((x,j)=>{
-   const l=groupOf(x).label,prev=j?groupOf(row[j-1]).label:prevLabel;
-   if(l&&l!==prev)starts.push({j:j,label:l,gkey:groupOf(x).key});
+   const g=groupOf(x),l=g.label,prev=j?groupOf(row[j-1]).label:prevLabel;
+   if(l&&l!==prev){starts.push({j:j,label:l,gkey:g.key,count:cntL[l]||0});return}
+   /* 月内换日：当日 ≥5 张、当月 ≥30 张，才在这天第一张上方补一条日胶囊 */
+   const sd=shotSd(x),pd=j?shotSd(row[j-1]):prevDay;
+   if(sd&&sd!==pd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[l]||0)>=MONTHBAND_MIN)
+    starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
   });
   const bandY=y;
   if(starts.length)y+=BANDH;
@@ -3164,14 +3182,15 @@ function layoutGridRows(wrapW,gp){
    const x0=xs[s.j];
    const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+cw);
    const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
-   POS.push({key:'band:'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-    label:s.label,count:cntL[s.label]||0,gkey:s.gkey});
+   POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
+    label:s.label,count:s.count,gkey:s.gkey});
   });
   row.forEach((x,j)=>{
    const l=groupOf(x).label;
    if(l!==prevLabel){if(l)GPOS.push({label:l,count:cntL[l]||0,year:groupOf(x).year||'',y:rowY});prevLabel=l}
    POS.push({key:x.id,x:xs[j],y:rowY,w:cw,h:cw+ch,iH:cw,item:x,year:groupOf(x).year||'',label:l,count:cntL[l]||0});
   });
+  prevDay=shotSd(row[row.length-1])||null;
   y+=cw+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -3205,12 +3224,13 @@ function layoutMasonry(wrapW,gp){
 const JMINW=64;              /* 自适应布局里一张图的最小宽度：再窄就成了"照片切片" */
 function layoutJustified(wrapW,gp){
  const target=colW(),ch=capH();
- const cnt={},cntL={};
+ const cnt={},cntL={},dayCnt={};
  shown.forEach(x=>{const g=groupOf(x);cnt[g.key]=(cnt[g.key]||0)+1;
   /* 同一个月里，照片和视频分属两个组（key 不同、label 一样），按 key 数会把一个月拆成两条
      相同的「2025年1月」；日期只认 label，张数也按 label 合计 */
-  if(g.label)cntL[g.label]=(cntL[g.label]||0)+1});
- let y=0,i=0,lastLabel=null,prevRowGroup=null,prevRowLabel=null;
+  if(g.label)cntL[g.label]=(cntL[g.label]||0)+1;
+  const sd=shotSd(x);if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1});
+ let y=0,i=0,lastLabel=null,prevRowGroup=null,prevRowLabel=null,prevRowDay=null;
  while(i<shown.length){
   const row=[],rs=[];let sum=0;
   while(i<shown.length){
@@ -3225,7 +3245,11 @@ function layoutJustified(wrapW,gp){
  const starts=[];
  if(indate)row.forEach((it,j)=>{
   const g=groupOf(it),prev=j?groupOf(row[j-1]).label:prevRowLabel;
-  if(g.label&&g.label!==prev)starts.push({j:j,g:g});
+  if(g.label&&g.label!==prev){starts.push({j:j,label:g.label,gkey:g.key,count:cntL[g.label]||0});return}
+  /* 月内换日：当日 ≥5 张、当月 ≥30 张，才在这天第一张上方补一条日胶囊 */
+  const sd=shotSd(it),pd=j?shotSd(row[j-1]):prevRowDay;
+  if(sd&&sd!==pd&&dayCnt[sd]>=DAYBAND_MIN&&(cntL[g.label]||0)>=MONTHBAND_MIN)
+   starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
  });
  const bandY=y;
  if(indate&&starts.length)y+=BANDH;
@@ -3281,11 +3305,12 @@ function layoutJustified(wrapW,gp){
   const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+ws[row.length-1]);
  /* 胶囊按内容自适应宽度，靠右边那组起头时容易顶出墙外被裁掉，先往左收一点 */
  const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
-  POS.push({key:'band:'+s.g.key+':'+rowY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-   label:s.g.label,count:cntL[s.g.label]||0,gkey:s.g.key});
+  POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
+   label:s.label,count:s.count,gkey:s.gkey});
  });
  prevRowGroup=groupOf(row[row.length-1]).key;
  prevRowLabel=groupOf(row[row.length-1]).label;
+ prevRowDay=shotSd(row[row.length-1])||null;
  y+=hRow+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -3352,10 +3377,15 @@ function shotKey(x){
  const s=String(x.rel||x.path||'');
  const m=R_MONDIR.exec(s);
  const y=R_YRDIR.exec(s);
+ const mm=m?('0'+m[2]).slice(-2):'';
  let v;
- if(m)v=m[1]+'-'+('0'+m[2]).slice(-2);
- else if(sd)v=sd.slice(0,7);
- else v=y?(y[1]+'-'+(shotMo(x)||'00')):'0000-00';
+ /* 精确到日：有 EXIF 拍摄日就用完整日期，一个月里才排得出先后（原来只到 2026-12，
+    整月并列，靠分类/修改时间兜底，非拍摄素材会挤到本月照片前面）。
+    月份目录（2026-12 这种）只在 sd 缺失时兜底；sd 与目录月冲突仍以目录为准（老口径，免得跨组跳）。 */
+ if(sd&&(!mm||mm===sd.slice(5,7)))v=sd;
+ else if(mm)v=m[1]+'-'+mm+'-00';
+ else if(sd)v=sd;
+ else v=y?(y[1]+'-'+(shotMo(x)||'00')+'-00'):'0000-00-00';
  if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,mt:(+x.mt||0),v:v});
  return v;
 }
