@@ -3041,32 +3041,31 @@ function dimGroupOf(x){
  const l=['小于 1 MP','1–8 MP','8–20 MP','20–50 MP','50 MP 以上'][b];
  return{key:'d'+b,label:l,year:'',sort:'d'+b};
 }
-/* 拍摄时间：沿原路径日期逻辑（目录里的 2024-07 比文件时间更可信） */
+/* 拍摄时间：沿原路径日期逻辑（目录里的 2024-07 比文件时间更可信）
+   月份只有一套算法：路径里有 YYYY-MM 就认它；只有年份目录（01_拍摄照片/2026/ 这种
+   平铺的相册导出）就用该文件的修改月补上。分组和排序必须用同一份结果——以前排序只
+   看「年」、分组却拿修改时间补月，同一个年目录里按文件名打散后每个月各占一行，
+   于是「2026年10月 2790 张」底下只看到 4 张。 */
+const R_MONDIR=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/;
+const R_YRDIR=/(?:^|[\\/])(\d{4})(?=[\\/]|$)/;
+function shotMo(x){
+ const t=+x.mt||0;
+ return t?('0'+(new Date(t*1000).getMonth()+1)).slice(-2):'';
+}
 function dateGroupOf(x){
- if(scope==='photos'){
-  const parts=x.path.split(/[\\/]/);
-  let i=parts.indexOf('01_拍摄照片');
-  if(i<0)i=parts.indexOf('02_拍摄视频');
-  if(i<0)i=parts.indexOf('04_其他视频');
-  const y=parts[i+1]||'',m=parts[i+2]||'';
-  if(/^\d{4}$/.test(y)){const mo=/^\d{4}-(\d{1,2})$/.test(m)?('年'+(+m.slice(5))+'月'):'年';return{key:'d_'+y+(m||''),label:y+mo,year:y,sort:y+(m?m.slice(4):'00')}}
-  return{key:'d_unknown',label:'未标日期',year:'',sort:'0000'};
+ const s=String(x.rel||x.path||'');
+ const m=R_MONDIR.exec(s);
+ if(m){const yy=m[1],mm=('0'+m[2]).slice(-2);return{key:'d_'+yy+'-'+mm,label:yy+'年'+(+mm)+'月',year:yy,sort:yy+'-'+mm}}
+ const y=R_YRDIR.exec(s);
+ if(y){
+  const mm=shotMo(x);
+  if(mm)return{key:'d_'+y[1]+'-'+mm,label:y[1]+'年'+(+mm)+'月',year:y[1],sort:y[1]+'-'+mm};
+  return{key:'d_'+y[1],label:y[1]+'年',year:y[1],sort:y[1]+'-00'};
  }
- /* 拍摄照片/视频的目录只有"年"这一层（01_拍摄照片/2025/…），按分类分组时整墙就
-    只剩两个日期带，内联看着像没用。组名是纯年份时改按拍摄时间细到月：
-    先找路径里的 2025-03 这种月目录，没有再退回文件修改时间。 */
- const lbl=x.cat.split('/').pop();
- /* 有些分类目录本身就是 "2024-07"，直接拿来当标签会和旁边的「2024年7月」重复成两条 */
- const lm=/^(\d{4})-(\d{1,2})$/.exec(lbl);
- if(lm)return{key:'d_'+lm[1]+'-'+('0'+lm[2]).slice(-2),label:lm[1]+'年'+(+lm[2])+'月',year:lm[1],sort:lm[1]+'-'+('0'+lm[2]).slice(-2)};
- if(/^\d{4}$/.test(lbl)){
-  const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(x.path);
-  let y=lbl,mo='';
-  if(m){y=m[1];mo=('0'+m[2]).slice(-2)}
-  else if(x.mt){const d=new Date(x.mt*1000);y=String(d.getFullYear());mo=('0'+(d.getMonth()+1)).slice(-2)}
-  if(mo)return{key:'d_'+y+'-'+mo,label:y+'年'+(+mo)+'月',year:y,sort:y+'-'+mo};
- }
- return{key:'d_cat_'+x.cat,label:lbl,year:'',sort:x.cat};
+ /* 真的没有年份目录（网络素材/表情包这类）：按分类名分组 */
+ const lbl=String(x.cat||'').split('/').pop()||'';
+ if(/^(01_拍摄照片|02_拍摄视频|04_其他视频)$/.test(lbl))return{key:'d_unknown',label:'未标日期',year:'',sort:'0000'};
+ return{key:'d_cat_'+x.cat,label:lbl||'未标日期',year:'',sort:x.cat||'zzz'};
 }
 function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}
 /* 间距：两种密度各一份可调值（开发者面板），没设过就用定稿的 18 / 6 */
@@ -3340,11 +3339,12 @@ function shotKey(x){
  if(c&&c.path===(x.rel||x.path))return c.v;
  /* 必须只认「年-月」目录这一种：老的 /(\d{4})[-_/](\d{1,2})/ 会把 02_拍摄视频/2024/2024-10
     里的 "2024/2" 当成 2024 年 20 月，于是整个 2024 年的视频排序键全一样、退化成按文件名排，
-    月份就散成一团（内联日期因此一行里蹦出好几个月份）。 */
+    月份就散成一团（内联日期因此一行里蹦出好几个月份）。
+    只有年份目录时这里也要补上修改月，和 dateGroupOf 的分组口径保持一致。 */
  const s=String(x.rel||x.path||'');
- const m=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/.exec(s);
- const y=/(?:^|[\\/])(\d{4})(?=[\\/]|$)/.exec(s);
- const v=m?(m[1]+'-'+('0'+m[2]).slice(-2)):(y?y[1]+'-00':'0000-00');
+ const m=R_MONDIR.exec(s);
+ const y=R_YRDIR.exec(s);
+ const v=m?(m[1]+'-'+('0'+m[2]).slice(-2)):(y?(y[1]+'-'+(shotMo(x)||'00')):'0000-00');
  if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),v:v});
  return v;
 }
@@ -3368,12 +3368,15 @@ function sortShown(){
  const dir=view.sortDesc?-1:1;
  /* 先给每张图算一次排序键，再按普通值比较：比较函数里现算的话，
    每次比较都要重跑正则/localeCompare，7000 张时是几万次（实测 62ms）。 */
- const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||'')}));
+ const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||''),t:+x.mt||0}));
  arr.sort((a,b)=>{
   let c=(typeof a.v==='number'&&typeof b.v==='number')?a.v-b.v:SORT_COLL.compare(String(a.v),String(b.v));
   /* 没有年月的素材（网络图片/GIF/表情包）排序键全一样，只按文件名比就会把这几个分类
      打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。 */
   if(!c)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
+  /* 同一个月份里再按修改时间排：年目录平铺的相册导出文件名是一串 UUID，
+     只按名字比，同一个月里的先后就是乱序的。 */
+  if(!c)c=a.t-b.t;
   if(!c&&a.n!==b.n)c=SORT_COLL.compare(a.n,b.n);
   return c*dir;
  });
