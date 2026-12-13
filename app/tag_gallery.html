@@ -4419,6 +4419,9 @@ async function refreshAfterDelete(){
   /* 也走轻量重排：此时布局已定，服务端回来的列表与本地一致，重建整墙只会让前面的图白闪一次 */
   buildChips();buildExts();buildDevs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
   clearDeletingMarks();
+  /* 导入/移动/删除都走这里：机型是后台按路径哈希扫的，这一轮可能有新路径没扫到，
+     重开一次轮询（服务端见缺就补），补完再把 cam 带回来重算设备下拉。 */
+  devPollDone=false;pollDevices();
  }catch(e){console.error('refreshAfterDelete',e)}
 }
 /* ---------- 图库切换（本机盘 / 移动硬盘） ---------- */

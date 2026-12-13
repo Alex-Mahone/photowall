@@ -1036,6 +1036,22 @@ def save_devs():
         pass
 
 
+def devs_remap(pairs):
+    """移动/改名后把机型缓存跟着换键。缓存键是「路径哈希」，路径一变查不到就等于没扫过，
+    筛选「设备」时这些图会凭空消失——同一台机器拍的东西，搬个文件夹不该丢掉机型。"""
+    if not pairs:
+        return
+    hit = 0
+    with _devs_lock:
+        for old, new in pairs:
+            k1, k2 = fid(old), fid(new)
+            if k1 in _devs:
+                _devs[k2] = _devs.pop(k1)
+                hit += 1
+    if hit:
+        save_devs()
+
+
 def _video_cam(path):
     """视频容器里的机型：iPhone/DJI 这类会在 moov 里写 make/model，
     ffmpeg -i 的 stderr 里就是 `make  : Apple` / `model  : iPhone 13 Pro`。"""
@@ -1075,32 +1091,42 @@ def devs_missing():
 
 
 def start_devs_worker():
-    """后台补齐设备缓存；扫完让 /api/files 重算一次，前端刷新就能筛设备了。"""
-    def run():
+    """后台补齐设备缓存；扫完让 /api/files 重算一次，前端刷新就能筛设备了。
+
+    以前只在启动时跑一遍、且只认当时那份文件快照：开机时库还没扫出来、或之后导入/移动改了路径，
+    新路径就永远没有机型（筛选「设备」时那些图直接被漏掉，界面上却看不出少）。现在改成
+    「谁来要就补」：忙标志先占住防重入，扫的过程中库再变就再补一轮，直到一个都不漏。"""
+    with _devs_lock:
+        if _devs_busy[0]:
+            return
         _devs_busy[0] = True
+
+    def run():
         changed = False
         try:
-            files, _ = snapshot()
-            n = 0
-            for p in files:
-                k = fid(p)
-                if k in _devs:
-                    continue
-                cam = _probe_cam(p)
-                with _devs_lock:
-                    _devs[k] = cam
-                changed = True
-                n += 1
-                if n % 200 == 0:
-                    save_devs()
-            if changed:
+            for _round in range(4):
+                files, _ = snapshot()
+                todo = [p for p in files if fid(p) not in _devs]
+                if not todo:
+                    break
+                n = 0
+                for p in todo:
+                    k = fid(p)
+                    with _devs_lock:          # 探测本身读文件很慢，别把锁攥在手里
+                        if k in _devs:
+                            continue
+                    cam = _probe_cam(p)
+                    with _devs_lock:
+                        _devs[k] = cam
+                    changed = True
+                    n += 1
+                    if n % 200 == 0:
+                        save_devs()
                 save_devs()
         finally:
             _devs_busy[0] = False
             if changed:
-                _invalidate_files()      # 让下一次 /api/files 带上 cam
-    if _devs_busy[0]:
-        return
+                _invalidate_files()
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -1113,9 +1139,14 @@ def devices_json():
     for p in files:
         cam = known.get(fid(p))
         if cam is None:
+            # 还没扫到的先算进「无设备信息」：筛选和这份计数必须同一口径，
+            # 否则这些图两头都不出现（选具体机型没有、选无设备信息也没有）。
             miss += 1
+            cnt[""] = cnt.get("", 0) + 1
             continue
         cnt[cam] = cnt.get(cam, 0) + 1
+    if miss:
+        start_devs_worker()          # 有人来要设备列表就顺手把没扫的补上（重入有忙标志挡着）
     lst = [{"cam": k, "n": v} for k, v in cnt.items()]
     # 有型号的按张数多→少，空串（没 EXIF 机型）永远垫底
     lst.sort(key=lambda d: (d["cam"] == "", -d["n"], d["cam"]))
@@ -1595,6 +1626,7 @@ def move_files(paths, target):
             save_dims()
         except Exception:
             pass
+        devs_remap(moved)     # 机型缓存跟着新路径走，搬完不用重扫
         _invalidate_files()   # 路径变了，/api/files 的缓存必须重算
     return {"ok": True, "moved": moved, "failed": failed,
             "target": os.path.relpath(tgt, root)}
@@ -1683,6 +1715,7 @@ def move_back(pairs):
             save_dims()
         except Exception:
             pass
+        devs_remap(moved)     # 搬回去也一样，机型缓存跟着路径换键
         _invalidate_files()
     return {"ok": True, "moved": moved, "failed": failed}
 
@@ -1878,6 +1911,7 @@ def _build_files_json(scope):
     items = []
     miss = 0
     miss_o = 0
+    miss_cam = 0
     for p in files:
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         top = rel.split("/")[0]
@@ -1887,6 +1921,8 @@ def _build_files_json(scope):
             continue
         t = tg.get(p, {"tags": [], "rating": 0, "note": ""})
         fk = fid(p)
+        if fk not in _devs:
+            miss_cam += 1
         dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
         vm = _VMETA.get(fk) or {}
         if not dw:
@@ -1925,6 +1961,8 @@ def _build_files_json(scope):
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
     if miss_o:
         start_origd_worker()     # 有文件还没量过原图像素，后台补（排序/分组要按真实尺寸）
+    if miss_cam:
+        start_devs_worker()      # 有机型没扫到就补（导入/移动后的新路径全靠这条兜住）
     return items
 
 
