@@ -219,33 +219,59 @@ def _find_webview2(ctrl):
     return None
 
 
+def _theme_dark():
+    """当前主题是不是深色：先看 settings.json 的 theme，system 就跟随系统的深浅色。"""
+    try:
+        import json
+        p = os.path.join(DATA_DIR, "settings.json")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                t = str((json.load(f) or {}).get("theme") or "system").lower()
+            if t == "dark":
+                return True
+            if t == "light":
+                return False
+    except Exception:
+        pass
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            v, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+            return not int(v)
+    except Exception:
+        return False        # 判断不出来按浅色走：白底总比黑底不突兀
+
+
 def _dark_surface(form):
-    """窗口底色和 WebView2 控件底色都换成页面背景色（#12151b）。
+    """窗口底色和 WebView2 控件底色都换成页面背景色（跟主题走：浅色 #f3f3f3、深色 #202020）。
 
     清单第 8 / 9 条：启动首帧、最小化/最大化补间的那一瞬间，露出来的是系统默认的那层白——
     看着就是「开窗先白一下」和「动画时右侧一条浅色（黑）边」。窗口底和控件默认底都改成
-    深色以后，页面第一帧画出来之前露出的也是同一块底，接缝就看不出来了。不透明色是必要的：
-    WebView2 的 DefaultBackgroundColor 一旦设成透明，宿主那层反而更显眼。
+    跟页面同一块底色以后，页面第一帧画出来之前露出的也是同一块底，接缝就看不出来了。
+    2026-12-13 用户反馈：这里原来固定深色 #12151b，浅色主题下开窗先黑一下，改成跟主题。
+    不透明色是必要的：WebView2 的 DefaultBackgroundColor 一旦设成透明，宿主那层反而更显眼。
     """
     try:
         import clr  # noqa: F401
         import System.Drawing as SD
-        col = SD.Color.FromArgb(0x12, 0x15, 0x1b)
+        dark = _theme_dark()
+        col = SD.Color.FromArgb(0x20, 0x20, 0x20) if dark else SD.Color.FromArgb(0xf3, 0xf3, 0xf3)
         try:
             form.BackColor = col
         except Exception:
-            _boot_log("dark surface: form backcolor failed\n" + traceback.format_exc())
+            _boot_log("surface: form backcolor failed\n" + traceback.format_exc())
         wv = _find_webview2(form)
         if wv is None:
-            _boot_log("dark surface: webview2 not found")
+            _boot_log("surface: webview2 not found")
             return
         try:
             wv.DefaultBackgroundColor = col
-            _boot_log("dark surface: ok")
+            _boot_log("surface: ok (%s)" % ("dark" if dark else "light"))
         except Exception:
-            _boot_log("dark surface: control failed\n" + traceback.format_exc())
+            _boot_log("surface: control failed\n" + traceback.format_exc())
     except Exception:
-        _boot_log("dark surface failed\n" + traceback.format_exc())
+        _boot_log("surface failed\n" + traceback.format_exc())
 
 
 def _enable_native_context_menu(form):
@@ -1975,7 +2001,7 @@ def _main_inner():
 
         def build():
             try:
-                _dark_surface(window.native)   # 清单 8/9：窗口底与 WebView 默认底换成页面背景色
+                _dark_surface(window.native)   # 清单 8/9：窗口底与 WebView 默认底换成页面背景色（跟主题）
                 core.MPV_HOST = MpvHost(window.native)
                 # 输入框要能右键复制/粘贴（pywebview 非 debug 下把原生右键菜单关了）
                 try:
