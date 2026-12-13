@@ -1685,7 +1685,9 @@ html.morecolor .imp-counts b{color:var(--c)}
   <div class="set-item">
     <span class="title">缩略图缓存</span>
     <div class="set-line"><span id="thumbStatText" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
-    <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。</div>
+    <div class="set-line" style="margin-top:8px"><span id="orphStatText" style="font-size:12px;color:var(--sub)">正在统计孤儿缓存…</span><button id="btnCleanOrphans">清除孤儿缓存</button></div>
+    <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。<br>
+      <b>孤儿缓存</b>＝已经删掉或挪走的那些图留下的缩略图 / 预览 / 动图 / 视频 / RAW 解码文件：文件早没了，缓存还占着盘。清除只删对不上任何现存图片的那些（含 dims / devices / videometa 里的无主记录），现存图片的缓存一个不碰。</div>
   </div>
   <div class="set-item">
     <span class="title">图库体检 · 文件身份</span>
@@ -2970,7 +2972,7 @@ function syncBodyPad(){
  const on=document.documentElement.classList.contains('setopen');
  document.body.style.paddingRight=on?'16px':'calc(16px - var(--sbw,0px))';
 }
-function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();if(typeof refreshIdent==='function')refreshIdent()}
+function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();refreshOrphanStat();if(typeof refreshIdent==='function')refreshIdent()}
 function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad();measureLayout()}
 
 /* ---------- 分组 ---------- */
@@ -7667,6 +7669,32 @@ $('btnRebuildThumbs').onclick=async()=>{
   if(thumbTimer){clearTimeout(thumbTimer);thumbTimer=null}
   refreshThumbStat();
  }catch(e){toast('重建失败：'+e.message)}
+};
+/* 孤儿缓存：图删了/挪了，缓存还留着。先统计，点按钮才真删（只删对不上现存图片的） */
+const fmtBytes=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(0)+' MB':Math.max(0,Math.round(b/1024))+' KB';
+async function refreshOrphanStat(){
+ try{
+  const j=await(await fetch('/api/cache_orphans')).json();
+  const el=$('orphStatText');if(!el||!j.ok)return;
+  if(!j.files&&!j.json){el.textContent='没有孤儿缓存';return}
+  const parts=(j.dirs||[]).map(d=>d.name+' '+d.n);
+  el.textContent='孤儿缓存 '+(fmtBytes(j.bytes||0))+(parts.length?('（'+parts.join(' / ')+'）'):'')+(j.json?(' · 另有无主记录 '+j.json+' 条'):'');
+ }catch(e){}
+}
+$('btnCleanOrphans').onclick=async()=>{
+ const b=$('btnCleanOrphans');if(b.disabled)return;
+ b.disabled=true;
+ try{
+  const j=await(await fetch('/api/cache_clean_orphans',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+  if(!j.ok){toast('清除失败');return}
+  if(!j.files&&!j.json){toast('没有孤儿缓存，不用清');}
+  else{
+   const parts=(j.dirs||[]).map(d=>d.name+' '+d.n).join(' / ');
+   toast('已清除 '+(j.files||0)+' 个缓存文件 · '+fmtBytes(j.bytes||0)+(parts?('（'+parts+'）'):'')+(j.json?('，另删无主记录 '+j.json+' 条'):''));
+  }
+  refreshOrphanStat();
+ }catch(e){toast('清除失败：'+e.message)}
+ finally{b.disabled=false}
 };
 /* 图库体检：给文件记身份 + 对账找回标签（标签是按路径存的，路径一变就断） */
 let identTimer=null,identWasRunning=false;

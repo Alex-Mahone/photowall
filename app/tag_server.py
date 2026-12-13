@@ -2697,6 +2697,135 @@ def rebuild_thumbs():
     return start_thumb_worker()
 
 
+# ---------- 孤儿缓存：图已经删了/挪了，缓存还留在盘上白占空间 ----------
+# 各类缓存的名字都是「路径哈希」开头（thumbs/<id>.jpg、previews/<id>_v2.jpg、gifthumbs/<id>.gif、
+# vidcache/<id>.mp4、rawcache/<id>_tone*.jpg）。文件一删，id 就对不上任何一张现存图片了。
+# 这里拿「当前库里所有 id」当白名单反查，只删对不上的；顺手把 dims / origdims / devices / videometa
+# 里同样对不上的键一起清掉。
+_CACHE_DIRS = (("缩略图", THUMBS), ("大图预览", PREVIEWS), ("GIF 动图", GIFTHUMBS),
+               ("视频预览", VIDCACHE), ("RAW 解码", RAWCACHE))
+_CACHE_ID_RE = re.compile(r"^([0-9a-f]{16})")
+_CACHE_TMP_KEEP = 600.0     # 临时文件超过 10 分钟还在，就算写一半留下的残留
+
+
+def _cache_orphan_names(d, ids, now):
+    """某一类缓存目录里「对不上现存图片」的文件名列表（含大小）。"""
+    out = []
+    try:
+        names = os.listdir(d)
+    except Exception:
+        return out
+    for name in names:
+        p = os.path.join(d, name)
+        try:
+            if not os.path.isfile(p):
+                continue
+        except Exception:
+            continue
+        if name == ".ver":
+            continue
+        m = _CACHE_ID_RE.match(name)
+        orphan = False
+        if m:
+            orphan = m.group(1) not in ids
+        elif name.endswith((".tmp", ".err")) or ".pending." in name:
+            try:
+                orphan = (now - os.path.getmtime(p)) > _CACHE_TMP_KEEP
+            except Exception:
+                orphan = False
+        if not orphan:
+            continue
+        try:
+            sz = os.path.getsize(p)
+        except Exception:
+            sz = 0
+        out.append((p, name, sz))
+    return out
+
+
+def _json_orphans(ids):
+    """dims / origdims / devices / videometa 里对不上现存图片的键数。"""
+    n = 0
+    for d in (_dims, _origd, _devs, _VMETA):
+        try:
+            n += sum(1 for k in list(d.keys()) if k not in ids)
+        except Exception:
+            pass
+    return n
+
+
+def cache_orphan_stat():
+    """只看不删：各类孤儿缓存有多少个、占多大。"""
+    ids = set(IDMAP)
+    now = time.time()
+    rows, total_n, total_b = [], 0, 0
+    for label, d in _CACHE_DIRS:
+        items = _cache_orphan_names(d, ids, now)
+        if not items:
+            continue
+        n = len(items)
+        b = sum(sz for _p, _nm, sz in items)
+        rows.append({"name": label, "n": n, "bytes": b})
+        total_n += n
+        total_b += b
+    return {"ok": True, "files": total_n, "bytes": total_b, "dirs": rows,
+            "json": _json_orphans(ids), "total": len(ids)}
+
+
+def cache_clean_orphans():
+    """真删：清掉对不上现存图片的缓存文件，并修剪四份 JSON 缓存里的孤儿键。"""
+    ids = set(IDMAP)
+    now = time.time()
+    rows, removed, freed = [], 0, 0
+    for label, d in _CACHE_DIRS:
+        n = b = 0
+        for p, _name, sz in _cache_orphan_names(d, ids, now):
+            try:
+                os.remove(p)
+                n += 1
+                b += sz
+            except Exception:
+                pass
+        if n:
+            rows.append({"name": label, "n": n, "bytes": b})
+            removed += n
+            freed += b
+    pruned = 0
+    try:
+        with _dims_lock:
+            for k in [k for k in _dims if k not in ids]:
+                _dims.pop(k, None)
+                pruned += 1
+        save_dims()
+    except Exception:
+        pass
+    try:
+        for k in [k for k in _origd if k not in ids]:
+            _origd.pop(k, None)
+            pruned += 1
+        save_origd()
+    except Exception:
+        pass
+    try:
+        with _devs_lock:
+            for k in [k for k in _devs if k not in ids]:
+                _devs.pop(k, None)
+                pruned += 1
+        save_devs()
+    except Exception:
+        pass
+    try:
+        for k in [k for k in _VMETA if k not in ids]:
+            _VMETA.pop(k, None)
+            pruned += 1
+        save_videometa()
+    except Exception:
+        pass
+    if removed:
+        _invalidate_files()      # 缩略图被清，下一次 /api/files 让页面按新缓存重取
+    return {"ok": True, "files": removed, "bytes": freed, "json": pruned, "dirs": rows}
+
+
 # ---------- 文件夹树：按库里的真实目录给导航用 ----------
 def build_tree(scope="all"):
     """返回以库根为根的目录树，count 为该目录下（含子目录）的图片数。"""
@@ -4897,6 +5026,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/thumbstat":
             self.send_json(thumb_stats())
             return
+        if path == "/api/cache_orphans":
+            self.send_json(cache_orphan_stat())
+            return
         if path == "/api/dups":
             self.send_json(dup_status())
             return
@@ -5098,6 +5230,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path == "/api/rebuild_thumbs":
             self.send_json({"ok": True, "state": rebuild_thumbs()})
+            return
+        if u.path == "/api/cache_orphans":        # 只看：孤儿缓存有多少个、多大
+            self.send_json(cache_orphan_stat())
+            return
+        if u.path == "/api/cache_clean_orphans":  # 真删
+            self.send_json(cache_clean_orphans())
             return
         if u.path == "/api/settings":
             try:
