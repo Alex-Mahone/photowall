@@ -219,6 +219,35 @@ def _find_webview2(ctrl):
     return None
 
 
+def _dark_surface(form):
+    """窗口底色和 WebView2 控件底色都换成页面背景色（#12151b）。
+
+    清单第 8 / 9 条：启动首帧、最小化/最大化补间的那一瞬间，露出来的是系统默认的那层白——
+    看着就是「开窗先白一下」和「动画时右侧一条浅色（黑）边」。窗口底和控件默认底都改成
+    深色以后，页面第一帧画出来之前露出的也是同一块底，接缝就看不出来了。不透明色是必要的：
+    WebView2 的 DefaultBackgroundColor 一旦设成透明，宿主那层反而更显眼。
+    """
+    try:
+        import clr  # noqa: F401
+        import System.Drawing as SD
+        col = SD.Color.FromArgb(0x12, 0x15, 0x1b)
+        try:
+            form.BackColor = col
+        except Exception:
+            _boot_log("dark surface: form backcolor failed\n" + traceback.format_exc())
+        wv = _find_webview2(form)
+        if wv is None:
+            _boot_log("dark surface: webview2 not found")
+            return
+        try:
+            wv.DefaultBackgroundColor = col
+            _boot_log("dark surface: ok")
+        except Exception:
+            _boot_log("dark surface: control failed\n" + traceback.format_exc())
+    except Exception:
+        _boot_log("dark surface failed\n" + traceback.format_exc())
+
+
 def _enable_native_context_menu(form):
     """WebView2 这边要做两件事，跟页面的右键菜单配合。
 
@@ -1946,6 +1975,7 @@ def _main_inner():
 
         def build():
             try:
+                _dark_surface(window.native)   # 清单 8/9：窗口底与 WebView 默认底换成页面背景色
                 core.MPV_HOST = MpvHost(window.native)
                 # 输入框要能右键复制/粘贴（pywebview 非 debug 下把原生右键菜单关了）
                 try:
