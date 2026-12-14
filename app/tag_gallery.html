@@ -1524,7 +1524,8 @@ body.trashview #tlRail{display:none}
 #tlRail{position:fixed;right:0;top:0;bottom:0;width:58px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
 #tlRail.on{opacity:1}
 #tlRail .tl-in{position:absolute;top:96px;bottom:16px;right:0;left:0}
-.tl-hit{position:absolute;top:0;bottom:0;right:0;width:46px;z-index:1;pointer-events:auto;cursor:default}
+/* 命中带只覆盖「图片显示区」：以前 top:0 会把顶部工具栏（尤其最右的设置齿轮）整片吃掉，齿轮点不动 */
+.tl-hit{position:absolute;top:96px;bottom:16px;right:0;width:46px;z-index:1;pointer-events:auto;cursor:default}
 #tlRail:not(.on) .tl-hit{pointer-events:none}
 /* 当前位置的把手：照片应用画的是右缘一小截横杠（不是竖滚动条），
    鼠标进来时和日期气泡一起出现，按住它就是拖动定位 */
@@ -8329,8 +8330,12 @@ function railTrackH(){
 /* 把 .tl-in 摆到图片区上沿，年份/气泡/横条的坐标都跟着它走 */
 function railSyncGeom(){
  const inner=$('tlIn');
+ const hit=$('tlHit');
+ const t=railTop()+'px';
+ /* 命中带和轨道一起收进图片区，顶部工具栏（设置齿轮等）不能被挡住 */
+ if(hit){hit.style.top=t;hit.style.bottom='16px'}
  if(!inner)return;
- inner.style.top=railTop()+'px';
+ inner.style.top=t;
  inner.style.bottom='16px';
 }
 (function initRailHit(){
