@@ -8283,12 +8283,15 @@ function syncRailBar(clientY){
  const H=Math.max(1,WALLH);
  const span=Math.max(1,railTrackH());
  const hy=(typeof clientY==='number')?clientY:TL_HOVER_Y;
- let pct=Math.min(1,Math.max(0,(window.scrollY-gridTopDoc())/H));
+ const top0=railTop(),spanH=span,bot0=top0+spanH;
+ let barY;
  if(hy!=null){
-  const inner=$('tlIn'),ir=inner?inner.getBoundingClientRect():null;
-  if(ir)pct=Math.min(1,Math.max(0,(hy-ir.top)/Math.max(1,ir.height)));
+  /* 鼠标在右缘时，横条就画在鼠标那一行（不做任何换算，标签栏收起来也不会对不上） */
+  barY=Math.round(Math.min(bot0,Math.max(top0,hy)));
+ }else{
+  const pct=Math.min(1,Math.max(0,(window.scrollY-gridTopDoc())/H));
+  barY=Math.round(top0+pct*spanH);
  }
- const barY=Math.round(railTop()+pct*span);
  bar.style.transform='translate3d(0,'+barY+'px,0)';
  /* 滚动时也把横杠亮一下（原生滚动条就是这样），停手 0.9 秒收掉，除非鼠标还停在右缘 */
  rail.classList.add('hot');
@@ -8335,6 +8338,7 @@ function railSyncGeom(){
  if(!rail||!hit)return;
  rail.addEventListener('mouseenter',e=>{
   if(!settings.tlRail)return;
+  railSyncGeom();          /* 标签栏刚收起/展开时，轨道上沿要跟着图片区重算 */
   TL_HOVER_Y=e.clientY;
   rail.classList.add('hot');
   const m=railMonthAt(railYFromClient(e.clientY));railPill(e.clientY,m?m.label:'');
