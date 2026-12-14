@@ -3141,7 +3141,55 @@ function computeLayout(){
  else if(view.layout==='justified'){dropListHead();layoutJustified(wrapW,gp)}
  else if(view.layout==='grid'){dropListHead();layoutGridRows(wrapW,gp)}
  else {dropListHead();layoutMasonry(wrapW,gp)}
+ packBands(wrapW);
  finishGroups();
+}
+/* ── 组标签/日标签的横向排布 ────────────────────────────────────────────────
+   标签按「哪一列起头」定位，可一格只有一张卡的宽（180 上下）。一行里同时有
+   「月胶囊 + 首日」和「下一天的日标签」时，两个胶囊合起来 190 多像素，右边那条
+   就被压在邻格那条下面，两串字叠成一团（真库 02_拍摄视频 2022/2023/2025 年那些
+   只有一两张的月份都这样）。这里按文字量把宽度量出来（canvas 量，不触发重排），
+   再把同一行里挨太近的标签依次右移，谁也不用被裁掉。 */
+var _mctx=null;
+function _tw(txt,px,weight){
+ if(_mctx===null){
+  try{_mctx=document.createElement('canvas').getContext('2d')}catch(e){_mctx=false}
+ }
+ if(!_mctx)return String(txt).length*px*0.95;
+ _mctx.font=(weight||'400')+' '+px+'px '+((document.body&&getComputedStyle(document.body).fontFamily)||'sans-serif');
+ return _mctx.measureText(String(txt)).width;
+}
+function bandBoxW(p){
+ let w=2+16+_tw(p.label,11.5,'700');                 /* 月胶囊：左右 padding 8 + 1px 边框 */
+ if(p.count)w+=6+_tw(p.count+' 张',10.5);
+ if(p.extra){                                        /* 并排的日胶囊：左侧 2px 竖线 + 左 padding 8 */
+  w+=8+2+8+_tw(p.extra.label,11,'600');
+  if(p.extra.count)w+=5+_tw(p.extra.count+' 张',10);
+ }
+ if(w<56)w=56;
+ return Math.min(w+5,300);                           /* +5 给字体回退留余量，但别比两格还宽 */
+}
+function packBands(wrapW){
+ const n=POS.length;
+ if(!n)return;
+ const rows={};
+ for(let i=0;i<n;i++){
+  const p=POS[i];
+  if(!p.band)continue;
+  const k=Math.round(p.y);
+  (rows[k]||(rows[k]=[])).push(p);
+ }
+ for(const k in rows){
+  const list=rows[k].sort((a,b)=>a.x-b.x);
+  let right=-1;
+  for(let i=0;i<list.length;i++){
+   const p=list[i],need=bandBoxW(p);
+   if(right>=0&&p.x<right+6)p.x=right+6;
+   if(p.x+need>wrapW)p.x=Math.max(0,wrapW-need);
+   p.w=need;
+   right=p.x+need;
+  }
+ }
 }
 /* 给每个分组算出「组底」（组内卡片的下边界最大值）。顶部日期浮标要判断「这一组是不是整组
    都滚出屏幕了」，有了组底就能按 GPOS 二分，不用每帧把整面墙的卡片全比一遍。
@@ -3190,9 +3238,6 @@ function layoutGridRows(wrapW,gp){
    }
    if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
   });
-  /* 一行里挤了两条起头时，月胶囊右边再并一个日胶囊会越过自己的格子，压到后面那条日标签上
-     （实测「2025年4月 2 张」+「4月26日 1 张」和下一格「4月27日」叠成一团字）。挤不开就只留月胶囊。 */
-  if(starts.length>1&&starts[0].extra)delete starts[0].extra;
   const bandY=y;
   const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
   if(starts.length)y+=bandH;
@@ -3276,8 +3321,6 @@ function layoutJustified(wrapW,gp){
   }
   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
  });
- /* 同网格布局：一行两条起头挤不开时只留月胶囊，别让两个胶囊叠字 */
- if(starts.length>1&&starts[0].extra)delete starts[0].extra;
  const bandY=y;
  const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
  if(indate&&starts.length)y+=bandH;
@@ -3549,7 +3592,10 @@ function bandEl(p){
   const w=document.createElement('div');
   w.className='bandpair';
   w.appendChild(cap(p.label,p.count,p.gkey,false));
-  w.appendChild(cap(p.extra.label,p.extra.count,'',true));
+  /* 并排的日胶囊不带「N 张」：月胶囊 + 「4月26日 1 张」要 190 多像素，一格只有 178，
+     多出来的部分会压到右邻格的日标签上、两串字叠成一团（一行里出现多个组起始时必现）。
+     月胶囊上的张数已经是这个月（含这天）的总数，日胶囊只留日期就够。 */
+  w.appendChild(cap(p.extra.label,'','',true));
   return w;
  }
  /* 没有 gkey 的就是「日」标签，一律轻量（月组标签才用胶囊） */
