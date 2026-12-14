@@ -3190,6 +3190,9 @@ function layoutGridRows(wrapW,gp){
    }
    if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
   });
+  /* 一行里挤了两条起头时，月胶囊右边再并一个日胶囊会越过自己的格子，压到后面那条日标签上
+     （实测「2025年4月 2 张」+「4月26日 1 张」和下一格「4月27日」叠成一团字）。挤不开就只留月胶囊。 */
+  if(starts.length>1&&starts[0].extra)delete starts[0].extra;
   const bandY=y;
   const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
   if(starts.length)y+=bandH;
@@ -3273,6 +3276,8 @@ function layoutJustified(wrapW,gp){
   }
   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
  });
+ /* 同网格布局：一行两条起头挤不开时只留月胶囊，别让两个胶囊叠字 */
+ if(starts.length>1&&starts[0].extra)delete starts[0].extra;
  const bandY=y;
  const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
  if(indate&&starts.length)y+=bandH;
