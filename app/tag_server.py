@@ -5346,6 +5346,12 @@ def sim_start():
         return sim_status()
     load_ph()
     paths = [p for p in FILES if os.path.splitext(p)[1].lower() not in VIDEO_EXT]
+    # 有同名 JPEG 的 RAW 不进相似组：前端 RAW+JPEG 配对只显示 JPEG 那一格，
+    # RAW 留在组里会让「只看这组」的张数对不上（点进去比组头少几张）。
+    jpg_stems = {_stem_key(p) for p in paths
+                 if os.path.splitext(p)[1].lower() in (".jpg", ".jpeg")}
+    paths = [p for p in paths
+             if not (os.path.splitext(p)[1].lower() in RAW_EXTS and _stem_key(p) in jpg_stems)]
     SIM.update(running=True, done=0, total=len(paths), msg="正在读缩略图…")
     if not paths:
         SIM["running"] = False
