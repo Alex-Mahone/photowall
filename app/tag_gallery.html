@@ -1518,14 +1518,20 @@ body.trashview #tlRail{display:none}
 .srow{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--sub);padding:3px 0}
 .srow .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---------- 右侧时间轴 ---------- */
-/* 学 Windows 照片的样式：右边只放年份文字，没有轨道也没有刻度条；
-   滚动时旁边浮一个小气泡写着当前月份，停下就淡出 */
+/* 学 Windows 照片的样式：右边只放年份文字，没有轨道也没有刻度条。
+   鼠标移进右缘这条带子时（照片也是这样）才露出：一条细滚动条 + 跟着鼠标走
+   「2026年12月」的日期气泡；按住拖就是滑动条，松手落到那个月 */
 #tlRail{position:fixed;right:0;top:0;bottom:0;width:58px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
 #tlRail.on{opacity:1}
 #tlRail .tl-in{position:absolute;top:96px;bottom:16px;right:0;left:0}
+.tl-hit{position:absolute;top:0;bottom:0;right:0;width:46px;z-index:1;pointer-events:auto;cursor:default}
+#tlRail:not(.on) .tl-hit{pointer-events:none}
+#tlRail .tl-bar{position:absolute;right:3px;width:5px;border-radius:3px;z-index:2;
+ background:color-mix(in srgb,var(--fg) 26%,transparent);opacity:0;transition:opacity .15s;pointer-events:none}
+#tlRail.hot .tl-bar{opacity:1}
 .tl-yr{position:absolute;right:13px;transform:translateY(-50%);font-size:11px;line-height:1;
  color:var(--sub);cursor:pointer;pointer-events:auto;font-variant-numeric:tabular-nums;
- padding:3px 0;transition:color .12s}
+ padding:3px 0;transition:color .12s;z-index:3}
 .tl-yr:hover{color:var(--accent)}
 .tl-yr.on{color:var(--fg);font-weight:600}
 .tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
@@ -1857,7 +1863,7 @@ body.trashview #tlRail{display:none}
   </div>
  </div>
 </div>
-<div id="tlRail"><div class="tl-in" id="tlIn"></div></div>
+<div id="tlRail"><div class="tl-in" id="tlIn"></div><div class="tl-hit" id="tlHit"></div><div class="tl-bar" id="tlBar"></div></div>
 <div class="tl-tip" id="tlTip"></div>
 <div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
 
@@ -4020,6 +4026,7 @@ function syncFloat(){
  const canShow=!!curLabel&&view.layout!=='list'&&(view.dateMode==='dynamic'||view.layout==='waterfall');
  f.classList.toggle('show',canShow);
  if(typeof syncRailNow==='function')syncRailNow(curLabel);
+ if(typeof syncRailBar==='function')syncRailBar();
 }
 window.addEventListener('scroll',onScroll,{passive:true});
 $('toTop').addEventListener('click',()=>{
@@ -8216,6 +8223,79 @@ function syncRailNow(curLabel){
  rail.querySelectorAll('.tl-yr').forEach(el=>el.classList.toggle('on',el.textContent===yy));
 }
 $('tlRail').addEventListener('mouseleave',()=>{const tip=$('tlTip');if(tip)tip.style.display='none'});
+
+/* ---------- 时间轴上的滑动条 + 跟着鼠标走的日期气泡（照照片应用那套） ---------- */
+let TL_DRAG=false;
+/* 把鼠标的屏幕 y 换成墙里的内容 y */
+function railYFromClient(clientY){
+ const inner=$('tlIn');
+ if(!inner)return 0;
+ const r=inner.getBoundingClientRect();
+ const pct=Math.min(1,Math.max(0,(clientY-r.top)/Math.max(1,r.height)));
+ return pct*Math.max(1,WALLH);
+}
+function railMonthAt(y){
+ let cur=null;
+ for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
+ return cur||(TL_MONTHS.length?TL_MONTHS[0]:null);
+}
+function railJump(y){
+ const gt=gridTopDoc();
+ window.scrollTo({top:Math.max(0,gt+y-headH()-4)});
+}
+function railPill(clientY,label){
+ const tip=$('tlTip');
+ if(!tip)return;
+ if(!label){tip.style.display='none';return}
+ tip.textContent=label;
+ tip.style.display='block';
+ tip.style.top=Math.round(clientY)+'px';
+}
+/* 细滚动条：位置和长度按滚动进度画，只在鼠标进来时显示 */
+function syncRailBar(){
+ const rail=$('tlRail'),bar=$('tlBar');
+ if(!rail||!bar||!rail.classList.contains('on'))return;
+ const H=Math.max(1,WALLH);
+ const span=Math.max(1,(document.documentElement.clientHeight||window.innerHeight)-96-16);
+ const viewH=Math.max(1,window.innerHeight-headH());
+ const top=Math.min(1,Math.max(0,(window.scrollY-gridTopDoc())/H));
+ bar.style.top=(96+top*span)+'px';
+ bar.style.height=Math.max(26,Math.min(span,viewH/H*span))+'px';
+}
+(function initRailHit(){
+ const rail=$('tlRail'),hit=$('tlHit');
+ if(!rail||!hit)return;
+ rail.addEventListener('mouseenter',()=>{
+  if(!settings.tlRail)return;
+  rail.classList.add('hot');syncRailBar();
+ });
+ rail.addEventListener('mouseleave',()=>{rail.classList.remove('hot');if(!TL_DRAG)railPill(0,'')});
+ hit.addEventListener('mousemove',e=>{
+  if(!settings.tlRail||TL_DRAG)return;
+  const y=railYFromClient(e.clientY),m=railMonthAt(y);
+  railPill(e.clientY,m?m.label:'');
+ });
+ hit.addEventListener('mousedown',e=>{
+  if(!settings.tlRail||e.button!==0)return;
+  e.preventDefault();
+  TL_DRAG=true;rail.classList.add('hot');syncRailBar();
+  const y=railYFromClient(e.clientY);
+  const m=railMonthAt(y);railPill(e.clientY,m?m.label:'');
+  railJump(y);
+ });
+ hit.addEventListener('contextmenu',e=>e.preventDefault());
+ window.addEventListener('mousemove',e=>{
+  if(!TL_DRAG)return;
+  const y=railYFromClient(e.clientY);
+  const m=railMonthAt(y);railPill(e.clientY,m?m.label:'');
+  railJump(y);syncRailBar();
+ });
+ window.addEventListener('mouseup',()=>{
+  if(!TL_DRAG)return;
+  TL_DRAG=false;
+  setTimeout(()=>{if(!TL_DRAG)railPill(0,'')},700);
+ });
+})();
 
 /* ---------- 相似图临时筛选 ---------- */
 let SIM_SEL=null;
