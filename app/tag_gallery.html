@@ -386,7 +386,7 @@ html.multi .card{cursor:pointer}
 .wall{padding-bottom:60px;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
 /* 右侧时间轴占的是窗口右缘一条竖带（position:fixed），不占文档流；
    开着它时给墙留出比条带更宽的右边距，图不再被那条轨道压住 */
-html.tl-rail .wall{margin-right:44px}
+html.tl-rail .wall{margin-right:26px}
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
@@ -1514,12 +1514,13 @@ body.trashview #tlRail{display:none}
 .srow{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--sub);padding:3px 0}
 .srow .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---------- 右侧时间轴 ---------- */
-#tlRail{position:fixed;right:16px;top:0;bottom:0;width:16px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
+#tlRail{position:fixed;right:4px;top:0;bottom:0;width:22px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
 #tlRail.on{opacity:1}
-#tlRail .tl-in{position:absolute;top:110px;bottom:22px;right:5px;width:5px;border-radius:99px;background:transparent}
-.tl-tick{position:absolute;right:0;width:3px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--fg) 32%,transparent);cursor:pointer;pointer-events:auto}
-.tl-tick.yr{width:9px;height:7px;right:-4px;background:color-mix(in srgb,var(--fg) 58%,transparent)}
-.tl-tick:hover{background:var(--accent);width:12px;right:-9px;height:6px}
+/* 一根细竖轨 + 横压其上的短刻度：这样看起来是时间轴，而不是一串悬空的小点 */
+#tlRail .tl-in{position:absolute;top:104px;bottom:18px;right:11px;width:2px;border-radius:99px;background:color-mix(in srgb,var(--fg) 16%,transparent)}
+.tl-tick{position:absolute;right:5px;width:10px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--fg) 34%,transparent);cursor:pointer;pointer-events:auto;transition:background .12s,width .12s}
+.tl-tick.yr{width:16px;height:5px;right:2px;background:color-mix(in srgb,var(--fg) 62%,transparent)}
+.tl-tick:hover{background:var(--accent);width:18px;right:1px;height:4px}
 .tl-tip{position:fixed;right:26px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
 /* ---------- 灯箱整理模式提示 ---------- */
 #reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
@@ -8152,12 +8153,17 @@ function renderRail(){
  rail.classList.add('on');
  const gt=gridTopDoc(),H=Math.max(1,WALLH);
  const frag=document.createDocumentFragment();
+ let lastY=-99;
  POS.forEach(p=>{
   if(!p.band||!p.gkey)return;
-  const d=document.createElement('div');
   const yr=/^\d{4}年$/.test(p.label||'')||/年1月$/.test(p.label||'');
+  const pct=Math.max(0,Math.min(99.4,p.y/H*100));
+  /* 月份挤在一起时同一位置会叠出十几条，看不清还更容易点错：4px 内只留第一条（整年刻度除外） */
+  if(!yr&&pct-lastY<0.7&&pct>lastY)return;
+  lastY=pct;
+  const d=document.createElement('div');
   d.className='tl-tick'+(yr?' yr':'');
-  d.style.top=Math.max(0,Math.min(99.4,p.y/H*100))+'%';
+  d.style.top=pct+'%';
   const label=(p.label||'')+(p.count?(' · '+p.count+' 张'):'');
   d.onmouseenter=()=>{const r=d.getBoundingClientRect(),tip=$('tlTip');if(!tip)return;
    tip.textContent=label;tip.style.display='block';tip.style.top=Math.round(r.top+r.height/2)+'px'};
