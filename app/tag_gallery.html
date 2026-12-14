@@ -384,6 +384,9 @@ html.multi .card{cursor:pointer}
 /* overflow-x:clip：兜底闸门——任何卡片/图片/投影都不许画到内容区右缘之外
    （clip 不建立滚动容器，所以横向裁切不会影响纵向滚动和吸顶表头） */
 .wall{padding-bottom:60px;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
+/* 右侧时间轴占的是窗口右缘一条竖带（position:fixed），不占文档流；
+   开着它时给墙留出比条带更宽的右边距，图不再被那条轨道压住 */
+html.tl-rail .wall{margin-right:44px}
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
@@ -1534,7 +1537,6 @@ body.trashview #tlRail{display:none}
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><span class="filt-txt">信息</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><span class="filt-txt">布局</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
-      <button class="icon-btn" id="btnTools" title="整理：打标进度 / 只筛未打标" aria-label="整理"><span class="filt-txt">整理</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m3.4 5.2 1.5 1.5 2.2-2.4M3.4 11.7l1.5 1.5 2.2-2.4M3.4 18.2l1.5 1.5 2.2-2.4"/></svg></button>
       <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><span class="filt-txt">导入</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
@@ -1737,8 +1739,8 @@ body.trashview #tlRail{display:none}
     <div class="albumlist" id="albumList"></div>
   </div>
   <div class="pl-foot">
-    <button type="button" id="btnReviewEntry" title="在灯箱里一张张过：打星、打标、自动下一张">整理模式</button>
-    <div class="hint">1–5 打星 · T 打标 · 空格 下一张 · Esc 退出</div>
+    <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
+    <div class="hint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
   </div>
 </aside>
 <aside class="panel" id="panel">
@@ -1842,7 +1844,7 @@ body.trashview #tlRail{display:none}
     <button id="pgRate" class="tp-btn">只看未评分</button>
     <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
    </div>
-   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。逐张过片的入口在左栏底部「整理模式」：大图里 <b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。</div>
+   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。点「开始整理未打标」进大图逐张过片：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。</div>
    <div id="pgYears" style="margin-top:14px"></div>
   </div>
  </div>
@@ -3645,12 +3647,17 @@ function sortShown(){
  shown=arr.map(o=>o.x);
 }
 /* 顶栏说明跟着当前筛选走：张数、所在目录/相册/标签、当前图库 */
+function tagScopeLabel(){
+ const arr=[...TAG_SEL],first=arr[0];
+ if(first===TAG_NONE) return arr.length>1?('未打标 等 '+arr.length+' 项'):'未打标';
+ return first+(arr.length>1?' 等 '+arr.length+' 个标签':' 标签');
+}
 function updateScopeInfo(){
  const el=$('scopeInfo');if(!el)return;
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
  const where=folderFilter?folderFilter.split('/').pop()
-   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?(([...TAG_SEL][0]===TAG_NONE?'未打标':[...TAG_SEL][0])+(TAG_SEL.size>1?' 等 '+TAG_SEL.size+' 个标签':' 标签')):'全部文件夹')));
+   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹')));
  el.textContent=shown.length+' 张 · '+where+(LIBINFO.name?' · '+LIBINFO.name:'')+' · 标签存本地 tags.db';
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
@@ -8188,7 +8195,6 @@ function openTools(){
  loadProgress();
 }
 function closeTools(){const d=$('toolsPage');d.classList.remove('show');d.setAttribute('aria-hidden','true')}
-$('btnTools').onclick=e=>{e.stopPropagation();openTools()};
 $('btnCloseTools').onclick=closeTools;
 $('toolsPage').onclick=e=>{if(e.target===$('toolsPage'))closeTools()};
 
@@ -8368,8 +8374,10 @@ function startReview(){
  if(shown.length){cur=0;openLb(shown[0].id)}
  else toast('没有未打标的图了');
 }
-/* 左栏底部「整理模式」入口（原来在整理面板里） */
-$('btnReviewEntry').onclick=()=>startReview();
+/* 左栏底部「整理模式」入口：先打开打标进度页（原来的整理弹窗就并进这里），
+   从里面的「开始整理未打标」再进灯箱过片。
+   必须 stopPropagation：页面上有全局点击折叠/关弹窗的监听，事件冒上去会立刻把它关掉 */
+$('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  const bar=$('reviewBar');if(bar)bar.style.display='none';
