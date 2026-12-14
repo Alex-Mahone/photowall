@@ -1447,13 +1447,43 @@ html.morecolor .imp-counts b{color:var(--c)}
 .fb-sel .fb-chip{padding:3px 9px;font-size:11px;flex:none}
 .fb-sel .fb-chip[disabled]{opacity:.45;cursor:default;border-color:var(--border);color:var(--sub)}
 .fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
-/* ---------- 整理面板（进度 / 回收站 / 相似图） ---------- */
-.panel.tools{width:400px}
-.tp-tabs{display:flex;gap:6px;position:sticky;top:-20px;z-index:5;background:var(--card);padding:10px 0}
-.tp-tab{flex:1;height:30px;border:1px solid var(--border);background:transparent;color:var(--sub);border-radius:9px;font-size:12px;cursor:pointer}
-.tp-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.tp-sec{display:none;flex-direction:column;gap:12px}
-.tp-sec.on{display:flex}
+/* ---------- 整理页（独立弹窗） ---------- */
+.toolspage{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.toolspage .imp-body{overflow:auto;flex:1;min-height:0}
+#dupDlg .imp-body{flex:1;min-height:0}
+.tp-hero{padding:4px 0 2px}
+.tp-hero .pg-big{font-size:34px;letter-spacing:-.5px}
+.tp-hero .pg-big small{font-size:12.5px}
+/* ---------- 左栏底部：整理模式入口 ---------- */
+.pl-foot{position:sticky;bottom:-16px;margin:auto -12px -16px;padding:10px 12px 14px;background:var(--card);
+  border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px;z-index:3}
+.pl-foot button{height:32px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:9px;
+  font-size:12px;cursor:pointer;font-family:inherit}
+.pl-foot button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.pl-foot .hint{font-size:10.5px;color:var(--sub);line-height:1.45}
+/* ---------- 左栏「最近删除」入口 ---------- */
+.libextra{margin-top:2px;padding-top:8px;border-top:1px dashed var(--border)}
+.librow{width:100%;display:flex;align-items:center;gap:7px;padding:6px 8px;border:0;background:transparent;
+  color:var(--fg);font-size:12px;border-radius:8px;cursor:pointer;text-align:left;font-family:inherit}
+.librow:hover{background:var(--accent-soft)}
+.librow.on{background:var(--accent);color:#fff}
+.librow .n{margin-left:auto;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.librow.on .n{color:rgba(255,255,255,.85)}
+/* ---------- 最近删除：占主区的视图 ---------- */
+#trashView{display:none;padding:4px 0 60px}
+body.trashview #trashView{display:block}
+body.trashview #grid{display:none}
+body.trashview #tlRail{display:none}
+.tv-head{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.tv-head h2{font-size:15px;margin:0;font-weight:600}
+.tv-head .tv-sub{font-size:11.5px;color:var(--sub)}
+.tv-head .sp{flex:1}
+.tv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+/* ---------- 重复文件对话框：两个 tab ---------- */
+.dup-tabs{display:flex;gap:6px;padding:2px 0 10px}
+.dup-tab{height:27px;padding:0 13px;border:1px solid var(--border);background:transparent;color:var(--sub);
+  border-radius:99px;font-size:12px;cursor:pointer;font-family:inherit}
+.dup-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .pg-bar{height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:8px}
 .pg-bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
 .pg-big{font-size:24px;font-weight:650;color:var(--fg);line-height:1.15}
@@ -1504,7 +1534,7 @@ html.morecolor .imp-counts b{color:var(--c)}
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><span class="filt-txt">信息</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><span class="filt-txt">布局</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
-      <button class="icon-btn" id="btnTools" title="整理：打标进度 / 最近删除 / 相似图" aria-label="整理"><span class="filt-txt">整理</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m3.4 5.2 1.5 1.5 2.2-2.4M3.4 11.7l1.5 1.5 2.2-2.4M3.4 18.2l1.5 1.5 2.2-2.4"/></svg></button>
+      <button class="icon-btn" id="btnTools" title="整理：打标进度 / 只筛未打标" aria-label="整理"><span class="filt-txt">整理</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m3.4 5.2 1.5 1.5 2.2-2.4M3.4 11.7l1.5 1.5 2.2-2.4M3.4 18.2l1.5 1.5 2.2-2.4"/></svg></button>
       <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><span class="filt-txt">导入</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
@@ -1537,6 +1567,17 @@ html.morecolor .imp-counts b{color:var(--c)}
   <button class="chip on" id="albumChip" style="display:none"></button>
 </div>
 <main class="wall waterfall cozy" id="grid"></main>
+<!-- 最近删除：左栏「最近删除」点进来后占住主区（见图/还原/彻底删除），不占右侧抽屉 -->
+<div id="trashView">
+  <div class="tv-head">
+    <h2>最近删除</h2>
+    <span class="tv-sub" id="tvSub">读取中…</span>
+    <span class="sp"></span>
+    <button type="button" class="tp-btn" id="tvRefresh">刷新</button>
+    <button type="button" class="tp-btn danger" id="tvEmpty">清空回收站</button>
+  </div>
+  <div class="tv-list" id="tvList"></div>
+</div>
 
 <div class="pop" id="layoutPop">
   <div class="grp"><label>布局</label>
@@ -1683,11 +1724,21 @@ html.morecolor .imp-counts b{color:var(--c)}
   <div id="tabFolder" style="display:flex;flex-direction:column;gap:10px">
     <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
     <div class="tree" id="tree"></div>
+    <div class="libextra">
+      <button type="button" class="librow" id="btnTrashEntry" title="删除先放这里，标签跟着一起留住">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+        最近删除<span class="n" id="trashEntryN">0</span>
+      </button>
+    </div>
   </div>
   <div id="tabAlbum" style="display:none;flex-direction:column;gap:10px">
     <div class="album-new"><input type="text" id="newAlbumName" placeholder="新相册名，如 2024 京都"><button id="btnNewAlbum" class="primary">新建</button></div>
     <div class="treehint" id="albumHint">相册是自己归的组：一次旅行、一场婚礼。点相册只看里面的图，再点一次取消。</div>
     <div class="albumlist" id="albumList"></div>
+  </div>
+  <div class="pl-foot">
+    <button type="button" id="btnReviewEntry" title="在灯箱里一张张过：打星、打标、自动下一张">整理模式</button>
+    <div class="hint">1–5 打星 · T 打标 · 空格 下一张 · Esc 退出</div>
   </div>
 </aside>
 <aside class="panel" id="panel">
@@ -1777,49 +1828,25 @@ html.morecolor .imp-counts b{color:var(--c)}
 </aside>
 
 <!-- 整理面板：三块合一个侧滑 —— 打标进度、最近删除、相似图 -->
-<aside class="panel tools" id="panelTools">
-  <div class="panel-head"><h2>整理</h2><button id="btnCloseTools" class="panel-x" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="tp-tabs">
-    <button class="tp-tab on" data-tp="pg">打标进度</button>
-    <button class="tp-tab" data-tp="tr">最近删除</button>
-    <button class="tp-tab" data-tp="sim">相似图</button>
+<!-- 整理页：从右侧抽屉拆出来的独立弹窗，只放打标进度；回收站归到左栏「最近删除」，相似图归到「重复文件」 -->
+<div id="toolsPage" class="imp" aria-hidden="true">
+ <div class="impbox toolspage" role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
+  <div class="imp-head"><h3 id="toolsTitle">整理 · 打标进度</h3><button type="button" class="imp-x" id="btnCloseTools" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="imp-body" id="tpBody">
+   <div class="tp-hero">
+    <div class="pg-big" id="pgBig">—<small>还没打标</small></div>
+    <div class="pg-bar" style="margin-top:12px"><i id="pgFill" style="width:0"></i></div>
+    <div class="pg-row"><span id="pgTagged">—</span><span id="pgTotal">—</span></div>
+   </div>
+   <div class="set-line" style="margin-top:14px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
+    <button id="pgRate" class="tp-btn">只看未评分</button>
+    <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
+   </div>
+   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。逐张过片的入口在左栏底部「整理模式」：大图里 <b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。</div>
+   <div id="pgYears" style="margin-top:14px"></div>
   </div>
-  <div class="tp-sec on" id="tpPg">
-    <div class="set-item">
-      <span class="title">打标进度</span>
-      <div class="pg-big" id="pgBig">—<small>还没打标</small></div>
-      <div class="pg-bar"><i id="pgFill" style="width:0"></i></div>
-      <div class="pg-row"><span id="pgTagged">—</span><span id="pgTotal">—</span></div>
-      <div class="set-line" style="margin-top:10px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
-        <button id="pgStart" class="tp-btn primary">开始整理未打标</button>
-        <button id="pgRate" class="tp-btn">只看未评分</button>
-      </div>
-      <div class="desc">点「开始整理」把墙筛成还没打标的那些。大图里：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格 / →</b> 跳过、<b>Esc</b> 退出。历年进度在下面，点一条直接筛到那一年。</div>
-      <div id="pgYears" style="margin-top:10px"></div>
-    </div>
-  </div>
-  <div class="tp-sec" id="tpTr">
-    <div class="set-item">
-      <span class="title">最近删除</span>
-      <div class="pg-row" style="margin-top:0"><span id="trStat">读取中…</span></div>
-      <div class="set-line" style="margin-top:8px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
-        <button id="trEmpty" class="tp-btn danger">清空回收站</button>
-        <button id="trRefresh" class="tp-btn">刷新</button>
-      </div>
-      <div class="desc">删除先进这里（图库同盘的 <b>_PhotoWall_回收站</b>），标签、评分、备注一起留着。点「还原」文件回到原位置，标签也跟着回来；「彻底删除」才会再送 Windows 回收站。</div>
-      <div class="tr-list" id="trList" style="margin-top:10px"></div>
-    </div>
-  </div>
-  <div class="tp-sec" id="tpSim">
-    <div class="set-item">
-      <span class="title">相似图 / 连拍</span>
-      <div class="pg-row" style="margin-top:0"><span id="simStat">还没算过</span></div>
-      <div class="set-line" style="margin-top:8px"><button id="simStart" class="tp-btn primary">开始归组</button></div>
-      <div class="desc">用缩略图算 8×8 差分哈希，把几乎一样的收成一组（连拍、同场景微调）。第一次要把缩略图过一遍，后台跑、不挡浏览；之后只补新图。</div>
-      <div class="tr-list" id="simList" style="margin-top:10px"></div>
-    </div>
-  </div>
-</aside>
+ </div>
+</div>
 <div id="tlRail"><div class="tl-in" id="tlIn"></div></div>
 <div class="tl-tip" id="tlTip"></div>
 <div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
@@ -1990,12 +2017,22 @@ html.morecolor .imp-counts b{color:var(--c)}
 </div>
 <div id="dupDlg" class="imp" aria-hidden="true">
  <div class="impbox dupbox" role="dialog" aria-modal="true" aria-labelledby="dupTitle">
-  <div class="imp-head"><h3 id="dupTitle">查找相同文件</h3><button type="button" class="imp-x" id="dupClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="imp-head"><h3 id="dupTitle">重复文件</h3><button type="button" class="imp-x" id="dupClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="imp-body" id="dupBody">
-   <div class="imp-scan" id="dupScan">正在按内容比对…</div>
-   <div class="dup-list" id="dupList"></div>
+   <div class="dup-tabs">
+    <button type="button" class="dup-tab on" data-dt="same" id="dupTabSame">完全相同</button>
+    <button type="button" class="dup-tab" data-dt="sim" id="dupTabSim">相似 / 连拍</button>
+   </div>
+   <div id="dupSame">
+    <div class="imp-scan" id="dupScan">正在按内容比对…</div>
+    <div class="dup-list" id="dupList"></div>
+   </div>
+   <div id="dupSim" style="display:none">
+    <div class="imp-scan" id="simStat">还没算过</div>
+    <div class="tr-list" id="simList"></div>
+   </div>
   </div>
-  <div class="imp-foot"><span class="hint" id="dupHint"></span><span class="acts"><button type="button" class="fb-chip" id="dupRescan" title="重新按内容扫一遍（改过库以后用）">重新扫描</button><button type="button" class="fb-chip" id="dupKeepFirst" title="每组按修改时间保留最早的一张">每组留最早</button><button type="button" class="primary" id="dupDel" disabled>删除所选（回收站）</button></span></div>
+  <div class="imp-foot"><span class="hint" id="dupHint"></span><span class="acts"><span id="dupSameActs" style="display:flex;gap:6px"><button type="button" class="fb-chip" id="dupRescan" title="重新按内容扫一遍（改过库以后用）">重新扫描</button><button type="button" class="fb-chip" id="dupKeepFirst" title="每组按修改时间保留最早的一张">每组留最早</button></span><button type="button" class="fb-chip" id="simStart" title="按缩略图算相似组" style="display:none">开始归组</button><button type="button" class="primary" id="dupDel" disabled>删除所选（回收站）</button></span></div>
  </div>
 </div>
 <div id="cmpDlg" class="cmp" aria-hidden="true">
@@ -3613,7 +3650,7 @@ function updateScopeInfo(){
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
  const where=folderFilter?folderFilter.split('/').pop()
-   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?([...TAG_SEL][0]+(TAG_SEL.size>1?' 等 '+TAG_SEL.size+' 个标签':' 标签')):'全部文件夹')));
+   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?(([...TAG_SEL][0]===TAG_NONE?'未打标':[...TAG_SEL][0])+(TAG_SEL.size>1?' 等 '+TAG_SEL.size+' 个标签':' 标签')):'全部文件夹')));
  el.textContent=shown.length+' 张 · '+where+(LIBINFO.name?' · '+LIBINFO.name:'')+' · 标签存本地 tags.db';
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
@@ -4443,7 +4480,7 @@ function renderMonPop(){
    后端只按「大小相同 + 头尾各 64KB 的 sha1 相同」判定，不读整份文件：
    同一个文件改名再存一份，头尾一定一样；全量哈希要多读几十上百 GB，不值。
    列表里默认每组保留最早的那张（按 mtime），其余打勾 —— 勾上的就是会被送进回收站的。 */
-let DUP_J=null,DUP_SEL=new Set(),DUP_TIMER=0,DUP_BUSY=false;
+let DUP_J=null,DUP_SEL=new Set(),DUP_TIMER=0,DUP_BUSY=false,DUP_TAB='same';
 function dupFmtMB(mb){return mb>=1024?(mb/1024).toFixed(2)+' GB':mb.toFixed(1)+' MB'}
 function dupFmtDate(ts){const d=new Date((ts||0)*1000);if(!ts)return'';return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function dupDefaultSel(j){DUP_SEL=new Set();(j&&j.groups||[]).forEach(g=>g.items.slice(1).forEach(it=>DUP_SEL.add(it.path)))}
@@ -4451,6 +4488,7 @@ function openDup(){
  const dlg=$('dupDlg');dlg.classList.add('show');dlg.setAttribute('aria-hidden','false');
  DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';
  $('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';
+ setDupTab('same');
  /* 先看上次的结果：还热着就直接铺，不用每次开窗都重扫 */
  fetch('/api/dups').then(r=>r.json()).then(j=>{
   if(j&&(j.running||j.groups.length))paintDup(j);
@@ -4462,6 +4500,7 @@ function closeDup(){
  $('dupDlg').classList.remove('show');$('dupDlg').setAttribute('aria-hidden','true');
  if(DUP_TIMER){clearTimeout(DUP_TIMER);DUP_TIMER=0}
  if(DUP_IO){DUP_IO.disconnect();DUP_IO=null}
+ if(typeof simTimer!=='undefined'&&simTimer){clearTimeout(simTimer);simTimer=null}
 }
 function pollDup(){
  DUP_TIMER=0;
@@ -4545,6 +4584,8 @@ function appendDupChunk(){
  syncDupFoot();
 }
 function syncDupFoot(){
+ /* 相同 tab 的扫描/勾选回调在相似 tab 下也会被调用，别把相似 tab 的按钮文案改回去 */
+ if(typeof DUP_TAB!=='undefined'&&DUP_TAB!=='same')return;
  let mb=0;
  if(DUP_J)DUP_J.groups.forEach(g=>g.items.forEach(it=>{if(DUP_SEL.has(it.path))mb+=it.mb}));
  $('dupDel').disabled=!DUP_SEL.size||DUP_BUSY;
@@ -4617,6 +4658,7 @@ async function cmpDelete(side){
  }finally{CMP_BUSY=false}
 }
 async function dupDelete(){
+ if(DUP_TAB!=='same')return;   /* 相似 tab 下这一栏不干活：勾选属于「完全相同」 */
  if(!DUP_SEL.size||DUP_BUSY)return;
  if(!await confirmDelete('把勾选的 '+DUP_SEL.size+' 个重复文件送进回收站？',DUP_SEL.size))return;
  DUP_BUSY=true;syncDupFoot();
@@ -4802,6 +4844,7 @@ function treeEl(n,isRoot){
  return wrap;
 }
 function setFolder(path,isRoot){
+ if(typeof trashLeave==='function')trashLeave();   /* 点目录就离开「最近删除」 */
  folderFilter=isRoot?'':path;
  render();syncTreeSel();
  if(!isRoot&&!settings.pinTree)closeTree();   /* 锁定在左侧时不要点一下就收走 */
@@ -6803,7 +6846,7 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
- if(e.key==='Escape'&&$('panelTools').classList.contains('show')){closeTools();return}
+ if(e.key==='Escape'&&$('toolsPage').classList.contains('show')){closeTools();return}
  /* 自定义图标编辑窗最上层，Esc 先收它 */
  if(e.key==='Escape'&&$('icoEdit').classList.contains('show')){e.preventDefault();closeIcoEdit();return}
  /* 顶栏图标小窗开着时，Esc 先收它 */
@@ -8137,28 +8180,17 @@ function setSimFilter(ids){
  render();window.scrollTo(0,0);
 }
 
-/* ---------- 整理面板 ---------- */
-let TOOLS_TAB='pg';
-function openTools(tab){
- if($('panel').classList.contains('show'))closeSettings&&closeSettings();
- $('panelTools').classList.add('show');
- setToolTab(tab||TOOLS_TAB);
+/* ---------- 整理页（独立弹窗，只放打标进度） ---------- */
+function openTools(){
+ const d=$('toolsPage');
+ if(d.classList.contains('show'))return;
+ d.classList.add('show');d.setAttribute('aria-hidden','false');
+ loadProgress();
 }
-function closeTools(){$('panelTools').classList.remove('show')}
-function setToolTab(t){
- TOOLS_TAB=t;
- document.querySelectorAll('.tp-tab').forEach(b=>b.classList.toggle('on',b.dataset.tp===t));
- ['pg','tr','sim'].forEach(k=>{
-  const el=$('tp'+k.charAt(0).toUpperCase()+k.slice(1));
-  if(el)el.classList.toggle('on',k===t);
- });
- if(t==='pg')loadProgress();
- else if(t==='tr')loadTrash();
- else loadSimilar();
-}
+function closeTools(){const d=$('toolsPage');d.classList.remove('show');d.setAttribute('aria-hidden','true')}
 $('btnTools').onclick=e=>{e.stopPropagation();openTools()};
 $('btnCloseTools').onclick=closeTools;
-document.querySelectorAll('.tp-tab').forEach(b=>{b.onclick=()=>setToolTab(b.dataset.tp)});
+$('toolsPage').onclick=e=>{if(e.target===$('toolsPage'))closeTools()};
 
 async function loadProgress(){
  try{
@@ -8187,18 +8219,38 @@ function applyYearFilter(y){
  try{renderDatePop();syncDateLabel();renderMonPop()}catch(e){}
  render();window.scrollTo(0,0);
 }
-$('pgStart').onclick=()=>{closeTools();startReview()};
+$('pgReview').onclick=()=>{closeTools();startReview()};
 $('pgRate').onclick=()=>{closeTools();try{setRates([0])}catch(e){}render();window.scrollTo(0,0);toast('已筛成未评分的图')};
+
+/* ---------- 最近删除（左栏「最近删除」→ 占主区的回收站视图） ---------- */
+let TRASH_ON=false;
+function trashEnter(){
+ TRASH_ON=true;
+ document.body.classList.add('trashview');
+ const b=$('btnTrashEntry');if(b)b.classList.add('on');
+ window.scrollTo(0,0);
+ loadTrash();
+}
+function trashLeave(){
+ if(!TRASH_ON)return;
+ TRASH_ON=false;
+ document.body.classList.remove('trashview');
+ const b=$('btnTrashEntry');if(b)b.classList.remove('on');
+}
+function trashToggle(){TRASH_ON?trashLeave():trashEnter()}
+$('btnTrashEntry').onclick=trashToggle;
 
 async function loadTrash(){
  try{
   const j=await (await fetch('/api/trash')).json();
   if(!j.ok)return;
-  $('trStat').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)):'回收站是空的';
-  const box=$('trList');box.replaceChildren();
-  const items=(j.items||[]).slice(0,200);
+  const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
+  if(!TRASH_ON)return;
+  $('tvSub').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)+' · 还原后回原位置'):'回收站是空的';
+  const box=$('tvList');box.replaceChildren();
+  const items=(j.items||[]).slice(0,300);
   if(!items.length){
-   const p=document.createElement('div');p.className='desc';p.textContent='还没有删除记录。';box.appendChild(p);
+   const p=document.createElement('div');p.className='desc';p.textContent='还没有删除记录。删掉的图会先来这里，标签、评分、备注一起留着。';box.appendChild(p);
   }
   items.forEach(it=>{
    const row=document.createElement('div');row.className='tr-item';
@@ -8228,9 +8280,9 @@ async function loadTrash(){
   });
  }catch(e){}
 }
-$('trRefresh').onclick=()=>loadTrash();
-$('trEmpty').onclick=async()=>{
- const b=$('trEmpty');if(b.disabled)return;
+$('tvRefresh').onclick=()=>loadTrash();
+$('tvEmpty').onclick=async()=>{
+ const b=$('tvEmpty');if(b.disabled)return;
  b.disabled=true;
  try{
   if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1)){
@@ -8246,12 +8298,13 @@ async function loadSimilar(){
  try{
   const j=await (await fetch('/api/similar')).json();
   if(!j.ok)return;
+  const open=$('dupDlg').classList.contains('show')&&$('dupSim').style.display!=='none';
   if(j.running){
    $('simStat').textContent=(j.msg||'正在算…')+' '+(j.done||0)+'/'+(j.total||0);
-   clearTimeout(simTimer);simTimer=setTimeout(loadSimilar,900);
+   clearTimeout(simTimer);if(open)simTimer=setTimeout(loadSimilar,900);
   }else{
    $('simStat').textContent=(j.groups&&j.groups.length)
-    ?('已归出 '+j.groups.length+' 组 · 已算 '+j.scanned+' 张'+(j.at?(' · '+String(j.at).replace('T',' ')):''))
+    ?('已归出 '+j.groups.length+' 组 · 已算 '+j.scanned+' 张 · 几乎一样的连拍/同场景，删之前先看一眼'+(j.at?(' · '+String(j.at).replace('T',' ')):''))
     :('已算 '+j.scanned+' 张，'+(j.scanned?'没找到相似组':'还没算过'));
   }
   const box=$('simList');box.replaceChildren();
@@ -8262,13 +8315,13 @@ async function loadSimilar(){
     const im=document.createElement('img');im.loading='lazy';im.alt='';im.src=thumbUrl(id);th.appendChild(im);
    });
    const b1=document.createElement('button');b1.className='tp-btn';b1.textContent='只看这组';
-   b1.onclick=()=>{setSimFilter(g.ids);closeTools()};
+   b1.onclick=()=>{setSimFilter(g.ids);closeDup()};
    const b2=document.createElement('button');b2.className='tp-btn danger';b2.textContent='选其余';
    b2.title='把这组除第一张以外都选中，方便一次删';
    b2.onclick=()=>{
     setSimFilter(g.ids);selected.clear();
     (g.ids||[]).slice(1).forEach(id=>selected.add(id));
-    setMulti(true);updateBatch();closeTools();
+    setMulti(true);updateBatch();closeDup();
    };
    row.appendChild(th);row.appendChild(b1);row.appendChild(b2);
    box.appendChild(row);
@@ -8281,6 +8334,22 @@ $('simStart').onclick=async()=>{
  b.disabled=false;loadSimilar();
 };
 
+/* 「重复文件」两个 tab：完全相同（内容指纹）/ 相似连拍（差分哈希） */
+function setDupTab(t){
+ const sim=t==='sim';
+ DUP_TAB=sim?'sim':'same';
+ $('dupTabSame').classList.toggle('on',!sim);
+ $('dupTabSim').classList.toggle('on',sim);
+ $('dupSame').style.display=sim?'none':'';
+ $('dupSim').style.display=sim?'':'none';
+ $('dupSameActs').style.display=sim?'none':'flex';
+ $('simStart').style.display=sim?'':'none';
+ if(sim){$('dupHint').textContent='';$('dupDel').disabled=true;$('dupDel').textContent='删除所选（回收站）';loadSimilar()}
+ else syncDupFoot();
+}
+$('dupTabSame').onclick=()=>setDupTab('same');
+$('dupTabSim').onclick=()=>setDupTab('sim');
+
 /* ---------- 整理模式：灯箱里连打过片 ---------- */
 let REVIEW=false,reviewAdvTimer=null;
 function setTagFilter(vals){
@@ -8291,6 +8360,7 @@ function setTagFilter(vals){
  syncTagLabel();renderTagPop();render();
 }
 function startReview(){
+ if(typeof trashLeave==='function')trashLeave();
  setTagFilter([TAG_NONE]);
  REVIEW=true;
  $('reviewBar').style.display='block';
@@ -8298,6 +8368,8 @@ function startReview(){
  if(shown.length){cur=0;openLb(shown[0].id)}
  else toast('没有未打标的图了');
 }
+/* 左栏底部「整理模式」入口（原来在整理面板里） */
+$('btnReviewEntry').onclick=()=>startReview();
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  const bar=$('reviewBar');if(bar)bar.style.display='none';
@@ -8388,6 +8460,8 @@ function applyStartFolder(){
  render();syncTreeSel();updateScopeInfo();
 }
 bootLoad();
+/* 左栏「最近删除」上的角标：开机先读一次数量（真正进视图才渲染列表） */
+setTimeout(()=>{if(!document.hidden)loadTrash()},1200);
 /* 首屏 3 秒还没落地的图补一次（个别机器上 WebView2 首批图会卡住不请求） */
 setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 </script>
