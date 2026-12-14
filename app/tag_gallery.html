@@ -1526,14 +1526,18 @@ body.trashview #tlRail{display:none}
 #tlRail .tl-in{position:absolute;top:96px;bottom:16px;right:0;left:0}
 .tl-hit{position:absolute;top:0;bottom:0;right:0;width:46px;z-index:1;pointer-events:auto;cursor:default}
 #tlRail:not(.on) .tl-hit{pointer-events:none}
-#tlRail .tl-bar{position:absolute;right:3px;width:5px;border-radius:3px;z-index:2;
- background:color-mix(in srgb,var(--fg) 26%,transparent);opacity:0;transition:opacity .15s;pointer-events:none}
-#tlRail.hot .tl-bar{opacity:1}
-.tl-yr{position:absolute;right:13px;transform:translateY(-50%);font-size:11px;line-height:1;
+/* 当前位置的把手：照片应用画的是右缘一小截横杠（不是竖滚动条），
+   鼠标进来时和日期气泡一起出现，按住它就是拖动定位 */
+#tlRail .tl-bar{position:absolute;right:1px;width:14px;height:4px;border-radius:2px;z-index:4;
+ background:var(--fg);opacity:0;transition:opacity .15s;pointer-events:none}
+#tlRail.hot .tl-bar{opacity:.62}
+.tl-yr{position:absolute;right:12px;transform:translateY(-50%);font-size:11px;line-height:1;
  color:var(--sub);cursor:pointer;pointer-events:auto;font-variant-numeric:tabular-nums;
- padding:3px 0;transition:color .12s;z-index:3}
+ padding:3px 0;transition:color .12s,opacity .12s;z-index:3}
 .tl-yr:hover{color:var(--accent)}
 .tl-yr.on{color:var(--fg);font-weight:600}
+/* 小横条压到某个年份上时，那个数字先让位（照片应用也是这样，位置被把手占住就不显示年份了） */
+.tl-yr.off{opacity:0;pointer-events:none}
 .tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
 /* ---------- 灯箱整理模式提示 ---------- */
 #reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
@@ -8200,6 +8204,7 @@ function renderRail(){
   prevPx=px;
   p._px=px;
   d.style.top=px+'px';
+  d.dataset.px=px;
   const label=(p.label||'')+(p.count?(' · '+p.count+' 张'):'');
   d.onmouseenter=()=>{const r=d.getBoundingClientRect(),tip=$('tlTip');if(!tip)return;
    tip.textContent=label;tip.style.display='block';tip.style.top=Math.round(r.top+r.height/2)+'px'};
@@ -8251,16 +8256,32 @@ function railPill(clientY,label){
  tip.style.display='block';
  tip.style.top=Math.round(clientY)+'px';
 }
-/* 细滚动条：位置和长度按滚动进度画，只在鼠标进来时显示 */
+/* 那截横杠：只按滚动进度摆位置（高度固定 3px，像照片应用那样是个把手，不是滚动条） */
+let TL_HOT_T=0;
 function syncRailBar(){
  const rail=$('tlRail'),bar=$('tlBar');
  if(!rail||!bar||!rail.classList.contains('on'))return;
  const H=Math.max(1,WALLH);
  const span=Math.max(1,(document.documentElement.clientHeight||window.innerHeight)-96-16);
- const viewH=Math.max(1,window.innerHeight-headH());
  const top=Math.min(1,Math.max(0,(window.scrollY-gridTopDoc())/H));
  bar.style.top=(96+top*span)+'px';
- bar.style.height=Math.max(26,Math.min(span,viewH/H*span))+'px';
+ /* 滚动时也把横杠亮一下（原生滚动条就是这样），停手 0.9 秒收掉，除非鼠标还停在右缘 */
+ rail.classList.add('hot');
+ /* 横条压在哪个年份上，就把那个数字收起来（照片应用也是让把手顶替年份），离开右缘再放回来 */
+ const barY=parseFloat(bar.style.top)||0;
+ rail.querySelectorAll('.tl-yr').forEach(el=>{
+  const py=96+(parseFloat(el.dataset.px)||0);
+  el.classList.toggle('off',Math.abs(py-barY)<9);
+ });
+ clearTimeout(TL_HOT_T);
+ TL_HOT_T=setTimeout(()=>{
+  const r=$('tlRail');
+  if(r&&!r.matches(':hover')){r.classList.remove('hot');tlClearBarOff()}
+ },900);
+}
+/* 横条收起时把所有年份数字放回来 */
+function tlClearBarOff(){
+ document.querySelectorAll('#tlRail .tl-yr.off').forEach(el=>el.classList.remove('off'));
 }
 (function initRailHit(){
  const rail=$('tlRail'),hit=$('tlHit');
@@ -8269,7 +8290,7 @@ function syncRailBar(){
   if(!settings.tlRail)return;
   rail.classList.add('hot');syncRailBar();
  });
- rail.addEventListener('mouseleave',()=>{rail.classList.remove('hot');if(!TL_DRAG)railPill(0,'')});
+ rail.addEventListener('mouseleave',()=>{rail.classList.remove('hot');tlClearBarOff();if(!TL_DRAG)railPill(0,'')});
  hit.addEventListener('mousemove',e=>{
   if(!settings.tlRail||TL_DRAG)return;
   const y=railYFromClient(e.clientY),m=railMonthAt(y);
