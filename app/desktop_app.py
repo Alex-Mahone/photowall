@@ -1935,17 +1935,25 @@ def _main_inner():
         pass
 
     # 迁移旧数据：若程序目录还没有 tags.db，从源码目录复制一份（保留已打标签）
-    if not os.path.exists(DB_PATH):
-        old = os.path.join(HERE, "tags.db")
-        if os.path.exists(old):
-            shutil.copy2(old, DB_PATH)
-    old_thumbs = os.path.join(HERE, "thumbs")
-    if os.path.isdir(old_thumbs):
-        for fn in os.listdir(old_thumbs):
-            src = os.path.join(old_thumbs, fn)
-            dst = os.path.join(THUMB_DIR, fn)
-            if os.path.isfile(src) and not os.path.exists(dst):
-                shutil.copy2(src, dst)
+    # 测试模式整段跳过：测试用的是临时数据目录，把开发目录的旧库/旧缩略图搬进去，
+    # 一是破坏用例隔离（凭空多出 5000 多张缩略图、标签也不是测试库的），
+    # 二是每次白拷 200 多 MB，三是拷到一半撞上 CopyFile2 句柄错误会直接把启动打断
+    # （2026-12-14 流畅度层跑不起来就是这里 WinError 6 退出码 1）。
+    if os.environ.get("PHOTOWALL_TEST_MODE") != "1":
+        if not os.path.exists(DB_PATH):
+            old = os.path.join(HERE, "tags.db")
+            if os.path.exists(old):
+                shutil.copy2(old, DB_PATH)
+        old_thumbs = os.path.join(HERE, "thumbs")
+        if os.path.isdir(old_thumbs):
+            for fn in os.listdir(old_thumbs):
+                src = os.path.join(old_thumbs, fn)
+                dst = os.path.join(THUMB_DIR, fn)
+                if os.path.isfile(src) and not os.path.exists(dst):
+                    try:
+                        shutil.copy2(src, dst)
+                    except OSError as e:   # 单个旧缩略图搬不动不该挡住启动
+                        _boot_log("migrate thumb failed %s: %s" % (fn, e))
 
     port = free_port()
     _boot_log("main: port=%d" % port)
