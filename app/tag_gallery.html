@@ -1528,9 +1528,9 @@ body.trashview #tlRail{display:none}
 #tlRail:not(.on) .tl-hit{pointer-events:none}
 /* 当前位置的把手：照片应用画的是右缘一小截横杠（不是竖滚动条），
    鼠标进来时和日期气泡一起出现，按住它就是拖动定位 */
-#tlRail .tl-bar{position:absolute;right:1px;width:14px;height:4px;border-radius:2px;z-index:4;
+#tlRail .tl-bar{position:absolute;right:0;width:12px;height:3px;border-radius:1.5px;z-index:5;
  background:var(--fg);opacity:0;transition:opacity .15s;pointer-events:none}
-#tlRail.hot .tl-bar{opacity:.62}
+#tlRail.hot .tl-bar{opacity:1}
 .tl-yr{position:absolute;right:12px;transform:translateY(-50%);font-size:11px;line-height:1;
  color:var(--sub);cursor:pointer;pointer-events:auto;font-variant-numeric:tabular-nums;
  padding:3px 0;transition:color .12s,opacity .12s;z-index:3}
@@ -8249,12 +8249,18 @@ function railJump(y){
  window.scrollTo({top:Math.max(0,gt+y-headH()-4)});
 }
 function railPill(clientY,label){
- const tip=$('tlTip');
+ const tip=$('tlTip'),rail=$('tlRail');
  if(!tip)return;
- if(!label){tip.style.display='none';return}
+ if(!label){
+  tip.style.display='none';
+  /* 气泡收到哪，横条也跟着收到哪，别出现「只有气泡没有横条」的状态 */
+  if(rail&&!rail.matches(':hover')){rail.classList.remove('hot');tlClearBarOff()}
+  return;
+ }
  tip.textContent=label;
  tip.style.display='block';
  tip.style.top=Math.round(clientY)+'px';
+ if(rail){rail.classList.add('hot');syncRailBar()}
 }
 /* 那截横杠：只按滚动进度摆位置（高度固定 3px，像照片应用那样是个把手，不是滚动条） */
 let TL_HOT_T=0;
@@ -8290,7 +8296,7 @@ function tlClearBarOff(){
   if(!settings.tlRail)return;
   rail.classList.add('hot');syncRailBar();
  });
- rail.addEventListener('mouseleave',()=>{rail.classList.remove('hot');tlClearBarOff();if(!TL_DRAG)railPill(0,'')});
+ rail.addEventListener('mouseleave',()=>{TL_DRAG=false;rail.classList.remove('hot');tlClearBarOff();railPill(0,'')});
  hit.addEventListener('mousemove',e=>{
   if(!settings.tlRail||TL_DRAG)return;
   const y=railYFromClient(e.clientY),m=railMonthAt(y);
@@ -8307,6 +8313,8 @@ function tlClearBarOff(){
  hit.addEventListener('contextmenu',e=>e.preventDefault());
  window.addEventListener('mousemove',e=>{
   if(!TL_DRAG)return;
+  /* 松手可能发生在窗口外，收不到 mouseup：靠「没有按键按下」判定拖拽已经结束，避免气泡卡住 */
+  if(e.buttons===0){TL_DRAG=false;setTimeout(()=>{if(!TL_DRAG)railPill(0,'')},400);return}
   const y=railYFromClient(e.clientY);
   const m=railMonthAt(y);railPill(e.clientY,m?m.label:'');
   railJump(y);syncRailBar();
@@ -8316,6 +8324,10 @@ function tlClearBarOff(){
   TL_DRAG=false;
   setTimeout(()=>{if(!TL_DRAG)railPill(0,'')},700);
  });
+ /* 指针移出窗口 / 窗口失焦时收干净，不然气泡和横条会留在屏幕上 */
+ const tlHideAll=()=>{TL_DRAG=false;const r=$('tlRail');if(r){r.classList.remove('hot');tlClearBarOff()}const t=$('tlTip');if(t)t.style.display='none'};
+ window.addEventListener('blur',tlHideAll);
+ document.addEventListener('mouseleave',e=>{if(!e.relatedTarget)tlHideAll()});
 })();
 
 /* ---------- 相似图临时筛选 ---------- */
