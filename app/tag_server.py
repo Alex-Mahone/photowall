@@ -50,7 +50,7 @@ XMP_BACKUP = os.path.join(BASE_DIR, "xmp_backup")
 THUMBS = os.path.join(BASE_DIR, "thumbs")
 RAWCACHE = os.path.join(BASE_DIR, "rawcache")
 PREVIEWS = os.path.join(BASE_DIR, "previews")   # 大图“能立刻显示”的预览缓存（长边 2200）
-GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # GIF 动图缩略（限尺寸/限帧数），悬停播放用，可删
+GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # 动图缩略（限尺寸/限帧数，WebP），悬停播放用，可删
 VIDCACHE = os.path.join(BASE_DIR, "vidcache")  # 视频转码预览缓存（H.264 MP4），可删，会按需重建
 VIDMETA = os.path.join(BASE_DIR, "videometa.json")  # 视频时长/编码/分辨率缓存
 DIMS = os.path.join(BASE_DIR, "dims.json")     # 宽高缓存：前端按真实比例排瀑布流，避免先占位再跳
@@ -2603,18 +2603,24 @@ def make_thumb(path):
 
 def gif_thumb_path(path):
     os.makedirs(GIFTHUMBS, exist_ok=True)
-    return os.path.join(GIFTHUMBS, fid(path) + ".gif")
+    # 动图缩略用 WebP：同样的“限尺寸/限帧”下体积只有 GIF 的 1/4 左右（实测 490 个 961MB → 全库 1,113 个约 200MB）
+    return os.path.join(GIFTHUMBS, fid(path) + ".webp")
+
+
+WEBP_MIME = "image/webp"
 
 
 _gif_build = set()
 _gif_build_lock = threading.Lock()
 
 
-def build_gif_thumb(path, max_side=420, max_frames=60, max_ms=6000):
-    """GIF 的“能播的缩略图”：限长边 + 只取开头几秒（≤60 帧 / ≤6s）、原速播放。
+def build_gif_thumb(path, max_side=320, max_frames=40, max_ms=4000, quality=55):
+    """GIF/动图的“能播的缩略图”：限长边 + 只取开头几秒（≤40 帧 / ≤4s）、原速播放。
     原库里 20–30MB 的 GIF 有上千帧（实测 1314 帧 / 55 秒），直接给浏览器会把上千帧
     全解码进内存（1GB 级）。抽帧会让动画变卡或变速，所以改成“只播开头一段”，
     循环起来看着就是一段正常动画。
+    输出用动图 WebP（WebView2 原生支持），同参数下体积约 GIF 的四分之一：
+    320 长边 / 40 帧 / q55 实测平均 185KB，全库 1,113 个约 200MB（原来 490 个就 961MB）。
     注：前端悬停时会在它之后换成原图（完整帧），这里只负责“马上有动画”的首屏。"""
     dst = gif_thumb_path(path)
     if os.path.exists(dst):
@@ -2631,7 +2637,7 @@ def build_gif_thumb(path, max_side=420, max_frames=60, max_ms=6000):
             fr.thumbnail((max_side, max_side), Image.LANCZOS)
             d = int(im.info.get("duration", 80) or 80)
             d = max(20, min(d, 500))
-            frames.append(fr.convert("P", palette=Image.ADAPTIVE, colors=96))
+            frames.append(fr)
             durs.append(d)
             acc += d
         except Exception:
@@ -2640,10 +2646,10 @@ def build_gif_thumb(path, max_side=420, max_frames=60, max_ms=6000):
         return None
     tmp = "%s.%d.tmp" % (dst, threading.get_ident())
     if len(frames) == 1:
-        frames[0].save(tmp, "GIF")
+        frames[0].save(tmp, "WEBP", quality=quality, method=4)
     else:
-        frames[0].save(tmp, "GIF", save_all=True, append_images=frames[1:], duration=durs,
-                       loop=0, optimize=True, disposal=2)
+        frames[0].save(tmp, "WEBP", save_all=True, append_images=frames[1:], duration=durs,
+                       loop=0, quality=quality, method=4, allow_mixed=True)
     os.replace(tmp, dst)
     return dst
 
@@ -2800,7 +2806,7 @@ def rebuild_thumbs():
 
 
 # ---------- 孤儿缓存：图已经删了/挪了，缓存还留在盘上白占空间 ----------
-# 各类缓存的名字都是「路径哈希」开头（thumbs/<id>.jpg、previews/<id>_v2.jpg、gifthumbs/<id>.gif、
+# 各类缓存的名字都是「路径哈希」开头（thumbs/<id>.jpg、previews/<id>_v2.jpg、gifthumbs/<id>.webp、
 # vidcache/<id>.mp4、rawcache/<id>_tone*.jpg）。文件一删，id 就对不上任何一张现存图片了。
 # 这里拿「当前库里所有 id」当白名单反查，只删对不上的；顺手把 dims / origdims / devices / videometa
 # 里同样对不上的键一起清掉。
@@ -5145,7 +5151,7 @@ def trash_purge(ids):
             con.execute("delete from trash where id=?", (rid,))
             con.commit()
             for d in (THUMBS, PREVIEWS, GIFTHUMBS):
-                fp = os.path.join(d, fid(p) + ".jpg" if d != GIFTHUMBS else fid(p) + ".gif")
+                fp = os.path.join(d, fid(p) + ".jpg" if d != GIFTHUMBS else fid(p) + ".webp")
                 if os.path.exists(fp):
                     try:
                         os.remove(fp)
@@ -5521,7 +5527,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             tp = gif_thumb_path(p)
             if os.path.exists(tp):
-                self.send_file(tp, "image/gif")
+                self.send_file(tp, WEBP_MIME)
                 return
             gif_thumb_bg(p)          # 生成中：这次先给原图（马上能播），下次就换成小动图
             with open(p, "rb") as f:
