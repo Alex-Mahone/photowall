@@ -520,6 +520,8 @@ html.rz-nofx .card img{transition:none!important}
 .card.sel .pick svg path{opacity:1}
 .card .badge-hidden{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}   /* 右上让给勾选框，角标挪到左上 */
 .card .badge-vid{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.card .badge-raw{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px}
+.card .badge-vid + .badge-raw{right:auto;left:7px}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
 .card .ov{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;
  padding:14px 9px 9px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:0}
@@ -1445,6 +1447,50 @@ html.morecolor .imp-counts b{color:var(--c)}
 .fb-sel .fb-chip{padding:3px 9px;font-size:11px;flex:none}
 .fb-sel .fb-chip[disabled]{opacity:.45;cursor:default;border-color:var(--border);color:var(--sub)}
 .fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
+/* ---------- 整理面板（进度 / 回收站 / 相似图） ---------- */
+.panel.tools{width:400px}
+.tp-tabs{display:flex;gap:6px;position:sticky;top:-20px;z-index:5;background:var(--card);padding:10px 0}
+.tp-tab{flex:1;height:30px;border:1px solid var(--border);background:transparent;color:var(--sub);border-radius:9px;font-size:12px;cursor:pointer}
+.tp-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tp-sec{display:none;flex-direction:column;gap:12px}
+.tp-sec.on{display:flex}
+.pg-bar{height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:8px}
+.pg-bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.pg-big{font-size:24px;font-weight:650;color:var(--fg);line-height:1.15}
+.pg-big small{font-size:12px;font-weight:400;color:var(--sub);margin-left:6px}
+.pg-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-top:6px}
+.pg-yr{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--sub);padding:3px 0;cursor:pointer}
+.pg-yr:hover{color:var(--fg)}
+.pg-yr .b{flex:1;height:5px;border-radius:99px;background:var(--border);overflow:hidden}
+.pg-yr .b i{display:block;height:100%;background:var(--accent);opacity:.75}
+.tr-list{display:flex;flex-direction:column;gap:8px}
+.tr-item{display:flex;gap:9px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:7px}
+.tr-item img{width:52px;height:52px;object-fit:cover;border-radius:7px;background:var(--selbg);flex:none}
+.tr-meta{flex:1;min-width:0}
+.tr-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-sub{font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-act{display:flex;gap:6px;flex:none}
+.tp-btn{height:26px;padding:0 10px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:8px;font-size:11.5px;cursor:pointer}
+.tp-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tp-btn.danger{color:var(--danger);border-color:var(--danger)}
+.tp-btn[disabled]{opacity:.45;cursor:default}
+.tr-batch{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--sub);margin:6px 0 0}
+.sim-group{display:flex;gap:7px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:7px}
+.sim-th{display:flex;gap:4px;flex:1;min-width:0;overflow:hidden}
+.sim-th img{width:44px;height:44px;object-fit:cover;border-radius:6px;background:var(--selbg)}
+.srow{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--sub);padding:3px 0}
+.srow .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---------- 右侧时间轴 ---------- */
+#tlRail{position:fixed;right:16px;top:0;bottom:0;width:16px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
+#tlRail.on{opacity:1}
+#tlRail .tl-in{position:absolute;top:110px;bottom:22px;right:5px;width:5px;border-radius:99px;background:transparent}
+.tl-tick{position:absolute;right:0;width:3px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--fg) 32%,transparent);cursor:pointer;pointer-events:auto}
+.tl-tick.yr{width:9px;height:7px;right:-4px;background:color-mix(in srgb,var(--fg) 58%,transparent)}
+.tl-tick:hover{background:var(--accent);width:12px;right:-9px;height:6px}
+.tl-tip{position:fixed;right:26px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
+/* ---------- 灯箱整理模式提示 ---------- */
+#reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
+#reviewBar b{color:#ffd479;font-weight:600}
 </style>
 </head>
 <body>
@@ -1458,6 +1504,7 @@ html.morecolor .imp-counts b{color:var(--c)}
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
       <button class="icon-btn" id="btnInfo" title="显示图片信息" aria-label="显示图片信息"><span class="filt-txt">信息</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="2.2"/><path d="M9.5 21h5M12 17.5V21"/></svg></button>
       <button class="icon-btn" id="btnLayout" title="布局" aria-label="布局"><span class="filt-txt">布局</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg></button>
+      <button class="icon-btn" id="btnTools" title="整理：打标进度 / 最近删除 / 相似图" aria-label="整理"><span class="filt-txt">整理</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m3.4 5.2 1.5 1.5 2.2-2.4M3.4 11.7l1.5 1.5 2.2-2.4M3.4 18.2l1.5 1.5 2.2-2.4"/></svg></button>
       <button class="icon-btn" id="btnImportPhotos" title="导入照片" aria-label="导入照片"><span class="filt-txt">导入</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v4m-5 9l5-5m0 4.5V17h-4.5"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
@@ -1659,6 +1706,18 @@ html.morecolor .imp-counts b{color:var(--c)}
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
   <div class="set-item">
+    <span class="title">浏览辅助</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点刻度跳到那个月）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
+    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
+    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。</div>
+  </div>
+  <div class="set-item">
+    <span class="title">库快照</span>
+    <div class="set-line"><span id="snapStat" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnSnapNow">立即快照</button></div>
+    <div class="syncbox" id="snapList" style="margin-top:8px"></div>
+    <div class="desc">tags.db 是标签、评分、备注的唯一数据源。程序启动后自动拍一张、每次批量删除前也补拍一张（同一小时内只拍一次），保留最近 12 张。点某一张回滚——回滚前会先把当前库另存一张，点错也能回去。</div>
+  </div>
+  <div class="set-item">
     <span class="title">删除前二次确认</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
     <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
@@ -1716,6 +1775,54 @@ html.morecolor .imp-counts b{color:var(--c)}
   </div>
   <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
 </aside>
+
+<!-- 整理面板：三块合一个侧滑 —— 打标进度、最近删除、相似图 -->
+<aside class="panel tools" id="panelTools">
+  <div class="panel-head"><h2>整理</h2><button id="btnCloseTools" class="panel-x" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="tp-tabs">
+    <button class="tp-tab on" data-tp="pg">打标进度</button>
+    <button class="tp-tab" data-tp="tr">最近删除</button>
+    <button class="tp-tab" data-tp="sim">相似图</button>
+  </div>
+  <div class="tp-sec on" id="tpPg">
+    <div class="set-item">
+      <span class="title">打标进度</span>
+      <div class="pg-big" id="pgBig">—<small>还没打标</small></div>
+      <div class="pg-bar"><i id="pgFill" style="width:0"></i></div>
+      <div class="pg-row"><span id="pgTagged">—</span><span id="pgTotal">—</span></div>
+      <div class="set-line" style="margin-top:10px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
+        <button id="pgStart" class="tp-btn primary">开始整理未打标</button>
+        <button id="pgRate" class="tp-btn">只看未评分</button>
+      </div>
+      <div class="desc">点「开始整理」把墙筛成还没打标的那些。大图里：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格 / →</b> 跳过、<b>Esc</b> 退出。历年进度在下面，点一条直接筛到那一年。</div>
+      <div id="pgYears" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="tp-sec" id="tpTr">
+    <div class="set-item">
+      <span class="title">最近删除</span>
+      <div class="pg-row" style="margin-top:0"><span id="trStat">读取中…</span></div>
+      <div class="set-line" style="margin-top:8px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
+        <button id="trEmpty" class="tp-btn danger">清空回收站</button>
+        <button id="trRefresh" class="tp-btn">刷新</button>
+      </div>
+      <div class="desc">删除先进这里（图库同盘的 <b>_PhotoWall_回收站</b>），标签、评分、备注一起留着。点「还原」文件回到原位置，标签也跟着回来；「彻底删除」才会再送 Windows 回收站。</div>
+      <div class="tr-list" id="trList" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="tp-sec" id="tpSim">
+    <div class="set-item">
+      <span class="title">相似图 / 连拍</span>
+      <div class="pg-row" style="margin-top:0"><span id="simStat">还没算过</span></div>
+      <div class="set-line" style="margin-top:8px"><button id="simStart" class="tp-btn primary">开始归组</button></div>
+      <div class="desc">用缩略图算 8×8 差分哈希，把几乎一样的收成一组（连拍、同场景微调）。第一次要把缩略图过一遍，后台跑、不挡浏览；之后只补新图。</div>
+      <div class="tr-list" id="simList" style="margin-top:10px"></div>
+    </div>
+  </div>
+</aside>
+<div id="tlRail"><div class="tl-in" id="tlIn"></div></div>
+<div class="tl-tip" id="tlTip"></div>
+<div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
 
 <!-- 开发者面板：从侧滑设置里独立出来的浮动小窗（Ctrl+Alt+D 开关）。
      不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
@@ -2299,6 +2406,7 @@ const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,
+ tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
@@ -2709,6 +2817,10 @@ function applySettings(){
  $('setMoreMotion').checked=!!settings.moreMotion;
  /* 样式全挂在 .more-motion 下：关掉后选中只剩静止蓝灰边框、删除也不再播动画 */
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
+ document.documentElement.classList.toggle('tl-rail',!!settings.tlRail);
+ const _rail=$('tlRail');if(_rail)_rail.classList.toggle('on',!!settings.tlRail);
+ {const cb=$('setTlRail');if(cb)cb.checked=!!settings.tlRail}
+ {const cb=$('setRawPair');if(cb)cb.checked=!!settings.rawPair}
  /* 开发者面板：默认不渲染（html.devmode 才出现），Ctrl+Alt+D 开关。
     两组框线都只是覆盖在 documentElement 的内联变量上，不动主题里的默认值，
     颜色清空 = 跟随主题。
@@ -3135,7 +3247,7 @@ function buildGroups(){
 }
 function computeLayout(){
  POS=[];GPOS=[];
- if(!shown.length){WALLH=0;dropListHead();$('grid').style.height='0px';return}
+ if(!shown.length){WALLH=0;dropListHead();$('grid').style.height='0px';renderRail();return}
  const gp=gapPx(),wrapW=Math.max(200,$('grid').clientWidth||1200);
  if(view.layout==='list')layoutList(wrapW);
  else if(view.layout==='justified'){dropListHead();layoutJustified(wrapW,gp)}
@@ -3143,6 +3255,7 @@ function computeLayout(){
  else {dropListHead();layoutMasonry(wrapW,gp)}
  packBands(wrapW);
  finishGroups();
+ renderRail();
 }
 /* ── 组标签/日标签的横向排布 ────────────────────────────────────────────────
    标签按「哪一列起头」定位，可一格只有一张卡的宽（180 上下）。一行里同时有
@@ -3526,9 +3639,10 @@ function render(opt){
  if(lastScopeKey!==null&&sk!==lastScopeKey&&selected.size){selected.clear();updateBatch()}
  lastScopeKey=sk;
  refreshTagChips();
+ ensureRawPairs();
  const anchor=soft?null:anchorNow(), prevKey=lastShownKey;
  const q=$('q').value.toLowerCase();
- shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&passFilter(x)&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
+ shown=DATA.filter(x=>(!folderFilter||x.rel===folderFilter||String(x.rel||'').startsWith(folderFilter+'/'))&&(!albumFilter||(albumMap[x.id]||[]).includes(albumFilter))&&(!cat||x.cat===cat||String(x.cat||'').startsWith(cat+'/'))&&passFilter(x)&&!isPairedRaw(x)&&(!SIM_SEL||SIM_SEL.has(x.id))&&(!q||[x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q)));
  sortShown();
  updateScopeInfo();
  /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
@@ -3764,6 +3878,7 @@ function card(x,p){
  }
  if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
  if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
+ if(x._rawId&&settings.rawPair)ph.insertAdjacentHTML('beforeend','<span class="badge-raw" title="同目录有同名 RAW 原片，已合并成一格">RAW</span>');
  /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
  const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
  d.appendChild(ph);
@@ -6688,6 +6803,7 @@ document.onkeydown=e=>{
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
+ if(e.key==='Escape'&&$('panelTools').classList.contains('show')){closeTools();return}
  /* 自定义图标编辑窗最上层，Esc 先收它 */
  if(e.key==='Escape'&&$('icoEdit').classList.contains('show')){e.preventDefault();closeIcoEdit();return}
  /* 顶栏图标小窗开着时，Esc 先收它 */
@@ -6704,6 +6820,7 @@ document.onkeydown=e=>{
  /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
     没字时行为不变，继续走下面的清选择/关灯箱 */
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
+ if(e.key==='Escape'&&REVIEW&&!$('lb').classList.contains('show')){stopReview()}
  if(e.key==='Escape'){
   closeAllPops();
   /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
@@ -6719,6 +6836,12 @@ document.onkeydown=e=>{
  if(!$('lb').classList.contains('show'))return;
  /* 阻止默认：否则方向键除了切图，还会让浏览器自己去滚横向的胶片条轮廓（条会整根滑走） */
  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'');
+ /* 整理模式：1–5 打星并自动下一张，T 直接跳到标签输入框，空格 = 跳过这张 */
+ if(REVIEW){
+  if(/^[1-5]$/.test(e.key)&&!typing){e.preventDefault();reviewRate(+e.key);return}
+  if((e.key==='t'||e.key==='T')&&!typing){e.preventDefault();const ti=$('tagInput');if(ti)ti.focus();return}
+  if(e.key===' '&&!typing&&!isVideo(shown[cur])){e.preventDefault();nav(1);return}
+ }
  if(e.key==='ArrowRight'){if(!typing)e.preventDefault();nav(1)}
  if(e.key==='ArrowLeft'){if(!typing)e.preventDefault();nav(-1)}
  if(e.key===' '&&isVideo(shown[cur])&&!/^(INPUT|TEXTAREA|BUTTON)$/.test(e.target.tagName)){
@@ -6737,7 +6860,7 @@ document.onkeydown=e=>{
    if(lpk){lpk.classList.remove('on');lpk.title='选中此图（可批量操作）'}
    return;
   }
-  if(lbZoom){setZoom(false)}else{closeLb()}
+  if(lbZoom){setZoom(false)}else{closeLb();if(REVIEW)stopReview()}
  }
  if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
 };
@@ -7925,6 +8048,313 @@ $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
+/* ==================== 整理：进度 / 回收站 / 相似图 / 时间轴 / RAW 配对 ==================== */
+function postJson(url,body){
+ return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+  .then(r=>r.json()).catch(()=>({ok:false}));
+}
+
+/* ---------- RAW + JPEG 配对：同目录同名时只显示 JPEG 一格，角标「RAW」 ---------- */
+const RAW_EXT=new Set(['arw','cr2','cr3','nef','dng','raf','orf','rw2','sr2','pef','srw','3fr','x3f']);
+/* 去掉 iOS 导出副本的尾巴（xxx_1_100_o.jpeg / xxx_1_105_c.jpeg），
+   这样 "A.arw" 能和 "A_1_100_o.jpeg" 认成同一条片 */
+function rawStem(p){
+ const i=p.lastIndexOf('.');
+ let s=i>0?p.slice(0,i):p;
+ return s.toLowerCase().replace(/_\d+_\d+_[a-z]$/,'');
+}
+function buildRawPairs(){
+ DATA.forEach(x=>{delete x._rawId;delete x._pairedTo});
+ if(!settings.rawPair)return;
+ const exact=new Map(),norm=new Map();
+ DATA.forEach(x=>{
+  const ext=String(x.ext||'').toLowerCase();
+  if(isVideo(x)||!RAW_EXT.has(ext))return;
+  const p=String(x.path||''),i=p.lastIndexOf('.');
+  if(i>0)exact.set(p.slice(0,i).toLowerCase(),x);
+  norm.set(rawStem(p),x);
+ });
+ if(!exact.size)return;
+ DATA.forEach(x=>{
+  const ext=String(x.ext||'').toLowerCase();
+  if(ext!=='jpg'&&ext!=='jpeg')return;
+  const p=String(x.path||''),i=p.lastIndexOf('.');
+  const raw=(i>0?exact.get(p.slice(0,i).toLowerCase()):null)||norm.get(rawStem(p));
+  if(raw&&raw.id!==x.id&&!raw._pairedTo){x._rawId=raw.id;raw._pairedTo=x.id}
+ });
+}
+/* 配对结果记在 DATA 的对象上，所以「DATA 换了新数组」也必须重算：
+   载入完成时 bootLoad 会用新 items 整个替换 DATA，长度和上次一样，
+   只比较长度会误判成「没变」而跳过重算，结果配对标记全丢、RAW 和 JPEG 又各占一格。 */
+let RAW_LAST=null,RAW_PAIR_ON=null;
+function ensureRawPairs(){
+ if(RAW_LAST===DATA&&RAW_PAIR_ON===!!settings.rawPair)return;
+ RAW_LAST=DATA;RAW_PAIR_ON=!!settings.rawPair;
+ buildRawPairs();
+}
+function isPairedRaw(x){return !!(x&&x._pairedTo&&settings.rawPair)}
+
+/* ---------- 右侧时间轴：每月一条刻度，点一下跳到那个月 ---------- */
+function renderRail(){
+ const rail=$('tlRail'),inner=$('tlIn');
+ if(!rail||!inner)return;
+ if(!settings.tlRail||!POS.length||!(WALLH>0)){rail.classList.remove('on');inner.innerHTML='';return}
+ rail.classList.add('on');
+ const gt=gridTopDoc(),H=Math.max(1,WALLH);
+ const frag=document.createDocumentFragment();
+ POS.forEach(p=>{
+  if(!p.band||!p.gkey)return;
+  const d=document.createElement('div');
+  const yr=/^\d{4}年$/.test(p.label||'')||/年1月$/.test(p.label||'');
+  d.className='tl-tick'+(yr?' yr':'');
+  d.style.top=Math.max(0,Math.min(99.4,p.y/H*100))+'%';
+  const label=(p.label||'')+(p.count?(' · '+p.count+' 张'):'');
+  d.onmouseenter=()=>{const r=d.getBoundingClientRect(),tip=$('tlTip');if(!tip)return;
+   tip.textContent=label;tip.style.display='block';tip.style.top=Math.round(r.top+r.height/2)+'px'};
+  d.onmouseleave=()=>{const tip=$('tlTip');if(tip)tip.style.display='none'};
+  d.onclick=()=>{window.scrollTo({top:Math.max(0,gt+p.y-72),behavior:'smooth'})};
+  frag.appendChild(d);
+ });
+ inner.replaceChildren(frag);
+}
+$('tlRail').addEventListener('mouseleave',()=>{const tip=$('tlTip');if(tip)tip.style.display='none'});
+
+/* ---------- 相似图临时筛选 ---------- */
+let SIM_SEL=null;
+function simChip(){
+ let b=$('simChip');
+ if(!b){
+  b=document.createElement('button');b.id='simChip';b.className='chip on';b.style.display='none';
+  b.onclick=()=>{SIM_SEL=null;b.style.display='none';render()};
+  const bar=document.querySelector('.bar');if(bar)bar.appendChild(b);
+ }
+ return b;
+}
+function setSimFilter(ids){
+ SIM_SEL=(ids&&ids.length)?new Set(ids):null;
+ const b=simChip();
+ if(SIM_SEL){b.style.display='';b.textContent='🔍 相似组 '+SIM_SEL.size+' 张 ×'}else{b.style.display='none'}
+ render();window.scrollTo(0,0);
+}
+
+/* ---------- 整理面板 ---------- */
+let TOOLS_TAB='pg';
+function openTools(tab){
+ if($('panel').classList.contains('show'))closeSettings&&closeSettings();
+ $('panelTools').classList.add('show');
+ setToolTab(tab||TOOLS_TAB);
+}
+function closeTools(){$('panelTools').classList.remove('show')}
+function setToolTab(t){
+ TOOLS_TAB=t;
+ document.querySelectorAll('.tp-tab').forEach(b=>b.classList.toggle('on',b.dataset.tp===t));
+ ['pg','tr','sim'].forEach(k=>{
+  const el=$('tp'+k.charAt(0).toUpperCase()+k.slice(1));
+  if(el)el.classList.toggle('on',k===t);
+ });
+ if(t==='pg')loadProgress();
+ else if(t==='tr')loadTrash();
+ else loadSimilar();
+}
+$('btnTools').onclick=e=>{e.stopPropagation();openTools()};
+$('btnCloseTools').onclick=closeTools;
+document.querySelectorAll('.tp-tab').forEach(b=>{b.onclick=()=>setToolTab(b.dataset.tp)});
+
+async function loadProgress(){
+ try{
+  const j=await (await fetch('/api/progress')).json();
+  if(!j.ok)return;
+  const pct=j.total?Math.round(j.tagged*100/j.total):0;
+  $('pgBig').innerHTML=(j.untagged||0).toLocaleString()+'<small>张还没打标</small>';
+  $('pgFill').style.width=pct+'%';
+  $('pgTagged').textContent='已打标 '+j.tagged.toLocaleString()+'（'+pct+'%）';
+  $('pgTotal').textContent='共 '+j.total.toLocaleString()+' 张 · 已评分 '+j.rated.toLocaleString();
+  const box=$('pgYears');box.replaceChildren();
+  (j.years||[]).filter(y=>/^\d{4}$/.test(y.year)).slice(0,14).forEach(y=>{
+   const p=y.total?Math.round(y.tagged*100/y.total):0;
+   const row=document.createElement('div');row.className='pg-yr';
+   row.title='筛选 '+y.year+' 年';
+   row.innerHTML='<span style="width:50px;flex:none">'+esc(y.year)+'</span><span class="b"><i style="width:'+p+'%"></i></span><span style="width:70px;text-align:right;flex:none">'+y.tagged+'/'+y.total+'</span>';
+   row.onclick=()=>{applyYearFilter(y.year);closeTools()};
+   box.appendChild(row);
+  });
+ }catch(e){}
+}
+function applyYearFilter(y){
+ if(!/^\d{4}$/.test(String(y)))return;
+ DATE_SEL={y:+y,m:0};
+ const s=$('fDate');if(s)s.value=y;
+ try{renderDatePop();syncDateLabel();renderMonPop()}catch(e){}
+ render();window.scrollTo(0,0);
+}
+$('pgStart').onclick=()=>{closeTools();startReview()};
+$('pgRate').onclick=()=>{closeTools();try{setRates([0])}catch(e){}render();window.scrollTo(0,0);toast('已筛成未评分的图')};
+
+async function loadTrash(){
+ try{
+  const j=await (await fetch('/api/trash')).json();
+  if(!j.ok)return;
+  $('trStat').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)):'回收站是空的';
+  const box=$('trList');box.replaceChildren();
+  const items=(j.items||[]).slice(0,200);
+  if(!items.length){
+   const p=document.createElement('div');p.className='desc';p.textContent='还没有删除记录。';box.appendChild(p);
+  }
+  items.forEach(it=>{
+   const row=document.createElement('div');row.className='tr-item';
+   const img=document.createElement('img');img.loading='lazy';img.alt='';img.src='/trashthumb/'+it.id;
+   const meta=document.createElement('div');meta.className='tr-meta';
+   const tagTxt=(it.tags&&it.tags.length)?(' · '+it.tags.join(' ')):'';
+   meta.innerHTML='<div class="tr-name" title="'+esc(it.path)+'">'+esc(it.name)+'</div><div class="tr-sub">'
+    +esc(String(it.at||'').replace('T',' '))+esc(tagTxt)+(it.mode==='recycle'?' · 已进系统回收站':'')+'</div>';
+   const act=document.createElement('div');act.className='tr-act';
+   const b1=document.createElement('button');b1.className='tp-btn';b1.textContent='还原';
+   b1.onclick=async()=>{
+    b1.disabled=true;
+    const r=await postJson('/api/trash',{action:'restore',ids:[it.id]});
+    if(r.ok&&(r.back||[]).length){toast('已还原：'+it.name);await load();loadTrash()}
+    else{toast('还原失败：'+((r.failed&&r.failed[0]&&r.failed[0][1])||'未知原因'));b1.disabled=false}
+   };
+   const b2=document.createElement('button');b2.className='tp-btn danger';b2.textContent='彻底删除';
+   b2.onclick=async()=>{
+    if(!await confirmDelete('彻底删除？\n\n'+it.name+'\n\n会再送进 Windows 回收站，还能从系统回收站捞回来。',1))return;
+    b2.disabled=true;
+    await postJson('/api/trash',{action:'purge',ids:[it.id]});
+    toast('已彻底删除');loadTrash();
+   };
+   act.appendChild(b1);act.appendChild(b2);
+   row.appendChild(img);row.appendChild(meta);row.appendChild(act);
+   box.appendChild(row);
+  });
+ }catch(e){}
+}
+$('trRefresh').onclick=()=>loadTrash();
+$('trEmpty').onclick=async()=>{
+ const b=$('trEmpty');if(b.disabled)return;
+ b.disabled=true;
+ try{
+  if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1)){
+   const r=await postJson('/api/trash',{action:'empty'});
+   toast('已清空 '+((r.purged||[]).length)+' 个');
+   loadTrash();
+  }
+ }finally{b.disabled=false}
+};
+
+let simTimer=null;
+async function loadSimilar(){
+ try{
+  const j=await (await fetch('/api/similar')).json();
+  if(!j.ok)return;
+  if(j.running){
+   $('simStat').textContent=(j.msg||'正在算…')+' '+(j.done||0)+'/'+(j.total||0);
+   clearTimeout(simTimer);simTimer=setTimeout(loadSimilar,900);
+  }else{
+   $('simStat').textContent=(j.groups&&j.groups.length)
+    ?('已归出 '+j.groups.length+' 组 · 已算 '+j.scanned+' 张'+(j.at?(' · '+String(j.at).replace('T',' ')):''))
+    :('已算 '+j.scanned+' 张，'+(j.scanned?'没找到相似组':'还没算过'));
+  }
+  const box=$('simList');box.replaceChildren();
+  (j.groups||[]).slice(0,60).forEach(g=>{
+   const row=document.createElement('div');row.className='sim-group';
+   const th=document.createElement('div');th.className='sim-th';
+   (g.ids||[]).slice(0,4).forEach(id=>{
+    const im=document.createElement('img');im.loading='lazy';im.alt='';im.src=thumbUrl(id);th.appendChild(im);
+   });
+   const b1=document.createElement('button');b1.className='tp-btn';b1.textContent='只看这组';
+   b1.onclick=()=>{setSimFilter(g.ids);closeTools()};
+   const b2=document.createElement('button');b2.className='tp-btn danger';b2.textContent='选其余';
+   b2.title='把这组除第一张以外都选中，方便一次删';
+   b2.onclick=()=>{
+    setSimFilter(g.ids);selected.clear();
+    (g.ids||[]).slice(1).forEach(id=>selected.add(id));
+    setMulti(true);updateBatch();closeTools();
+   };
+   row.appendChild(th);row.appendChild(b1);row.appendChild(b2);
+   box.appendChild(row);
+  });
+ }catch(e){}
+}
+$('simStart').onclick=async()=>{
+ const b=$('simStart');b.disabled=true;
+ await postJson('/api/similar',{action:'start'});
+ b.disabled=false;loadSimilar();
+};
+
+/* ---------- 整理模式：灯箱里连打过片 ---------- */
+let REVIEW=false,reviewAdvTimer=null;
+function setTagFilter(vals){
+ const s=$('fTag');if(!s)return;
+ if(![...s.options].some(o=>o.value===TAG_NONE))buildTags();
+ const want=new Set(vals||[]);
+ [...s.options].forEach(o=>{o.selected=want.has(o.value)});
+ syncTagLabel();renderTagPop();render();
+}
+function startReview(){
+ setTagFilter([TAG_NONE]);
+ REVIEW=true;
+ $('reviewBar').style.display='block';
+ render();
+ if(shown.length){cur=0;openLb(shown[0].id)}
+ else toast('没有未打标的图了');
+}
+function stopReview(){
+ REVIEW=false;clearTimeout(reviewAdvTimer);
+ const bar=$('reviewBar');if(bar)bar.style.display='none';
+}
+async function reviewRate(n){
+ const x=shown[cur];if(!x)return;
+ const old=+x.rating||0;
+ await saveMeta(x,{rating:n},true);
+ if((+x.rating||0)!==n){toast('保存失败');return}
+ drawStars();
+ if(cur<shown.length-1){
+  clearTimeout(reviewAdvTimer);
+  reviewAdvTimer=setTimeout(()=>{if(REVIEW)nav(1)},200);
+ }else{
+  toast(old?('评分 '+n+' 星'):('评分 '+n+' 星，这一批过完了'));
+ }
+}
+
+/* ---------- 库快照（设置面板）---------- */
+async function loadSnapshots(){
+ try{
+  const j=await (await fetch('/api/snapshots')).json();
+  if(!j.ok)return;
+  const items=j.items||[];
+  $('snapStat').textContent=items.length?(String(items[0].at).replace('T',' ')+' · 共 '+items.length+' 张'):'还没有快照';
+  const box=$('snapList');box.replaceChildren();
+  items.slice(0,8).forEach(it=>{
+   const row=document.createElement('div');row.className='srow';
+   const t=document.createElement('span');t.className='txt';
+   t.textContent=String(it.at).replace('T',' ')+' · '+fmtBytes(it.bytes||0);
+   const b1=document.createElement('button');b1.className='tp-btn';b1.textContent='回滚';
+   b1.onclick=async()=>{
+    if(!await confirmDelete('用这张快照覆盖当前标签库？\n\n'+String(it.at).replace('T',' ')+'\n\n当前库会先另存一张，点错还能回去。',1))return;
+    const r=await postJson('/api/snapshots',{action:'restore',name:it.name});
+    if(r.ok){toast('已回滚到 '+String(it.at).replace('T',' '));await load();loadSnapshots()}
+    else toast('回滚失败：'+(r.error||'未知原因'));
+   };
+   const b2=document.createElement('button');b2.className='tp-btn danger';b2.textContent='删';
+   b2.onclick=async()=>{await postJson('/api/snapshots',{action:'delete',name:it.name});loadSnapshots()};
+   row.appendChild(t);row.appendChild(b1);row.appendChild(b2);
+   box.appendChild(row);
+  });
+ }catch(e){}
+}
+$('btnSnapNow').onclick=async()=>{
+ const b=$('btnSnapNow');if(b.disabled)return;
+ b.disabled=true;
+ try{
+  const r=await postJson('/api/snapshots',{action:'create'});
+  toast(r.ok?'已拍快照':'快照失败');
+  loadSnapshots();
+ }finally{b.disabled=false}
+};
+$('setTlRail').onchange=e=>{settings.tlRail=e.target.checked;saveSettings();applySettings();render()};
+$('setRawPair').onchange=e=>{settings.rawPair=e.target.checked;saveSettings();applySettings();render()};
+loadSnapshots();
+
 applySettings();
 applyView();
 loadLastMove();   /* 上次移动还能撤的话，把侧栏那颗「撤销上次移动」亮出来 */

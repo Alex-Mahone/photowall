@@ -1320,6 +1320,20 @@ def init_db():
         con.execute("ALTER TABLE ident ADD COLUMN seen TEXT NOT NULL DEFAULT ''")
     except Exception:
         pass
+    # 回收站台账：删除时把标签抄一份，还原时能一起回来
+    con.execute("""CREATE TABLE IF NOT EXISTS trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        path TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        ts TEXT NOT NULL DEFAULT '',
+        batch TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
+        rating INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0,
+        stage TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL DEFAULT 'trash'
+    )""")
     con.commit()
     con.close()
     # 缩略图由程序自己管：版本失效自动清、缺的在后台补齐
@@ -1333,6 +1347,17 @@ def init_db():
     # 放在 init_db 里是因为 PhotoWall.exe 走 desktop_app → core.init_db()，不进 __main__
     try:
         threading.Timer(4.0, start_ident_build).start()
+    except Exception:
+        pass
+    # 启动后拍一张库快照（同一小时里只拍一次），并把相似图哈希读进内存
+    def _boot_extra():
+        try:
+            load_ph()
+            snap_auto(1800)
+        except Exception:
+            traceback.print_exc()
+    try:
+        threading.Timer(12.0, _boot_extra).start()
     except Exception:
         pass
 
@@ -1482,37 +1507,12 @@ def _pend_stage_root(token):
 
 
 def delete_stage(paths):
-    token = datetime.now().strftime("%Y%m%d-%H%M%S") + "-%03d" % (int(time.time() * 1000) % 1000)
-    root = lib_root()
-    stage = _pend_stage_root(token)
-    items, failed = [], []
-    for p in paths or []:
-        if p not in PATHSET:
-            failed.append([p, "不在图库中"])
-            continue
-        if not os.path.isfile(p):
-            failed.append([p, "文件不存在"])
-            continue
-        dst = os.path.join(stage, os.path.relpath(p, root))
-        try:
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            os.replace(p, dst)
-            items.append([p, dst])
-        except Exception as e:
-            # 跨盘 / 被占用：退回直接送回收站，至少「删」要做成（这张就不能撤了）
-            ok, msg = to_recycle_bin(p)
-            if ok:
-                items.append([p, ""])
-            else:
-                failed.append([p, msg or str(e)])
-    if items:
-        remove_from_index([p for p, _ in items])
-    with _pend_lock:
-        d = _pend_load()
-        d[token] = {"created": datetime.now().isoformat(timespec="seconds"),
-                    "stage": stage, "items": items}
-        _pend_save(d)
-    return {"ok": True, "token": token, "moved": [p for p, _ in items], "failed": failed}
+    """批量删除：文件立刻挪进内部回收站（同盘改名，秒级），台账里留着标签。
+    页面上的「8 秒可撤销」和设置里的「最近删除」用的是同一份台账。"""
+    snap_auto()
+    batch = datetime.now().strftime("%Y%m%d-%H%M%S")
+    moved, failed = trash_send(paths, batch)
+    return {"ok": True, "token": batch, "moved": moved, "failed": failed}
 
 
 def _drop_meta(paths):
@@ -1536,70 +1536,50 @@ def _drop_meta(paths):
 
 
 def delete_undo(token):
-    with _pend_lock:
-        d = _pend_load()
-        rec = d.pop(token, None)
-        _pend_save(d)
-    if not rec:
+    """撤销这一批删除：按批次号从内部回收站全部挪回原位（标签一起回来）。"""
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        ids = [r[0] for r in con.execute("select id from trash where batch=?", (token,))]
+        con.commit()
+    finally:
+        con.close()
+    if not ids:
         return {"ok": False, "error": "这笔删除已经结束，不能再撤销"}
-    back, failed = [], []
-    for p, dst in rec.get("items") or []:
-        if not dst:
-            failed.append([p, "这张已直接进了回收站"])
-            continue
-        if not os.path.isfile(dst):
-            failed.append([p, "暂存文件已不在"])
-            continue
-        try:
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            os.replace(dst, p)
-            back.append(p)
-        except Exception as e:
-            failed.append([p, str(e)])
-    if back:
-        scan_lib()          # 回到原位就重扫，墙上重新出现
-    shutil.rmtree(rec.get("stage") or "", ignore_errors=True)
-    return {"ok": True, "back": back, "failed": failed}
+    r = trash_restore(ids)
+    return {"ok": True, "back": r.get("back") or [], "failed": r.get("failed") or []}
 
 
 def delete_purge(token):
-    with _pend_lock:
-        d = _pend_load()
-        rec = d.pop(token, None)
-        _pend_save(d)
-    if not rec:
-        return {"ok": True, "gone": 0, "failed": []}
-    gone, failed = [], []
-    for p, dst in rec.get("items") or []:
-        target = p
-        if dst:
-            if not os.path.isfile(dst):
-                failed.append([p, "暂存文件已不在"])
-                continue
-            try:
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                os.replace(dst, p)   # 先回原位再送回收站
-            except Exception:
-                target = dst         # 回不去就从暂存处删
-        ok, msg = to_recycle_bin(target)
-        if ok:
-            gone.append(p)
-        else:
-            failed.append([p, msg])
-    if gone:
-        _drop_meta(gone)
-    shutil.rmtree(rec.get("stage") or "", ignore_errors=True)
-    return {"ok": True, "gone": len(gone), "failed": failed}
+    """8 秒窗口结束：文件已经在内部回收站里了，这里不用再动，
+    留给「最近删除」里由用户决定什么时候彻底删。"""
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        n = con.execute("select count(*) from trash where batch=?", (token,)).fetchone()[0]
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "gone": 0, "kept": int(n or 0), "failed": []}
 
 
 def delete_purge_all():
-    # 启动时把上次没跑完的「暂存删除」补进回收站（程序被杀 / 断电留下的）
+    """兼容老版本留下的 pending_delete.json：那些记录还指着 _PhotoWall_待删 里的文件，
+    启动时把它们直接送系统回收站，别让暂存目录一直占盘。"""
     d = _pend_load()
+    if not d:
+        return
     for token in list(d.keys()):
-        try:
-            delete_purge(token)
-        except Exception:
-            traceback.print_exc()
+        rec = d.pop(token, None) or {}
+        for p, dst in rec.get("items") or []:
+            try:
+                target = p if not dst else dst
+                if os.path.isfile(target):
+                    to_recycle_bin(target)
+            except Exception:
+                traceback.print_exc()
+        shutil.rmtree(rec.get("stage") or "", ignore_errors=True)
+    _pend_save(d)
 
 
 # ---------- 移动到文件夹：库内物理搬文件，标签 / 相册 / 缩略图一起跟着搬 ----------
@@ -4889,6 +4869,512 @@ def imp_fs_listing(p):
             "drives": drives, "dirs": dirs}
 
 
+# ==================== 数据安全与整理辅助 ====================
+# 四块互不相干的能力，都只读写自己的文件，不碰原有标签逻辑：
+#   1) 快照：tags.db 定时/操作前拍一张，回滚用
+#   2) 回收站：删除先进内部回收站，台账里留着标签，可以连标签一起还原
+#   3) 整理进度：多少张还没打标
+#   4) 相似图：拿缩略图算差分哈希，把近似的一组一张挑
+SNAPS = os.path.join(BASE_DIR, "snapshots")
+SNAP_KEEP = 12
+_snap_lock = threading.Lock()
+_snap_last = [0.0]
+
+
+def snap_dir():
+    os.makedirs(SNAPS, exist_ok=True)
+    return SNAPS
+
+
+def snap_make(tag="auto"):
+    """用 SQLite 在线备份接口拍快照：别的线程正在写也不影响一致性。"""
+    with _snap_lock:
+        d = snap_dir()
+        name = "tags-%s-%s.db" % (datetime.now().strftime("%Y%m%d-%H%M%S"), tag)
+        dst = os.path.join(d, name)
+        try:
+            src = sqlite3.connect(DB, timeout=20)
+            out = sqlite3.connect(dst)
+            try:
+                src.backup(out)
+            finally:
+                out.close()
+                src.close()
+        except Exception:
+            traceback.print_exc()
+            try:
+                os.remove(dst)
+            except Exception:
+                pass
+            return None
+        names = sorted((n for n in os.listdir(d) if n.endswith(".db")),
+                       key=lambda n: os.path.getmtime(os.path.join(d, n)))
+        for old in names[:-SNAP_KEEP]:
+            try:
+                os.remove(os.path.join(d, old))
+            except Exception:
+                pass
+        _snap_last[0] = time.time()
+        return name
+
+
+def snap_auto(gap=1800):
+    """距上次快照超过 gap 秒才拍，避免每次小改动都写盘。"""
+    if time.time() - _snap_last[0] < gap:
+        return None
+    return snap_make("auto")
+
+
+def snap_list():
+    out = []
+    d = snap_dir()
+    for n in os.listdir(d):
+        if not n.endswith(".db"):
+            continue
+        p = os.path.join(d, n)
+        try:
+            st = os.stat(p)
+        except Exception:
+            continue
+        out.append({"name": n,
+                    "at": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
+                    "bytes": st.st_size})
+    out.sort(key=lambda x: x["at"], reverse=True)
+    return out
+
+
+def snap_restore(name):
+    safe = os.path.basename(name or "")
+    p = os.path.join(snap_dir(), safe)
+    if not safe.endswith(".db") or not os.path.isfile(p):
+        return {"ok": False, "error": "没有这张快照"}
+    snap_make("before-restore")      # 回滚本身也要能反悔
+    try:
+        src = sqlite3.connect(p, timeout=20)
+        dst = sqlite3.connect(DB, timeout=20)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    _invalidate_files()
+    return {"ok": True}
+
+
+def snap_delete(name):
+    safe = os.path.basename(name or "")
+    p = os.path.join(snap_dir(), safe)
+    if not safe.endswith(".db") or not os.path.isfile(p):
+        return {"ok": False, "error": "没有这张快照"}
+    try:
+        os.remove(p)
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True}
+
+
+TRASH_DIRNAME = "_PhotoWall_回收站"
+
+
+def trash_root():
+    """回收站放在图库同盘、图库目录的隔壁：同盘 os.replace 是秒级改名。"""
+    root = lib_root()
+    drive, _ = os.path.splitdrive(root)
+    parent = os.path.dirname(root.rstrip("\\/")) or (drive + os.sep)
+    return os.path.join(parent, TRASH_DIRNAME)
+
+
+def _trash_init(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        path TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        ts TEXT NOT NULL DEFAULT '',
+        batch TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
+        rating INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0,
+        stage TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL DEFAULT 'trash'
+    )""")
+
+
+def trash_send(paths, batch=""):
+    """删除：文件挪进内部回收站，标签/评分/备注抄进台账，原 tags 行删掉。
+    这样从回收站还原时，标签能一起回来（系统回收站做不到这一点）。"""
+    batch = batch or datetime.now().strftime("%Y%m%d-%H%M%S")
+    moved, failed = [], []
+    root = trash_root()
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        for p in paths or []:
+            if p not in PATHSET or not os.path.isfile(p):
+                failed.append([p, "文件不存在"])
+                continue
+            row = con.execute("select tags,rating,note from tags where path=?", (p,)).fetchone()
+            tags, rating, note = (row if row else ("[]", 0, ""))
+            try:
+                sz = os.path.getsize(p)
+            except Exception:
+                sz = 0
+            con.execute("insert into trash(path,name,ts,batch,tags,rating,note,size) "
+                        "values(?,?,?,?,?,?,?,?)",
+                        (p, os.path.basename(p), datetime.now().isoformat(timespec="seconds"),
+                         batch, tags, int(rating or 0), note or "", sz))
+            rid = con.execute("select last_insert_rowid()").fetchone()[0]
+            dst = os.path.join(root, "%06d" % rid, os.path.basename(p))
+            try:
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                os.replace(p, dst)
+                con.execute("update trash set stage=? where id=?", (dst, rid))
+                con.commit()
+                moved.append(p)
+            except Exception as e:
+                # 挪不动（被别的程序独占）：退回系统回收站，标签仍留在台账里
+                ok, msg = to_recycle_bin(p)
+                if ok:
+                    con.execute("update trash set stage='', mode='recycle' where id=?", (rid,))
+                    con.commit()
+                    moved.append(p)
+                else:
+                    con.execute("delete from trash where id=?", (rid,))
+                    con.commit()
+                    failed.append([p, msg or str(e)])
+        for p in moved:
+            con.execute("delete from tags where path=?", (p,))
+            con.execute("delete from ident where path=?", (p,))
+        con.commit()
+    finally:
+        con.close()
+    if moved:
+        remove_from_index(moved)
+    return moved, failed
+
+
+def trash_list():
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        rows = con.execute("select id,path,name,ts,batch,tags,rating,note,size,stage,mode "
+                           "from trash order by id desc").fetchall()
+        con.commit()
+    finally:
+        con.close()
+    items, total = [], 0
+    for r in rows:
+        total += int(r[8] or 0)
+        items.append({"id": r[0], "path": r[1], "name": r[2], "at": r[3], "batch": r[4],
+                      "tags": json.loads(r[5] or "[]"), "rating": r[6], "note": r[7],
+                      "bytes": r[8], "mode": r[10],
+                      "alive": bool(r[9]) and os.path.isfile(r[9])})
+    return {"ok": True, "items": items, "count": len(items), "bytes": total,
+            "root": trash_root()}
+
+
+def trash_restore(ids):
+    ids = [int(i) for i in (ids or [])]
+    back, failed = [], []
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        for rid in ids:
+            row = con.execute("select path,stage,mode,tags,rating,note from trash where id=?",
+                              (rid,)).fetchone()
+            if not row:
+                failed.append([str(rid), "记录不存在"])
+                continue
+            p, stage, mode, tags, rating, note = row
+            if mode == "recycle" or not stage:
+                failed.append([p, "这张已进系统回收站，请从回收站还原"])
+                continue
+            if not os.path.isfile(stage):
+                failed.append([p, "暂存文件已不在"])
+                continue
+            target = p
+            if os.path.exists(target):
+                base, ext = os.path.splitext(target)
+                n = 1
+                while os.path.exists("%s_还原%d%s" % (base, n, ext)):
+                    n += 1
+                target = "%s_还原%d%s" % (base, n, ext)
+            try:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                os.replace(stage, target)
+            except Exception as e:
+                failed.append([p, str(e)])
+                continue
+            con.execute("insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
+                        "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
+                        "note=excluded.note,updated=excluded.updated",
+                        (target, tags, int(rating or 0), note or "",
+                         datetime.now().isoformat(timespec="seconds")))
+            con.execute("delete from trash where id=?", (rid,))
+            con.commit()
+            shutil.rmtree(os.path.dirname(stage), ignore_errors=True)
+            back.append(target)
+    finally:
+        con.close()
+    if back:
+        scan_lib()
+        _invalidate_files()
+    return {"ok": True, "back": back, "failed": failed}
+
+
+def trash_purge(ids):
+    """彻底删除：从内部回收站再送系统回收站（仍可捞回），台账行随之删掉。"""
+    ids = [int(i) for i in (ids or [])]
+    gone, failed = [], []
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        _trash_init(con)
+        for rid in ids:
+            row = con.execute("select path,stage from trash where id=?", (rid,)).fetchone()
+            if not row:
+                continue
+            p, stage = row
+            if stage and os.path.isfile(stage):
+                ok, msg = to_recycle_bin(stage)
+                if not ok:
+                    failed.append([p, msg or "送回收站失败"])
+                    continue
+                shutil.rmtree(os.path.dirname(stage), ignore_errors=True)
+            con.execute("delete from trash where id=?", (rid,))
+            con.commit()
+            for d in (THUMBS, PREVIEWS, GIFTHUMBS):
+                fp = os.path.join(d, fid(p) + ".jpg" if d != GIFTHUMBS else fid(p) + ".gif")
+                if os.path.exists(fp):
+                    try:
+                        os.remove(fp)
+                    except Exception:
+                        pass
+            purge_video_cache(p)
+            gone.append(p)
+    finally:
+        con.close()
+    return {"ok": True, "purged": gone, "failed": failed}
+
+
+def trash_empty():
+    r = trash_list()
+    return trash_purge([i["id"] for i in r.get("items") or []])
+
+
+def progress_stats():
+    """整理进度：按标签行统计已打标 / 已评分 / 有备注，并按年份拆开。
+    年份只认「路径里的年份目录」和 shots.json 里的 EXIF 拍摄日——文件名里
+    IMG_2097 这种数字不能当年份（否则统计里会冒出 2097 年）。"""
+    con = sqlite3.connect(DB, timeout=20)
+    try:
+        rows = {r[0]: (r[1], r[2], r[3])
+                for r in con.execute("select path,tags,rating,note from tags")}
+    finally:
+        con.close()
+    year_re = re.compile(r"[\\/]((?:19|20)\d\d)[\\/]")
+    total = len(FILES)
+    tagged = rated = noted = 0
+    by_year = {}
+    for p in FILES:
+        t, r, n = rows.get(p, ("[]", 0, ""))
+        has = bool(t) and t not in ("[]", "")
+        if has:
+            tagged += 1
+        if r:
+            rated += 1
+        if n:
+            noted += 1
+        m = year_re.search(p)
+        y = m.group(1) if m else ""
+        if not y:
+            sd = _shots.get(fid(p)) or ""
+            if len(sd) >= 4 and sd[:4].isdigit():
+                y = sd[:4]
+        if not y:
+            y = "未标年份"
+        d = by_year.setdefault(y, [0, 0])
+        d[0] += 1
+        if has:
+            d[1] += 1
+    years = [{"year": k, "total": v[0], "tagged": v[1]}
+             for k, v in sorted(by_year.items(), reverse=True)]
+    return {"ok": True, "total": total, "tagged": tagged, "untagged": total - tagged,
+            "rated": rated, "noted": noted, "years": years}
+
+
+PHASH = os.path.join(BASE_DIR, "phashes.json")
+SIM_GROUPS = os.path.join(BASE_DIR, "sim_groups.json")
+_ph = {}
+_ph_loaded = [False]
+SIM = {"running": False, "done": 0, "total": 0, "msg": "", "at": "", "groups": []}
+
+
+def load_ph():
+    global _ph
+    if _ph_loaded[0]:
+        return
+    _ph_loaded[0] = True
+    try:
+        with io.open(PHASH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        _ph = d if isinstance(d, dict) else {}
+    except Exception:
+        _ph = {}
+    try:
+        with io.open(SIM_GROUPS, "r", encoding="utf-8") as f:
+            g = json.load(f)
+        if isinstance(g, dict):
+            SIM["groups"] = g.get("groups") or []
+            SIM["at"] = g.get("at") or ""
+    except Exception:
+        pass
+
+
+def save_ph():
+    tmp = PHASH + ".tmp"
+    try:
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_ph, f, ensure_ascii=False)
+        os.replace(tmp, PHASH)
+    except Exception:
+        traceback.print_exc()
+
+
+def save_sim_groups():
+    tmp = SIM_GROUPS + ".tmp"
+    try:
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"at": SIM.get("at") or "", "groups": SIM.get("groups") or []},
+                      f, ensure_ascii=False)
+        os.replace(tmp, SIM_GROUPS)
+    except Exception:
+        traceback.print_exc()
+
+
+def _dh64(thumb_path):
+    """8×8 差分哈希：64 位，比较的是相邻像素明暗关系，抗缩放和轻微曝光差。"""
+    im = Image.open(thumb_path).convert("L").resize((9, 8), Image.LANCZOS)
+    px = list(im.getdata())
+    bits = 0
+    for y in range(8):
+        base = y * 9
+        for x in range(8):
+            bits = (bits << 1) | (1 if px[base + x] > px[base + x + 1] else 0)
+    return "%016x" % bits
+
+
+def _stem_key(p):
+    """同一张片的 RAW/JPEG 副本共用一个 stem（iOS 导出的 xxx_1_100_o.jpeg 也算同 stem），
+    这类"同源副本"交给 RAW+JPEG 配对开关管，不进相似组，免得相似面板全是配对噪音。"""
+    s = os.path.splitext(os.path.basename(p))[0]
+    s = re.sub(r"_\d+_\d+_[a-z]$", "", s)
+    return s.lower()
+
+
+def sim_groups(maxdiff=3):
+    """按差分哈希归组。64 位切成 8 段，两图差异 ≤maxdiff 时必有一段完全相同（抽屉原理），
+    所以只在同段同值的桶里两两比，17k 张也不用做全量平方级比较。
+    maxdiff 实测取 3：7 会把同一场景的不同夜景糊成一大坨，3 基本只留真连拍/真副本。"""
+    items = [(p, _ph.get(p)) for p in FILES if _ph.get(p)]
+    buckets = {}
+    for p, h in items:
+        try:
+            v = int(h, 16)
+        except Exception:
+            continue
+        for b in range(8):
+            buckets.setdefault((b, (v >> (b * 8)) & 0xFF), []).append((p, v))
+    parent = {}
+
+    def find(a):
+        r = a
+        while parent.get(r, r) != r:
+            r = parent[r]
+        while parent.get(a, a) != a:
+            parent[a], a = r, parent[a]
+        return r
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for lst in buckets.values():
+        if len(lst) < 2 or len(lst) > 400:
+            continue                      # 400+ 张同段（纯色/截图）跳过，免得平方级爆掉
+        for i in range(len(lst)):
+            pi, vi = lst[i]
+            for j in range(i + 1, len(lst)):
+                pj, vj = lst[j]
+                if bin(vi ^ vj).count("1") <= maxdiff:
+                    union(pi, pj)
+    groups = {}
+    for p, _h in items:
+        groups.setdefault(find(p), []).append(p)
+    out = [g for g in groups.values() if 2 <= len(g) <= 40]
+    out = [g for g in out if len({_stem_key(p) for p in g}) > 1]
+    out.sort(key=len, reverse=True)
+    return out
+
+
+def sim_status():
+    load_ph()
+    id_of = {}
+    for p in FILES:
+        id_of[p] = fid(p)
+    gs = []
+    for g in SIM.get("groups") or []:
+        ids = [id_of[p] for p in g if p in id_of]
+        if len(ids) >= 2:
+            gs.append({"ids": ids, "n": len(ids)})
+    scanned = sum(1 for p in FILES if _ph.get(p))
+    return {"ok": True, "running": SIM["running"], "done": SIM["done"], "total": SIM["total"],
+            "msg": SIM["msg"], "at": SIM["at"], "scanned": scanned,
+            "groups": gs}
+
+
+def sim_start():
+    if SIM["running"]:
+        return sim_status()
+    load_ph()
+    paths = [p for p in FILES if os.path.splitext(p)[1].lower() not in VIDEO_EXT]
+    SIM.update(running=True, done=0, total=len(paths), msg="正在读缩略图…")
+    if not paths:
+        SIM["running"] = False
+        return sim_status()
+
+    def run():
+        try:
+            for i, p in enumerate(paths):
+                SIM["done"] = i + 1
+                if _ph.get(p):
+                    continue
+                try:
+                    tp = make_thumb(p)
+                    _ph[p] = _dh64(tp) if tp else ""
+                except Exception:
+                    _ph[p] = ""
+                if (i + 1) % 400 == 0:
+                    save_ph()
+                    SIM["msg"] = "已算 %d / %d" % (i + 1, len(paths))
+            save_ph()
+            SIM["msg"] = "正在归组…"
+            SIM["groups"] = sim_groups()
+            SIM["at"] = datetime.now().isoformat(timespec="seconds")
+            save_sim_groups()
+            SIM["msg"] = "完成"
+        except Exception:
+            traceback.print_exc()
+            SIM["msg"] = "出错了"
+        finally:
+            SIM.update(running=False, done=SIM["total"])
+
+    threading.Thread(target=run, daemon=True).start()
+    return sim_status()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -4983,6 +5469,37 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/ident":
             self.send_json(ident_status())
+            return
+        if path == "/api/snapshots":
+            self.send_json({"ok": True, "items": snap_list()})
+            return
+        if path == "/api/trash":
+            self.send_json(trash_list())
+            return
+        if path == "/api/progress":
+            self.send_json(progress_stats())
+            return
+        if path == "/api/similar":
+            self.send_json(sim_status())
+            return
+        if path.startswith("/trashthumb/"):
+            # 回收站里的图已经不在图库里，IDMAP 查不到；按台账路径取当初那张缩略图
+            rid = path.split("/")[-1]
+            tp = ""
+            try:
+                con = sqlite3.connect(DB, timeout=10)
+                _trash_init(con)
+                row = con.execute("select path from trash where id=?", (int(rid),)).fetchone()
+                con.commit()
+                con.close()
+                if row:
+                    tp = os.path.join(THUMBS, fid(row[0]) + ".jpg")
+            except Exception:
+                tp = ""
+            if tp and os.path.isfile(tp):
+                self.send_file(tp, "image/jpeg")
+            else:
+                self.send_error(404)
             return
         if path == "/api/import_plan":     # 导入对话框轮询「逐张按归类规则跑一遍」的后台进度
             self.send_json(dict(_CAMSCAN))
@@ -5466,27 +5983,11 @@ class Handler(BaseHTTPRequestHandler):
             if p not in PATHSET or not os.path.isfile(p):
                 self.send_json({"ok": False, "error": "文件不存在或不在图片库中"})
                 return
-            ok, msg = to_recycle_bin(p)
-            if not ok:
-                self.send_json({"ok": False, "error": msg})
+            snap_auto()
+            moved, failed = trash_send([p])
+            if not moved:
+                self.send_json({"ok": False, "error": (failed[0][1] if failed else "删除失败")})
                 return
-            # 清理标签与缩略图缓存
-            try:
-                con = sqlite3.connect(DB)
-                con.execute("delete from tags where path=?", (p,))
-                con.execute("delete from ident where path=?", (p,))
-                con.commit()
-                con.close()
-            except Exception:
-                pass
-            tp = os.path.join(THUMBS, fid(p) + ".jpg")
-            if os.path.exists(tp):
-                try:
-                    os.remove(tp)
-                except Exception:
-                    pass
-            purge_video_cache(p)
-            remove_from_index([p])
             self.send_json({"ok": True, "path": p})
             return
         if u.path == "/api/phone/pick":
@@ -5540,34 +6041,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/delete_batch":
             d = json.loads(body)
             paths = d.get("paths", [])
-            done, failed = [], []
-            for p in paths[:10]:  # 每批最多 10 个，符合小批量原则
-                if p not in PATHSET or not os.path.isfile(p):
-                    failed.append([p, "文件不存在"])
-                    continue
-                ok, msg = to_recycle_bin(p)
-                if not ok:
-                    failed.append([p, msg])
-                    continue
-                done.append(p)
-            if done:
-                con = sqlite3.connect(DB)
-                for p in done:
-                    con.execute("delete from tags where path=?", (p,))
-                    con.execute("delete from ident where path=?", (p,))
-                    tp = os.path.join(THUMBS, fid(p) + ".jpg")
-                    if os.path.exists(tp):
-                        try:
-                            os.remove(tp)
-                        except Exception:
-                            pass
-                    purge_video_cache(p)
-                con.commit()
-                con.close()
-                album_purge(done)
-            remove_from_index(done)
-            self.send_json({"ok": True, "deleted": done, "count": len(done), "failed": failed})
-            return
+            if paths:
+                snap_auto()
+            moved, failed = trash_send(paths)
+            self.send_json({"ok": True, "deleted": moved, "count": len(moved), "failed": failed})
             return
         if u.path == "/api/sync":
             try:
@@ -5697,6 +6174,59 @@ class Handler(BaseHTTPRequestHandler):
             _IDENT_LAST["stats"] = dict(_IDENT_LAST.get("stats") or {}, lost=0)
             save_ident_last()
             self.send_json({"ok": True, "forgot": n})
+            return
+        if u.path == "/api/snapshots":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            act = (d.get("action") or "list") if isinstance(d, dict) else "list"
+            if act == "create":
+                name = snap_make("manual")
+                self.send_json({"ok": bool(name), "name": name or "",
+                                "error": "" if name else "快照失败", "items": snap_list()})
+            elif act == "restore":
+                r = snap_restore(d.get("name"))
+                r["items"] = snap_list()
+                self.send_json(r)
+            elif act == "delete":
+                r = snap_delete(d.get("name"))
+                r["items"] = snap_list()
+                self.send_json(r)
+            else:
+                self.send_json({"ok": True, "items": snap_list()})
+            return
+        if u.path == "/api/trash":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            act = (d.get("action") or "list") if isinstance(d, dict) else "list"
+            if act == "restore":
+                r = trash_restore(d.get("ids") or [])
+                r.update(trash_list())
+                r["ok"] = True
+                self.send_json(r)
+            elif act == "purge":
+                r = trash_purge(d.get("ids") or [])
+                r.update(trash_list())
+                r["ok"] = True
+                self.send_json(r)
+            elif act == "empty":
+                r = trash_empty()
+                r.update(trash_list())
+                r["ok"] = True
+                self.send_json(r)
+            else:
+                self.send_json(trash_list())
+            return
+        if u.path == "/api/similar":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            act = (d.get("action") or "status") if isinstance(d, dict) else "status"
+            self.send_json(sim_start() if act == "start" else sim_status())
             return
         self.send_error(404)
 
