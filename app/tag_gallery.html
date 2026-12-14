@@ -1536,6 +1536,8 @@ body.trashview #tlRail{display:none}
  color:var(--sub);cursor:default;pointer-events:none;font-variant-numeric:tabular-nums;
  padding:3px 0;transition:color .12s,opacity .12s;z-index:3}
 .tl-yr.on{color:var(--fg);font-weight:600}
+/* 挤不下（和上一个年份不足 20px）的年份直接不显示，保证数字之间永远留得开 */
+.tl-yr.hid{display:none}
 /* 小横条压到某个年份上时，那个数字先让位（照片应用也是这样，位置被把手占住就不显示年份了） */
 .tl-yr.off{opacity:0;pointer-events:none}
 .tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:#fff;color:#1b1b1b;font-size:11px;
@@ -8192,28 +8194,31 @@ function renderRail(){
   TL_YEARS.forEach(t=>{t.count=tot[t.label.slice(0,4)]||0});
  }
  const frag=document.createDocumentFragment();
- /* 年份按内容比例分布，末尾几个年份常挤成一片；排不下时统一按最小间距往下顶 */
+ /* 年份按内容比例落位。早年内容少、几个年份会挤成一坨：挤到小于最小间距的就干脆不显示
+   （照片应用也是这么做的，宁可少几个数字，也不让两行年份叠在一起） */
  const railH=Math.max(120,(rail.clientHeight||document.documentElement.clientHeight)-96-16);
- const MIN_GAP=16;
+ const MIN_GAP=20;
  let prevPx=-1e9;
  TL_YEARS.forEach(p=>{
   const d=document.createElement('div');
   d.className='tl-yr';
   d.textContent=p.label.replace('年','');
   d.dataset.y=p.y;
-  let px=Math.max(0,Math.min(railH,p.y/H*railH));
-  if(px-prevPx<MIN_GAP)px=prevPx+MIN_GAP;
-  prevPx=px;
+  const px=Math.max(0,Math.min(railH,p.y/H*railH));
+  const keep=(px-prevPx)>=MIN_GAP;      /* 和上一个「已显示」的年份不够 20px，就不显示它 */
   p._px=px;
+  p._show=keep;
+  if(keep)prevPx=px;
   d.style.top=px+'px';
   d.dataset.px=px;
+  if(!keep)d.classList.add('hid');
   /* 年份只是「刻度文字」，不接鼠标：接了就抢走右缘的 mousemove，
      横条一到数字上就卡住不动（点年份跳转由整条 rail 统一处理） */
   frag.appendChild(d);
  });
  inner.replaceChildren(frag);
- /* 把每个年份的纵向位置缓存下来，鼠标移动时只比对、不再查 DOM */
- TL_YROWS=[...inner.querySelectorAll('.tl-yr')].map(el=>(
+ /* 把每个「露出来的」年份的纵向位置缓存下来，鼠标移动时只比对、不再查 DOM */
+ TL_YROWS=[...inner.querySelectorAll('.tl-yr:not(.hid)')].map(el=>(
   {el:el,py:96+(parseFloat(el.dataset.px)||0),off:false}));
  syncRailNow();
 }
