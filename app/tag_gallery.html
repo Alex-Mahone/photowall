@@ -386,7 +386,11 @@ html.multi .card{cursor:pointer}
 .wall{padding-bottom:60px;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
 /* 右侧时间轴占的是窗口右缘一条竖带（position:fixed），不占文档流；
    开着它时给墙留出比条带更宽的右边距，图不再被那条轨道压住 */
-html.tl-rail .wall{margin-right:26px}
+html.tl-rail .wall{margin-right:44px}
+/* 照片应用没有可见滚动条：开时间轴时把原生滚动条隐掉，别让它夹在年份文字旁边 */
+html.tl-rail{scrollbar-width:none}
+html.tl-rail ::-webkit-scrollbar{width:0;height:0}
+html.tl-rail ::-webkit-scrollbar-thumb{background:transparent}
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
@@ -1514,14 +1518,17 @@ body.trashview #tlRail{display:none}
 .srow{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--sub);padding:3px 0}
 .srow .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---------- 右侧时间轴 ---------- */
-#tlRail{position:fixed;right:4px;top:0;bottom:0;width:22px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
+/* 学 Windows 照片的样式：右边只放年份文字，没有轨道也没有刻度条；
+   滚动时旁边浮一个小气泡写着当前月份，停下就淡出 */
+#tlRail{position:fixed;right:0;top:0;bottom:0;width:58px;z-index:42;opacity:0;pointer-events:none;transition:opacity .25s}
 #tlRail.on{opacity:1}
-/* 一根细竖轨 + 横压其上的短刻度：这样看起来是时间轴，而不是一串悬空的小点 */
-#tlRail .tl-in{position:absolute;top:104px;bottom:18px;right:11px;width:2px;border-radius:99px;background:color-mix(in srgb,var(--fg) 16%,transparent)}
-.tl-tick{position:absolute;right:5px;width:10px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--fg) 34%,transparent);cursor:pointer;pointer-events:auto;transition:background .12s,width .12s}
-.tl-tick.yr{width:16px;height:5px;right:2px;background:color-mix(in srgb,var(--fg) 62%,transparent)}
-.tl-tick:hover{background:var(--accent);width:18px;right:1px;height:4px}
-.tl-tip{position:fixed;right:26px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
+#tlRail .tl-in{position:absolute;top:96px;bottom:16px;right:0;left:0}
+.tl-yr{position:absolute;right:13px;transform:translateY(-50%);font-size:11px;line-height:1;
+ color:var(--sub);cursor:pointer;pointer-events:auto;font-variant-numeric:tabular-nums;
+ padding:3px 0;transition:color .12s}
+.tl-yr:hover{color:var(--accent)}
+.tl-yr.on{color:var(--fg);font-weight:600}
+.tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
 /* ---------- 灯箱整理模式提示 ---------- */
 #reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
 #reviewBar b{color:#ffd479;font-weight:600}
@@ -1761,7 +1768,7 @@ body.trashview #tlRail{display:none}
   </div>
   <div class="set-item">
     <span class="title">浏览辅助</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点刻度跳到那个月）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
     <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。</div>
   </div>
@@ -4012,6 +4019,7 @@ function syncFloat(){
  /* 没有月份可显示（按名称/大小等排序时）就别挂一块空浮标 */
  const canShow=!!curLabel&&view.layout!=='list'&&(view.dateMode==='dynamic'||view.layout==='waterfall');
  f.classList.toggle('show',canShow);
+ if(typeof syncRailNow==='function')syncRailNow(curLabel);
 }
 window.addEventListener('scroll',onScroll,{passive:true});
 $('toTop').addEventListener('click',()=>{
@@ -8145,25 +8153,46 @@ function ensureRawPairs(){
 }
 function isPairedRaw(x){return !!(x&&x._pairedTo&&settings.rawPair)}
 
-/* ---------- 右侧时间轴：每月一条刻度，点一下跳到那个月 ---------- */
+/* ---------- 右侧时间轴：按 Windows 照片的做法，只列年份文字（点一下跳到那一年），
+   滚动时在左边浮一个「2026年12月」的小气泡标出当前位置 ---------- */
+let TL_YEARS=[],TL_MONTHS=[];
 function renderRail(){
  const rail=$('tlRail'),inner=$('tlIn');
  if(!rail||!inner)return;
- if(!settings.tlRail||!POS.length||!(WALLH>0)){rail.classList.remove('on');inner.innerHTML='';return}
+ if(!settings.tlRail||!POS.length||!(WALLH>0)){
+  rail.classList.remove('on');inner.innerHTML='';TL_YEARS=[];TL_MONTHS=[];TL_CUR_YEAR='';
+  return;
+ }
  rail.classList.add('on');
  const gt=gridTopDoc(),H=Math.max(1,WALLH);
+ TL_MONTHS=POS.filter(p=>p.band&&p.gkey&&/^\d{4}年(\d+月)?$/.test(p.label||''));
+ /* 月份带里没有单独的「2026年」这种带，年份从每年第一个月的前四位推出来 */
+ TL_YEARS=[];
+ TL_MONTHS.forEach(p=>{
+  const yy=String(p.label).slice(0,4);
+  if(TL_YEARS.length&&TL_YEARS[TL_YEARS.length-1].label===yy+'年')return;
+  TL_YEARS.push({label:yy+'年',y:p.y,count:0});
+ });
+ if(TL_YEARS.length){
+  const tot={};
+  TL_MONTHS.forEach(p=>{const yy=String(p.label).slice(0,4);tot[yy]=(tot[yy]||0)+(p.count||0)});
+  TL_YEARS.forEach(t=>{t.count=tot[t.label.slice(0,4)]||0});
+ }
  const frag=document.createDocumentFragment();
- let lastY=-99;
- POS.forEach(p=>{
-  if(!p.band||!p.gkey)return;
-  const yr=/^\d{4}年$/.test(p.label||'')||/年1月$/.test(p.label||'');
-  const pct=Math.max(0,Math.min(99.4,p.y/H*100));
-  /* 月份挤在一起时同一位置会叠出十几条，看不清还更容易点错：4px 内只留第一条（整年刻度除外） */
-  if(!yr&&pct-lastY<0.7&&pct>lastY)return;
-  lastY=pct;
+ /* 年份按内容比例分布，末尾几个年份常挤成一片；排不下时统一按最小间距往下顶 */
+ const railH=Math.max(120,(rail.clientHeight||document.documentElement.clientHeight)-96-16);
+ const MIN_GAP=16;
+ let prevPx=-1e9;
+ TL_YEARS.forEach(p=>{
   const d=document.createElement('div');
-  d.className='tl-tick'+(yr?' yr':'');
-  d.style.top=pct+'%';
+  d.className='tl-yr';
+  d.textContent=p.label.replace('年','');
+  d.dataset.y=p.y;
+  let px=Math.max(0,Math.min(railH,p.y/H*railH));
+  if(px-prevPx<MIN_GAP)px=prevPx+MIN_GAP;
+  prevPx=px;
+  p._px=px;
+  d.style.top=px+'px';
   const label=(p.label||'')+(p.count?(' · '+p.count+' 张'):'');
   d.onmouseenter=()=>{const r=d.getBoundingClientRect(),tip=$('tlTip');if(!tip)return;
    tip.textContent=label;tip.style.display='block';tip.style.top=Math.round(r.top+r.height/2)+'px'};
@@ -8172,6 +8201,19 @@ function renderRail(){
   frag.appendChild(d);
  });
  inner.replaceChildren(frag);
+ syncRailNow();
+}
+/* 只跟着滚动把「当前这一年」标深一点，别的什么都不画（对齐照片应用那种极简样子）。
+   当前月份取 syncFloat() 已经算好的那一组，省得再算一遍滚动位置 */
+let TL_CUR_YEAR='';
+function syncRailNow(curLabel){
+ const rail=$('tlRail');
+ if(!rail||!rail.classList.contains('on')||!TL_YEARS.length)return;
+ if(curLabel===undefined){const g=(typeof topmostGroup==='function')?topmostGroup():null;curLabel=g?g.label:''}
+ const yy=String(curLabel||'').slice(0,4);
+ if(!/^\d{4}$/.test(yy)||yy===TL_CUR_YEAR)return;
+ TL_CUR_YEAR=yy;
+ rail.querySelectorAll('.tl-yr').forEach(el=>el.classList.toggle('on',el.textContent===yy));
 }
 $('tlRail').addEventListener('mouseleave',()=>{const tip=$('tlTip');if(tip)tip.style.display='none'});
 
