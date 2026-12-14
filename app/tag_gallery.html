@@ -1528,17 +1528,19 @@ body.trashview #tlRail{display:none}
 #tlRail:not(.on) .tl-hit{pointer-events:none}
 /* 当前位置的把手：照片应用画的是右缘一小截横杠（不是竖滚动条），
    鼠标进来时和日期气泡一起出现，按住它就是拖动定位 */
-#tlRail .tl-bar{position:absolute;right:0;width:12px;height:3px;border-radius:1.5px;z-index:5;
- background:var(--fg);opacity:0;transition:opacity .15s;pointer-events:none}
+#tlRail .tl-bar{position:absolute;right:0;top:0;width:12px;height:3px;border-radius:1.5px;z-index:5;
+ background:var(--fg);opacity:0;transition:opacity .15s;pointer-events:none;will-change:transform}
 #tlRail.hot .tl-bar{opacity:1}
+/* 年份是刻度文字，不吃鼠标事件：一旦吃了，右缘的 mousemove 会断在数字上，横条就卡在那儿 */
 .tl-yr{position:absolute;right:12px;transform:translateY(-50%);font-size:11px;line-height:1;
- color:var(--sub);cursor:pointer;pointer-events:auto;font-variant-numeric:tabular-nums;
+ color:var(--sub);cursor:default;pointer-events:none;font-variant-numeric:tabular-nums;
  padding:3px 0;transition:color .12s,opacity .12s;z-index:3}
-.tl-yr:hover{color:var(--accent)}
 .tl-yr.on{color:var(--fg);font-weight:600}
 /* 小横条压到某个年份上时，那个数字先让位（照片应用也是这样，位置被把手占住就不显示年份了） */
 .tl-yr.off{opacity:0;pointer-events:none}
-.tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:rgba(17,17,17,.86);color:#fff;font-size:11px;pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
+.tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:8px;background:#fff;color:#1b1b1b;font-size:11px;
+ box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.06);pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
+:root[data-theme="dark"] .tl-tip{background:#2f2f2f;color:#f2f2f2;box-shadow:0 2px 8px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.08)}
 /* ---------- 灯箱整理模式提示 ---------- */
 #reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
 #reviewBar b{color:#ffd479;font-weight:600}
@@ -8205,14 +8207,14 @@ function renderRail(){
   p._px=px;
   d.style.top=px+'px';
   d.dataset.px=px;
-  const label=(p.label||'')+(p.count?(' · '+p.count+' 张'):'');
-  d.onmouseenter=()=>{const r=d.getBoundingClientRect(),tip=$('tlTip');if(!tip)return;
-   tip.textContent=label;tip.style.display='block';tip.style.top=Math.round(r.top+r.height/2)+'px'};
-  d.onmouseleave=()=>{const tip=$('tlTip');if(tip)tip.style.display='none'};
-  d.onclick=()=>{window.scrollTo({top:Math.max(0,gt+p.y-72),behavior:'smooth'})};
+  /* 年份只是「刻度文字」，不接鼠标：接了就抢走右缘的 mousemove，
+     横条一到数字上就卡住不动（点年份跳转由整条 rail 统一处理） */
   frag.appendChild(d);
  });
  inner.replaceChildren(frag);
+ /* 把每个年份的纵向位置缓存下来，鼠标移动时只比对、不再查 DOM */
+ TL_YROWS=[...inner.querySelectorAll('.tl-yr')].map(el=>(
+  {el:el,py:96+(parseFloat(el.dataset.px)||0),off:false}));
  syncRailNow();
 }
 /* 只跟着滚动把「当前这一年」标深一点，别的什么都不画（对齐照片应用那种极简样子）。
@@ -8266,26 +8268,28 @@ function railPill(clientY,label){
    不在右缘时退回按滚动进度摆；高度固定 3px，是把手不是滚动条 */
 let TL_HOT_T=0;
 let TL_HOVER_Y=null;
+let TL_YROWS=[];
 function syncRailBar(clientY){
  const rail=$('tlRail'),bar=$('tlBar');
  if(!rail||!bar||!rail.classList.contains('on'))return;
  const H=Math.max(1,WALLH);
- const span=Math.max(1,(document.documentElement.clientHeight||window.innerHeight)-96-16);
+ const span=Math.max(1,railTrackH());
  const hy=(typeof clientY==='number')?clientY:TL_HOVER_Y;
  let pct=Math.min(1,Math.max(0,(window.scrollY-gridTopDoc())/H));
  if(hy!=null){
   const inner=$('tlIn'),ir=inner?inner.getBoundingClientRect():null;
   if(ir)pct=Math.min(1,Math.max(0,(hy-ir.top)/Math.max(1,ir.height)));
  }
- bar.style.top=(96+pct*span)+'px';
+ const barY=Math.round(96+pct*span);
+ bar.style.transform='translate3d(0,'+barY+'px,0)';
  /* 滚动时也把横杠亮一下（原生滚动条就是这样），停手 0.9 秒收掉，除非鼠标还停在右缘 */
  rail.classList.add('hot');
- /* 横条压在哪个年份上，就把那个数字收起来（照片应用也是让把手顶替年份），离开右缘再放回来 */
- const barY=parseFloat(bar.style.top)||0;
- rail.querySelectorAll('.tl-yr').forEach(el=>{
-  const py=96+(parseFloat(el.dataset.px)||0);
-  el.classList.toggle('off',Math.abs(py-barY)<9);
- });
+ /* 横条压在哪个年份上，就把那个数字收起来（照片应用也是让把手顶替年份），离开右缘再放回来。
+    只改「状态真的变了」的那一个，别每次移动都把一排数字重排一遍 */
+ for(let i=0;i<TL_YROWS.length;i++){
+  const r=TL_YROWS[i],want=Math.abs(r.py-barY)<9;
+  if(want!==r.off){r.off=want;r.el.classList.toggle('off',want)}
+ }
  clearTimeout(TL_HOT_T);
  TL_HOT_T=setTimeout(()=>{
   const r=$('tlRail');
@@ -8294,7 +8298,12 @@ function syncRailBar(clientY){
 }
 /* 横条收起时把所有年份数字放回来 */
 function tlClearBarOff(){
- document.querySelectorAll('#tlRail .tl-yr.off').forEach(el=>el.classList.remove('off'));
+ TL_YROWS.forEach(r=>{if(r.off){r.off=false;r.el.classList.remove('off')}});
+}
+/* 轨道可用的高度（和 renderRail 里算年份位置的算法一致） */
+function railTrackH(){
+ const rail=$('tlRail');
+ return Math.max(120,((rail&&rail.clientHeight)||document.documentElement.clientHeight)-96-16);
 }
 (function initRailHit(){
  const rail=$('tlRail'),hit=$('tlHit');
@@ -8307,14 +8316,16 @@ function tlClearBarOff(){
   syncRailBar(e.clientY);
  });
  rail.addEventListener('mouseleave',()=>{TL_DRAG=false;TL_HOVER_Y=null;rail.classList.remove('hot');tlClearBarOff();railPill(0,'')});
- hit.addEventListener('mousemove',e=>{
+ /* 事件挂在整条 rail 上而不是只挂命中带：鼠标压到年份数字上时事件会冒泡到这里，
+   横条就能一路跟手滑过去，不会在数字那一行卡住 */
+ rail.addEventListener('mousemove',e=>{
   if(!settings.tlRail||TL_DRAG)return;
   TL_HOVER_Y=e.clientY;
   const y=railYFromClient(e.clientY),m=railMonthAt(y);
   railPill(e.clientY,m?m.label:'');
   syncRailBar(e.clientY);          /* 横条跟着鼠标走，不滚动；要点下去才跳 */
  });
- hit.addEventListener('mousedown',e=>{
+ rail.addEventListener('mousedown',e=>{
   if(!settings.tlRail||e.button!==0)return;
   e.preventDefault();
   TL_DRAG=true;TL_HOVER_Y=e.clientY;rail.classList.add('hot');syncRailBar(e.clientY);
@@ -8322,7 +8333,7 @@ function tlClearBarOff(){
   const m=railMonthAt(y);railPill(e.clientY,m?m.label:'');
   railJump(y);
  });
- hit.addEventListener('contextmenu',e=>e.preventDefault());
+ rail.addEventListener('contextmenu',e=>e.preventDefault());
  window.addEventListener('mousemove',e=>{
   if(!TL_DRAG)return;
   /* 松手可能发生在窗口外，收不到 mouseup：靠「没有按键按下」判定拖拽已经结束，避免气泡卡住 */
