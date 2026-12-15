@@ -527,7 +527,10 @@ html.rz-nofx .card img{transition:none!important}
 .card.sel .pick svg path{opacity:1}
 .card .badge-hidden{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}   /* 右上让给勾选框，角标挪到左上 */
 .card .badge-vid{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
-.card .badge-raw{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px}
+/* RAW 角标本身就是切换按钮：默认画 JPEG、点一下换成同名 RAW 原片，再点切回 */
+.card .badge-raw{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;border:0;font-family:inherit;cursor:pointer;transition:background .15s,color .15s}
+.card .badge-raw:hover{background:rgba(0,0,0,.82)}
+.card .badge-raw.on{background:var(--accent);color:#fff}
 .card .badge-vid + .badge-raw{right:auto;left:7px}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
 .card .ov{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;
@@ -1689,6 +1692,7 @@ body.trashview #tlRail{display:none}
   <button class="tbtn" id="btnRot" title="旋转 90°（R）" aria-label="旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
   <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
+  <button class="tbtn" id="btnSrc" title="看 RAW 原片（同名的 .ARW，只换画面，标签仍记在 JPEG 上）" aria-label="看 RAW 原片" style="display:none"><svg viewBox="0 0 24 24"><rect x="2.6" y="4.9" width="18.8" height="14.2" rx="2.2"/><text x="12" y="15" text-anchor="middle" font-size="6.1" font-weight="700" font-family="inherit" letter-spacing=".2" fill="currentColor" stroke="none">RAW</text></svg></button>
   <button class="tbtn" id="btnHide" title="隐藏此图" aria-label="隐藏此图"><svg class="ic-eyeoff" viewBox="0 0 24 24"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="tbtn danger" id="btnDel" title="删除（送入回收站）" aria-label="删除"><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
   <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
@@ -3961,7 +3965,24 @@ function card(x,p){
  }
  if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
  if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
- if(x._rawId&&settings.rawPair)ph.insertAdjacentHTML('beforeend','<span class="badge-raw" title="同目录有同名 RAW 原片，已合并成一格">RAW</span>');
+ /* RAW 角标可点：原地在「JPEG ↔ RAW 原片」之间换画面。只换显示，标签/评分仍记在 JPEG 上 */
+if(x._rawId&&settings.rawPair){
+ const rawX=byId(x._rawId);
+ if(rawX){
+  const rb=document.createElement('button');
+  rb.type='button';rb.className='badge-raw';rb.textContent='RAW';
+  rb.title='看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）';
+  rb.onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   const on=!rb.classList.contains('on');
+   rb.classList.toggle('on',on);
+   rb.textContent=on?'JPEG':'RAW';
+   rb.title=on?('回到 '+x.name):('看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）');
+   img.src=thumbUrl(on?rawX.id:x.id);
+  };
+  ph.appendChild(rb);
+ }
+}
  /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
  const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
  d.appendChild(ph);
@@ -5549,6 +5570,13 @@ function openLb(id){
  if(prev&&isVideo(prev)&&!isVid)mpvClose();
  if(lbZoom)setZoom(false);            /* 翻到下一张回适应窗口，别把上一张的 1:1 滚位带过去 */
  lbMode='fit';syncViewBtns();          /* 观看模式跟着复位：新图默认「适应」 */
+ /* RAW 原片按钮：只有这格确实配了同名 RAW、且开关打开时才出现；翻图一律回 JPEG */
+ {const rawX=(!isVid&&x._rawId&&settings.rawPair)?byId(x._rawId):null;
+  lbRawOn=false;lbRawId=rawX?rawX.id:null;
+  const bs=$('btnSrc');
+  if(bs){bs.style.display=rawX?'':'none';bs.classList.remove('on');
+   bs.title=rawX?('看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）'):'';
+   bs.setAttribute('aria-label','看 RAW 原片')}}
  lbRot=0;                             /* 旋转只作用于当前这张，翻图回正 */
  const lb=$('lb'),im=$('big'),vid=$('bigvid');
  im.style.transform='';               /* 视频不跑 fitBig，这里顺手清掉上一张留下的角度 */
@@ -6264,6 +6292,8 @@ new ResizeObserver(()=>{if(!lbZoom)requestAnimationFrame(fitBig)}).observe(docum
 
 /* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
 let lbZoom=false,lbScale=0,lbMode='fit',zoomDrag=false,zoomPending=null,panSt=null;
+/* 大图里当前看的是不是 RAW 原片（lbRawId = 那张 .ARW 的 id；只换画面，不改标签归属） */
+let lbRawOn=false,lbRawId=null;
 /* 以某个屏幕点为锚改缩放：改完让同一个「图内相对位置」仍停在该点下面 */
 function withAnchor(clientX,clientY,fn){
  const m=$('lbmain'),box=$('bigbox'),r=box.getBoundingClientRect();
@@ -6364,6 +6394,26 @@ window.addEventListener('mousemove',e=>{
 window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan');syncLBCursor()}});
 $('btnFit').onclick=()=>setFitMode();
 $('btnRaw').onclick=()=>{lbMode='raw';setZoom(true,null,1)};
+/* 大图切 RAW 原片：/preview 走后端 rawpy 真解码（长边 2600），不是拿内嵌小图糊上去。
+   只换画面，当前这张的标签/评分/备注仍写在 JPEG 上；翻页自动回 JPEG。 */
+function switchLbSrc(){
+ const x=shown[cur];if(!x||!lbRawId)return;
+ const raw=byId(lbRawId);if(!raw)return;
+ const im=$('big');if(!im)return;
+ lbRawOn=!lbRawOn;
+ if(lbZoom)setZoom(false);
+ lbMode='fit';syncViewBtns();
+ const bs=$('btnSrc');
+ if(bs){bs.classList.toggle('on',lbRawOn);
+  bs.title=lbRawOn?('回到 '+x.name):('看 RAW 原片 '+raw.name+'（只换画面，标签仍记在 JPEG 上）')}
+ $('lbcats').textContent=x.cat+' · '+(lbRawOn?raw.ext+' 原片 · '+raw.mb+'MB':x.ext+' · '+x.mb+'MB');
+ $('lbstat').textContent='';
+ im.style.visibility='hidden';
+ im.onload=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
+ im.onerror=()=>{im.style.visibility='';toast('RAW 预览取不到，已退回 JPEG')};
+ im.src=lbRawOn?previewUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
+}
+$('btnSrc').onclick=()=>switchLbSrc();
 $('btnRot').onclick=()=>rotateBy(90);
 /* 旋转只在看图时有意义：不动原文件，只转当前画面，翻到下一张自动回正 */
 function rotateBy(deg){
@@ -6417,6 +6467,7 @@ function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSe
  mpvClose();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
  l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnFit').style.display='';$('btnRaw').style.display='';
+ lbRawOn=false;lbRawId=null;$('btnSrc').style.display='none';$('btnSrc').classList.remove('on');
  if(scrFull){
   scrFull=false;$('btnScreenFull').classList.remove('on');
   try{fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'}).catch(()=>{})}catch(e){}
@@ -6963,6 +7014,8 @@ document.onkeydown=e=>{
  if(e.key==='1'){if(!isVideo(shown[cur])){if(lbMode==='raw'){setFitMode()}else{lbMode='raw';setZoom(true,null,1)}}return}
  if(e.key==='0'){if(!isVideo(shown[cur]))setFitMode();return}
  if((e.key==='r'||e.key==='R')&&!typing){e.preventDefault();rotateBy(90);return}
+ /* W = 在 JPEG 与同名 RAW 原片之间切换（同那张格子的 RAW 角标） */
+ if((e.key==='w'||e.key==='W')&&!typing&&!isVideo(shown[cur])){e.preventDefault();switchLbSrc();return}
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
