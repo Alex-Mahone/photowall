@@ -3150,25 +3150,33 @@ function toast(msg,act){
  t._t=setTimeout(()=>t.style.display='none',(act&&act.keep)||3200);
 }
 /* 删除二次确认：自绘弹框，返回 Promise<boolean>。设置里关掉确认就直接放行。
-   原来的 window.confirm 样式跟界面不搭、在 WebView2 里还会被外壳窗口挡住焦点，改用页面内弹层。 */
+   原来的 window.confirm 样式跟界面不搭、在 WebView2 里还会被外壳窗口挡住焦点，改用页面内弹层。
+   opt.anchor：确认框钉在哪个按钮底下（清空回收站这类页面上的按钮）；
+   opt.okText / opt.cancelText：按钮文字（默认「确定删除N张 / 取消」）。 */
 let dcResolve=null;
-function confirmDelete(msg,n){
+function confirmDelete(msg,n,opt){
  if(!settings.confirmDelete)return Promise.resolve(true);
+ opt=opt||{};
  return new Promise(resolve=>{
   dcResolve=resolve;
   $('dcMsg').textContent=String(msg||'').replace(/\n+/g,' · ');   /* 隐藏但保留给读屏/调试 */
-  $('dcOk').textContent=n>0?('确定删除'+n+'张'):'确定删除';
+  $('dcOk').textContent=opt.okText||(n>0?('确定删除'+n+'张'):'确定删除');
+  $('dcCancel').textContent=opt.cancelText||'取消';
   const m=$('delConfirm');
   const box=m.querySelector('.dlgbox');
   /* 跟着“点的是哪个删除键”走：
+     ⓪ 显式指定的 anchor（回收站的「清空回收站」等）→ 按钮正下方
      ① 灯箱顶栏右上角的删除 → 正下方（top 定位，.below）
      ② 批量栏「删除所选」→ 正上方（bottom 定位）
      ③ 都没有（比如引用在别处）→ 屏幕底部中间
      可见性用 getClientRects 判断：固定定位元素的 offsetParent 恒为 null，不能用它 */
-  const lbDel=$('btnDel'),batch=$('batchDel');
+  const lbDel=$('btnDel'),batch=$('batchDel'),anchor=opt.anchor||null;
   const vis=el=>!!el&&el.getClientRects().length>0;
   let ax=null,below=null,above=null;
-  if(vis(lbDel)){
+  if(vis(anchor)){
+   const r=anchor.getBoundingClientRect();
+   ax=r.left+r.width/2;below=r.bottom+10;
+  }else if(vis(lbDel)){
    const r=lbDel.getBoundingClientRect();
    ax=r.left+r.width/2;below=r.bottom+10;
   }else if(vis(batch)){
@@ -8854,7 +8862,7 @@ $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
  b.disabled=true;
  try{
-  if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1)){
+  if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1,{anchor:$('tvEmpty'),okText:'确认清空'})){
    const r=await postJson('/api/trash',{action:'empty'});
    toast('已清空 '+((r.purged||[]).length)+' 个');
    closeTrashLb();
