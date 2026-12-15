@@ -5896,6 +5896,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lib":
             self.send_json(lib_payload())
             return
+        if path == "/api/phone/folders":
+            self.send_json(phone_folders())
+            return
         if path == "/api/phone/pick_state":
             self.send_json(phone_pick_state())
             return
