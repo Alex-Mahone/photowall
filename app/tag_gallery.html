@@ -1043,6 +1043,10 @@ body.filmdrag *{cursor:row-resize!important}
 /* 收起时移出屏外，但 box-shadow 会跟着渗进窗口左缘（大图里看着像箭头一侧的阴影）——
    和右侧 .panel 同样处理：只在展开时给阴影 */
 .panelL{position:fixed;top:0;left:0;bottom:0;width:var(--plw,298px);max-width:88vw;background:var(--card);color:var(--fg);z-index:120;transform:translateX(-105%);transition:transform .22s ease,box-shadow .22s ease;box-shadow:none;padding:16px 12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+/* 左栏自己的滚动条整个隐掉：留着的话，细灰滑块紧贴面板右缘，和 pinned 的 1px 描边并排，
+   看着就是「面板侧面两条阴影」。滚轮/触控板照旧能滚。 */
+.panelL{scrollbar-width:none;-ms-overflow-style:none}
+.panelL::-webkit-scrollbar{width:0;height:0}
 /* 左栏右缘的拖拽条：只在「锁定左栏」且未收起时出现，拖动改 --plw（清单第 22 条） */
 #splitL{position:fixed;top:0;bottom:0;left:var(--plw,298px);width:9px;margin-left:-4px;cursor:col-resize;z-index:121;display:none;touch-action:none}
 body.pinleft:not(.notree) #splitL{display:block}
