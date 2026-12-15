@@ -68,11 +68,15 @@ _PHONE = {"key": None, "since": 0.0}
 PHONE_PICK = os.path.join(BASE_DIR, "phone_pick.json")
 PHONE_PICK_PS = os.path.join(BASE_DIR, "phone_pick.ps1")
 PHONE_PICK_LOG = os.path.join(BASE_DIR, "phone_pick.log")
+# 手机整机全导的分两步：脚本先把 Internal Storage 里的月份文件夹名字列出来（只列文件夹，不点进去数文件——
+# MTP 上枚举文件会卡死），页面勾完把名字写进这个文件，脚本看到就只拷这几个
+PHONE_SEL = os.path.join(BASE_DIR, "phone_sel.json")
 PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest)
 $ErrorActionPreference = "Stop"
-function W($stage, $src, $sig, $note) {
+function W($stage, $src, $sig, $note, $list) {
   $o = [ordered]@{ stage = $stage; src = $src; sig = $sig }
   if ($note) { $o["note"] = $note }
+  if ($list) { $o["list"] = @($list) }
   [IO.File]::WriteAllText($Out, ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
 }
 W "picking" "" ""
@@ -149,7 +153,7 @@ public static class PickFolder {
 }
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
-$raw = [PickFolder]::Pick("选择手机里的文件夹：选 Internal Storage 就整机全导；进一层选单个月份只导那个月")
+$raw = [PickFolder]::Pick("选择手机里的文件夹：选 Internal Storage 会列出里面所有文件夹，勾着导；进一层选单个月份就只导那个月")
 if (-not $raw) { W "cancelled" "" ""; exit }
 $parts = $raw -split "`n", 2
 $p = $parts[0]
@@ -181,12 +185,30 @@ try {
   $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
   $storage = Find-Child $dev.GetFolder "Internal Storage"
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
-  # 选到 Internal Storage（或设备本身）这一层＝整机全导：把里面的文件夹一个个拷进暂存区，
-  # 系统目录跳过。注意：绝不能去枚举手机里文件夹的文件（MTP 上 Shell 会卡住，实测几分钟不动），
-  # 所以这里不判断有没有照片，全部照拷，非图片由后面的扫描自己筛掉
+  # 选到 Internal Storage（或设备本身）这一层＝整机全导，但照 30 个文件夹全拷会几十 GB、还要几十分钟，
+  # 所以分两步：先把这一层的文件夹名字列给页面（只列文件夹，不点进去数文件——MTP 上枚举文件会卡住），
+  # 用户勾完把名字写进 phone_sel.json，脚本看到才拷
   if ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
-    $picks = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
-    if (-not $picks.Count) { W "error" "Internal Storage 里没有可导的文件夹"; exit }
+    $kids = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
+    if (-not $kids.Count) { W "error" "Internal Storage 里没有可导的文件夹"; exit }
+    W "folders" $p ($kids.Count.ToString()) "" (@($kids | ForEach-Object { $_.Name }))
+    $selFile = [IO.Path]::Combine([IO.Path]::GetDirectoryName($Out), "phone_sel.json")
+    $tp = Get-Date
+    $sel = $null
+    while ($true) {
+      [System.Windows.Forms.Application]::DoEvents()
+      if (Test-Path -LiteralPath $selFile) {
+        try { $sel = Get-Content -LiteralPath $selFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $sel = $null }
+        Remove-Item -LiteralPath $selFile -Force -ErrorAction SilentlyContinue
+        break
+      }
+      if (((Get-Date) - $tp).TotalMinutes -gt 30) { W "cancelled" "" ""; exit }
+      Start-Sleep -Milliseconds 400
+    }
+    $want = @($sel.names) | Where-Object { $_ }
+    if (-not $want.Count) { W "cancelled" "" ""; exit }
+    $picks = @($kids | Where-Object { $want -contains $_.Name })
+    if (-not $picks.Count) { W "error" "勾选的文件夹在手机里没找到"; exit }
   } else {
     $one = Find-Child $storage.GetFolder $leaf
     if (-not $one) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
@@ -4812,6 +4834,11 @@ def phone_pick_start():
     try:
         phone_stage_clean()
         os.makedirs(PHONE_STAGE, exist_ok=True)
+        # 上一次遗留的勾选文件先删掉，不然新脚本一起床就当成已经选好了
+        try:
+            os.remove(PHONE_SEL)
+        except OSError:
+            pass
         io.open(PHONE_PICK_PS, "w", encoding="utf-8-sig", newline="").write(PHONE_PICK_PS_TEXT)
         io.open(PHONE_PICK, "w", encoding="utf-8").write(
             json.dumps({"stage": "picking", "src": "", "sig": "", "dest": PHONE_STAGE}, ensure_ascii=False))
@@ -4833,6 +4860,17 @@ def phone_pick_start():
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True}
+
+
+def phone_select(names):
+    """页面勾完 Internal Storage 里的文件夹后调这里：把名字写给还在等的那个 PowerShell。
+    空列表＝当作取消（脚本会写 cancelled 退出）。"""
+    try:
+        io.open(PHONE_SEL, "w", encoding="utf-8").write(
+            json.dumps({"names": [str(n) for n in (names or [])]}, ensure_ascii=False))
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "count": len(names or [])}
 
 
 def phone_pick_state():
@@ -6140,6 +6178,13 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(phone_open(str(d.get("what") or "phone")))
+            return
+        if u.path == "/api/phone/select":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(phone_select(d.get("names") if isinstance(d, dict) else None))
             return
         if u.path == "/api/phone/stage_clean":
             self.send_json(phone_stage_clean())
