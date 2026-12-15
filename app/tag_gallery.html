@@ -8617,7 +8617,22 @@ function railLabelAt(y){
  for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
  return cur?(String(cur.label||'').replace(/^\d{4}年/,'')||String(cur.label||'')):'';
 }
-function railJump(y){
+/* 轨道最上面那一点点 = 从头开始，最下面那一点点 = 直接到底。
+   按比例换算的话，压在最上端只能滚下去几十像素：月份标题被顶栏盖住、第一行还是缺一角，
+   看着就是「点了最上面却没到最顶上」。所以两头各留一条吸附带（用户要的「像滚动条那样点两头」） */
+function railEdgePick(clientY){
+ const inner=$('tlIn');
+ if(!inner||typeof clientY!=='number')return '';
+ const r=inner.getBoundingClientRect();
+ const Z=Math.max(20,Math.min(36,r.height*0.03));
+ if(clientY<=r.top+Z)return 'top';
+ if(clientY>=r.bottom-Z)return 'bottom';
+ return '';
+}
+function railJump(y,clientY){
+ const edge=railEdgePick(clientY);
+ if(edge==='top'){window.scrollTo({top:0,behavior:'auto'});return}
+ if(edge==='bottom'){window.scrollTo({top:document.documentElement.scrollHeight,behavior:'auto'});return}
  const gt=gridTopDoc();
  window.scrollTo({top:Math.max(0,gt+y-headH()-4)});
 }
@@ -8729,7 +8744,7 @@ function railSyncGeom(){
   TL_DRAG=true;TL_HOVER_Y=e.clientY;rail.classList.add('hot');syncRailBar(e.clientY);
   const y=railYFromClient(e.clientY);
   railPill(e.clientY,railLabelAt(y));
-  railJump(y);
+  railJump(y,e.clientY);
  });
  rail.addEventListener('contextmenu',e=>e.preventDefault());
  window.addEventListener('mousemove',e=>{
@@ -8738,7 +8753,7 @@ function railSyncGeom(){
   if(e.buttons===0){TL_DRAG=false;setTimeout(()=>{if(!TL_DRAG)railPill(0,'')},400);return}
   const y=railYFromClient(e.clientY);
   railPill(e.clientY,railLabelAt(y));
-  railJump(y);syncRailBar(e.clientY);
+  railJump(y,e.clientY);syncRailBar(e.clientY);
  });
  window.addEventListener('mouseup',()=>{
   if(!TL_DRAG)return;
