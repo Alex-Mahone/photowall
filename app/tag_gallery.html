@@ -4812,6 +4812,8 @@ async function refreshAfterDelete(){
   /* 导入/移动/删除都走这里：机型是后台按路径哈希扫的，这一轮可能有新路径没扫到，
      重开一次轮询（服务端见缺就补），补完再把 cam 带回来重算设备下拉。 */
   devPollDone=false;pollDevices();
+  /* 删除/导入/移动之后顺带把左栏「最近删除」的张数对齐，不用点进回收站才变 */
+  if(typeof refreshTrashCount==='function')refreshTrashCount();
  }catch(e){console.error('refreshAfterDelete',e)}
 }
 /* ---------- 图库切换（本机盘 / 移动硬盘） ---------- */
@@ -7311,7 +7313,7 @@ function flushPendingDelete(){
  const t=pendDelete;
  pendDelete={token:null,timer:null};
  if(t.timer)clearTimeout(t.timer);
- if(t.token)postDeleteApi('/api/delete_purge',{token:t.token});
+ if(t.token)postDeleteApi('/api/delete_purge',{token:t.token}).then(()=>refreshTrashCount());
 }
 function postDeleteApi(url,body){
  return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -7320,7 +7322,7 @@ function postDeleteApi(url,body){
 function schedulePurge(token){
  const timer=setTimeout(()=>{
   pendDelete={token:null,timer:null};
-  postDeleteApi('/api/delete_purge',{token:token});
+  postDeleteApi('/api/delete_purge',{token:token}).then(()=>refreshTrashCount());
  },8000);
  pendDelete={token:token,timer:timer};
 }
@@ -8683,6 +8685,15 @@ function trashLeave(){
 function trashToggle(){TRASH_ON?trashLeave():trashEnter()}
 $('btnTrashEntry').onclick=trashToggle;
 
+/* 只刷左栏「最近删除」那个数字：删完图不用点进去才看到张数变化。
+   整表重建交给 loadTrash（只有真进了回收站视图才需要） */
+function refreshTrashCount(){
+ fetch('/api/trash').then(r=>r.json()).then(j=>{
+  if(!j||!j.ok)return;
+  const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
+  if(TRASH_ON)loadTrash();
+ }).catch(()=>{});
+}
 async function loadTrash(){
  try{
   const j=await (await fetch('/api/trash')).json();
