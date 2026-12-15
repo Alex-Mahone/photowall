@@ -70,8 +70,9 @@ PHONE_PICK_PS = os.path.join(BASE_DIR, "phone_pick.ps1")
 PHONE_PICK_LOG = os.path.join(BASE_DIR, "phone_pick.log")
 PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest)
 $ErrorActionPreference = "Stop"
-function W($stage, $src, $sig) {
+function W($stage, $src, $sig, $note) {
   $o = [ordered]@{ stage = $stage; src = $src; sig = $sig }
+  if ($note) { $o["note"] = $note }
   [IO.File]::WriteAllText($Out, ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
 }
 W "picking" "" ""
@@ -165,38 +166,27 @@ function Find-Child($folder, $name) {
   return $null
 }
 $picks = @()
-$MEDIA = @{ ".jpg"=1; ".jpeg"=1; ".png"=1; ".gif"=1; ".webp"=1; ".bmp"=1; ".heic"=1; ".heif"=1;
-  ".tif"=1; ".tiff"=1; ".dng"=1; ".cr2"=1; ".nef"=1; ".arw"=1; ".raf"=1;
-  ".mp4"=1; ".mov"=1; ".m4v"=1; ".avi"=1; ".mkv"=1; ".3gp"=1; ".wmv"=1 }
-# 这个文件夹（含下一层）里有没有图片/视频：有就该整批拷。列不动时按「有」处理，宁可多拷不漏
-function MediaHit($folder, $depth) {
+$BLOCK = @("Android", "LOST.DIR", ".Trash", '$RECYCLE.BIN', "System Volume Information")
+# 暂存区里某个目录现在有多少文件、多大：只读本地盘，不碰手机（MTP 枚举文件会卡住，别试）
+function StageSig($path) {
   try {
-    foreach ($f in @($folder.Items())) {
-      if (-not $f.IsFolder) {
-        if ($MEDIA.ContainsKey([IO.Path]::GetExtension($f.Name).ToLower())) { return $true }
-      } elseif ($depth -gt 1) {
-        if (MediaHit ($f.GetFolder) ($depth - 1)) { return $true }
-      }
-    }
-  } catch { return $true }
-  return $false
+    $items = @(Get-ChildItem -LiteralPath $path -Recurse -File -Force -ErrorAction SilentlyContinue)
+    $sum = ($items | Measure-Object -Property Length -Sum).Sum
+    if ($null -eq $sum) { $sum = 0 }
+    return "$($items.Count)/$([int64]$sum)"
+  } catch { return "" }
 }
 try {
   $thispc = $sh.Namespace(17)
   $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
   $storage = Find-Child $dev.GetFolder "Internal Storage"
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
-  # 选到 Internal Storage（或设备本身）这一层＝整机全导：把它下面每一个带图片/视频的子文件夹都挑出来，
-  # 一次拷完。系统目录跳过，别为了几张照片把 Android 整个拷一遍；子目录列不动时宁可照拷不漏
+  # 选到 Internal Storage（或设备本身）这一层＝整机全导：把里面的文件夹一个个拷进暂存区，
+  # 系统目录跳过。注意：绝不能去枚举手机里文件夹的文件（MTP 上 Shell 会卡住，实测几分钟不动），
+  # 所以这里不判断有没有照片，全部照拷，非图片由后面的扫描自己筛掉
   if ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
-    $kids = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin @("Android", "LOST.DIR")) })
-    $tot = $kids.Count; $i = 0
-    foreach ($k in $kids) {
-      $i++
-      W "scanning" $p ($i.ToString() + "/" + $tot.ToString() + "|" + $k.Name)
-      if (MediaHit ($k.GetFolder) 2) { $picks += $k }
-    }
-    if (-not $picks.Count) { W "error" "Internal Storage 里没找到带图片或视频的子文件夹"; exit }
+    $picks = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
+    if (-not $picks.Count) { W "error" "Internal Storage 里没有可导的文件夹"; exit }
   } else {
     $one = Find-Child $storage.GetFolder $leaf
     if (-not $one) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
@@ -205,27 +195,32 @@ try {
 } catch {
   W "error" ("设备树走查失败：" + $_.Exception.Message); exit
 }
-W "copying" $p ""
+# 一个一个拷：每开始一个文件夹先看剩余空间（低于 3 GB 就停，别把系统盘塞满），
+# 拷完这个再等它落盘稳定（同样只看本地文件数/大小），然后才轮到下一个
+$done = 0
+$spaceStop = ""
+$root = [IO.Path]::GetPathRoot($Dest)
 foreach ($it in $picks) {
-  try { $sh.Namespace($Dest).CopyHere($it, 20) } catch { }
-}
-$last = ""; $same = 0; $t0 = Get-Date
-while ($true) {
-  [System.Windows.Forms.Application]::DoEvents()
-  $sig = ""
   try {
-    $items = @(Get-ChildItem -LiteralPath $Dest -Recurse -File -Force -ErrorAction SilentlyContinue)
-    $sum = ($items | Measure-Object -Property Length -Sum).Sum
-    if ($null -eq $sum) { $sum = 0 }
-    $sig = "$($items.Count)/$([int64]$sum)"
-  } catch { }
-  if ($sig -eq $last -and $sig -ne "") { $same++ } else { $same = 0; $last = $sig }
-  W "copying" $p $sig
-  if ($same -ge 8 -and $sig -notlike "0/*") { break }
-  if (((Get-Date) - $t0).TotalMinutes -gt 120) { break }
-  Start-Sleep -Seconds 2
+    $freeGB = (New-Object IO.DriveInfo($root)).AvailableFreeSpace / 1GB
+  } catch { $freeGB = 999 }
+  if ($freeGB -lt 3) { $spaceStop = ("磁盘只剩 " + [math]::Round($freeGB, 1) + " GB，先导了 " + $done + " 个文件夹"); break }
+  W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
+  $target = Join-Path $Dest $it.Name
+  try { $sh.Namespace($Dest).CopyHere($it, 20) } catch { }
+  $t0 = Get-Date; $prev = ""; $same = 0
+  while ($true) {
+    [System.Windows.Forms.Application]::DoEvents()
+    $s = StageSig $target
+    if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
+    if ($same -ge 4) { break }
+    if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
+    Start-Sleep -Seconds 2
+  }
+  $done++
 }
-W "done" $p $last
+$sigAll = StageSig $Dest
+if ($spaceStop) { W "done" $p $sigAll $spaceStop } else { W "done" $p $sigAll "" }
 """
 
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
