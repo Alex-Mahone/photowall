@@ -2881,6 +2881,7 @@ function applySettings(){
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
  document.documentElement.classList.toggle('tl-rail',!!settings.tlRail);
  const _rail=$('tlRail');if(_rail)_rail.classList.toggle('on',!!settings.tlRail);
+ if(typeof syncToTop==='function')syncToTop();   /* 开关时间轴会决定右下角那颗回到顶部要不要出现 */
  /* 时间轴开关会连带隐藏/恢复原生滚动条，滚动条槽宽和 body 右内边距都要重算，
     否则下次打开设置时补的宽度对不上，墙会突然重排一格 */
  if(!document.documentElement.classList.contains('setopen')&&!document.documentElement.classList.contains('lbopen'))syncBodyPad();
@@ -4003,10 +4004,11 @@ function measureLayout(){
 function headH(){return _headH||($('head').offsetHeight)}
 let rafPending=false;
 function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();syncToTop();paint(false)})}
-/* 回到顶部按钮：超过一屏半才出现；灯箱打开时藏起来 */
+/* 回到顶部按钮：超过一屏半才出现；灯箱打开时、右侧时间轴开着时都藏起来
+   —— 那会儿右下角是时间轴的短杠和日期气泡，箭头会跟它叠在一起 */
 function syncToTop(){
  const b=$('toTop'); if(!b)return;
- const on=window.scrollY>900 && !document.documentElement.classList.contains('lbopen');
+ const on=window.scrollY>900 && !document.documentElement.classList.contains('lbopen') && !(settings.tlRail&&POS.length);
  b.classList.toggle('show',on);
 }
 function gridTopDoc(){return _gridTop||($('grid').getBoundingClientRect().top+window.scrollY)}
