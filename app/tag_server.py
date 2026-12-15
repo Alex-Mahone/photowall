@@ -5558,6 +5558,38 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_error(404)
             return
+        if path.startswith("/trashprev/"):
+            # 回收站里的大图：优先拿暂存文件（还活着），否则拿台账里记的原路径
+            rid = path.split("/")[-1].split("?")[0]
+            fp = ""
+            try:
+                con = sqlite3.connect(DB, timeout=10)
+                _trash_init(con)
+                row = con.execute("select path,stage from trash where id=?", (int(rid),)).fetchone()
+                con.commit()
+                con.close()
+                if row:
+                    for cand in (row[1], row[0]):
+                        if cand and os.path.isfile(cand):
+                            fp = cand
+                            break
+            except Exception:
+                fp = ""
+            if not fp:
+                self.send_error(404)
+                return
+            r = preview_bytes(fp)
+            if not r:
+                self.send_error(404)
+                return
+            b, ctype = r
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b)
+            return
         if path == "/api/import_plan":     # 导入对话框轮询「逐张按归类规则跑一遍」的后台进度
             self.send_json(dict(_CAMSCAN))
             return

@@ -1484,6 +1484,13 @@ html.morecolor .imp-counts b{color:var(--c)}
   font-size:12px;cursor:pointer;font-family:inherit}
 .pl-foot button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .pl-foot .hint{font-size:10.5px;color:var(--sub);line-height:1.45}
+/* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批 */
+.pl-foot .pf-row{display:flex;align-items:center;gap:6px}
+.pl-foot .pf-row>#btnReviewEntry{flex:1 1 auto;min-width:0}
+.pl-foot .rv-chip{flex:0 0 auto;height:24px;padding:0 9px;border-radius:99px;border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font-size:10.5px;line-height:1;white-space:nowrap;cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;margin:0;max-width:60%}
+.pl-foot .rv-chip:hover{filter:brightness(1.06);color:#fff}
 /* ---------- 左栏「最近删除」入口 ---------- */
 .libextra{margin-top:2px;padding-top:8px;border-top:1px dashed var(--border)}
 .librow{width:100%;display:flex;align-items:center;gap:7px;padding:6px 8px;border:0;background:transparent;
@@ -1492,16 +1499,47 @@ html.morecolor .imp-counts b{color:var(--c)}
 .librow.on{background:var(--accent);color:#fff}
 .librow .n{margin-left:auto;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 .librow.on .n{color:rgba(255,255,255,.85)}
-/* ---------- 最近删除：占主区的视图 ---------- */
+/* ---------- 最近删除：占主区的视图（缩略图墙 + 自己的大图） ---------- */
 #trashView{display:none;padding:4px 0 60px}
 body.trashview #trashView{display:block}
 body.trashview #grid{display:none}
 body.trashview #tlRail{display:none}
+/* 回收站里别挂着整理模式的键位条：这里不认那套键 */
+body.trashview #reviewBar{display:none!important}
 .tv-head{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
 .tv-head h2{font-size:15px;margin:0;font-weight:600}
 .tv-head .tv-sub{font-size:11.5px;color:var(--sub)}
 .tv-head .sp{flex:1}
 .tv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+/* 回收站也按片墙看：等比缩略图，点开是大图 */
+.tw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+.tw-item{position:relative;aspect-ratio:1/1;border:0;padding:0;border-radius:8px;overflow:hidden;
+  background:var(--selbg);cursor:zoom-in;display:block;width:100%}
+.tw-item img{width:100%;height:100%;object-fit:cover;display:block}
+.tw-item .tw-n{position:absolute;left:0;right:0;bottom:0;padding:12px 6px 4px;font-size:10.5px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.66));white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;opacity:0;transition:opacity .15s}
+.tw-item:hover .tw-n{opacity:1}
+/* 回收站的大图：只有还原 / 彻底删除，没有打星打标那套 */
+#tlb{position:fixed;inset:0;z-index:150;display:none;background:rgba(10,10,10,.95)}
+#tlb.show{display:flex;align-items:center;justify-content:center}
+#tlb img{max-width:calc(100% - 150px);max-height:calc(100% - 110px);object-fit:contain;border-radius:4px;background:#000}
+.tlb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.46);color:#fff;font-size:20px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.tlb-nav:disabled{opacity:.28;cursor:default}
+#tlbPrev{left:16px}
+#tlbNext{right:16px}
+.tlb-bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;
+  gap:9px;background:rgba(0,0,0,.72);color:#fff;border-radius:99px;padding:7px 9px 7px 15px;
+  font-size:12px;max-width:calc(100% - 40px)}
+.tlb-bar .nm{max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+.tlb-bar .st{opacity:.6;font-size:11px}
+.tlb-bar button{border:0;border-radius:99px;padding:6px 13px;font-size:12px;cursor:pointer;font-family:inherit}
+#tlbRestore{background:#fff;color:#111}
+#tlbPurge{background:#d0493f;color:#fff}
+#tlbX{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.46);color:#fff;font-size:15px;cursor:pointer}
 /* ---------- 重复文件对话框：两个 tab ---------- */
 .dup-tabs{display:flex;gap:6px;padding:2px 0 10px}
 .dup-tab{height:27px;padding:0 13px;border:1px solid var(--border);background:transparent;color:var(--sub);
@@ -1568,7 +1606,7 @@ body.trashview #tlRail{display:none}
 <body>
 <header class="app-header" id="head">
   <div class="title-row">
-    <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span><button class="chip on" id="noAlbumChip" style="display:none"></button></div>
+    <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
     <div class="actions">
       <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <button id="btnFilter" title="筛选" aria-label="筛选"><span class="filt-txt">筛选</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
@@ -1608,7 +1646,7 @@ body.trashview #tlRail{display:none}
   <button class="chip on" id="albumChip" style="display:none"></button>
 </div>
 <main class="wall waterfall cozy" id="grid"></main>
-<!-- 最近删除：左栏「最近删除」点进来后占住主区（见图/还原/彻底删除），不占右侧抽屉 -->
+<!-- 最近删除：左栏「最近删除」点进来后占住主区，缩略图墙 + 大图（还原/彻底删除） -->
 <div id="trashView">
   <div class="tv-head">
     <h2>最近删除</h2>
@@ -1617,7 +1655,19 @@ body.trashview #tlRail{display:none}
     <button type="button" class="tp-btn" id="tvRefresh">刷新</button>
     <button type="button" class="tp-btn danger" id="tvEmpty">清空回收站</button>
   </div>
-  <div class="tv-list" id="tvList"></div>
+  <div class="tw-grid" id="twGrid"></div>
+</div>
+<div id="tlb">
+  <button type="button" class="tlb-nav" id="tlbPrev" title="上一张（←）">‹</button>
+  <img id="tlbImg" alt="">
+  <button type="button" class="tlb-nav" id="tlbNext" title="下一张（→）">›</button>
+  <button type="button" id="tlbX" title="关闭（Esc）">✕</button>
+  <div class="tlb-bar">
+    <span class="nm" id="tlbName"></span>
+    <span class="st" id="tlbState"></span>
+    <button type="button" id="tlbRestore">还原</button>
+    <button type="button" id="tlbPurge">彻底删除</button>
+  </div>
 </div>
 
 <div class="pop" id="layoutPop">
@@ -1778,8 +1828,11 @@ body.trashview #tlRail{display:none}
     <div class="albumlist" id="albumList"></div>
   </div>
   <div class="pl-foot">
-    <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
-    <div class="hint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
+    <div class="pf-row">
+      <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
+      <button type="button" class="rv-chip" id="rvState" style="display:none" title="点一下退出这一批"></button>
+    </div>
+    <div class="hint" id="rvHint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
   </div>
 </aside>
 <aside class="panel" id="panel">
@@ -3726,6 +3779,8 @@ let lastScopeKey=null;
    这期间如果照常渲染，用户先看到的是"显示 0 / 0 张"的空墙，以为库空了、得手动重载一次。
    所以加载没落地之前统一显示"正在载入图库…"，数据到了再正常画（见文件末尾 bootLoad）。 */
 var BOOT_LOADING=true;
+/* 左栏「整理模式」下面那行小字：没在整理时写键位，进了某一批就换成人话（见 render） */
+const PROGRESS_HINT='进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）';
 /* 墙上这张图算不算「当前范围」：render 和整理面板里的张数共用这一条，
    免得两处各写一份谓词、数字对不上。albumNone=true 只问「还没进任何相册」 */
 function wallMatch(x,q,albumNone){
@@ -3771,8 +3826,18 @@ function render(opt){
  if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
- const nac=$('noAlbumChip');
- if(nac){if(noAlbumOnly){nac.style.display='';nac.textContent='🖼 未入相册 ×'}else{nac.style.display='none'}}
+ const nac=$('rvState');
+ const untagged=[...TAG_SEL].includes(TAG_NONE);
+ if(nac){
+  if(noAlbumOnly)      {nac.style.display='';nac.textContent='🖼 未入相册 '+shown.length.toLocaleString()+' ×'}
+  else if(REVIEW&&untagged){nac.style.display='';nac.textContent='🏷 未打标 '+shown.length.toLocaleString()+' ×'}
+  else{nac.style.display='none'}
+ }
+ const rh=$('rvHint');
+ if(rh){
+  rh.textContent=noAlbumOnly?'这批只过还没归到相册的图 · 点一张开始过片'
+   :((REVIEW&&untagged)?'这批只过还没打标签的图 · 空格 下一张':PROGRESS_HINT);
+ }
  const g=$('grid');
  if(!shown.length){
   groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
@@ -8284,7 +8349,8 @@ $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
 /* 「未入相册」也是一个筛子：点掉标签就回到全部图，不用退出整理模式再重启 */
-$('noAlbumChip').onclick=()=>{noAlbumOnly=false;render();if(REVIEW)stopReview();window.scrollTo(0,0)};
+/* 整理模式的状态胶囊就在「整理模式」按钮旁边（见 updateScope/hint），点它退出这一批 */
+$('rvState').onclick=()=>exitReviewState();
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
@@ -8679,6 +8745,7 @@ function trashEnter(){
 function trashLeave(){
  if(!TRASH_ON)return;
  TRASH_ON=false;
+ if(typeof closeTrashLb==='function')closeTrashLb();
  document.body.classList.remove('trashview');
  const b=$('btnTrashEntry');if(b)b.classList.remove('on');
 }
@@ -8694,46 +8761,94 @@ function refreshTrashCount(){
   if(TRASH_ON)loadTrash();
  }).catch(()=>{});
 }
+/* 回收站也是「墙 + 大图」：缩略图照样排，点开看大图，只是大图上只有还原 / 彻底删除。
+   这里不走主墙的 render（那是按 DATA 里的图库条目算布局的），自成一套，互不牵连。 */
+let TW_ITEMS=[],twCur=-1;
 async function loadTrash(){
  try{
   const j=await (await fetch('/api/trash')).json();
   if(!j.ok)return;
   const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
+  TW_ITEMS=j.items||[];
   if(!TRASH_ON)return;
-  $('tvSub').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)+' · 还原后回原位置'):'回收站是空的';
-  const box=$('tvList');box.replaceChildren();
-  const items=(j.items||[]).slice(0,300);
-  if(!items.length){
-   const p=document.createElement('div');p.className='desc';p.textContent='还没有删除记录。删掉的图会先来这里，标签、评分、备注一起留着。';box.appendChild(p);
-  }
-  items.forEach(it=>{
-   const row=document.createElement('div');row.className='tr-item';
-   const img=document.createElement('img');img.loading='lazy';img.alt='';img.src='/trashthumb/'+it.id;
-   const meta=document.createElement('div');meta.className='tr-meta';
-   const tagTxt=(it.tags&&it.tags.length)?(' · '+it.tags.join(' ')):'';
-   meta.innerHTML='<div class="tr-name" title="'+esc(it.path)+'">'+esc(it.name)+'</div><div class="tr-sub">'
-    +esc(String(it.at||'').replace('T',' '))+esc(tagTxt)+(it.mode==='recycle'?' · 已进系统回收站':'')+'</div>';
-   const act=document.createElement('div');act.className='tr-act';
-   const b1=document.createElement('button');b1.className='tp-btn';b1.textContent='还原';
-   b1.onclick=async()=>{
-    b1.disabled=true;
-    const r=await postJson('/api/trash',{action:'restore',ids:[it.id]});
-    if(r.ok&&(r.back||[]).length){toast('已还原：'+it.name);await load();loadTrash()}
-    else{toast('还原失败：'+((r.failed&&r.failed[0]&&r.failed[0][1])||'未知原因'));b1.disabled=false}
-   };
-   const b2=document.createElement('button');b2.className='tp-btn danger';b2.textContent='彻底删除';
-   b2.onclick=async()=>{
-    if(!await confirmDelete('彻底删除？\n\n'+it.name+'\n\n会再送进 Windows 回收站，还能从系统回收站捞回来。',1))return;
-    b2.disabled=true;
-    await postJson('/api/trash',{action:'purge',ids:[it.id]});
-    toast('已彻底删除');loadTrash();
-   };
-   act.appendChild(b1);act.appendChild(b2);
-   row.appendChild(img);row.appendChild(meta);row.appendChild(act);
-   box.appendChild(row);
-  });
+  $('tvSub').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)+' · 点开看大图，可还原或彻底删除'):'回收站是空的';
+  paintTrashWall();
  }catch(e){}
 }
+function paintTrashWall(){
+ const box=$('twGrid');if(!box)return;
+ box.replaceChildren();
+ if(!TW_ITEMS.length){
+  const p=document.createElement('div');p.className='desc';
+  p.textContent='还没有删除记录。删掉的图会先来这里，标签、评分、备注一起留着。';
+  box.appendChild(p);return;
+ }
+ const frag=document.createDocumentFragment();
+ TW_ITEMS.forEach((it,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='tw-item';
+  b.title=it.name+'\n'+String(it.at||'').replace('T',' ')+(it.mode==='recycle'?'\n已进系统回收站':'');
+  const im=document.createElement('img');im.loading='lazy';im.alt='';im.src='/trashthumb/'+it.id;
+  const nm=document.createElement('span');nm.className='tw-n';nm.textContent=it.name;
+  b.appendChild(im);b.appendChild(nm);
+  b.onclick=()=>openTrashLb(i);
+  frag.appendChild(b);
+ });
+ box.appendChild(frag);
+}
+function openTrashLb(i){
+ const it=TW_ITEMS[i];if(!it)return;
+ twCur=i;
+ $('tlb').classList.add('show');
+ $('tlbImg').src='/trashprev/'+it.id;
+ $('tlbName').textContent=it.name;
+ const rec=it.mode==='recycle'||!it.alive;
+ $('tlbState').textContent=rec?'已进系统回收站，只能从那里还原':(String(it.at||'').replace('T',' ')+' 删的');
+ $('tlbRestore').style.display=rec?'none':'';
+ $('tlbPrev').disabled=i<=0;
+ $('tlbNext').disabled=i>=TW_ITEMS.length-1;
+}
+function closeTrashLb(){$('tlb').classList.remove('show');$('tlbImg').removeAttribute('src');twCur=-1}
+function trashNav(d){
+ const n=twCur+d;
+ if(n<0||n>=TW_ITEMS.length)return;
+ openTrashLb(n);
+}
+async function trashRestoreAt(i){
+ const it=TW_ITEMS[i];if(!it)return;
+ const b=$('tlbRestore');b.disabled=true;
+ const r=await postJson('/api/trash',{action:'restore',ids:[it.id]});
+ b.disabled=false;
+ if(r.ok&&(r.back||[]).length){
+  toast('已还原：'+it.name);
+  closeTrashLb();
+  await refreshAfterDelete();     /* 图回到图库，张数跟着变 */
+  await loadTrash();
+ }else{
+  toast('还原失败：'+((r.failed&&r.failed[0]&&r.failed[0][1])||'未知原因'));
+ }
+}
+async function trashPurgeAt(i){
+ const it=TW_ITEMS[i];if(!it)return;
+ if(!await confirmDelete('彻底删除？\n\n'+it.name+'\n\n会再送进 Windows 回收站，还能从系统回收站捞回来。',1))return;
+ const b=$('tlbPurge');b.disabled=true;
+ await postJson('/api/trash',{action:'purge',ids:[it.id]});
+ b.disabled=false;
+ toast('已彻底删除');
+ closeTrashLb();
+ await loadTrash();
+}
+$('tlbX').onclick=()=>closeTrashLb();
+$('tlbPrev').onclick=()=>trashNav(-1);
+$('tlbNext').onclick=()=>trashNav(1);
+$('tlbRestore').onclick=()=>trashRestoreAt(twCur);
+$('tlbPurge').onclick=()=>trashPurgeAt(twCur);
+/* 回收站大图开着时，方向键翻、Esc 关；用捕获阶段先把这几个键吃掉，别让主界面的键位再响应一遍 */
+document.addEventListener('keydown',e=>{
+ if(!$('tlb').classList.contains('show'))return;
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrashLb();return}
+ if(e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();trashNav(1);return}
+ if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();trashNav(-1);return}
+},true);
 $('tvRefresh').onclick=()=>loadTrash();
 $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
@@ -8742,6 +8857,7 @@ $('tvEmpty').onclick=async()=>{
   if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1)){
    const r=await postJson('/api/trash',{action:'empty'});
    toast('已清空 '+((r.purged||[]).length)+' 个');
+   closeTrashLb();
    loadTrash();
   }
  }finally{b.disabled=false}
@@ -8848,6 +8964,14 @@ $('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  const bar=$('reviewBar');if(bar)bar.style.display='none';
+}
+/* 点左栏「整理模式」旁边那枚状态胶囊 = 退出这一批：未入相册/未打标的筛法一起卸掉 */
+function exitReviewState(){
+ stopReview();
+ noAlbumOnly=false;
+ if([...TAG_SEL].includes(TAG_NONE))setTagFilter([]);
+ else render();
+ window.scrollTo(0,0);
 }
 async function reviewRate(n){
  const x=shown[cur];if(!x)return;
