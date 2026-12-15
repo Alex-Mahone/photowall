@@ -59,7 +59,7 @@
 :root[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);background-clip:content-box}
 /* 固定滚动条占位：打开设置/大图时 overflow:hidden 撤销滚动条，经典滚动条下整页会突然变宽像缩放 */
 html{scroll-behavior:auto;scrollbar-gutter:stable}
-body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 40px 16px;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 16px 16px;-webkit-font-smoothing:antialiased}   /* 底部 16px 与左右对齐；原来 40px，配 .wall 的 60px 内边距就空出一大条 */
 button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:var(--btn-radius);padding:7px 14px;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .1s}
 button:hover{border-color:var(--accent);color:var(--accent)}
 button:active{transform:translateY(var(--press-y,1px))}
@@ -385,7 +385,9 @@ html.multi .card{cursor:pointer}
 /* 图库 */
 /* overflow-x:clip：兜底闸门——任何卡片/图片/投影都不许画到内容区右缘之外
    （clip 不建立滚动容器，所以横向裁切不会影响纵向滚动和吸顶表头） */
-.wall{padding-bottom:60px;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
+/* 墙自身不再留底部内边距：高度是 JS 写死的 border-box，这里加了也只是压内容区、
+   不增加能不能滚到的地方。底部留白统一由 body 的 padding-bottom:16px（与左右同）给 */
+.wall{padding-bottom:0;position:relative;overflow-x:clip;transition:margin-bottom .18s ease}
 /* 右侧时间轴占的是窗口右缘一条竖带（position:fixed），不占文档流；
    开着它时给墙留出比条带更宽的右边距，图不再被那条轨道压住 */
 html.tl-rail .wall{margin-right:44px}
@@ -396,6 +398,8 @@ html.tl-rail ::-webkit-scrollbar-thumb{background:transparent}
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
+/* 整理模式那条底部提示条浮在 bottom:78px，最后一行别被它压住（同样是给文档加高度） */
+body.rvopen .wall{margin-bottom:72px}
 /* 间距由开发者面板可调（--gap-cozy / --gap-compact），CSS 与 JS 的 gapPx() 读同一组值 */
 .wall.cozy{--gap:var(--gap-cozy,18px)} .wall.compact{--gap:var(--gap-compact,6px)}
 /* Hermann 网格错觉：亮缝在交叉处被侧抑制看成黑点。两条互不依赖、可单开也可同开：
@@ -8984,8 +8988,9 @@ function startReview(mode){
 /* 墙上（还没开大图）时那条提示说的是「怎么离开这一批」，进了大图才换成打星/打标/翻页的键位 */
 function syncReviewBar(){
  const bar=$('reviewBar');if(!bar)return;
- if(!REVIEW){bar.style.display='none';return}
+ if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');return}
  bar.style.display='block';
+ document.body.classList.add('rvopen');   /* 墙底部给提示条让位，见 CSS body.rvopen .wall */
  bar.innerHTML=$('lb').classList.contains('show')
   ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出'
   : '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · <b>Esc</b> 退出筛选';
@@ -8997,6 +9002,7 @@ $('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  const bar=$('reviewBar');if(bar)bar.style.display='none';
+ document.body.classList.remove('rvopen');
 }
 /* 点左栏「整理模式」旁边那枚状态胶囊 = 退出这一批：未入相册/未打标的筛法一起卸掉 */
 function exitReviewState(){
