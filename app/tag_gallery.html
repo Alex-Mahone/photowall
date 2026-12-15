@@ -8312,14 +8312,29 @@ function railYFromClient(clientY){
  const pct=Math.min(1,Math.max(0,(clientY-r.top)/Math.max(1,r.height)));
  return pct*Math.max(1,WALLH);
 }
-/* 气泡文案也跟着层级走：年/月看最近的月组，日模式看最近的日标签（补上年月） */
-function railLabelAt(y){
- const list=(TL_MODE==='d')?TL_TICKS:TL_MONTHS;
- if(!list||!list.length)return '';
- let cur=list[0];
- for(const p of list){if(p.y<=y)cur=p;else break}
- if(TL_MODE==='d')return cur.full||cur.label||'';
+/* 气泡文案也跟着层级走：
+   年视图（跨多年）→ 最近的月组「2026年11月」，跟照片应用一致；
+   进了某一年 / 某个月 → 只写「11月12日」，年份在顶栏已经写着，不必重复；
+   该目录没有日带（没有拍摄日期）时退回「3月」。 */
+function railDayLabelAt(y){
+ const days=POS.filter(p=>p.band&&!p.gkey&&/^\d{1,2}月\d{1,2}日$/.test(String(p.label||'')));
+ if(!days.length)return '';
+ let cur=days[0];
+ for(const p of days){if(p.y<=y)cur=p;else break}
  return String(cur.label||'');
+}
+function railLabelAt(y){
+ if(TL_MODE==='y'){
+  if(!TL_MONTHS.length)return '';
+  let cur=TL_MONTHS[0];
+  for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
+  return String(cur.label||'');
+ }
+ const d=railDayLabelAt(y);
+ if(d)return d;
+ let cur=TL_MONTHS.length?TL_MONTHS[0]:null;
+ for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
+ return cur?(String(cur.label||'').replace(/^\d{4}年/,'')||String(cur.label||'')):'';
 }
 function railJump(y){
  const gt=gridTopDoc();
