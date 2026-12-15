@@ -78,10 +78,12 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 .app-header{position:sticky;top:0;z-index:30;background:var(--bg);padding:16px 16px 10px;margin:0 calc(-16px + var(--sbw,0px)) 0 -16px}
 /* 右侧不再盖净空遮罩：它会把最右列卡片右缘和悬停阴影硬切一条竖边（2026-12-07 用户截图）。
    防横向溢出交给 .wall 的 overflow-x:clip，列宽本身已经精确贴合容器宽度。 */
-.title-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}
-.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+/* 顶栏整行按「底边齐」排：库、范围文字、未入相册 chip、搜索框、右侧图标共一条底边
+   （原来是中线/基线混排，chip 和 12px 文字会比搜索框低或高 3–6px，看着像没对齐） */
+.title-row{display:flex;align-items:flex-end;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}
+.brand{display:flex;align-items:flex-end;gap:12px;min-width:0}
 h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif}
-.brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 品牌 + 搜索/筛选 + 右侧图标必须始终同一行：按钮组不换行，搜索框和左侧说明可收缩 */
 .actions{flex:1 1 auto;min-width:0;margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
 .actions>button{flex:none;white-space:nowrap}   /* 窄窗口下不许把「筛选」挤成上下两行 */
@@ -1055,7 +1057,7 @@ body.pinleft .maskL{display:none!important}
 /* 左上角「库」既是标题也是文件夹栏开关；收起时整栏移出，中间不留窄条 */
 .brand-btn{border:0;background:transparent;color:var(--fg);font-size:26px;font-weight:600;
   font-family:inherit;letter-spacing:0;white-space:nowrap;padding:0 8px;margin:0 -8px;
-  border-radius:8px;cursor:pointer;line-height:1.15}
+  border-radius:8px;cursor:pointer;line-height:1}
 .brand-btn:hover{background:var(--accent-soft);color:var(--accent)}
 .brand-btn.off{color:var(--sub)}
 /* 收起文件夹栏后保留与窗口右侧一致的 16px 页边距，不让内容贴边 */
@@ -1880,9 +1882,9 @@ body.trashview #tlRail{display:none}
    <div class="set-line" style="margin-top:14px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
     <button id="pgRate" class="tp-btn">只看未评分</button>
     <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
-    <button id="pgReviewNoAlbum" class="tp-btn">开始整理未入相册</button>
+    <button id="pgReviewNoAlbum" class="tp-btn">只看未入相册</button>
    </div>
-   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。点「开始整理未打标」进大图逐张过片：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。「开始整理未入相册」只过还没归到任何相册的图，适合先分完组再细看。</div>
+   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。点「开始整理未打标」进大图逐张过片：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。「只看未入相册」不跳大图，只把墙筛成还没归到任何相册的图，自己在墙上挑着看；顶部会多一枚「未入相册」的筛子，点掉或按 <b>Esc</b> 就退出。</div>
    <div id="pgYears" style="margin-top:14px"></div>
   </div>
  </div>
@@ -3709,7 +3711,8 @@ function updateScopeInfo(){
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
  const where=noAlbumOnly?'未入相册':(folderFilter?folderFilter.split('/').pop()
    :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
- el.textContent=shown.length+' 张 · '+where+(LIBINFO.name?' · '+LIBINFO.name:'')+' · 标签存本地 tags.db';
+ /* 只写「张数 · 范围」，后面紧跟筛选 chip；库名和「标签存本地 tags.db」不再占地方 */
+ el.textContent=shown.length+' 张 · '+where;
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
@@ -5671,6 +5674,7 @@ function openLb(id){
  drawTags();drawDir();drawStars();drawAlbums();drawExif(x);
  document.documentElement.classList.add('lbopen');
  lb.classList.add('show');   /* 先显示再铺胶片：display:none 时量不到尺寸，scrollLeft 会失效 */
+ if(typeof syncReviewBar==='function')syncReviewBar();
  drawFilm();
  /* 缓存命中的图 onload 可能早于 display，这里再量一次（不溢出时 fitBig 自己会跳过） */
  if(!isVid)fitBig();
@@ -6539,6 +6543,7 @@ function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSe
  }
  if(immersive)setImmersive(false);
  l.classList.remove('immersive');filmLo=-1;filmHi=-1;const f=$('film');if(f)f.replaceChildren();document.documentElement.classList.remove('lbopen');
+ if(typeof syncReviewBar==='function')syncReviewBar();
  $('lbmain').classList.remove('vidmode');
  /* 关掉大图：开发者浮窗回到用户自己拖到的位置 */
  placeDevPanel();
@@ -7048,7 +7053,8 @@ document.onkeydown=e=>{
  /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
     没字时行为不变，继续走下面的清选择/关灯箱 */
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
- if(e.key==='Escape'&&REVIEW&&!$('lb').classList.contains('show')){stopReview()}
+ /* 墙上按 Esc = 退出这一批：连「只看未入相册」的筛法一起收掉（提示条上写的就是「Esc 退出筛选」） */
+ if(e.key==='Escape'&&REVIEW&&!$('lb').classList.contains('show')){stopReview();if(noAlbumOnly){noAlbumOnly=false;render()}return}
  if(e.key==='Escape'){
   closeAllPops();
   /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
@@ -8276,7 +8282,7 @@ $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
 /* 「未入相册」也是一个筛子：点掉标签就回到全部图，不用退出整理模式再重启 */
-$('noAlbumChip').onclick=()=>{noAlbumOnly=false;render();window.scrollTo(0,0)};
+$('noAlbumChip').onclick=()=>{noAlbumOnly=false;render();if(REVIEW)stopReview();window.scrollTo(0,0)};
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
@@ -8636,7 +8642,7 @@ async function loadProgress(){
   /* 未进相册的张数标在按钮上：相册是前端拿 albumMap 记的，这里直接数一遍内存里的图 */
   const bn=$('pgReviewNoAlbum');
   if(bn){let nb=0;try{nb=wallCount(true)}catch(e){}
-   bn.textContent='开始整理未入相册（'+nb.toLocaleString()+'）';}
+   bn.textContent='只看未入相册（'+nb.toLocaleString()+'）';}
   const box=$('pgYears');box.replaceChildren();
   (j.years||[]).filter(y=>/^\d{4}$/.test(y.year)).slice(0,14).forEach(y=>{
    const p=y.total?Math.round(y.tagged*100/y.total):0;
@@ -8796,19 +8802,33 @@ function setTagFilter(vals){
  [...s.options].forEach(o=>{o.selected=want.has(o.value)});
  syncTagLabel();renderTagPop();render();
 }
-/* 整理模式的两种筛法：未打标（按标签空白筛）、未入相册（按 albumMap 里没有记录筛） */
+/* 整理模式的两种筛法：未打标（按标签空白筛）、未入相册（按 albumMap 里没有记录筛）。
+   未入相册只把墙筛出来、留在墙上自己挑着看，不主动弹大图；未打标还是直接进大图过片。 */
 function startReview(mode){
  if(typeof trashLeave==='function')trashLeave();
  if(mode==='noalbum'){
-  noAlbumOnly=true;albumFilter=0;setTagFilter([]);
- }else{
-  noAlbumOnly=false;setTagFilter([TAG_NONE]);
+  noAlbumOnly=true;albumFilter=0;setTagFilter([]);   /* 这一句里面已经 render 过墙 */
+  REVIEW=true;
+  syncReviewBar();
+  window.scrollTo(0,0);
+  if(!shown.length)toast('每张图都已经归到相册了');
+  return;
  }
+ noAlbumOnly=false;setTagFilter([TAG_NONE]);
  REVIEW=true;
- $('reviewBar').style.display='block';
+ $('reviewBar').style.display='block';syncReviewBar();
  render();
  if(shown.length){cur=0;openLb(shown[0].id)}
- else toast(mode==='noalbum'?'每张图都已经归到相册了':'没有未打标的图了');
+ else toast('没有未打标的图了');
+}
+/* 墙上（还没开大图）时那条提示说的是「怎么离开这一批」，进了大图才换成打星/打标/翻页的键位 */
+function syncReviewBar(){
+ const bar=$('reviewBar');if(!bar)return;
+ if(!REVIEW){bar.style.display='none';return}
+ bar.style.display='block';
+ bar.innerHTML=$('lb').classList.contains('show')
+  ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出'
+  : '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · <b>Esc</b> 退出筛选';
 }
 /* 左栏底部「整理模式」入口：先打开打标进度页（原来的整理弹窗就并进这里），
    从里面的「开始整理未打标」再进灯箱过片。
