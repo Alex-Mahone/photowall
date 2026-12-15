@@ -7609,8 +7609,10 @@ async function phPickPoll(){
  }
  if(/^\d+\/\d+\|/.test(String(j.sig||''))){
   const q=String(j.sig).split('|');
-  $('phState').textContent='正在从手机暂存：第 '+q[0]+' 个文件夹（'+q[1]+'）';
-  setTimeout(phPickPoll,700);return;
+  /* 拷贝是阻塞的，脚本写不了进度；「已落盘」是服务端现数暂存区的，用来分辨「在拷」和「卡住」 */
+  const gb=Number(j.bytes||0), gs=gb>=1073741824?(gb/1073741824).toFixed(2)+' GB':Math.max(0,Math.round(gb/1048576))+' MB';
+  $('phState').textContent='正在从手机暂存：第 '+q[0]+' 个文件夹（'+q[1]+'）'+(j.got?(' · 已落盘 '+j.got+' 个 / '+gs):' · 正在计算，先等一会儿');
+  setTimeout(phPickPoll,900);return;
  }
  if(j.stage==='done'){
   PH_PICK=null;

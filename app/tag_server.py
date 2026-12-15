@@ -242,32 +242,52 @@ try {
 }
 # 一个一个拷：每开始一个文件夹先看剩余空间（低于 3 GB 就停，别把系统盘塞满），
 # 拷完这个再等它落盘稳定（同样只看本地文件数/大小），然后才轮到下一个
+# 拷一个文件夹进暂存区，返回落了几个文件。
+# MTP 拷贝是一张一张过来的、卡顿几十秒很常见：要连续 20 次（约 40 秒）没变化才算这个文件夹拷完，
+# 判早了脚本退出会把还没拷完的复制任务一起掐掉。一个文件都没落（MTP 半路断了）就隔 3 秒再试，最多 3 次
+function CopyFolder($item, $name) {
+  $target = Join-Path $Dest $name
+  for ($try = 1; $try -le 3; $try++) {
+    try { $sh.Namespace($Dest).CopyHere($item, 1044) } catch { }
+    $t0 = Get-Date; $prev = ""; $same = 0
+    while ($true) {
+      [System.Windows.Forms.Application]::DoEvents()
+      $s = StageSig $target
+      if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
+      if ($same -ge 20) { break }
+      if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
+      Start-Sleep -Seconds 2
+    }
+    $cnt = 0
+    try { $cnt = @(Get-ChildItem -LiteralPath $target -File -Force -ErrorAction SilentlyContinue).Count } catch { }
+    if ($cnt -gt 0) { return $cnt }
+    Start-Sleep -Seconds 3
+  }
+  return 0
+}
 $done = 0
 $spaceStop = ""
+$failed = @()
 $root = [IO.Path]::GetPathRoot($Dest)
-foreach ($it in $picks) {
-  try {
-    $freeGB = (New-Object IO.DriveInfo($root)).AvailableFreeSpace / 1GB
-  } catch { $freeGB = 999 }
-  if ($freeGB -lt 3) { $spaceStop = ("磁盘只剩 " + [math]::Round($freeGB, 1) + " GB，先导了 " + $done + " 个文件夹"); break }
-  W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
-  $target = Join-Path $Dest $it.Name
-  try { $sh.Namespace($Dest).CopyHere($it, 1044) } catch { }
-  $t0 = Get-Date; $prev = ""; $same = 0
-  while ($true) {
-    [System.Windows.Forms.Application]::DoEvents()
-    $s = StageSig $target
-    if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
-    /* MTP 拷贝是一张一张过来的，卡顿几十秒很常见：要连续 20 次（约 40 秒）没变化才算这个文件夹拷完，
-       判早了脚本退出会把还没拷完的复制任务一起掐掉（实测只落了 1 张就被当成 done） */
-    if ($same -ge 20) { break }
-    if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
-    Start-Sleep -Seconds 2
+try {
+  foreach ($it in $picks) {
+    try {
+      $freeGB = (New-Object IO.DriveInfo($root)).AvailableFreeSpace / 1GB
+    } catch { $freeGB = 999 }
+    if ($freeGB -lt 3) { $spaceStop = ("磁盘只剩 " + [math]::Round($freeGB, 1) + " GB，先导了 " + $done + " 个文件夹"); break }
+    W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
+    $got = CopyFolder $it $it.Name
+    if ($got -le 0) { $failed += $it.Name }
+    $done++
   }
-  $done++
+} catch {
+  W "error" ("拷贝中断：" + $_.Exception.Message); exit
 }
 $sigAll = StageSig $Dest
-if ($spaceStop) { W "done" $p $sigAll $spaceStop } else { W "done" $p $sigAll "" }
+$noteAll = @()
+if ($spaceStop) { $noteAll += $spaceStop }
+if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（多半是手机那边断了一下，拔插后再勾这几个）") }
+if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") } else { W "done" $p $sigAll "" }
 """
 
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
@@ -4923,6 +4943,24 @@ def phone_select(names):
     return {"ok": True, "count": len(names or [])}
 
 
+def _stage_tally():
+    """暂存区现在落了多少文件、多大。Shell 的拷贝是阻塞的，脚本这时候没法写进度文件，
+    所以页面的「已落盘 N 个 / X MB」由这边现算（只看本地盘，不碰手机）。"""
+    n = 0
+    b = 0
+    try:
+        for root, _dirs, files in os.walk(PHONE_STAGE):
+            for fn in files:
+                try:
+                    b += os.path.getsize(os.path.join(root, fn))
+                    n += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return n, b
+
+
 def phone_pick_state():
     st = {"stage": "none", "src": "", "sig": "", "dest": PHONE_STAGE}
     try:
@@ -4930,6 +4968,10 @@ def phone_pick_state():
             st.update(json.load(f))
     except Exception:
         pass
+    if st.get("stage") == "copying":
+        n, b = _stage_tally()
+        st["got"] = n
+        st["bytes"] = b
     st["ok"] = True
     st.setdefault("dest", PHONE_STAGE)
     return st
