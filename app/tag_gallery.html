@@ -1475,12 +1475,33 @@ html.morecolor .imp-counts b{color:var(--c)}
 .fb-sel .fb-chip[disabled]{opacity:.45;cursor:default;border-color:var(--border);color:var(--sub)}
 .fb-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
 /* ---------- 整理页（独立弹窗） ---------- */
-.toolspage{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column}
-.toolspage .imp-body{overflow:auto;flex:1;min-height:0}
+/* 两段式：上面（大数字 / 统计 / 按钮 / 提示）常驻不动，下面年份列表自己滚，
+   以前整页一起滚，翻到 2016 那几年就看不到自己还差多少张了 */
+.toolspage{width:min(660px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.toolspage .imp-body{flex:1;min-height:0;padding:0;overflow:hidden;display:flex;flex-direction:column;gap:0}
 #dupDlg .imp-body{flex:1;min-height:0}
-.tp-hero{padding:4px 0 2px}
-.tp-hero .pg-big{font-size:34px;letter-spacing:-.5px}
-.tp-hero .pg-big small{font-size:12.5px}
+.tp-top{padding:15px 18px 0}
+.tp-num{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.tp-num .pg-big{font-size:38px;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.tp-num .pg-big small{font-size:12.5px;letter-spacing:0;margin-left:7px}
+.tp-pct{flex:none;text-align:right;font-size:11px;color:var(--sub);line-height:1.35}
+.tp-pct b{display:block;font-size:17px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}
+.tp-top .pg-bar{margin-top:11px;height:7px}
+/* 三段统计做成一排，带细分隔线：比原来「已打标 xx（65%）」和「共 xx 张 · 已评分 12」两行更好扫 */
+.tp-stats{display:flex;margin-top:11px;border-top:1px solid var(--border);padding-top:9px}
+.tp-stats>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tp-stats>div+div{border-left:1px solid var(--border);padding-left:14px}
+.tp-stats>b,.tp-stats b{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.tp-stats span{font-size:11px;color:var(--sub)}
+.tp-acts{display:flex;align-items:center;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border)}
+.tp-acts .tp-btn{height:28px;padding:0 12px;font-size:12px}
+.tp-acts .grow{flex:1 1 auto}
+.tp-tip{padding:10px 18px 2px;font-size:11.5px;color:var(--sub);line-height:1.75}
+.tp-tip kbd{display:inline-block;min-width:17px;padding:0 5px;margin:0 1px;border:1px solid var(--border);
+  border-bottom-width:2px;border-radius:5px;background:var(--card);font:inherit;font-size:11px;
+  color:var(--fg);text-align:center;line-height:16px}
+.tp-yh{display:flex;justify-content:space-between;gap:10px;padding:12px 18px 6px;font-size:11px;color:var(--sub)}
+.tp-years{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 18px 14px}
 /* ---------- 左栏底部：整理模式入口 ---------- */
 .pl-foot{position:sticky;bottom:-16px;margin:auto -12px -16px;padding:10px 12px 14px;background:var(--card);
   border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px;z-index:3}
@@ -1554,10 +1575,18 @@ body.trashview #reviewBar{display:none!important}
 .pg-big{font-size:24px;font-weight:650;color:var(--fg);line-height:1.15}
 .pg-big small{font-size:12px;font-weight:400;color:var(--sub);margin-left:6px}
 .pg-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-top:6px}
-.pg-yr{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--sub);padding:3px 0;cursor:pointer}
-.pg-yr:hover{color:var(--fg)}
-.pg-yr .b{flex:1;height:5px;border-radius:99px;background:var(--border);overflow:hidden}
-.pg-yr .b i{display:block;height:100%;background:var(--accent);opacity:.75}
+/* 年份行：年份 / 进度条 / 已打标-总数 三列定宽，右边数字按位对齐；
+   整年打完的条子转绿，扫一眼就知道哪年还剩活儿 */
+.pg-yr{display:flex;align-items:center;gap:10px;height:26px;padding:0 6px;margin:0 -6px;border-radius:7px;
+  font-size:12px;color:var(--sub);cursor:pointer;font-variant-numeric:tabular-nums}
+.pg-yr:hover{color:var(--fg);background:var(--accent-soft)}
+.pg-yr .y{width:42px;flex:none;color:var(--fg);font-weight:500}
+.pg-yr .b{flex:1;height:6px;border-radius:99px;background:var(--border);overflow:hidden}
+.pg-yr .b i{display:block;height:100%;background:var(--accent);opacity:.8}
+.pg-yr .n{width:86px;flex:none;text-align:right;color:var(--sub)}
+.pg-yr .n em{font-style:normal;opacity:.55;margin:0 3px}
+.pg-yr.done .b i{background:#3fa46a}
+.pg-yr.done .n{color:#3fa46a}
 .tr-list{display:flex;flex-direction:column;gap:8px}
 .tr-item{display:flex;gap:9px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:7px}
 .tr-item img{width:52px;height:52px;object-fit:cover;border-radius:7px;background:var(--selbg);flex:none}
@@ -1931,18 +1960,30 @@ body.trashview #reviewBar{display:none!important}
  <div class="impbox toolspage" role="dialog" aria-modal="true" aria-labelledby="toolsTitle">
   <div class="imp-head"><h3 id="toolsTitle">整理 · 打标进度</h3><button type="button" class="imp-x" id="btnCloseTools" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="imp-body" id="tpBody">
-   <div class="tp-hero">
-    <div class="pg-big" id="pgBig">—<small>还没打标</small></div>
-    <div class="pg-bar" style="margin-top:12px"><i id="pgFill" style="width:0"></i></div>
-    <div class="pg-row"><span id="pgTagged">—</span><span id="pgTotal">—</span></div>
+   <!-- 上面这截常驻：还差多少 / 完成度 / 三段统计 / 动作按钮 / 一句提示 -->
+   <div class="tp-top">
+    <div class="tp-num">
+     <div class="pg-big" id="pgBig">—<small>张还没打标</small></div>
+     <div class="tp-pct"><b id="pgPct">—</b>已完成</div>
+    </div>
+    <div class="pg-bar"><i id="pgFill" style="width:0"></i></div>
+    <div class="tp-stats">
+     <div><b id="pgTagged">—</b><span>已打标</span></div>
+     <div><b id="pgTotal">—</b><span>总数</span></div>
+     <div><b id="pgRated">—</b><span>已评分</span></div>
+    </div>
    </div>
-   <div class="set-line" style="margin-top:14px;flex-wrap:wrap;gap:8px;justify-content:flex-start">
+   <div class="tp-acts">
     <button id="pgRate" class="tp-btn">只看未评分</button>
-    <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
     <button id="pgReviewNoAlbum" class="tp-btn">只看未入相册</button>
+    <span class="grow"></span>
+    <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
    </div>
-   <div class="desc" style="margin-top:10px">进度按<b>年份</b>列在下面，点一条直接筛到那一年。点「开始整理未打标」进大图逐张过片：<b>1–5</b> 打星并自动下一张、<b>T</b> 打标签、<b>空格</b> 下一张、<b>Esc</b> 退出。「只看未入相册」不跳大图，只把墙筛成还没归到任何相册的图，自己在墙上挑着看；顶部会多一枚「未入相册」的筛子，点掉或按 <b>Esc</b> 就退出。</div>
-   <div id="pgYears" style="margin-top:14px"></div>
+   <div class="tp-tip">点下面的年份直接筛到那一年。进大图后：<kbd>1</kbd>–<kbd>5</kbd> 打星并自动下一张 ·
+    <kbd>T</kbd> 打标签 · <kbd>空格</kbd> 下一张 · <kbd>Esc</kbd> 退出。<br>
+    「只看未入相册」不跳大图，只把墙筛成还没归到任何相册的图，<kbd>Esc</kbd> 退出筛选。</div>
+   <div class="tp-yh"><span>年份</span><span>已打标 / 总数</span></div>
+   <div id="pgYears" class="tp-years"></div>
   </div>
  </div>
 </div>
@@ -8742,8 +8783,10 @@ async function loadProgress(){
   const pct=j.total?Math.round(j.tagged*100/j.total):0;
   $('pgBig').innerHTML=(j.untagged||0).toLocaleString()+'<small>张还没打标</small>';
   $('pgFill').style.width=pct+'%';
-  $('pgTagged').textContent='已打标 '+j.tagged.toLocaleString()+'（'+pct+'%）';
-  $('pgTotal').textContent='共 '+j.total.toLocaleString()+' 张 · 已评分 '+j.rated.toLocaleString();
+  $('pgPct').textContent=pct+'%';
+  $('pgTagged').textContent=j.tagged.toLocaleString();
+  $('pgTotal').textContent=j.total.toLocaleString();
+  $('pgRated').textContent=(j.rated||0).toLocaleString();
   /* 未进相册的张数标在按钮上：相册是前端拿 albumMap 记的，这里直接数一遍内存里的图 */
   const bn=$('pgReviewNoAlbum');
   if(bn){let nb=0;try{nb=wallCount(true)}catch(e){}
@@ -8751,9 +8794,12 @@ async function loadProgress(){
   const box=$('pgYears');box.replaceChildren();
   (j.years||[]).filter(y=>/^\d{4}$/.test(y.year)).slice(0,14).forEach(y=>{
    const p=y.total?Math.round(y.tagged*100/y.total):0;
-   const row=document.createElement('div');row.className='pg-yr';
-   row.title='筛选 '+y.year+' 年';
-   row.innerHTML='<span style="width:50px;flex:none">'+esc(y.year)+'</span><span class="b"><i style="width:'+p+'%"></i></span><span style="width:70px;text-align:right;flex:none">'+y.tagged+'/'+y.total+'</span>';
+   const row=document.createElement('div');
+   row.className='pg-yr'+(y.total&&y.tagged>=y.total?' done':'');
+   row.title='筛选 '+y.year+' 年 · 已打标 '+y.tagged+' / '+y.total;
+   row.innerHTML='<span class="y">'+esc(y.year)+'</span>'
+    +'<span class="b"><i style="width:'+p+'%"></i></span>'
+    +'<span class="n">'+(y.tagged||0).toLocaleString()+'<em>/</em>'+(y.total||0).toLocaleString()+'</span>';
    row.onclick=()=>{applyYearFilter(y.year);closeTools()};
    box.appendChild(row);
   });
