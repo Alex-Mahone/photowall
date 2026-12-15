@@ -229,13 +229,15 @@ foreach ($it in $picks) {
   if ($freeGB -lt 3) { $spaceStop = ("磁盘只剩 " + [math]::Round($freeGB, 1) + " GB，先导了 " + $done + " 个文件夹"); break }
   W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
   $target = Join-Path $Dest $it.Name
-  try { $sh.Namespace($Dest).CopyHere($it, 20) } catch { }
+  try { $sh.Namespace($Dest).CopyHere($it, 1044) } catch { }
   $t0 = Get-Date; $prev = ""; $same = 0
   while ($true) {
     [System.Windows.Forms.Application]::DoEvents()
     $s = StageSig $target
     if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
-    if ($same -ge 4) { break }
+    /* MTP 拷贝是一张一张过来的，卡顿几十秒很常见：要连续 20 次（约 40 秒）没变化才算这个文件夹拷完，
+       判早了脚本退出会把还没拷完的复制任务一起掐掉（实测只落了 1 张就被当成 done） */
+    if ($same -ge 20) { break }
     if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
     Start-Sleep -Seconds 2
   }
