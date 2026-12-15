@@ -6408,6 +6408,9 @@ function switchLbSrc(){
   bs.title=lbRawOn?('回到 '+x.name):('看 RAW 原片 '+raw.name+'（只换画面，标签仍记在 JPEG 上）')}
  $('lbcats').textContent=x.cat+' · '+(lbRawOn?raw.ext+' 原片 · '+raw.mb+'MB':x.ext+' · '+x.mb+'MB');
  $('lbstat').textContent='';
+ /* 右侧「信息」也跟画面走：切到 RAW 就换成 .arw 的格式/大小/尺寸/路径与拍摄参数，
+    标签、评分、相册、备注、所属文件夹不动——那些仍记在 JPEG 上 */
+ drawExif(lbRawOn?raw:x);
  im.style.visibility='hidden';
  im.onload=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
  im.onerror=()=>{im.style.visibility='';toast('RAW 预览取不到，已退回 JPEG')};
