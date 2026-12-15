@@ -4852,17 +4852,36 @@ const CAT_META=[
 ];
 function catMetaOf(name){return CAT_META.find(m=>String(name).indexOf(m[0]+'_')===0)||null}
 const CAT_SVG=(path,size)=>'<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+/* 左栏每个目录该显示多少：顶上那条「N 张」数的是墙上真正摆出来的格子，
+   RAW 与同名 JPEG 合并后会比文件数少。左栏要是照搬服务器数的文件数，
+   就会出现「左边 10266、上面 8952」两套数字。这里同样按合并后的口径算一遍。 */
+function treeShownCounts(){
+ const m=new Map();
+ if(!DATA||!DATA.length)return m;
+ DATA.forEach(x=>{
+  if(isPairedRaw(x))return;
+  if(!settings.showHidden&&isHidden(x))return;   /* 隐藏的不上墙，也就不该算进目录张数 */
+  let p=String(x.rel||'');
+  while(p){
+   m.set(p,(m.get(p)||0)+1);
+   const i=p.lastIndexOf('/');
+   p=i>0?p.slice(0,i):'';
+  }
+ });
+ return m;
+}
 function renderTree(root){
  if(folderFilter){                     /* 先把筛选路径的展开链补进状态，再建树 */
   let p='';
   folderFilter.split('/').forEach(part=>{p=p?p+'/'+part:part;treeOpen.add(p)});
  }
- const box=$('tree');box.innerHTML='';box.appendChild(treeEl(root,true));
+ const cm=treeShownCounts();
+ const box=$('tree');box.innerHTML='';box.appendChild(treeEl(root,true,cm));
  syncTreeSel();   /* 建完树立刻标出当前选中的目录（点节点后也要跟着变） */
- const cc=root.children.reduce((a,c)=>a+c.count,0);
+ const cc=root.children.reduce((a,c)=>a+(cm.get(c.path)||0),0);
  $('treeHint').textContent=root.name+' · '+cc+' 张';
 }
-function treeEl(n,isRoot){
+function treeEl(n,isRoot,cntMap){
  const wrap=document.createElement('div');
  const row=document.createElement('div');
  row.className='tnode'+(folderFilter===n.path&&!isRoot?' on':'');
@@ -4873,10 +4892,12 @@ function treeEl(n,isRoot){
  const cm=isRoot?null:catMetaOf(n.name);
  if(cm){ic.style.setProperty('--c',cm[2]);ic.innerHTML=CAT_SVG(cm[3],13)}
  const nm=document.createElement('span');nm.className='tn';nm.textContent=n.name;
- const cnt=document.createElement('span');cnt.className='cnt';cnt.textContent=n.count;
+ const cnt=document.createElement('span');cnt.className='cnt';
+ if(isRoot&&cntMap){cnt.textContent=n.children.reduce((a,c)=>a+(cntMap.get(c.path)||c.count),0)}
+ else cnt.textContent=(cntMap&&cntMap.has(n.path))?cntMap.get(n.path):n.count;
  row.append(tw,ic,nm,cnt);
  const kids=document.createElement('div');kids.className='tkids';
- n.children.forEach(c=>kids.appendChild(treeEl(c,false)));
+ n.children.forEach(c=>kids.appendChild(treeEl(c,false,cntMap)));
  if(isRoot||treeOpen.has(n.path)){row.classList.add('open');kids.classList.add('open');treeOpen.add(n.path)}
  row.onclick=e=>{
   e.stopPropagation();
@@ -7991,7 +8012,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();settings.devMode=!settings.devMode;if(!settings.devMode)closeIcoPanel();saveSettings();applySettings();
  toast(settings.devMode?'开发者面板已打开（Ctrl+Alt+D 收起）':'开发者面板已关闭');
 });
-$('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();render()};
+$('setShowHidden').onchange=e=>{settings.showHidden=e.target.checked;saveSettings();applySettings();if(TREE)renderTree(TREE);render()};
 /* 启动时默认展示的文件夹：记的是树里的相对路径（如 01_拍摄照片/2025/2025-01） */
 $('btnStartFolderNow').onclick=()=>{
  if(!folderFilter){toast('先在左栏选一个文件夹，再来设默认');return}
