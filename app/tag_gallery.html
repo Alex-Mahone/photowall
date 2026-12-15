@@ -2881,6 +2881,9 @@ function applySettings(){
  document.documentElement.classList.toggle('more-motion',!!settings.moreMotion);
  document.documentElement.classList.toggle('tl-rail',!!settings.tlRail);
  const _rail=$('tlRail');if(_rail)_rail.classList.toggle('on',!!settings.tlRail);
+ /* 时间轴开关会连带隐藏/恢复原生滚动条，滚动条槽宽和 body 右内边距都要重算，
+    否则下次打开设置时补的宽度对不上，墙会突然重排一格 */
+ if(!document.documentElement.classList.contains('setopen')&&!document.documentElement.classList.contains('lbopen'))syncBodyPad();
  {const cb=$('setTlRail');if(cb)cb.checked=!!settings.tlRail}
  {const cb=$('setRawPair');if(cb)cb.checked=!!settings.rawPair}
  /* 开发者面板：默认不渲染（html.devmode 才出现），Ctrl+Alt+D 开关。
@@ -3131,30 +3134,39 @@ $('dcCancel').onclick=()=>closeDelConfirm(false);
 $('delConfirm').onclick=e=>{if(e.target===$('delConfirm'))closeDelConfirm(false)};  /* 点遮罩取消 */
 /* 设置抽屉自己有滚动条；打开时锁住整页滚动，否则右边会出现两条滚动条 */
 /* 经典滚动条占 10px，覆盖式占 0；打开设置/大图时锁滚动会撤销它，先量好补回去 */
-function syncScrollbarWidth(){
- if(document.documentElement.classList.contains('setopen')||document.documentElement.classList.contains('lbopen'))return;
- /* html 的 clientWidth/offsetWidth 在 scrollbar-gutter:stable 下各浏览器口径不一：
-    有的把预留槽算进内容宽，有的不算。用 position:fixed;right:0 的探针量视口可用宽，
-    它总是对齐到「扣掉滚动条槽之后」的右缘，与 innerWidth 之差就是实际槽宽。 */
+function measureSbw(){
  let probe=document.getElementById('__sbwProbe');
  if(!probe){probe=document.createElement('div');probe.id='__sbwProbe';
   probe.style.cssText='position:fixed;right:0;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden';
   document.body.appendChild(probe)}
  let sw=Math.max(0,Math.round(window.innerWidth-probe.getBoundingClientRect().right));
  /* WebView2 里 fixed 元素的 right:0 仍按含槽视口算，探针量到 0；
-    改量卡片网格实际右缘与窗口右缘的差里多出的那 10px，用 html 的 rect 宽兜底。 */
+    改量 html 的实际宽度与窗口宽之差兜底。 */
  const deW=document.documentElement.getBoundingClientRect().width;
  const fromHtml=Math.max(0,Math.round(window.innerWidth-deW));
  if(sw<=0&&fromHtml>0)sw=fromHtml;
- document.documentElement.style.setProperty('--sbw',sw+'px');
+ return sw;
+}
+function syncScrollbarWidth(){
+ if(document.documentElement.classList.contains('setopen')||document.documentElement.classList.contains('lbopen'))return;
+ document.documentElement.style.setProperty('--sbw',measureSbw()+'px');
 }
 syncScrollbarWidth();window.addEventListener('resize',syncScrollbarWidth);
 /* 设置面板要贴窗口右边，就得把主滚动条的槽收起来（scrollbar-gutter:auto）；
-   但槽一收，可视宽度多出一个槽宽，整面墙会重排。所以右内边距跟着补回一个槽宽：
-   收起前 body 内容区 = W-sbw-(16-sbw) = W-16，收起后 = W-16，宽度一致，图片不挪。 */
+   但槽一收，可视宽度多出一个槽宽，整面墙会重排。所以右内边距跟着补回一个槽宽。
+   注意：开时间轴时 html.tl-rail 用 scrollbar-width:none 把滚动条整个隐掉了，
+   这时根本没有槽可收、也没有宽度要补——硬补一个槽宽会让整面墙突然窄一格（设置一开就重排）。
+   所以补多少要在「关着」的那一刻实测，不能拿启动时的 --sbw 当准。 */
+let _sbwClosed=0;
 function syncBodyPad(){
- const on=document.documentElement.classList.contains('setopen');
- document.body.style.paddingRight=on?'16px':'calc(16px - var(--sbw,0px))';
+ /* 关着时：右内边距 = 16 - 实际滚动条槽宽（槽宽为 0 时就是 16，和开时间轴的情况一致）；
+    打开时：滚动条被 overflow:hidden 撤掉，右内边距回到 16，两者右侧占位相同，墙宽不变。 */
+ const on=document.documentElement.classList.contains('setopen')||document.documentElement.classList.contains('lbopen');
+ if(!on){
+  _sbwClosed=measureSbw();
+  document.documentElement.style.setProperty('--sbw',_sbwClosed+'px');
+ }
+ document.body.style.paddingRight=on?'16px':(16-_sbwClosed)+'px';
 }
 function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();refreshOrphanStat();if(typeof refreshIdent==='function')refreshIdent()}
 function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad();measureLayout()}
