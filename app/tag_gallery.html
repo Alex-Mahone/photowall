@@ -3770,8 +3770,8 @@ function updateScopeInfo(){
  const el=$('scopeInfo');if(!el)return;
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
- const where=noAlbumOnly?'未入相册':(folderFilter?folderFilter.split('/').pop()
-   :(a?a.name:(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
+ const where=noAlbumOnly?'未入相册':(a?a.name:(folderFilter?folderFilter.split('/').pop()
+   :(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
  /* 只写「张数 · 范围」，后面紧跟筛选 chip；库名和「标签存本地 tags.db」不再占地方 */
  el.textContent=shown.length+' 张 · '+where;
 }
@@ -3792,10 +3792,14 @@ const PROGRESS_HINT='进度 · 逐张过片（1–5 打星 · T 打标 · 空格
 /* 墙上这张图算不算「当前范围」：render 和整理面板里的张数共用这一条，
    免得两处各写一份谓词、数字对不上。albumNone=true 只问「还没进任何相册」 */
 function wallMatch(x,q,albumNone){
- if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return false;
+ /* 相册是独立范围：进了相册就只看相册里的图，左栏目录 / 顶部目录 chips 都不再参与筛选。
+   进相册时这两项本来也会被清掉（见 albumEnter），这里再压一道，别处漏改也不会把相册里的图筛没 */
+ if(!albumFilter){
+  if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return false;
+  if(cat&&x.cat!==cat&&!String(x.cat||'').startsWith(cat+'/'))return false;
+ }
  if(albumFilter&&!(albumMap[x.id]||[]).includes(albumFilter))return false;
  if((albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
- if(cat&&x.cat!==cat&&!String(x.cat||'').startsWith(cat+'/'))return false;
  if(!passFilter(x))return false;
  if(isPairedRaw(x))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
@@ -3831,7 +3835,7 @@ function render(opt){
  const hnHid=hiddenName();
  const hid=hnHid?DATA.reduce((n,x)=>n+((x.tags||[]).includes(hnHid)?1:0),0):0;
  $('count').textContent='显示 '+shown.length+' / '+DATA.length+' 张'+(hid?' · 已隐藏 '+hid+' 张':''); const fc=$('folderChip');
- if(folderFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
+ if(folderFilter&&!albumFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
  const nac=$('rvState');
@@ -4471,7 +4475,7 @@ function buildChips(){
    +'<span>'+esc(text)+'</span><span class="cnt">'+cnt+'</span>';
   b.onclick=fn;cc.appendChild(b);
  };
- const pick=v=>{cat=v;buildChips();render()};
+ const pick=v=>{if(albumFilter){albumFilter=0;albumPrevScope=null;renderAlbums()}cat=v;buildChips();render()};
  mk('全部文件夹','',!cat,'','显示所有文件夹',DATA.length,()=>pick(''));
  tops.forEach(t=>mk(t,t,cat===t,'',t+'（整个目录）',countOf(t),()=>pick(cat===t?'':t)));
  if(cat){
@@ -4860,7 +4864,7 @@ async function load(){
  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
  DATA=await r0.json();
  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
- cat='';tagFilter='';folderFilter='';albumFilter=0;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
+ cat='';tagFilter='';folderFilter='';albumFilter=0;albumPrevScope=null;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
  updateBatch();buildChips();buildExts();buildDevs();buildTags();pollDevices();renderAlbums();render();
@@ -5042,6 +5046,7 @@ function treeEl(n,isRoot,cntMap){
 }
 function setFolder(path,isRoot){
  if(typeof trashLeave==='function')trashLeave();   /* 点目录就离开「最近删除」 */
+ if(albumFilter){albumFilter=0;albumPrevScope=null;renderAlbums()}   /* 点目录就离开相册，目录说了算 */
  folderFilter=isRoot?'':path;
  render();syncTreeSel();
  if(!isRoot&&!settings.pinTree)closeTree();   /* 锁定在左侧时不要点一下就收走 */
@@ -5054,11 +5059,28 @@ function syncTreeSel(){
  });
 }
 /* ---------- 相册（集合） ---------- */
+/* 相册是独立的一份范围：进相册时把文件夹筛选（左栏目录、顶部目录 chips）临时收起来，
+   退出相册再还原回原来那个目录 —— 不能出现「点了相册，因为在别的文件夹下就看不到图」。 */
+let albumPrevScope=null;
+function albumEnter(id){
+ if(!albumFilter)albumPrevScope={f:folderFilter,c:cat};
+ folderFilter='';cat='';albumFilter=id;noAlbumOnly=false;
+ if(typeof buildChips==='function'&&$('catChips'))buildChips();
+ syncTreeSel();
+}
+function albumExit(){
+ albumFilter=0;
+ if(albumPrevScope){
+  folderFilter=albumPrevScope.f;cat=albumPrevScope.c;albumPrevScope=null;
+  if(typeof buildChips==='function'&&$('catChips'))buildChips();
+  syncTreeSel();
+ }
+}
 async function loadAlbums(){
  try{
   const r=await fetch('/api/albums');const j=await r.json();
   albums=j.albums||[];albumMap=j.map||{};
-  if(albumFilter&&!albums.some(a=>a.id===albumFilter))albumFilter=0;
+  if(albumFilter&&!albums.some(a=>a.id===albumFilter))albumExit();
  }catch(e){albums=[];albumMap={}}
 }
 async function postAlbum(body){
@@ -5095,13 +5117,16 @@ function renderAlbums(){
    e.stopPropagation();
    if(!await confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。',0))return;
    if(await postAlbum({action:'delete',id:a.id})){
-    if(albumFilter===a.id)albumFilter=0;
+    if(albumFilter===a.id)albumExit();
     renderAlbums();render();toast('已删除相册：'+a.name);
    }
   };
   row.append(nm,ct,del);
  /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
-  row.onclick=()=>{albumFilter=albumFilter===a.id?0:a.id;if(albumFilter)noAlbumOnly=false;renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()};
+  row.onclick=()=>{
+   if(albumFilter===a.id)albumExit();else albumEnter(a.id);
+   renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()
+  };
   box.appendChild(row);
  });
  /* 删图/移出后留下的空壳：列表底部给一条清理入口，只删空分组，不碰图片 */
@@ -5116,7 +5141,7 @@ function renderAlbums(){
    if(!await confirmDelete('删除 '+empties.length+' 个空相册？\n\n只删空的分组，图片本身不动。',0))return;
    const j=await postAlbum({action:'purge_empty'});
    if(!j)return;
-   if(albumFilter&&empties.some(a=>a.id===albumFilter))albumFilter=0;
+   if(albumFilter&&empties.some(a=>a.id===albumFilter))albumExit();
    renderAlbums();render();
    toast('已清理 '+((j.removed||[]).length)+' 个空相册');
   };
@@ -8355,7 +8380,7 @@ if($('btnIdentForget'))$('btnIdentForget').onclick=async()=>{
 $('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').value});$('btnBrand').onclick=toggleTreeVisibility;
 $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
-$('albumChip').onclick=()=>{albumFilter=0;renderAlbums();render()};
+$('albumChip').onclick=()=>{albumExit();renderAlbums();render()};
 /* 「未入相册」也是一个筛子：点掉标签就回到全部图，不用退出整理模式再重启 */
 /* 整理模式的状态胶囊就在「整理模式」按钮旁边（见 updateScope/hint），点它退出这一批 */
 $('rvState').onclick=()=>exitReviewState();
@@ -8942,7 +8967,7 @@ function setTagFilter(vals){
 function startReview(mode){
  if(typeof trashLeave==='function')trashLeave();
  if(mode==='noalbum'){
-  noAlbumOnly=true;albumFilter=0;setTagFilter([]);   /* 这一句里面已经 render 过墙 */
+  noAlbumOnly=true;albumFilter=0;albumPrevScope=null;if($('albumChip'))$('albumChip').style.display='none';renderAlbums();setTagFilter([]);   /* 这一句里面已经 render 过墙 */
   REVIEW=true;
   syncReviewBar();
   window.scrollTo(0,0);
