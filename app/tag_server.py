@@ -148,7 +148,7 @@ public static class PickFolder {
 }
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
-$raw = [PickFolder]::Pick("选择要导入的文件夹：手机在「此电脑」里，双击 Apple iPhone 进去")
+$raw = [PickFolder]::Pick("选择手机里的文件夹：选 Internal Storage 就整机全导；进一层选单个月份只导那个月")
 if (-not $raw) { W "cancelled" "" ""; exit }
 $parts = $raw -split "`n", 2
 $p = $parts[0]
@@ -164,24 +164,43 @@ function Find-Child($folder, $name) {
   }
   return $null
 }
-$item = $null
+$picks = @()
+$MEDIA = @{ ".jpg"=1; ".jpeg"=1; ".png"=1; ".gif"=1; ".webp"=1; ".bmp"=1; ".heic"=1; ".heif"=1;
+  ".tif"=1; ".tiff"=1; ".dng"=1; ".cr2"=1; ".nef"=1; ".arw"=1; ".raf"=1;
+  ".mp4"=1; ".mov"=1; ".m4v"=1; ".avi"=1; ".mkv"=1; ".3gp"=1; ".wmv"=1 }
 try {
   $thispc = $sh.Namespace(17)
   $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
-  if ($leaf -eq "Internal Storage") { W "error" "请再进一层，选具体那个月份文件夹"; exit }
   $storage = Find-Child $dev.GetFolder "Internal Storage"
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
-  $item = Find-Child $storage.GetFolder $leaf
+  # 选到 Internal Storage（或设备本身）这一层＝整机全导：把它下面每一个带图片/视频的子文件夹都挑出来，
+  # 一次拷完。系统目录跳过，别为了几张照片把 Android 整个拷一遍；子目录列不动时宁可照拷不漏
+  if ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
+    $kids = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin @("Android", "LOST.DIR")) })
+    $tot = $kids.Count; $i = 0
+    foreach ($k in $kids) {
+      $i++
+      W "scanning" $p ($i.ToString() + "/" + $tot.ToString() + "|" + $k.Name)
+      $hit = $false
+      try {
+        foreach ($f in @($k.GetFolder.Items())) {
+          if (-not $f.IsFolder -and $MEDIA.ContainsKey([IO.Path]::GetExtension($f.Name).ToLower())) { $hit = $true; break }
+        }
+      } catch { $hit = $true }
+      if ($hit) { $picks += $k }
+    }
+    if (-not $picks.Count) { W "error" "Internal Storage 里没找到带图片或视频的子文件夹"; exit }
+  } else {
+    $one = Find-Child $storage.GetFolder $leaf
+    if (-not $one) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
+    $picks = @($one)
+  }
 } catch {
   W "error" ("设备树走查失败：" + $_.Exception.Message); exit
 }
-if (-not $item) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
 W "copying" $p ""
-try {
-  $sh.Namespace($Dest).CopyHere($item, 20)
-} catch {
-  W "error" ($p + " | " + $_.Exception.Message)
-  exit
+foreach ($it in $picks) {
+  try { $sh.Namespace($Dest).CopyHere($it, 20) } catch { }
 }
 $last = ""; $same = 0; $t0 = Get-Date
 while ($true) {

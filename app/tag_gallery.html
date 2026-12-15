@@ -2126,7 +2126,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="imp-body">
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
-<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">iPhone 走 MTP、没有盘符，所以在「浏览…」的目录树里看不到它。点左边按钮，在弹窗里展开「此电脑 → Apple iPhone → Internal Storage」选月份文件夹，会先暂存再走同一套扫描/归类/查重。</span></div>
+<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">iPhone 走 MTP、没有盘符，所以在「浏览…」的目录树里看不到它。点左边按钮，在弹窗里展开「此电脑 → Apple iPhone」：选到 Internal Storage 就把里面带照片的子文件夹一次全导（不用一个月一个月点）；进一层选单个月份就只导那一个月。拷完先暂存再走同一套扫描/归类/查重。</span></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
@@ -7588,7 +7588,7 @@ let PH_TIMER=null,PH_PICK=null;
 async function phPickStart(){
  try{await fetch('/api/phone/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
  PH_PICK={stage:'picking'};
- $('phState').textContent='请在弹窗里展开「此电脑」→ Apple iPhone → Internal Storage，选手机里的月份文件夹';
+ $('phState').textContent='请在弹窗里展开「此电脑」→ Apple iPhone：选 Internal Storage 就整机全导，进一层选某个月份就只导那一个月';
  setTimeout(phPickPoll,700);
 }
 async function phPickPoll(){
@@ -7600,6 +7600,12 @@ async function phPickPoll(){
  if(j.stage==='cancelled'){PH_PICK=null;$('phState').textContent='已取消，没选文件夹';return}
  if(j.stage==='error'){PH_PICK=null;$('phState').textContent='手机导入没成功：'+(String(j.src||'').split('|').pop()||'未知原因');return}
  if(j.stage==='path'){PH_PICK=null;if(j.src)impScan(j.src);return}
+ /* 选到 Internal Storage 这一层＝整机全导：先在里面把带照片的子文件夹挑出来，这一步要几秒到十几秒 */
+ if(j.stage==='scanning'){
+  const q=String(j.sig||'').split('|');
+  $('phState').textContent='正在手机里找带照片的文件夹… '+q[0]+(q[1]?('（'+q[1]+'）'):'');
+  setTimeout(phPickPoll,700);return;
+ }
  if(j.stage==='done'){
   PH_PICK=null;
   $('phState').textContent=n?('已从 iPhone 暂存 '+n+' 个文件 · '+sz+'，下面按普通文件夹走'):'手机里那个文件夹是空的';
