@@ -3785,10 +3785,9 @@ function bandEl(p){
   const w=document.createElement('div');
   w.className='bandpair';
   w.appendChild(cap(p.label,p.count,p.gkey,false));
-  /* 并排的日胶囊不带「N 张」：月胶囊 + 「4月26日 1 张」要 190 多像素，一格只有 178，
-     多出来的部分会压到右邻格的日标签上、两串字叠成一团（一行里出现多个组起始时必现）。
-     月胶囊上的张数已经是这个月（含这天）的总数，日胶囊只留日期就够。 */
-  w.appendChild(cap(p.extra.label,'','',true));
+  /* 并排的日胶囊也带「N 张」，跟月胶囊一致。宽度在 bandBoxW() 里一起算进去了
+     （px 量字 + 5px 回退余量），同行的多个带子由 packBands() 依次右推，不会互相压字。 */
+  w.appendChild(cap(p.extra.label,p.extra.count,'',true));
   return w;
  }
  /* 没有 gkey 的就是「日」标签，一律轻量（月组标签才用胶囊） */
