@@ -1440,7 +1440,7 @@ body.devdrag *{cursor:move!important}
 .imp-phone .ph-t{color:var(--fg);flex:none}
 .imp-phone .fb-chip{padding:2px 9px;font-size:11.5px}
 .imp-phone .fb-chip:hover{color:var(--fg);border-color:var(--sub)}
-.imp-phone .ph-s{flex:1 1 100%;color:var(--sub);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-phone .ph-s{flex:1 1 100%;color:var(--sub);font-variant-numeric:tabular-nums;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:36px}
 .imp-counts .impc-ico{display:none;flex:none}
 .imp-counts .impc-t{flex:1;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
@@ -2126,7 +2126,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="imp-body">
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
-<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">iPhone 走 MTP、没有盘符，所以在「浏览…」的目录树里看不到它。点左边按钮，在弹窗里展开「此电脑 → Apple iPhone」：选到 Internal Storage 就把里面带照片的子文件夹一次全导（不用一个月一个月点）；进一层选单个月份就只导那一个月。拷完先暂存再走同一套扫描/归类/查重。</span></div>
+<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">iPhone 走 MTP、在「浏览…」的目录树里看不到，只能点左边按钮。选到 Internal Storage 就是整机全导（只挑里面带照片的子文件夹）；进一层选单个月份就只导那一个月。</span></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>

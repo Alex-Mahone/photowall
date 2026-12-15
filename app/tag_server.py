@@ -168,6 +168,19 @@ $picks = @()
 $MEDIA = @{ ".jpg"=1; ".jpeg"=1; ".png"=1; ".gif"=1; ".webp"=1; ".bmp"=1; ".heic"=1; ".heif"=1;
   ".tif"=1; ".tiff"=1; ".dng"=1; ".cr2"=1; ".nef"=1; ".arw"=1; ".raf"=1;
   ".mp4"=1; ".mov"=1; ".m4v"=1; ".avi"=1; ".mkv"=1; ".3gp"=1; ".wmv"=1 }
+# 这个文件夹（含下一层）里有没有图片/视频：有就该整批拷。列不动时按「有」处理，宁可多拷不漏
+function MediaHit($folder, $depth) {
+  try {
+    foreach ($f in @($folder.Items())) {
+      if (-not $f.IsFolder) {
+        if ($MEDIA.ContainsKey([IO.Path]::GetExtension($f.Name).ToLower())) { return $true }
+      } elseif ($depth -gt 1) {
+        if (MediaHit ($f.GetFolder) ($depth - 1)) { return $true }
+      }
+    }
+  } catch { return $true }
+  return $false
+}
 try {
   $thispc = $sh.Namespace(17)
   $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
@@ -181,13 +194,7 @@ try {
     foreach ($k in $kids) {
       $i++
       W "scanning" $p ($i.ToString() + "/" + $tot.ToString() + "|" + $k.Name)
-      $hit = $false
-      try {
-        foreach ($f in @($k.GetFolder.Items())) {
-          if (-not $f.IsFolder -and $MEDIA.ContainsKey([IO.Path]::GetExtension($f.Name).ToLower())) { $hit = $true; break }
-        }
-      } catch { $hit = $true }
-      if ($hit) { $picks += $k }
+      if (MediaHit ($k.GetFolder) 2) { $picks += $k }
     }
     if (-not $picks.Count) { W "error" "Internal Storage 里没找到带图片或视频的子文件夹"; exit }
   } else {
