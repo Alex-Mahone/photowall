@@ -6022,6 +6022,9 @@ async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,ta
  const r=await fetch('/api/tag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
  if(!j.ok){toast('保存失败：'+(j.error||'未知错误'));return}
  const id=x.id;Object.assign(x,body);
+ /* 后端把这次改动按差异同步到了同源的另一份（JPEG ↔ RAW），返回的是它合并后的值，
+    这里照抄回内存里那条记录：不然关掉合并开关、等 RAW 单独上墙时，还是旧标签 */
+ if(j.siblings)j.siblings.forEach(s=>{const o=DATA.find(y=>y.path===s.path);if(o){o.tags=s.tags;o.rating=s.rating;o.note=s.note}});
  if(silent)return;
  buildChips();render();
  if($('lb').classList.contains('show')){const idx=shown.findIndex(y=>y.id===id);if(idx>=0)openLb(id);else closeLb()}

@@ -5279,6 +5279,51 @@ def _stem_key(p):
     return s.lower()
 
 
+def pair_siblings(path):
+    """同目录里和这张同源的另一份（JPEG ↔ RAW）。和前端配对开关同一套规则：
+    去扩展名、小写、去掉 iOS 导出的 _1_100_o 尾巴，完全相同才算一对。
+    只用于元数据同步——文件本身一个字节都不动。"""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in RAW_EXTS:
+        want = (".jpg", ".jpeg")
+    elif ext in (".jpg", ".jpeg"):
+        want = RAW_EXTS
+    else:
+        return []
+    d = os.path.dirname(path)
+    stem = _stem_key(path)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        if os.path.splitext(n)[1].lower() not in want:
+            continue
+        p2 = os.path.join(d, n)
+        if p2 == path or p2 not in PATHSET:
+            continue
+        if _stem_key(p2) == stem:
+            out.append(p2)
+    return out
+
+
+def _meta_row(con, path):
+    """读一条元数据（tags 列表 / 评分 / 备注），没有记录就当空。"""
+    r = con.execute("select tags,rating,note from tags where path=?", (path,)).fetchone()
+    if not r:
+        return [], 0, ""
+    try:
+        tags = [str(v) for v in (json.loads(r[0]) if r[0] else [])]
+    except Exception:
+        tags = []
+    try:
+        rating = int(r[1] or 0)
+    except (TypeError, ValueError):
+        rating = 0
+    return tags, rating, str(r[2] or "")
+
+
 def sim_groups(maxdiff=3):
     """按差分哈希归组。64 位切成 8 段，两图差异 ≤maxdiff 时必有一段完全相同（抽屉原理），
     所以只在同段同值的桶里两两比，17k 张也不用做全量平方级比较。
@@ -5937,17 +5982,48 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 self.send_json({"ok": False, "error": "rating 必须是数字"}, code=400)
                 return
+            tags_new = d.get("tags", [])
+            if not isinstance(tags_new, list):
+                tags_new = []
+            tags_new = [str(t).strip() for t in tags_new if str(t or "").strip()]
+            note_new = str(d.get("note") or "")
+            sibs = pair_siblings(p)
             con = sqlite3.connect(DB)
-            con.execute(
-                "insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
-                "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
-                "note=excluded.note,updated=excluded.updated",
-                (p, json.dumps(d.get("tags", []), ensure_ascii=False),
-                 rating, d.get("note", ""), now))
-            con.commit()
-            con.close()
+            synced = []
+            try:
+                # 按"差异"同步到同源的另一份（JPEG ↔ RAW）：这次新加的标签两边都加，
+                # 这次去掉的标签两边都去，各自独有的标签保留——不做整份覆盖，
+                # 免得把 RAW 上早先单独打过的标一起抹掉。
+                old_tags, old_rating, old_note = _meta_row(con, p)
+                added = [t for t in tags_new if t not in old_tags]
+                removed = {t for t in old_tags if t not in tags_new}
+                rating_changed = rating != old_rating
+                note_changed = note_new != old_note
+                con.execute(
+                    "insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
+                    "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
+                    "note=excluded.note,updated=excluded.updated",
+                    (p, json.dumps(tags_new, ensure_ascii=False), rating, note_new, now))
+                for sp in sibs:
+                    s_tags, s_rating, s_note = _meta_row(con, sp)
+                    merged = [t for t in s_tags if t not in removed]
+                    for t in added:
+                        if t not in merged:
+                            merged.append(t)
+                    merged_rating = rating if rating_changed else s_rating
+                    merged_note = note_new if note_changed else s_note
+                    con.execute(
+                        "insert into tags(path,tags,rating,note,updated) values(?,?,?,?,?) "
+                        "on conflict(path) do update set tags=excluded.tags,rating=excluded.rating,"
+                        "note=excluded.note,updated=excluded.updated",
+                        (sp, json.dumps(merged, ensure_ascii=False), merged_rating, merged_note, now))
+                    synced.append({"path": sp, "tags": merged,
+                                   "rating": merged_rating, "note": merged_note})
+                con.commit()
+            finally:
+                con.close()
             _invalidate_files()   # 标签变了，缓存里的 items 还带着旧 tags
-            self.send_json({"ok": True})
+            self.send_json({"ok": True, "siblings": synced})
             return
         if u.path == "/api/copypath":
             d = json.loads(body)
