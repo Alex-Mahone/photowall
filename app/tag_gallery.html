@@ -2126,7 +2126,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="imp-body">
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
-<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">iPhone 走 MTP、在「浏览…」的目录树里看不到，只能点左边按钮。选到 Internal Storage 会列出里面的文件夹，勾几个拷几个；进一层选单个月份就只导那一个月。</span></div>
+<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">手机可以直接在「浏览…」里点那个「手机 · Internal Storage」按钮，把里面的文件夹列出来勾；也可以点左边按钮用系统框选，选到 Internal Storage 一样会列出文件夹让你勾。</span></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
@@ -7644,7 +7644,7 @@ function impStep(n){
 }
 function openImport(){
  const last=localStorage.getItem('implast')||'';
- IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;IMP.dirs=[];IMP.sel=[];IMP.phoneMode=false;
+ IMP.found=null;IMP.running=false;IMP.path=last;IMP.onlyNew=true;IMP.dirs=[];IMP.sel=[];IMP.phoneMode=false;IMP.phoneV2=false;
  $('impDlg').classList.add('show');$('impDlg').setAttribute('aria-hidden','false');phStart();
  $('impClose').disabled=false;$('impDelSrc').checked=localStorage.getItem('impDel')==='1';
  $('impDelDup').checked=localStorage.getItem('impDelDup')==='1';
@@ -7662,7 +7662,9 @@ function closeImport(){
  if(IMP.timer){clearInterval(IMP.timer);IMP.timer=null}
  /* 手机那边还在等勾选：送一个空名单过去，让 PowerShell 直接退出，别挂着等 30 分钟 */
  if(IMP.phoneMode){
-  try{fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
+  if(!IMP.phoneV2){
+   try{fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
+  }
   IMP.phoneMode=false;
  }
  $('impDlg').classList.remove('show');$('impDlg').setAttribute('aria-hidden','true');phStop();
@@ -7778,7 +7780,8 @@ async function impFs(p){
  $('fbPath').value=IMP.fbPath;$('fbPath').title=IMP.fbPath;
  $('fbUp').disabled=!IMP.fbParent;
  $('fbChips').innerHTML=(j.quick||[]).concat(j.drives||[])
-  .map(c=>'<button type="button" class="fb-chip" data-p="'+esc(c.path)+'">'+esc(c.name)+'</button>').join('');
+  .map(c=>'<button type="button" class="fb-chip" data-p="'+esc(c.path)+'">'+esc(c.name)+'</button>').join('')
+  +'<button type="button" class="fb-chip" data-phone="1" title="列出手机 Internal Storage 里的文件夹（只列文件夹，几秒）">手机 · Internal Storage</button>';
  /* 全选/反选只作用于当前这一层列出来的文件夹，先记下来 */
  IMP.fbDirs=(j.dirs||[]).map(d=>d.path);
  if(!j.ok){
@@ -7789,6 +7792,29 @@ async function impFs(p){
    :'<div class="fb-empty">没有子文件夹，直接点右下角把这一层加进来</div>';
  }
  impSelPaint();
+}
+/* 应用内直接读手机：点了「手机 · Internal Storage」这个 chip，服务端起一个不弹框的 PowerShell
+   只列文件夹（几秒），拿到名字就照常摆成可勾清单。MTP 没法像盘符那样逐层浏览，
+   所以只做这一层；再深的层要么慢、要么直接卡住 */
+async function phoneLoadFolders(){
+ impStep(2);
+ IMP.phoneMode=false;IMP.sel=[];
+ $('fbUp').disabled=true;
+ $('fbPath').value='手机 · Internal Storage';$('fbPath').title='';
+ $('fbChips').innerHTML='';
+ $('fbList').innerHTML='<div class="fb-empty">正在读手机里的文件夹…（第一次要几秒，别拔线）</div>';
+ $('fbSel').innerHTML='';
+ try{
+  const r=await fetch('/api/phone/folders');const j=await r.json();
+  if(!j.ok){
+   $('fbList').innerHTML='<div class="fb-empty">'+esc(j.error||'没读到手机里的文件夹')+'</div>';
+   return;
+  }
+  IMP.phoneV2=true;
+  impPhoneFolders(j.list||[]);
+ }catch(e){
+  $('fbList').innerHTML='<div class="fb-empty">读手机文件夹失败：'+esc(String(e))+'</div>';
+ }
 }
 /* 手机那条路：脚本先把 Internal Storage 里的文件夹名字列出来（只列文件夹，不点进去数文件），
    这里直接复用「浏览」那一页的清单：勾几个就是拷几个，再多也能全选/反选/清空 */
@@ -7811,7 +7837,13 @@ async function phoneCopyStart(names){
  const go=$('impGo');go.textContent='正在从手机拷…';go.disabled=true;
  $('phState').textContent='已选 '+names.length+' 个文件夹，正在从手机暂存…';
  PH_PICK={stage:'copying'};
- try{await fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})})}catch(e){}
+ try{
+  if(IMP.phoneV2){
+   await fetch('/api/phone/copy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
+  }else{
+   await fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
+  }
+ }catch(e){}
  setTimeout(phPickPoll,700);
 }
 function impPaint(j){
@@ -7948,7 +7980,12 @@ $('fbPath').onkeydown=e=>{
 $('fbPath').addEventListener('blur',()=>{
  if(IMP.step===2&&!($('fbPath').value||'').trim())$('fbPath').value=IMP.fbPath;
 });
-$('fbChips').onclick=e=>{if(IMP.phoneMode)return;const b=e.target.closest('.fb-chip');if(b)impFs(b.dataset.p)};
+$('fbChips').onclick=e=>{
+ if(IMP.phoneMode)return;
+ const b=e.target.closest('.fb-chip');if(!b)return;
+ if(b.dataset.phone){phoneLoadFolders();return}
+ impFs(b.dataset.p);
+};
 /* 列表：只有左边那个小方框管勾选，点行里其它地方都是进这一层 */
 $('fbList').onclick=e=>{
  const r=e.target.closest('.fbrow');if(!r)return;

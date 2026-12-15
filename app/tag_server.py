@@ -71,7 +71,7 @@ PHONE_PICK_LOG = os.path.join(BASE_DIR, "phone_pick.log")
 # 手机整机全导的分两步：脚本先把 Internal Storage 里的月份文件夹名字列出来（只列文件夹，不点进去数文件——
 # MTP 上枚举文件会卡死），页面勾完把名字写进这个文件，脚本看到就只拷这几个
 PHONE_SEL = os.path.join(BASE_DIR, "phone_sel.json")
-PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest)
+PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest, [string]$Mode = "pick", [string]$Names = "")
 $ErrorActionPreference = "Stop"
 function W($stage, $src, $sig, $note, $list) {
   $o = [ordered]@{ stage = $stage; src = $src; sig = $sig }
@@ -153,12 +153,18 @@ public static class PickFolder {
 }
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
-$raw = [PickFolder]::Pick("选择手机里的文件夹：选 Internal Storage 会列出里面所有文件夹，勾着导；进一层选单个月份就只导那个月")
-if (-not $raw) { W "cancelled" "" ""; exit }
-$parts = $raw -split "`n", 2
-$p = $parts[0]
-$leaf = $parts[1]
-if ($p -notlike "::*") { W "path" $p ""; exit }
+# 三种跑法：pick＝弹系统框选（老路子）；list＝不弹框，直接把 Internal Storage 的文件夹名字报回去；
+# copy＝不弹框，按给的名字拷。后两种给应用内「浏览」页里的手机那一栏用
+$p = ""
+$leaf = ""
+if ($Mode -eq "pick") {
+  $raw = [PickFolder]::Pick("选择手机里的文件夹：选 Internal Storage 会列出里面所有文件夹，勾着导；进一层选单个月份就只导那个月")
+  if (-not $raw) { W "cancelled" "" ""; exit }
+  $parts = $raw -split "`n", 2
+  $p = $parts[0]
+  $leaf = $parts[1]
+  if ($p -notlike "::*") { W "path" $p ""; exit }
+}
 $null = [IO.Directory]::CreateDirectory($Dest)
 $sh = New-Object -ComObject Shell.Application
 function Find-Child($folder, $name) {
@@ -185,10 +191,19 @@ try {
   $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
   $storage = Find-Child $dev.GetFolder "Internal Storage"
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
-  # 选到 Internal Storage（或设备本身）这一层＝整机全导，但照 30 个文件夹全拷会几十 GB、还要几十分钟，
-  # 所以分两步：先把这一层的文件夹名字列给页面（只列文件夹，不点进去数文件——MTP 上枚举文件会卡住），
-  # 用户勾完把名字写进 phone_sel.json，脚本看到才拷
-  if ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
+  if ($Mode -eq "list") {
+    $kidsL = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
+    W "folders" $p ($kidsL.Count.ToString()) "" (@($kidsL | ForEach-Object { $_.Name }))
+    exit
+  }
+  if ($Mode -eq "copy") {
+    $want = @($Names -split ",") | Where-Object { $_ }
+    $picks = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($want -contains $_.Name) })
+    if (-not $picks.Count) { W "error" "手机上没找到这些文件夹"; exit }
+  } elseif ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
+    # 选到 Internal Storage（或设备本身）这一层＝整机全导，但照 30 个文件夹全拷会几十 GB、还要几十分钟，
+    # 所以分两步：先把这一层的文件夹名字列给页面（只列文件夹，不点进去数文件——MTP 上枚举文件会卡住），
+    # 用户勾完把名字写进 phone_sel.json，脚本看到才拷
     $kids = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
     if (-not $kids.Count) { W "error" "Internal Storage 里没有可导的文件夹"; exit }
     W "folders" $p ($kids.Count.ToString()) "" (@($kids | ForEach-Object { $_.Name }))
@@ -4829,7 +4844,7 @@ def phone_stage_clean():
     return {"ok": True}
 
 
-def phone_pick_start():
+def phone_pick_start(mode="pick", names=""):
     """起一个 STA 的 PowerShell 弹系统文件夹选择框：里面能选到手机（MTP 设备）。
     选到设备（:: 开头的 shell 路径）就让 Shell 自己 CopyHere 拷进暂存区，
     进度/完成都写进 phone_pick.json，页面轮询这个文件——服务端不碰 MTP 枚举。"""
@@ -4856,12 +4871,37 @@ def phone_pick_start():
     try:
         log = io.open(PHONE_PICK_LOG, "w", encoding="utf-8", errors="replace")
         subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
-                          "-Out", PHONE_PICK, "-Dest", PHONE_STAGE],
+                          "-Out", PHONE_PICK, "-Dest", PHONE_STAGE, "-Mode", mode, "-Names", names],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True}
+
+
+def phone_folders():
+    """不弹系统框，直接问手机：Internal Storage 里有哪些文件夹。
+    走的是同一条 PowerShell（Mode=list），它只列文件夹、不点进去数文件，几秒就回来。"""
+    r = phone_pick_start("list")
+    if not r.get("ok"):
+        return r
+    end = time.time() + 40
+    while time.time() < end:
+        st = phone_pick_state()
+        if st.get("stage") == "folders":
+            return {"ok": True, "list": st.get("list") or []}
+        if st.get("stage") in ("error", "cancelled"):
+            return {"ok": False, "error": st.get("src") or "没读到手机里的文件夹"}
+        time.sleep(0.4)
+    return {"ok": False, "error": "手机没响应（40 秒没读到文件夹列表），拔插一次再试"}
+
+
+def phone_copy(names):
+    """按名字让 PowerShell 去手机上拷这几个文件夹（Mode=copy），进度照旧写 phone_pick.json。"""
+    names = [str(n) for n in (names or []) if n]
+    if not names:
+        return {"ok": False, "error": "没有选中文件夹"}
+    return phone_pick_start("copy", ",".join(names))
 
 
 def phone_select(names):
@@ -6180,6 +6220,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(phone_open(str(d.get("what") or "phone")))
+            return
+        if u.path == "/api/phone/folders":
+            self.send_json(phone_folders())
+            return
+        if u.path == "/api/phone/copy":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(phone_copy(d.get("names") if isinstance(d, dict) else None))
             return
         if u.path == "/api/phone/select":
             try:
