@@ -187,8 +187,16 @@ function StageSig($path) {
   } catch { return "" }
 }
 try {
-  $thispc = $sh.Namespace(17)
-  $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
+  # 设备不一定马上在「此电脑」里列出来（尤其应用内直接读、没先弹系统框的时候）：
+  # 重试十几秒，别一次拿空就当没有手机
+  $dev = $null
+  for ($i = 0; $i -lt 30; $i++) {
+    $thispc = $sh.Namespace(17)
+    $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
+    if ($dev) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  if (-not $dev) { W "error" "没看到手机：先解锁手机、允许访问，再拔插一次数据线（设备的枚举服务被系统停了也会这样）"; exit }
   $storage = Find-Child $dev.GetFolder "Internal Storage"
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
   if ($Mode -eq "list") {
