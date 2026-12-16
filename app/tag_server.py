@@ -74,6 +74,8 @@ SETTINGS = os.path.join(BASE_DIR, "settings.json")
 LIBS_JSON = os.path.join(BASE_DIR, "libs.json")
 XMP_BACKUP = os.path.join(BASE_DIR, "xmp_backup")
 THUMBS = os.path.join(BASE_DIR, "thumbs")
+# 小尺寸缩略图缓存（从主缩略图再缩小，供小格子用；不改主缩略图缓存，可随时删）
+SMALLTHUMBS = os.path.join(BASE_DIR, "thumbs_small")
 RAWCACHE = os.path.join(BASE_DIR, "rawcache")
 PREVIEWS = os.path.join(BASE_DIR, "previews")   # 大图“能立刻显示”的预览缓存（长边 2200）
 GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # 动图缩略（限尺寸/限帧数，WebP），悬停播放用，可删
@@ -3179,6 +3181,12 @@ def make_thumb(path):
             im = ImageOps.exif_transpose(im).convert("RGB")
         else:
             im = Image.open(path)
+            try:
+                # JPEG 先让解码器按 1/2、1/4 缩放直出（DCT draft），几十 MP 的写真出小图快几倍
+                if im.format in ("JPEG", "MPO"):
+                    im.draft("RGB", (1120, 1120))
+            except Exception:
+                pass
             im = ImageOps.exif_transpose(im).convert("RGB")
         im = ImageOps.contain(im, (560, 560))
         tmp = "%s.%d.tmp" % (tp, threading.get_ident())
@@ -3189,6 +3197,52 @@ def make_thumb(path):
         tmp = "%s.%d.tmp" % (tp, threading.get_ident())
         im.save(tmp, "JPEG", quality=60)
         os.replace(tmp, tp)
+    return tp
+
+
+_small_inflight = {}
+_small_lock = threading.Lock()
+
+
+def small_thumb(path, w):
+    """按小格子宽度再缩一档（从已落盘的 560 主缩略图缩，不动主缓存）。
+    小格子（160px 档）解码 320px 比 560px 少约 3/4 像素，滚动/搜索刷新时不再一帧解十几张大图。"""
+    if w >= 560 or w < 160:
+        return make_thumb(path)
+    base = make_thumb(path)
+    os.makedirs(SMALLTHUMBS, exist_ok=True)
+    tp = os.path.join(SMALLTHUMBS, fid(path) + "_" + str(w) + ".jpg")
+    if os.path.exists(tp):
+        return tp
+    key = tp
+    with _small_lock:
+        ev = _small_inflight.get(key)
+        owner = ev is None
+        if owner:
+            ev = threading.Event()
+            _small_inflight[key] = ev
+    if not owner:
+        ev.wait(5)
+        return tp if os.path.exists(tp) else base
+    try:
+        im = Image.open(base)
+        im = im.convert("RGB")
+        im.thumbnail((w, w), Image.BICUBIC)
+        tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+        im.save(tmp, "JPEG", quality=78)
+        os.replace(tmp, tp)
+    except Exception:
+        try:
+            if os.path.exists(tp):
+                os.remove(tp)
+        except Exception:
+            pass
+        return base
+    finally:
+        with _small_lock:
+            if _small_inflight.get(key) is ev:
+                _small_inflight.pop(key, None)
+            ev.set()
     return tp
 
 
@@ -3323,6 +3377,16 @@ def thumb_stats():
     return st
 
 
+def _low_priority_thread():
+    """后台缩略图线程降到「低于正常」：补齐旧图时不跟界面滚动抢 CPU。"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.SetThreadPriority(ctypes.windll.kernel32.GetCurrentThread(), -1)
+    except Exception:
+        pass
+
+
 THUMB_WORKERS = 3         # 缩略图并行线程数：实测 60 张 4.87s → 2.23s（2.2×）；4 线程 1.57s，但会跟界面抢 CPU
 
 
@@ -3338,6 +3402,7 @@ def _thumb_worker(gen):
             _thumb_state["done"] = _thumb_state.get("done", 0) + 1
 
     def run_part(part):
+        _low_priority_thread()
         for p in part:
             if gen != _lib_gen[0]:
                 return      # 已换库，交给新任务；别把旧库进度写进当前状态
@@ -3381,13 +3446,17 @@ def start_thumb_worker():
 
 def rebuild_thumbs():
     """清空当前版本缩略图并后台重建（界面上的「重建缩略图」）。"""
-    os.makedirs(THUMBS, exist_ok=True)
-    for fn in os.listdir(THUMBS):
-        if fn.lower().endswith(".jpg"):
-            try:
-                os.remove(os.path.join(THUMBS, fn))
-            except Exception:
-                pass
+    for d in (THUMBS, SMALLTHUMBS):
+        try:
+            os.makedirs(d, exist_ok=True)
+            for fn in os.listdir(d):
+                if fn.lower().endswith(".jpg"):
+                    try:
+                        os.remove(os.path.join(d, fn))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
     try:
         with open(_thumb_ver_file(), "w", encoding="utf-8") as f:
             f.write(THUMB_VER)
@@ -3401,7 +3470,7 @@ def rebuild_thumbs():
 # vidcache/<id>.mp4、rawcache/<id>_tone*.jpg）。文件一删，id 就对不上任何一张现存图片了。
 # 这里拿「当前库里所有 id」当白名单反查，只删对不上的；顺手把 dims / origdims / devices / videometa
 # 里同样对不上的键一起清掉。
-_CACHE_DIRS = (("缩略图", THUMBS), ("大图预览", PREVIEWS), ("GIF 动图", GIFTHUMBS),
+_CACHE_DIRS = (("缩略图", THUMBS), ("小缩略图", SMALLTHUMBS), ("大图预览", PREVIEWS), ("GIF 动图", GIFTHUMBS),
                ("视频预览", VIDCACHE), ("RAW 解码", RAWCACHE))
 _CACHE_ID_RE = re.compile(r"^([0-9a-f]{16})")
 _CACHE_TMP_KEEP = 600.0     # 临时文件超过 10 分钟还在，就算写一半留下的残留
@@ -6528,7 +6597,11 @@ class Handler(BaseHTTPRequestHandler):
             if not p:
                 self.send_error(404)
                 return
-            self.send_file(make_thumb(p), "image/jpeg")
+            try:
+                w = int(q.get("w", ["0"])[0] or 0)
+            except Exception:
+                w = 0
+            self.send_file(small_thumb(p, w) if w else make_thumb(p), "image/jpeg")
             return
         if path.startswith("/gifthumb/"):
             p = IDMAP.get(path.split("/")[-1])

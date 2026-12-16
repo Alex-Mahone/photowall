@@ -2290,7 +2290,17 @@ let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
 /* 界面侧缓存纪元：磁盘上的缩略图修好了、但服务端版本号没变时，改这一行就能让 WebView
    丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
 const CACHE_EPOCH='20261205a';
-function thumbUrl(id){return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
+/* 小格子按需取小一档的缩略图（服务端从 560 主缩略图再缩，解码像素少 3/4）。
+   取显示宽度的 2 倍（保住清晰度），按 80 向上取整复用缓存；>=560 不传 w，继续用老 URL 命中旧缓存。 */
+function thumbPx(){
+ if(view&&view.layout==='list')return 160;
+ const px=colW()*2;
+ return Math.min(560,Math.max(160,Math.ceil(px/80)*80));
+}
+function thumbUrl(id,w){
+ const q=(w===undefined?thumbPx():w);
+ return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(q&&q<560?'&w='+q:'');
+}
 function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(full?'&full=1':'')}
 /* GIF 悬停播放：先用服务端的小动图（快），随后前端换成原图播完整动画 */
 function gifThumbUrl(id){return '/gifthumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
@@ -3429,7 +3439,15 @@ function dimGroupOf(x){
 const R_MONDIR=/(?:^|[\\/])(\d{4})-(\d{1,2})(?=[\\/]|$)/;
 const R_YRDIR=/(?:^|[\\/])(\d{4})(?=[\\/]|$)/;
 /* sd 是后端按 EXIF 拍的 "YYYY-MM-DD"；拿不到就空串 */
-function shotSd(x){const s=String((x&&x.sd)||'');return /^(?:19|20)\d{2}-\d{2}-\d{2}$/.test(s)?s:''}
+function shotSd(x){
+ const s=String((x&&x.sd)||'');
+ /* 常见路径直接按 ASCII 位置校验（26k 张 × 多次 layout 时省掉几万次正则） */
+ if(s.length!==10||s.charCodeAt(4)!==45||s.charCodeAt(7)!==45)return '';
+ if(s.charCodeAt(0)!==49&&s.charCodeAt(0)!==50)return '';
+ for(let i=0;i<10;i++){if(i===4||i===7)continue;const c=s.charCodeAt(i);if(c<48||c>57)return ''}
+ const yy=+s.slice(0,4);if(yy<1900||yy>2099)return '';
+ return s;
+}
 function shotMo(x){
  const sd=shotSd(x);
  if(sd){const mm=sd.slice(5,7);if(+mm>0&&+mm<13)return mm}
@@ -3536,14 +3554,24 @@ function computeLayout(){
    就被压在邻格那条下面，两串字叠成一团（真库 02_拍摄视频 2022/2023/2025 年那些
    只有一两张的月份都这样）。这里按文字量把宽度量出来（canvas 量，不触发重排），
    再把同一行里挨太近的标签依次右移，谁也不用被裁掉。 */
-var _mctx=null;
+let _mctx=null,_mfont='',_twCache=new Map();
 function _tw(txt,px,weight){
+ /* 日期带/月份带每个都要量字宽，一屏外几十个带子以前每次 getComputedStyle + 换 font；
+    现在字体串缓存、量过的文字宽度按「字重|字号|文本」缓存，滚动回来/反复筛选不再重新量。 */
+ const key=(weight||'400')+'|'+px+'|'+txt;
+ const hit=_twCache.get(key);
+ if(hit!==undefined)return hit;
  if(_mctx===null){
   try{_mctx=document.createElement('canvas').getContext('2d')}catch(e){_mctx=false}
  }
  if(!_mctx)return String(txt).length*px*0.95;
- _mctx.font=(weight||'400')+' '+px+'px '+((document.body&&getComputedStyle(document.body).fontFamily)||'sans-serif');
- return _mctx.measureText(String(txt)).width;
+ if(!_mfont)_mfont=(document.body&&getComputedStyle(document.body).fontFamily)||'sans-serif';
+ const font=(weight||'400')+' '+px+'px '+_mfont;
+ if(_mctx._f!==font){_mctx.font=font;_mctx._f=font}
+ const w=_mctx.measureText(String(txt)).width;
+ if(_twCache.size>6000)_twCache.clear();
+ _twCache.set(key,w);
+ return w;
 }
 function bandBoxW(p){
  let w=2+16+_tw(p.label,11.5,'700');                 /* 月胶囊：左右 padding 8 + 1px 边框 */
@@ -3601,18 +3629,18 @@ function layoutGridRows(wrapW,gp){
  const cols=Math.max(1,Math.floor((wrapW+gp)/(target+gp)));
  const cw=(wrapW-gp*(cols-1))/cols;
  const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
- const seq=[];groups.forEach(g=>g.items.forEach(x=>seq.push(x)));
- const cntL={},dayCnt={};
- seq.forEach(x=>{const g=groupOf(x);if(g.label)cntL[g.label]=(cntL[g.label]||0)+1;
-  const sd=shotSd(x);if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1});
+ const seq=[],gs=[],sds=[],cntL={},dayCnt={};
+ groups.forEach(g=>{for(const x of g.items){const gg=groupOf(x),sd=shotSd(x);seq.push(x);gs.push(gg);sds.push(sd);
+  if(gg.label)cntL[gg.label]=(cntL[gg.label]||0)+1;
+  if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1}});
  const indate=view.dateMode==='inline';
  let y=0,prevLabel=null,prevDay=null;
  for(let i=0;i<seq.length;i+=cols){
-  const row=seq.slice(i,i+cols);
+  const nrow=Math.min(cols,seq.length-i);
   const starts=[];
-  if(indate)row.forEach((x,j)=>{
-   const g=groupOf(x),l=g.label,prev=j?groupOf(row[j-1]).label:prevLabel;
-   const sd=shotSd(x),pd=j?shotSd(row[j-1]):prevDay;
+  if(indate)for(let j=0;j<nrow;j++){
+   const idx=i+j,g=gs[idx],l=g.label,prev=j?gs[idx-1].label:prevLabel;
+   const sd=sds[idx],pd=j?sds[idx-1]:prevDay;
    /* 有拍摄日就标到日：不再按张数门槛，规则统一——每个月内每天都出，少的那天也出，
      只是日标签做成轻量样式，不跟月组胶囊抢眼 */
    const dayOK=!!sd;
@@ -3620,28 +3648,28 @@ function layoutGridRows(wrapW,gp){
     const st={j:j,label:l,gkey:g.key,count:cntL[l]||0};
     /* 月组第一天：月和日一行并排（月胶囊在左、日轻标签在右），不叠成两层 */
     if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd]};
-    starts.push(st);return;
+    starts.push(st);continue;
    }
    if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
-  });
+  }
   const bandY=y;
   const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
   if(starts.length)y+=bandH;
   const rowY=y;
   starts.forEach((s,k0)=>{
-   const j1=(k0+1<starts.length)?starts[k0+1].j:row.length;
+   const j1=(k0+1<starts.length)?starts[k0+1].j:nrow;
    const x0=xs[s.j];
-   const x1=(j1<row.length)?xs[j1]-gp:Math.round(xs[row.length-1]+cw);
+   const x1=(j1<nrow)?xs[j1]-gp:Math.round(xs[nrow-1]+cw);
    const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
    POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
     label:s.label,count:s.count,gkey:s.gkey,extra:s.extra});
   });
-  row.forEach((x,j)=>{
-   const l=groupOf(x).label;
-   if(l!==prevLabel){if(l)GPOS.push({label:l,count:cntL[l]||0,year:groupOf(x).year||'',y:rowY});prevLabel=l}
-   POS.push({key:x.id,x:xs[j],y:rowY,w:cw,h:cw+ch,iH:cw,item:x,year:groupOf(x).year||'',label:l,count:cntL[l]||0});
-  });
-  prevDay=shotSd(row[row.length-1])||null;
+  for(let j=0;j<nrow;j++){
+   const idx=i+j,x=seq[idx],g=gs[idx],l=g.label;
+   if(l!==prevLabel){if(l)GPOS.push({label:l,count:cntL[l]||0,year:g.year||'',y:rowY});prevLabel=l}
+   POS.push({key:x.id,x:xs[j],y:rowY,w:cw,h:cw+ch,iH:cw,item:x,year:g.year||'',label:l,count:cntL[l]||0});
+  }
+  prevDay=sds[i+nrow-1]||null;
   y+=cw+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -3871,11 +3899,17 @@ function sortShown(){
  /* 先给每张图算一次排序键，再按普通值比较：比较函数里现算的话，
    每次比较都要重跑正则/localeCompare，7000 张时是几万次（实测 62ms）。 */
  const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||''),t:+x.mt||0}));
+ /* 按拍摄时间排时 v 是 YYYY-MM-DD 纯 ASCII，直接比字符串比 Intl.Collator 快一个量级；
+    同天/同秒并列很多，分类相同就不用再调比较器，省下排序里大半开销。 */
+ const plainShot=view.sortKey==='shot';
  arr.sort((a,b)=>{
-  let c=(typeof a.v==='number'&&typeof b.v==='number')?a.v-b.v:SORT_COLL.compare(String(a.v),String(b.v));
+  let c;
+  if(typeof a.v==='number'&&typeof b.v==='number')c=a.v-b.v;
+  else if(plainShot)c=a.v<b.v?-1:a.v>b.v?1:0;
+  else c=SORT_COLL.compare(String(a.v),String(b.v));
   /* 没有年月的素材（网络图片/GIF/表情包）排序键全一样，只按文件名比就会把这几个分类
      打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。 */
-  if(!c)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
+  if(!c&&a.x.cat!==b.x.cat)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
   /* 同一个月份里再按修改时间排：年目录平铺的相册导出文件名是一串 UUID，
      只按名字比，同一个月里的先后就是乱序的。 */
   if(!c)c=a.t-b.t;
@@ -3957,8 +3991,8 @@ function render(opt){
  shown=DATA.filter(x=>wallMatch(x,q,false));
  sortShown();
  updateScopeInfo();
- /* 日期弹层若开着，其它筛选条件一变就按新口径重算年份/月份张数 */
- if(typeof renderDatePop==='function'){renderDatePop();renderMonPop()}
+ /* 日期弹层若开着，其它筛选条件一变就按新口径重算年份/月份张数（没开就不白算 26k 张） */
+ if($('fDatePop')&&$('fDatePop').classList.contains('show')){renderDatePop();renderMonPop()}
  if($('fDurPop')&&$('fDurPop').classList.contains('show'))renderDurPop();
  /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
     （settings 取值 + String + trim），7052 张就是 7052 次字符串拼接。这里把标签名提到循环外，
@@ -4085,16 +4119,23 @@ function paint(force,morph){
  if(force)clearWall();
  const vh=window.innerHeight;
  const gt=gridTopDoc(), top=window.scrollY-headH()-800-gt, bot=window.scrollY+vh+1000-gt;
+ /* 图片加载区比渲染区窄：上下缓冲区里的卡片先只挂占位，滚到屏幕附近才发请求/解码，
+   快速滚动时不会一帧突然解十几张 560px 大图卡住主线程 */
+ const ltop=window.scrollY-headH()-vh*0.35-gt, lbot=window.scrollY+vh*1.35-gt;
  const keep=new Set();
  for(let i=0;i<POS.length;i++){
   const p=POS[i];
   if(p.y+p.h<top||p.y>bot)continue;
   keep.add(p.key);
   if(rendered.has(p.key)){
-   if(morph)placeCard(rendered.get(p.key),p);
+   const el=rendered.get(p.key);
+   if(morph)placeCard(el,p);
+   const im=el._im;
+   if(im&&im.dataset.src&&!im.getAttribute('src')&&p.y+p.h>=ltop&&p.y<=lbot){im.src=im.dataset.src;delete im.dataset.src}
    continue;
   }
-  const el=p.band?bandEl(p):card(p.item,p);
+  const defer=p.y+p.h<ltop||p.y>lbot;
+  const el=p.band?bandEl(p):card(p.item,p,defer);
   el.style.position='absolute';
   placeCard(el,p);
   g.appendChild(el);
@@ -4149,7 +4190,7 @@ document.addEventListener('pointermove',e=>{
 },true);
 document.addEventListener('pointerup',()=>{DRAG.armed=false},true);
 document.addEventListener('pointercancel',()=>{DRAG.armed=false},true);
-function card(x,p){
+function card(x,p,defer){
  const list=!!(p&&p.list);
  const d=document.createElement('div');
  d.className='card'+(list?' list':'')+(selected.has(x.id)?' sel':'')+(isHidden(x)?' is-hidden':'');
@@ -4186,7 +4227,9 @@ function card(x,p){
  /* 不做浏览器原生懒加载：卡片本来就是虚拟滚动按需创建，
     WebView2 里 loading=lazy 偶发「滚过去半天不加载、点一下才出现」，这里一律直接取 */
  img.draggable=false;   /* 拖出由外层卡片接管，别让浏览器自己拖个图片 URL */
- img.alt='';img.decoding='async';img.src=thumbUrl(x.id);
+ img.alt='';img.decoding='async';
+ if(defer)img.dataset.src=thumbUrl(x.id);else img.src=thumbUrl(x.id);
+ d._im=img;
  img.onload=()=>d.classList.add('has-img');
  img.onerror=()=>{
   if(img.dataset.gif)return;          /* 悬停播动图取原图失败：保持静态缩略图，别标“待重建” */
