@@ -1083,8 +1083,9 @@ body.filmdrag *{cursor:row-resize!important}
    看着就是「面板侧面两条阴影」。滚轮/触控板照旧能滚。 */
 .panelL{scrollbar-width:none;-ms-overflow-style:none}
 .panelL::-webkit-scrollbar{width:0;height:0}
-/* 左栏右缘的拖拽条：只在「锁定左栏」且未收起时出现，拖动改 --plw（清单第 22 条） */
-#splitL{position:fixed;top:0;bottom:0;left:var(--plw,298px);width:9px;margin-left:-4px;cursor:col-resize;z-index:121;display:none;touch-action:none}
+/* 左栏右缘的拖拽条：只在「锁定左栏」且未收起时出现，拖动改 --plw（清单第 22 条）。
+   热区整个放在面板内侧，别探进左栏与照片墙之间的 16px 留白（探出去会让透明 fixed 层盖住留白，出现 5px 竖条残影）。 */
+#splitL{position:fixed;top:0;bottom:0;left:calc(var(--plw,298px) - 9px);width:9px;cursor:col-resize;z-index:121;display:none;touch-action:none}
 body.pinleft:not(.notree) #splitL{display:block}
 /* 大图（灯箱）里没有左栏，这条拖拽线不该浮在图片上（清单第 24 条） */
 html.lbopen #splitL{display:none!important}
