@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 开发者面板拖动时光标变「禁止」符号
+
+- 拖动浮窗标题栏原来用 mousedown + document mousemove，WebView2 中途会起原生拖放会话，光标显示禁止符号。
+- 改成 pointer 事件 + setPointerCapture，拖动期间在标题栏/body 上直接写内联 cursor:move；另加 dragstart 拦截和 -webkit-user-drag:none。
 ## 未发版 · 开发者面板分区加分隔线
 
 - 每个分区标题上方加 1px 分隔线和更大的上间距，标题加粗到 11.5px，前面带一根主题色小竖条；第一组（主题色）不画线。

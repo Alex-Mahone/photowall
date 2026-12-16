@@ -1211,6 +1211,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
   /* 窗口不高时内容会顶出屏幕：整体限高、正文自己滚，别把「重置默认」和最后几项埋掉 */
   flex-direction:column;max-height:calc(100vh - 86px);overflow:hidden}
 html.devmode #devPanel{display:flex}
+#devPanel,#devPanel *{-webkit-user-drag:none}
 .dv-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;cursor:move;
   border-bottom:1px solid var(--border);font-weight:600;font-size:12px;user-select:none}
 .dv-head button{border:0;background:none;color:var(--sub);font-size:15px;line-height:1;cursor:pointer;padding:0 2px}
@@ -8330,28 +8331,36 @@ $('ieText').addEventListener('keydown',e=>{
  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeIcoEdit()}
  else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveIcoEdit(e.target.value)}
 });
-/* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区 */
+/* 浮窗拖动：按标题栏拖，松手记住位置；拖出窗口就夹回可视区。
+   WebView2 里按老写法（mousedown + body 上的 cursor:move）拖到一半会被当成原生拖放，
+   光标变成「禁止」符号：改用 pointer 事件 + 指针捕获，拖期间直接写内联 cursor，
+   并且把 dragstart 掐掉，不让浏览器起拖放会话 */
 (function(){
  const h=$('dvHead'),p=$('devPanel');if(!h||!p)return;
  let sx=0,sy=0,ox=0,oy=0,on=false;
- h.addEventListener('mousedown',e=>{
-  if(e.target.closest('button'))return;
+ const setCur=(c)=>{h.style.cursor=c;document.body.style.cursor=c;};
+ const mv=ev=>{
+  if(!on)return;
+  const w=p.offsetWidth,ht=p.offsetHeight;
+  const x=Math.max(4,Math.min(innerWidth-w-4,ox+ev.clientX-sx));
+  const y=Math.max(4,Math.min(innerHeight-ht-4,oy+ev.clientY-sy));
+  p.style.left=x+'px';p.style.top=y+'px';p.style.right='auto';
+ };
+ const up=ev=>{
+  if(!on)return;on=false;
+  try{if(ev&&ev.pointerId!=null)h.releasePointerCapture(ev.pointerId)}catch(_){}
+  h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);
+  document.body.classList.remove('devdrag');setCur('');
+  const r2=p.getBoundingClientRect();settings.devX=Math.round(r2.left);settings.devY=Math.round(r2.top);saveSettings();
+ };
+ h.addEventListener('dragstart',e=>e.preventDefault());
+ h.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('button'))return;
   e.preventDefault();
   const r=p.getBoundingClientRect();ox=r.left;oy=r.top;sx=e.clientX;sy=e.clientY;on=true;
-  document.body.classList.add('devdrag');
-  const mv=ev=>{
-   if(!on)return;
-   const w=p.offsetWidth,ht=p.offsetHeight;
-   const x=Math.max(4,Math.min(innerWidth-w-4,ox+ev.clientX-sx));
-   const y=Math.max(4,Math.min(innerHeight-ht-4,oy+ev.clientY-sy));
-   p.style.left=x+'px';p.style.top=y+'px';p.style.right='auto';
-  };
-  const up=()=>{
-   on=false;document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);
-   document.body.classList.remove('devdrag');
-   const r2=p.getBoundingClientRect();settings.devX=Math.round(r2.left);settings.devY=Math.round(r2.top);saveSettings();
-  };
-  document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+  document.body.classList.add('devdrag');setCur('move');
+  try{h.setPointerCapture(e.pointerId)}catch(_){}
+  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
  });
 })();
 /* Ctrl+Alt+D：本机开发者面板开关（只控制浮窗露不露出来，不影响功能） */
