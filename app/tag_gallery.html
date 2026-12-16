@@ -535,9 +535,10 @@ html.rz-nofx .card img{transition:none!important}
 .card .badge-raw{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;border:0;font-family:inherit;cursor:pointer;transition:background .15s,color .15s}
 .card .badge-raw:hover{background:rgba(0,0,0,.82)}
 .card .badge-raw.on{background:var(--accent);color:#fff}
-.card .badge-vid + .badge-raw{right:auto;left:7px}
-.card .badge-live{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;font-weight:600;letter-spacing:.4px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;display:inline-flex;align-items:center;gap:4px}
-.card .ph:has(.badge-live) .badge-raw{right:auto;left:7px}
+.card .brbadges{position:absolute;bottom:7px;right:7px;z-index:4;display:flex;align-items:center;gap:4px;max-width:calc(100% - 14px)}
+.card .brbadges .badge-vid,.card .brbadges .badge-live,.card .brbadges .badge-type,.card .brbadges .badge-raw{position:static;right:auto;left:auto;bottom:auto;z-index:auto;flex:0 0 auto}
+.card .badge-live{line-height:1.5;font-size:9.5px;font-weight:600;letter-spacing:.4px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;display:inline-flex;align-items:center;gap:4px}
+.card .badge-type{line-height:1.5;font-size:9.5px;font-weight:600;letter-spacing:.4px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px}
 .card .badge-live:before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1.5px rgba(255,255,255,.4);box-sizing:border-box}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
 .card .ov{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;
@@ -566,7 +567,7 @@ html.rz-nofx .card img{transition:none!important}
 .card.list .cap .cn{font-size:12.5px;line-height:1.5}
 .card.list .cap .cm{font-size:11px}
 .card.list .ldate{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
-.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid,.card.list .badge-live{display:none}
+.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid,.card.list .badge-live,.card.list .brbadges{display:none}
 /* 列表吸顶表头：滚到任何位置都贴住顶部工具条下面。列宽与 .card.list 完全同参
    （44 缩略图 + 11 间距 + 名称弹性 + 日期右对齐 + 12 内边距）才能对得上 */
 #listHead{position:sticky;z-index:6;display:none;align-items:center;gap:11px;height:30px;
@@ -1941,7 +1942,8 @@ body.trashview #reviewBar{display:none!important}
     <span class="title">浏览辅助</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
-    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。</div>
+    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
+    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -2632,7 +2634,7 @@ let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
 const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
-const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,
+const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
@@ -3012,6 +3014,7 @@ function applySettings(){
  if($('setSizeVal'))$('setSizeVal').textContent=s+'px';
  $('setConfirmDelete').checked=!!settings.confirmDelete;
  $('setShowHidden').checked=!!settings.showHidden;
+ {const cb=$('setTypeBadge');if(cb)cb.checked=!!settings.showTypeBadge}
  /* 「启动时默认展示」的名字：只显示末级目录名，没设就是整库 */
  if($('setStartFolderVal')){
   const sf=String(settings.startFolder||'').trim();
@@ -4146,8 +4149,11 @@ function card(x,p){
   });
  }
  if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
- if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
- if(x.liveId)ph.insertAdjacentHTML('beforeend','<span class="badge-live" title="实况照片">LIVE</span>');
+ let brbox=null;
+ const br=()=>{if(!brbox){brbox=document.createElement('div');brbox.className='brbadges';ph.appendChild(brbox)}return brbox};
+ if(isVideo(x)&&x.dur)br().insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
+ if(x.liveId)br().insertAdjacentHTML('beforeend','<span class="badge-live" title="实况照片">LIVE</span>');
+ if(settings.showTypeBadge&&!x.liveId&&x.ext){const et=esc(String(x.ext).toUpperCase());br().insertAdjacentHTML('beforeend','<span class="badge-type" title="文件类型：'+et+'">'+et+'</span>')}
  /* RAW 角标可点：原地在「JPEG ↔ RAW 原片」之间换画面。只换显示，标签/评分仍记在 JPEG 上 */
 if(x._rawId&&settings.rawPair){
  const rawX=byId(x._rawId);
@@ -4163,7 +4169,7 @@ if(x._rawId&&settings.rawPair){
    rb.title=on?('回到 '+x.name):('看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）');
    img.src=thumbUrl(on?rawX.id:x.id);
   };
-  ph.appendChild(rb);
+  br().appendChild(rb);
  }
 }
  /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
@@ -9672,6 +9678,7 @@ $('btnSnapNow').onclick=async()=>{
 };
 $('setTlRail').onchange=e=>{settings.tlRail=e.target.checked;saveSettings();applySettings();render()};
 $('setRawPair').onchange=e=>{settings.rawPair=e.target.checked;saveSettings();applySettings();render()};
+$('setTypeBadge').onchange=e=>{settings.showTypeBadge=e.target.checked;saveSettings();render()};
 loadSnapshots();
 
 applySettings();
