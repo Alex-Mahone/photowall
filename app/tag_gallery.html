@@ -1223,6 +1223,10 @@ html.devmode #devPanel{display:flex}
 .dv-body::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
 :root[data-theme="dark"] .dv-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);background-clip:content-box}
 .dv-sec{font-size:11px;color:var(--sub)}
+/* 开发者面板的分区隔开：每组标题上方一条分隔线 + 略大的上间距 + 主题色小竖条，滚动时区块一眼分得清 */
+#devPanel .dv-sec{margin-top:7px;padding-top:9px;border-top:1px solid var(--border);font-size:11.5px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;gap:5px}
+#devPanel .dv-body>.dv-sec:first-child{margin-top:0;padding-top:0;border-top:0}
+#devPanel .dv-sec::before{content:"";flex:none;width:3px;height:10px;border-radius:2px;background:var(--accent);opacity:.8}
 .dv-row{display:flex;align-items:center;gap:8px}
 .dv-k{flex:0 0 82px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dv-k b{font-weight:600;color:var(--sub)}
