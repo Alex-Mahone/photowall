@@ -979,7 +979,7 @@ body.filmdrag *{cursor:row-resize!important}
 .pop.fixed{position:fixed;top:auto;right:auto;bottom:92px;left:50%;transform:translateX(-50%);width:330px;max-height:62vh;overflow:auto;z-index:130}
 .pop.fixed.show{display:block;animation:popFixedIn .16s ease-out}
 /* 加入相册弹层不居中了：跟着「加入相册」按钮走，压在按钮正上方（位置由 placeAlbumPop 写 left/top） */
-#albumPop{left:0;top:0;bottom:auto;transform:none;z-index:130}
+#albumPop{left:0;top:0;bottom:auto;transform:none;z-index:136}   /* 压在底部「未入相册」提示条(130)上面，否则挡住新建相册输入框 */
 #albumPop.show{animation:popIn .16s ease-out}
 @keyframes popFixedIn{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 /* 目录/相册是异步读的：先按"读取中"那一行的高度摆一次，等真列表回来高度变了还要重摆，
@@ -990,7 +990,7 @@ body.filmdrag *{cursor:row-resize!important}
    不能再套 popFixedIn 那套 translate(-50%) 的入场动画——动画的 transform 优先级高于
    行内样式，入场这 160ms 里弹层会整体左移半个宽度，动画结束再"啪"地弹回原位，
    看着就是又跳了一下。这里只淡入，位移全交给 JS。 */
-#movePop{animation:none}
+#movePop{animation:none;z-index:136}
 #movePop.show{animation:moveFadeIn .16s ease-out}
 @keyframes moveFadeIn{from{opacity:0}to{opacity:1}}
 .pop .grp{margin-bottom:12px}

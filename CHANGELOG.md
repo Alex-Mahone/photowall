@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 底部「未入相册」提示条挡住加入相册浮窗输入框
+
+- #reviewBar 与 #albumPop 同为 z-index:130，提示条在 DOM 后面所以压住了浮窗底部的新建输入框。把 #albumPop（和同位置的 #movePop）提到 z-index:136。
+
 ## 未发版 · 设置面板主题下拉：按钮按最宽选项定宽、菜单边距统一
 
 - buildThemeSel 用 canvas 量最宽选项文字，给 #setThemeBtn 写 min-width（在上一版 +6px 余量给 ✓），切到「浅色」按钮宽度不变。
