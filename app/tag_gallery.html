@@ -1129,6 +1129,18 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ltabs{display:flex;gap:4px;background:var(--accent-soft);padding:3px;border-radius:9px}
 .ltab{flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
 .ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.smartlist{display:flex;flex-direction:column;gap:6px}
+.srow{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);cursor:pointer;user-select:none}
+.srow:hover{background:var(--accent-soft)}
+.srow.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.srow .sico{width:30px;height:30px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}
+.srow.on .sico{background:var(--accent);color:#fff}
+.srow .sico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.srow .stx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.srow .st{font-size:12.5px;color:var(--fg);font-weight:600;line-height:1.25}
+.srow .sd{font-size:10.5px;color:var(--sub);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .sc{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+.srow.on .sc{color:var(--accent);font-weight:600}
 .album-new{display:flex;gap:6px}
 /* 新相册的输入框和旁边「新建」按钮同一套胶囊圆角，别一边方一边圆 */
 .album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
@@ -1762,6 +1774,7 @@ body.trashview #reviewBar{display:none!important}
   <span id="count"></span>
   <button class="chip on" id="folderChip" style="display:none"></button>
   <button class="chip on" id="albumChip" style="display:none"></button>
+  <button class="chip on" id="smartChip" style="display:none"></button>
 </div>
 <main class="wall waterfall cozy" id="grid"></main>
 <!-- 最近删除：左栏「最近删除」点进来后占住主区，缩略图墙 + 大图（还原/彻底删除） -->
@@ -1944,7 +1957,7 @@ body.trashview #reviewBar{display:none!important}
 <div id="splitL" title="拖动调整左栏宽度"></div>
 <aside class="panelL" id="panelL">
   <div class="panel-head"><h2>浏览</h2></div>
-  <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button></div>
+  <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button><button class="ltab" id="tabBtnSmart">智能分类</button></div>
   <div id="tabFolder" style="display:flex;flex-direction:column;gap:10px">
     <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
     <div class="tree" id="tree"></div>
@@ -1959,6 +1972,10 @@ body.trashview #reviewBar{display:none!important}
     <div class="album-new"><input type="text" id="newAlbumName" placeholder="新相册名，如 2024 京都"><button id="btnNewAlbum" class="primary">新建</button></div>
     <div class="treehint" id="albumHint">相册是自己归的组：一次旅行、一场婚礼。点相册只看里面的图，再点一次取消。</div>
     <div class="albumlist" id="albumList"></div>
+  </div>
+  <div id="tabSmart" style="display:none;flex-direction:column;gap:10px">
+    <div class="treehint">按规则自动识别，不移动文件；一次只选一项，再点一次取消。</div>
+    <div class="smartlist" id="smartList"></div>
   </div>
   <div class="pl-foot">
     <div class="pf-row">
@@ -2685,6 +2702,7 @@ window.addEventListener('resize',()=>{
 });
 let folderFilter='',TREE=null,TREE_SCOPE='',treeOpen=new Set(['']);
 let albums=[],albumMap={},albumFilter=0,albumUnfiled=false,noAlbumOnly=false,albumTarget={mode:'batch'};   /* 相册：手动归组，跟标签两条线 */
+let smartFilter='';   /* 智能分类：单选，叠加在当前范围上 */
 let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
 const $=id=>document.getElementById(id);
 const SETTINGS_KEY='photowall.settings.v1';
@@ -3951,7 +3969,7 @@ function updateScopeInfo(){
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,albumUnfiled?1:0,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
+ return [folderFilter,albumFilter,albumUnfiled?1:0,smartFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -3974,6 +3992,7 @@ function wallMatch(x,q,albumNone,opt){
  if((albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
  if(!passFilter(x,opt))return false;
  if(isPairedRaw(x))return false;
+ if(smartFilter&&!smartKinds(x).includes(smartFilter))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
  if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[]),x.place||'',x.near||''].join(' ').toLowerCase().includes(q))return false;
  return true;
@@ -4017,6 +4036,8 @@ function render(opt){
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(albumUnfiled){ac.style.display='';ac.textContent='📚 未入相册 ×'}
  else if(aalb){ac.style.display='';ac.textContent='📚 '+aalb.name+' ×'}else{ac.style.display='none'}
+ const sc=$('smartChip'),smc=smartCat(smartFilter);
+ if(smc){sc.style.display='';sc.textContent='✦ 智能分类：'+smc.label+' ×'}else sc.style.display='none';
  const nac=$('rvState');
  const untagged=[...TAG_SEL].includes(TAG_NONE);
  if(nac){
@@ -4552,6 +4573,7 @@ function emptyActiveConditions(){
  else if(cat)out.push({label:'目录：'+(cat.split('/').pop()||cat),title:cat});
  if(albumUnfiled)out.push({label:'相册：未入相册'});
  else if(albumFilter){const a=albums.find(x=>x.id===albumFilter);if(a)out.push({label:'相册：'+a.name})}
+ if(smartFilter){const c=smartCat(smartFilter);if(c)out.push({label:'智能分类：'+c.label})}
  if(noAlbumOnly)out.push({label:'范围：只看未入相册'});
  if(groupFilter)out.push({label:'分组：'+(groupFilterLabel||groupFilter)});
  const kind=$('fKind')?$('fKind').value:'';
@@ -4594,12 +4616,13 @@ function clearEmptyFilters(wholeLibrary){
  setSearchQuiet(wholeLibrary?String($('q').value||''):'');
  resetFilterConditions();
  groupFilter='';groupFilterLabel='';noAlbumOnly=false;
+ smartFilter='';
  if(wholeLibrary){
   folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;cat='';
   const nac=$('rvState');if(nac)nac.style.display='none';
  }
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL){SIM_SEL=null;const sb=$('simBar');if(sb)sb.style.display='none'}
- buildChips();syncTreeSel();renderAlbums();
+ buildChips();syncTreeSel();renderAlbums();renderSmart();
  render();window.scrollTo(0,0);
 }
 function buildExts(){MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;buildMulti('fExt');buildMulti('fSize')}
@@ -5323,7 +5346,7 @@ async function load(){
  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
  DATA=await r0.json();
  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
- cat='';tagFilter='';folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
+ cat='';tagFilter='';folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;noAlbumOnly=false;smartFilter='';TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
  updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();locPollDone=false;pollLocations();livePollDone=false;pollLive();renderAlbums();render();
@@ -5427,12 +5450,15 @@ function closeTree(){
  applyPin();
 }
 function setLeftTab(which){
- const isAlb=which==='album';
- $('tabBtnFolder').classList.toggle('on',!isAlb);
+ const isAlb=which==='album',isSmart=which==='smart';
+ $('tabBtnFolder').classList.toggle('on',!isAlb&&!isSmart);
  $('tabBtnAlbum').classList.toggle('on',isAlb);
- $('tabFolder').style.display=isAlb?'none':'flex';
+ if($('tabBtnSmart'))$('tabBtnSmart').classList.toggle('on',isSmart);
+ $('tabFolder').style.display=(isAlb||isSmart)?'none':'flex';
  $('tabAlbum').style.display=isAlb?'flex':'none';
+ if($('tabSmart'))$('tabSmart').style.display=isSmart?'flex':'none';
  if(isAlb)renderAlbums();
+ if(isSmart)renderSmart();
 }
 async function loadTree(){
  if(TREE&&TREE_SCOPE===scope)return TREE;
@@ -5722,6 +5748,70 @@ function renderAlbums(){
   };
   box.appendChild(bar);
  }
+ if($('smartList')&&$('tabSmart')&&$('tabSmart').style.display!=='none')renderSmart();
+}
+/* ---------- 智能分类（按元数据规则自动归类，不移动文件） ---------- */
+const SMART_CATS=[
+ {k:'screenshot',label:'屏幕截图',desc:'手机 / 平板屏幕尺寸，无相机信息',ico:'<svg viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.4"/><path d="M10 5.5h4"/><circle cx="12" cy="18" r=".7" fill="currentColor"/></svg>'},
+ {k:'longshot',label:'长截图',desc:'高度 ≥ 宽度 3 倍的长图',ico:'<svg viewBox="0 0 24 24"><rect x="8" y="2.5" width="8" height="19" rx="2"/><path d="M10.5 6h3M10.5 9h3M10.5 12h3M10.5 15h3"/></svg>'},
+ {k:'screenrec',label:'录屏',desc:'手机屏幕比例的录屏视频',ico:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.4"/><circle cx="12" cy="12" r="3.2"/></svg>'},
+ {k:'panorama',label:'全景照片',desc:'超宽画幅的拍摄照片',ico:'<svg viewBox="0 0 24 24"><path d="M2.5 7.5c6-1.6 13-1.6 19 0v9c-6 1.6-13 1.6-19 0z"/><path d="M7 10.5c2 .8 8 .8 10 0"/></svg>'}
+];
+const SMART_RES_PHONE=new Set([
+ '1170x2532','2532x1170','1179x2556','2556x1179','1206x2622','2622x1206','1284x2778','2778x1284',
+ '1290x2796','2796x1290','1320x2868','2868x1320','1242x2688','2688x1242','1125x2436','2436x1125',
+ '828x1792','1792x828','750x1334','1334x750','640x1136','1136x640','1242x2208','2208x1242'
+]);
+const SMART_RES_PAD=new Set([
+ '2048x1536','1536x2048','2224x1668','1668x2224','2388x1668','1668x2388','2732x2048','2048x2732','2778x1940','1940x2778'
+]);
+const SMART_RES_PNG=new Set(['1080x1920','1920x1080','1080x1440','1440x1080','720x1280','1280x720','2560x1440','1440x2560','2880x1800','1800x2880','1080x2400','2400x1080']);
+const SMART_RES_VID=new Set([...SMART_RES_PHONE,...SMART_RES_PAD]);
+const SMART_LONG_W=new Set([640,720,750,828,886,1080,1125,1170,1179,1206,1242,1284,1290,1320,1440,2160]);
+const SMART_KW=/截屏|截图|屏幕快照|screenshot|screen\s?shot|screen\s?record|screenrec|rpreplay|录屏|屏幕录制/i;
+const SMART_MEMO=new WeakMap();
+function smartKinds(x){
+ const hit=SMART_MEMO.get(x);if(hit)return hit;
+ const out=[];
+ const w=+x.ow||+x.w||0,h=+x.oh||+x.h||0;
+ const ext=String(x.ext||'').toUpperCase(),nm=String(x.name||'');
+ const key=w+'x'+h,hasCam=!!String(x.cam||'').trim();
+ const kw=SMART_KW.test(nm);
+ if(x.video){
+  if(SMART_RES_VID.has(key)||(kw&&!hasCam))out.push('screenrec');
+ }else{
+  let shot=false;
+  if(!hasCam){
+   if(SMART_RES_PHONE.has(key))shot=true;
+   else if(SMART_RES_PAD.has(key)||SMART_RES_PNG.has(key))shot=(ext==='PNG');
+   if(!shot&&kw)shot=true;
+  }
+  if(shot)out.push('screenshot');
+  if(!hasCam&&w>0&&h>=w*3&&(shot||SMART_LONG_W.has(w)||(ext==='PNG'&&w>=600))){
+   out.push('longshot');
+   if(!shot)out.unshift('screenshot');   /* 长截图本身也是屏幕截图 */
+  }
+  if(hasCam&&w>=2000&&w>=h*2)out.push('panorama');
+ }
+ SMART_MEMO.set(x,out);return out;
+}
+function smartCat(k){return SMART_CATS.find(c=>c.k===k)||null}
+function renderSmart(){
+ const box=$('smartList');if(!box)return;
+ const cnt={};SMART_CATS.forEach(c=>cnt[c.k]=0);
+ (DATA||[]).forEach(x=>{
+  if(isPairedRaw(x))return;
+  const ks=smartKinds(x);for(const k of ks){if(cnt[k]!=null)cnt[k]++}
+ });
+ box.innerHTML=SMART_CATS.map(c=>'<div class="srow'+(smartFilter===c.k?' on':'')+'" data-k="'+c.k+'" role="button" tabindex="0" title="'+esc(c.desc)+'">'
+  +'<span class="sico">'+c.ico+'</span>'
+  +'<span class="stx"><span class="st">'+esc(c.label)+'</span><span class="sd">'+esc(c.desc)+'</span></span>'
+  +'<span class="sc">'+(cnt[c.k]||0).toLocaleString()+'</span></div>').join('');
+ box.querySelectorAll('.srow').forEach(el=>{
+  const go=()=>{const k=el.dataset.k;smartFilter=smartFilter===k?'':k;renderSmart();render()};
+  el.onclick=go;
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
+ });
 }
 function openAlbumPicker(mode,btn){
  $('movePop').classList.remove('show');   /* 两个弹层是互斥的：开一个先关掉另一个，别叠在一起 */
@@ -8147,6 +8237,7 @@ $('btnNewAlbum').onclick=async()=>{
 $('newAlbumName').onkeydown=e=>{if(e.key==='Enter')$('btnNewAlbum').click()};
 $('tabBtnFolder').onclick=()=>setLeftTab('folder');
 $('tabBtnAlbum').onclick=()=>setLeftTab('album');
+ if($('tabBtnSmart'))$('tabBtnSmart').onclick=()=>setLeftTab('smart');
 $('batchHide').onclick=async()=>{
  const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return}
  const ids=[...selected].filter(id=>byId(id)).filter(Boolean);if(!ids.length)return;
@@ -9265,6 +9356,7 @@ $('btnLibSwitch').onclick=()=>postLib({action:'switch',index:+$('setLibSelect').
 $('maskL').onclick=closeTree;
 $('folderChip').onclick=()=>{folderFilter='';render();syncTreeSel()};
 $('albumChip').onclick=()=>{albumExit();renderAlbums();render()};
+ if($('smartChip'))$('smartChip').onclick=()=>{smartFilter='';renderSmart();render()};
 /* 「未入相册」也是一个筛子：点掉标签就回到全部图，不用退出整理模式再重启 */
 /* 整理模式的状态胶囊就在「整理模式」按钮旁边（见 updateScope/hint），点它退出这一批 */
 $('rvState').onclick=()=>exitReviewState();
