@@ -1221,14 +1221,6 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
-/* 带开关的设置卡默认折叠：一行只留「标题 + 开关」，点标题行再展开说明 */
-.set-fold-head{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;user-select:none}
-.set-fold-head .title{margin-bottom:0;flex:1;min-width:0}
-.set-fold-head::before{content:"▸";flex:none;order:-1;width:10px;font-size:10px;color:var(--sub);transition:transform .15s ease}
-.set-fold.open .set-fold-head::before{transform:rotate(90deg)}
-.set-fold .desc{display:none}
-.set-fold.open .desc{display:block}
-.set-fold .desc b{font-weight:600;color:var(--fg)}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* 设置面板里的按钮一律不折行：面板窄，按钮文字被挤成两行很丑；
    一行放不下就让调用处自己换行（见「启动时默认展示」那行） */
@@ -1977,17 +1969,12 @@ body.trashview #reviewBar{display:none!important}
     <div class="syncbox" id="lrbbox"></div>
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">右侧时间轴</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
-    <div class="desc">右侧时间轴（点年份跳到那一年）在窗口最右边，每条刻度是一个月份，鼠标停住看张数。</div>
-  </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
-    <div class="desc">只在本目录内「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。</div>
-  </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
-    <div class="desc">文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
+  <div class="set-item">
+    <span class="title">浏览辅助</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
+    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
+    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
+    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -1995,16 +1982,19 @@ body.trashview #reviewBar{display:none!important}
     <div class="syncbox" id="snapList" style="margin-top:8px"></div>
     <div class="desc">tags.db 是标签、评分、备注的唯一数据源。程序启动后自动拍一张、每次批量删除前也补拍一张（同一小时内只拍一次），保留最近 12 张。点某一张回滚——回滚前会先把当前库另存一张，点错也能回去。</div>
   </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">删除前二次确认</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
+  <div class="set-item">
+    <span class="title">删除前二次确认</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
     <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
   </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">更多动效</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
+  <div class="set-item">
+    <span class="title">更多动效</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除覆盖动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
     <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位。关闭则回到静止的蓝灰色边框，删除直接消失（不做动画）。</div>
   </div>
-  <div class="set-item set-fold">
-    <div class="set-fold-head"><span class="title">显示隐藏图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
+  <div class="set-item">
+    <span class="title">显示隐藏图片</span>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">临时查看已隐藏的图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
     <div class="desc">带「<b id="hiddenTagName">隐藏</b>」标签的图片默认不显示，不会删除原片。这里是唯一入口：打开后它们会重新出现并带「隐藏」标记，关闭即恢复隐藏；大图里点「隐藏此图」或批量栏可一键打标/取消。</div>
   </div>
   <div class="set-item">
@@ -9575,22 +9565,6 @@ function openTools(){
 function closeTools(){const d=$('toolsPage');d.classList.remove('show');d.setAttribute('aria-hidden','true')}
 $('btnCloseTools').onclick=closeTools;
 $('toolsPage').onclick=e=>{if(e.target===$('toolsPage'))closeTools()};
-/* 设置面板里带开关的卡片：点标题行展开/收起说明；点开关本身只切开关 */
-document.addEventListener('click',e=>{
- const head=e.target&&e.target.closest&&e.target.closest('#panel .set-fold .set-fold-head');
- if(!head)return;
- if(e.target.closest('.switch'))return;
- head.parentElement.classList.toggle('open');
- head.setAttribute('aria-expanded',head.parentElement.classList.contains('open')?'true':'false');
-});
-document.querySelectorAll('#panel .set-fold .set-fold-head').forEach(h=>{
- h.setAttribute('role','button');h.setAttribute('tabindex','0');h.setAttribute('aria-expanded','false');
- h.addEventListener('keydown',e=>{
-  if(e.key!=='Enter'&&e.key!==' ')return;
-  if(e.target.closest('.switch'))return;
-  e.preventDefault();h.click();
- });
-});
 
 function progressYearOf(x){
  const p=String(x.path||'');
