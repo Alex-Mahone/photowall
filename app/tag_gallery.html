@@ -3114,7 +3114,7 @@ function applySettings(){
   if(svg)svg.innerHTML=iconMarkup(k,btnIcoIdx(k));
  });
  /* 侧栏三行行末的编辑笔跟着「编辑」组走（三颗共用同一份选择） */
- document.querySelectorAll('.sedit').forEach(b=>{
+ document.querySelectorAll('.sedit,.aedit').forEach(b=>{
   const sv=b.querySelector('svg');if(sv){sv.setAttribute('viewBox','0 0 24 24');sv.innerHTML=iconMarkup('edit',btnIcoIdx('edit'))}
  });
  buildBtnIcoPicks();
@@ -5215,7 +5215,7 @@ function renderAlbums(){
   row.dataset.aid=a.id;
   /* 行末编辑图标：点开小菜单，重命名 / 删除相册 */
   const ed=document.createElement('button');ed.type='button';ed.className='aedit';ed.title='编辑相册';ed.setAttribute('aria-label','编辑相册');
-  ed.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg>';
+  ed.innerHTML='<svg viewBox="0 0 24 24">'+(typeof iconMarkup==='function'?iconMarkup('edit',btnIcoIdx('edit')):'')+'</svg>';   /* 跟侧栏三行的编辑笔用同一颗图标，开发者面板「编辑」里可改 */
   ed.onclick=e=>{e.stopPropagation();openAlbumEditPop(a,ed)};
   row.append(nm,ct,ed);
  /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
