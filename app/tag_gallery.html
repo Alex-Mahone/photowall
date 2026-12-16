@@ -1314,11 +1314,11 @@ body.devdrag *{cursor:move!important}
 .switch input:checked+.slider:before{transform:translateX(18px)}
 .panel-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-foot .note{font-size:11px;color:var(--sub);line-height:1.6}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;padding:8px 14px;border-radius:99px;font-size:12px;z-index:300;display:none;max-width:80vw;align-items:center;gap:10px}   /* 与底部「未入相册」提示条同一套：半透明黑胶囊 + 白字 */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;padding:7px 14px;border-radius:99px;font-size:12px;z-index:300;display:none;max-width:80vw;align-items:center;gap:10px}   /* 与底部「未入相册」提示条同一套：半透明黑胶囊 + 白字 */
 #toast.withact{bottom:84px}   /* 带撤销按钮时抬高一点：别和底部批量条/清空选择挤在同一条线上 */
 #toast .tclose{border:0;background:transparent;color:rgba(255,255,255,.75);font-size:15px;line-height:1;cursor:pointer;padding:0 0 0 2px}
-#toast .tact{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:99px;padding:3px 12px;font-size:12px;cursor:pointer;white-space:nowrap}
-#toast .tact:hover{background:rgba(255,255,255,.16)}
+#toast .tact{border:0;background:transparent;color:#ffd479;font-weight:600;padding:0 2px;font-size:12px;line-height:1.5;cursor:pointer;white-space:nowrap}
+#toast .tact:hover{text-decoration:underline}
 /* 删除确认：浮在「触发删除的那个按钮」旁边，不挡图片。
    灯箱顶栏右上角的删除 → 落在它正下方（.below，用 top 定位）；
    批量栏的「删除所选」→ 落在它正上方；都没有时回退到屏幕底部中间。

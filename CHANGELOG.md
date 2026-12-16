@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · toast 撤销按钮去掉药丸外框
+
+- .tact 改成无边框无底色的黄色（#ffd479）加粗文字链接，hover 下划线；#toast 上下内距收到 7px，整条提示更低，和「未入相册」提示条等高。
+
 ## 未发版 · 「未入相册」提示条浮 3 秒后淡出
 
 - #reviewBar 加 transition:opacity .45s；syncReviewBar 在墙上显示后 3 秒加 .rvfade 淡出消失（灯箱里的整理快捷键条保持常驻）。
