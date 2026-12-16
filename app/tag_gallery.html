@@ -1141,9 +1141,10 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 /* 位置这一行：完整路径 + 可选中 + 一键复制 */
 .pathrow{display:flex;gap:6px;align-items:flex-start}
 .pathrow .pv{flex:1;min-width:0;word-break:break-all;user-select:text;cursor:text;line-height:1.5}
-.copybtn{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
+.copybtn,.gpsmap{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
       font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
-.copybtn:hover{color:var(--accent);border-color:var(--accent-soft)}
+.copybtn:hover,.gpsmap:hover{color:var(--accent);border-color:var(--accent-soft)}
+.gpsplace{margin-top:2px;line-height:1.5;word-break:break-all}
 /* 「拍摄模式」后那颗 i：点开列其余 EXIF 字段，主信息栏不再一行行铺开 */
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:5px;
       border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
@@ -6161,6 +6162,25 @@ let exifSeq=0;
    切图时命中缓存就同步落 DOM（一次重排），不再先写"读取…"再填内容——那两次高度变化正是侧栏闪的原因。 */
 const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
 const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11.3v5.2"/><circle cx="12" cy="7.7" r="1.5" fill="currentColor" stroke="none"/></svg>';
+/* GPS 地点名：后端按 4 位小数缓存逆地理结果；exifHtml 先用已知值，未命中再异步补。 */
+const GPS_PLACE=new Map(),GPS_PENDING=new Set();
+function fillGpsPlaces(root){
+ if(!root)return;
+ root.querySelectorAll('.gpsplace[data-gps-key]').forEach(el=>{
+  const key=el.dataset.gpsKey;
+  if(GPS_PLACE.has(key)){el.textContent=GPS_PLACE.get(key)||'地点未识别';return}
+  if(GPS_PENDING.has(key))return;
+  GPS_PENDING.add(key);
+  fetch('/api/geo?lat='+encodeURIComponent(el.dataset.lat)+'&lon='+encodeURIComponent(el.dataset.lon))
+   .then(r=>r.json()).then(j=>{
+    const place=(j&&j.place)||'';
+    GPS_PLACE.set(key,place);
+    document.querySelectorAll('.gpsplace[data-gps-key="'+key+'"]').forEach(x=>{x.textContent=place||'地点未识别'});
+   }).catch(()=>{
+    document.querySelectorAll('.gpsplace[data-gps-key="'+key+'"]').forEach(x=>{x.textContent='地点暂未取到'});
+   }).finally(()=>GPS_PENDING.delete(key));
+ });
+}
 function exifHtml(d){
  /* 每行一个键，对应「信息栏显示」里的那颗胶囊：既决定显不显示，也决定它排在第几行。
     先把这一张图上能拿到的行都攒进 cells，再按 infoOrderKeys() 的顺序拼出来——
@@ -6189,8 +6209,14 @@ function exifHtml(d){
   const sub=[];
   if(d.gps.alt!=null)sub.push('海拔 '+d.gps.alt+' m');
   if(d.gps.dir!=null)sub.push('朝向 '+d.gps.dir+'°');
+  const glat=Number(d.gps.lat),glon=Number(d.gps.lon),okll=isFinite(glat)&&isFinite(glon);
+  const gk=okll?(glat.toFixed(4)+','+glon.toFixed(4)):'';
+  const known=okll?(GPS_PLACE.get(gk)||'识别地点中…'):'';
   cells.set('gps','<div class="exifk">GPS</div><div class="exifv"><div class="pathrow"><span class="pv">'+esc(d.gps.text)+
-   '</span><button class="copybtn" type="button" title="复制坐标">复制</button></div>'+
+   '</span><button class="copybtn" type="button" title="复制坐标">复制</button>'+
+   (okll?'<button class="gpsmap" type="button" data-lat="'+glat+'" data-lon="'+glon+'" title="在高德地图中查看拍摄位置">地图</button>':'')+
+   '</div>'+
+   (okll?'<div class="exifdim gpsplace" data-gps-key="'+gk+'" data-lat="'+glat+'" data-lon="'+glon+'">'+esc(known)+'</div>':'')+
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
  cell('format','格式',d.ext+(d.raw?' · RAW':''));
@@ -6266,14 +6292,14 @@ async function drawExif(x){
  const seq=++exifSeq,box=$('exifRows');
  closeExifMore();detachRatingRow();
  const hit=EXIF_CACHE.get(x.id);
- if(hit){box.innerHTML=hit;placeRatingRow();return}
+ if(hit){box.innerHTML=hit;placeRatingRow();fillGpsPlaces(box);return}
  try{
   const r=await fetch('/api/exif/'+x.id);
   if(!r.ok)throw 0;
   const d=await r.json();
   const html=cacheExif(x.id,d);
   if(seq!==exifSeq)return;
-  box.innerHTML=html;placeRatingRow();
+  box.innerHTML=html;placeRatingRow();fillGpsPlaces(box);
  }catch(e){
   if(seq===exifSeq){const html='<div class="exifk">信息</div><div class="exifv">读取失败</div>';EXIF_CACHE.set(x.id,html);box.innerHTML=html;placeRatingRow()}
  }
@@ -6720,6 +6746,11 @@ function copyPathText(s){
 $('exifRows').addEventListener('click',e=>{
  const ib=e.target.closest&&e.target.closest('.ibtn');
  if(ib){e.preventDefault();e.stopPropagation();openExifMore(ib);return}
+ const gm=e.target.closest&&e.target.closest('.gpsmap');
+ if(gm){e.preventDefault();e.stopPropagation();
+  fetch('/api/openmap?lat='+encodeURIComponent(gm.dataset.lat)+'&lon='+encodeURIComponent(gm.dataset.lon))
+   .then(r=>r.json()).then(j=>{if(!j||!j.ok)toast('打不开地图')}).catch(()=>toast('打不开地图'));
+  return}
  const b=e.target.closest&&e.target.closest('.copybtn');if(!b)return;
  const pv=b.parentElement&&b.parentElement.querySelector('.pv');if(pv)copyPathText(pv.textContent);
 });

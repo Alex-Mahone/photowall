@@ -23,7 +23,7 @@ import ctypes
 from ctypes import wintypes
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
@@ -3497,6 +3497,85 @@ def _enum_val(tag, v):
     return _fmt_val(v)
 
 
+GEO_CACHE = os.path.join(BASE_DIR, "geo_cache.json")
+_geo_cache = None
+_geo_lock = threading.Lock()
+
+
+def _geo_load():
+    global _geo_cache
+    if _geo_cache is None:
+        try:
+            with open(GEO_CACHE, encoding="utf-8") as f:
+                raw = json.load(f)
+            _geo_cache = {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+        except Exception:
+            _geo_cache = {}
+    return _geo_cache
+
+
+def _geo_save(cache):
+    try:
+        tmp = GEO_CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False)
+        os.replace(tmp, GEO_CACHE)
+    except Exception:
+        pass
+
+
+def geo_place(lat, lon):
+    """经纬度 → 中文地点名（高德网页端逆地理接口，本地按 4 位小数缓存，同类坐标只查一次）。"""
+    try:
+        la, lo = float(lat), float(lon)
+    except Exception:
+        return ""
+    if not (-90 <= la <= 90 and -180 <= lo <= 180):
+        return ""
+    key = "%.4f,%.4f" % (la, lo)
+    with _geo_lock:
+        cache = _geo_load()
+        if key in cache:
+            return cache[key]
+    place = ""
+    try:
+        url = "https://www.amap.com/service/regeo?longitude=%.6f&latitude=%.6f" % (lo, la)
+        req = _urlreq.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+            "Referer": "https://www.amap.com/",
+        })
+        with _urlreq.urlopen(req, timeout=4) as r:
+            j = json.loads(r.read().decode("utf-8", "replace"))
+        d = j.get("data") if isinstance(j, dict) else None
+        if isinstance(d, dict):
+            parts = []
+            for k in ("province", "city", "district"):
+                s = str(d.get(k) or "").strip()
+                if s and s not in parts:
+                    parts.append(s)
+            base = "".join(parts)
+            road = ""
+            rl = d.get("road_list")
+            if isinstance(rl, list):
+                for it in rl:
+                    if isinstance(it, dict) and str(it.get("name") or "").strip():
+                        road = str(it.get("name")).strip()
+                        break
+            if base and road:
+                place = base + " · " + road
+            elif base:
+                place = base
+            elif road:
+                place = "靠近 " + road
+    except Exception:
+        place = ""
+    if place:
+        with _geo_lock:
+            cache = _geo_load()
+            cache[key] = place
+            _geo_save(cache)
+    return place
+
 def _gps_text(gps):
     """GPS 子 IFD（PIL 和自读 TIFF 用的是同一套 tag 号）→ 坐标文本 + 海拔/朝向。"""
     if not gps:
@@ -5952,6 +6031,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/export":
             self.send_json(get_tags())
+            return
+        if path == "/api/geo":
+            lat = q.get("lat", [""])[0]
+            lon = q.get("lon", [""])[0]
+            self.send_json({"ok": True, "place": geo_place(lat, lon)})
+            return
+        if path == "/api/openmap":
+            try:
+                la = float(q.get("lat", [""])[0])
+                lo = float(q.get("lon", [""])[0])
+                url = ("https://uri.amap.com/marker?position=%.6f,%.6f&name=%s&callnative=0"
+                       % (lo, la, quote("拍摄位置")))
+                webbrowser.open(url)
+                self.send_json({"ok": True})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
             return
         if path.startswith("/api/exif/"):
             p = IDMAP.get(path.split("/")[-1])
