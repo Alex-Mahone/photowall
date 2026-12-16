@@ -78,7 +78,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
    防横向溢出交给 .wall 的 overflow-x:clip，列宽本身已经精确贴合容器宽度。 */
 /* 顶栏整行按「底边齐」排：库、范围文字、未入相册 chip、搜索框、右侧图标共一条底边
    （原来是中线/基线混排，chip 和 12px 文字会比搜索框低或高 3–6px，看着像没对齐） */
-.title-row{display:flex;align-items:flex-end;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}
+.title-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}   /* 左右垂直居中：左边「库」不再比右侧圆钮低一截 */
 .brand{display:flex;align-items:flex-end;gap:12px;min-width:0}
 h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif}
 .brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
