@@ -1,0 +1,210 @@
+# -*- coding: utf-8 -*-
+"""PhotoWall 一条命令自检：打包自检 + 前端 JS 语法 + 运行中页面 smoke。
+
+用法：
+    .venv\\Scripts\\python.exe check_all.py
+    .venv\\Scripts\\python.exe check_all.py --skip-build      # 只查 JS 语法 + 运行中页面
+    .venv\\Scripts\\python.exe check_all.py --url http://127.0.0.1:8765
+    .venv\\Scripts\\python.exe check_all.py --strict          # 透传给 check_build.py
+
+说明：
+- check_build.py 需要 dist/run 产物已构建并部署（源码比 exe 新会直接 FAIL）。
+- JS 语法检查用原生 node --check，不引入 ESLint/打包链。
+- smoke 用系统 Edge/Chrome 的无头模式抓真实 DOM，确认首屏计数不是「正在载入图库…」。
+退出码：有任一 FAIL 返回 1，否则 0。
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+HTML_SRC = os.path.join(ROOT, "app", "tag_gallery.html")
+CHECK_BUILD = os.path.join(ROOT, "check_build.py")
+VENV_PY = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
+
+
+class Result:
+    def __init__(self):
+        self.items = []
+
+    def add(self, ok, name, detail=""):
+        self.items.append((bool(ok), name, detail))
+        print(("[PASS] " if ok else "[FAIL] ") + name + ((" — " + detail) if detail else ""), flush=True)
+
+    def failed(self):
+        return [x for x in self.items if not x[0]]
+
+
+def find_node():
+    exe = os.environ.get("PW_NODE_EXE") or shutil.which("node")
+    if exe and os.path.exists(exe):
+        return exe
+    cands = [
+        r"C:\Program Files\nodejs\node.exe",
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\nodejs\node.exe"),
+    ]
+    cands += glob.glob(os.path.expandvars(
+        r"%LOCALAPPDATA%\Doubao\User Data\sandbox_runtime\bases\*\node\node.exe"))
+    for p in cands:
+        if p and os.path.exists(p):
+            return p
+    return ""
+
+
+def find_browser():
+    cands = [
+        os.environ.get("PW_BROWSER_EXE", ""),
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    for p in cands:
+        if p and os.path.exists(p):
+            return p
+    return ""
+
+
+def run_build_check(res, strict=False):
+    py = VENV_PY if os.path.exists(VENV_PY) else sys.executable
+    cmd = [py, CHECK_BUILD]
+    if strict:
+        cmd.append("--strict")
+    try:
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=90)
+    except Exception as e:
+        res.add(False, "check_build.py", "跑不起来：%s" % e)
+        return
+    lines = [l for l in (p.stdout or "").splitlines() if l.strip()]
+    tail = lines[-1] if lines else ""
+    if p.returncode == 0:
+        res.add(True, "check_build.py", tail)
+    else:
+        print((p.stdout or "")[-4000:])
+        if p.stderr:
+            print((p.stderr or "")[-1000:])
+        res.add(False, "check_build.py", tail or ("exit=%d" % p.returncode))
+
+
+def run_js_check(res):
+    node = find_node()
+    if not node:
+        res.add(False, "前端 JS 语法", "找不到 node（可设 PW_NODE_EXE）")
+        return
+    try:
+        html = open(HTML_SRC, encoding="utf-8").read()
+    except Exception as e:
+        res.add(False, "前端 JS 语法", "读不到 %s：%s" % (HTML_SRC, e))
+        return
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)
+    if not scripts:
+        res.add(False, "前端 JS 语法", "HTML 里没有内联 <script>")
+        return
+    fd, path = tempfile.mkstemp(suffix=".js", prefix="pw_check_")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("\n;\n".join(scripts))
+        p = subprocess.run([node, "--check", path], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30)
+        if p.returncode == 0:
+            res.add(True, "前端 JS 语法", "%d 段内联脚本 node --check 通过" % len(scripts))
+        else:
+            res.add(False, "前端 JS 语法", ((p.stderr or p.stdout or "").strip()[-800:] or "node --check 失败"))
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def http_get(url, timeout=10):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return r.status, r.headers.get("Content-Type", ""), r.read()
+
+
+def run_smoke(res, base):
+    base = base.rstrip("/")
+    # 1) 页面能开
+    try:
+        st, ct, raw = http_get(base + "/?smoke=1")
+        html = raw.decode("utf-8", "replace")
+        ok = st == 200 and 'id="count"' in html and "<script" in html
+        res.add(ok, "页面能开", "GET / -> %d, %d bytes" % (st, len(raw)))
+    except Exception as e:
+        res.add(False, "页面能开", str(e))
+        return
+    # 2) /api/lib 返回正常
+    try:
+        st, ct, raw = http_get(base + "/api/lib")
+        j = json.loads(raw.decode("utf-8", "replace"))
+        ok = st == 200 and isinstance(j, dict) and j.get("ok") is True and "files" in j
+        detail = "ok=%s online=%s files=%s" % (j.get("ok"), j.get("online"), j.get("files"))
+        res.add(ok, "/api/lib 返回", detail)
+    except Exception as e:
+        res.add(False, "/api/lib 返回", str(e))
+    # 3) 无头浏览器真渲染首屏计数
+    browser = find_browser()
+    if not browser:
+        res.add(False, "首屏计数渲染", "找不到 Edge/Chrome（可设 PW_BROWSER_EXE）")
+        return
+    ud = tempfile.mkdtemp(prefix="pw_smoke_edge_")
+    try:
+        cmd = [
+            browser, "--headless=new", "--disable-gpu", "--no-first-run",
+            "--no-default-browser-check", "--window-size=1400,900",
+            "--user-data-dir=" + ud, "--virtual-time-budget=7000",
+            "--dump-dom", base + "/?smoke=1",
+        ]
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=40)
+        dom = p.stdout or ""
+        m = re.search(r'id="count"[^>]*>(.*?)</(?:div|span)>', dom, re.S)
+        chunk = m.group(1) if m else ""
+        text = re.sub(r"<[^>]+>", " ", chunk)
+        text = re.sub(r"\s+", " ", text).strip()
+        has_count = bool(re.search(r"显示\s*[\d,]+", text)) and "正在载入图库" not in text
+        has_card = 'class="card' in dom
+        ok = p.returncode == 0 and has_count and has_card
+        res.add(ok, "首屏计数渲染", "count=%r cards=%s" % (text[:60], "yes" if has_card else "no"))
+    except subprocess.TimeoutExpired:
+        res.add(False, "首屏计数渲染", "无头浏览器 40 秒超时")
+    except Exception as e:
+        res.add(False, "首屏计数渲染", str(e))
+    finally:
+        shutil.rmtree(ud, ignore_errors=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="PhotoWall 一条命令自检")
+    ap.add_argument("--url", default="http://127.0.0.1:8765", help="运行中的 PhotoWall 地址")
+    ap.add_argument("--skip-build", action="store_true", help="跳过 check_build.py")
+    ap.add_argument("--strict", action="store_true", help="check_build.py 用 --strict")
+    args = ap.parse_args()
+
+    res = Result()
+    if not args.skip_build:
+        run_build_check(res, args.strict)
+    run_js_check(res)
+    run_smoke(res, args.url)
+
+    bad = res.failed()
+    print("-" * 60)
+    print("check_all: %d passed / %d failed" % (len(res.items) - len(bad), len(bad)))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -43,6 +43,30 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 # 打包后数据/HTML 跟随 exe 所在目录，改 HTML 无需重打包
 BASE_DIR = os.environ.get("PHOTOWALL_DATA_DIR", HERE)
+BOOT_T0 = time.time()
+
+
+def boot_log(msg):
+    """启动性能打点：写 data\\startup.log，带毫秒时间戳和启动后耗时（+ms）。
+
+    桌面壳的 _boot_log 与前端 POST /api/boot_log 共用这一份格式，
+    这样 surface: ok / data: ready / ui: first_paint 可以直接相减看耗时。
+    """
+    try:
+        p = os.path.join(BASE_DIR, "startup.log")
+        if os.path.exists(p) and os.path.getsize(p) > 256 * 1024:
+            os.replace(p, p + ".1")
+        now = time.time()
+        ms = int((now % 1) * 1000)
+        elapsed = int((now - BOOT_T0) * 1000)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write("%s.%03d [+%dms] pid=%d %s\n" % (
+                time.strftime("%m-%d %H:%M:%S", time.localtime(now)), ms,
+                elapsed, os.getpid(), msg))
+    except Exception:
+        pass
+
+
 DB = os.path.join(BASE_DIR, "tags.db")
 SETTINGS = os.path.join(BASE_DIR, "settings.json")
 LIBS_JSON = os.path.join(BASE_DIR, "libs.json")
@@ -166,18 +190,61 @@ public static class ErrorWatch {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint dx, uint dy, uint dw, UIntPtr e);
+  struct RECT { public int L,T,R,B; }
   public static int hits = 0;
   public static int permHits = 0;
+  public static int replaceHits = 0;
   static System.Threading.Timer tm;
   static uint me;
   static IntPtr lastH = IntPtr.Zero;
   static DateTime lastT = DateTime.MinValue;
+  static IntPtr lastReplH = IntPtr.Zero;
+  static DateTime lastReplT = DateTime.MinValue;
   public static void Start() {
     me = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     tm = new System.Threading.Timer(delegate(object st) { Sweep(); }, null, 800, 800);
   }
   public static void Stop() { if (tm != null) { tm.Dispose(); tm = null; } }
+  static IntPtr FindChildById(IntPtr h, int id) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(h, delegate(IntPtr ch, IntPtr l) {
+      if (found == IntPtr.Zero && GetDlgCtrlID(ch) == id) found = ch;
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  static void ClickControl(IntPtr owner, IntPtr ctl) {
+    if (ctl == IntPtr.Zero) return;
+    SetForegroundWindow(owner);
+    RECT r; GetWindowRect(ctl, out r);
+    int x = (r.L + r.R) / 2, y = (r.T + r.B) / 2;
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(50);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(50);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
+  static bool HandleReplace(IntPtr h) {
+    // 「确认文件夹替换 / 替换或跳过文件」是模态框，CopyHere 会一直等：
+    // 勾上「为所有当前项目执行此操作」再点「是」，后面遇到同名文件也不再问。
+    IntPtr all = FindChildById(h, 16663);
+    if (all != IntPtr.Zero) {
+      IntPtr chk = SendMessage(all, 0x00F0, IntPtr.Zero, IntPtr.Zero);
+      if ((chk.ToInt64() & 0x3) == 0) ClickControl(h, all);
+    }
+    IntPtr yes = FindChildById(h, 6);
+    if (yes == IntPtr.Zero) yes = FindChildById(h, 1);
+    if (yes == IntPtr.Zero) return false;
+    ClickControl(h, yes);
+    return true;
+  }
   static IntPtr FindOkButton(IntPtr h) {
     IntPtr found = IntPtr.Zero;
     EnumChildWindows(h, delegate(IntPtr ch, IntPtr l) {
@@ -202,6 +269,15 @@ public static class ErrorWatch {
         var sb = new System.Text.StringBuilder(256);
         GetWindowText(h, sb, 256);
         string t = sb.ToString();
+        /* 先处理文件夹合并确认框（不是错误，不要计入 hits） */
+        bool isReplace = t.IndexOf("确认文件夹替换") >= 0 || t.IndexOf("替换或跳过文件") >= 0
+          || FindChildById(h, 16663) != IntPtr.Zero;
+        if (isReplace) {
+          if (h == lastReplH && (DateTime.Now - lastReplT).TotalSeconds < 3) return true;
+          lastReplH = h; lastReplT = DateTime.Now;
+          if (HandleReplace(h)) { System.Threading.Interlocked.Increment(ref replaceHits); }
+          return true;
+        }
         string all = t;
         EnumChildWindows(h, delegate(IntPtr ch, IntPtr l2) {
           var sc = new System.Text.StringBuilder(512);
@@ -346,24 +422,31 @@ try {
 # 中途弹「出错」框会被后台线程自动点掉，这次算被打断（lastErrored），隔 3 秒把同一文件夹再拷一遍，
 # 最多 3 遍（已落的会被覆盖）；3 遍都还被打断就标成「只拷了一部分」，接着拷下一个文件夹。
 $script:lastErrored = $false
+$script:lastTimedOut = $false
 $script:permErr = $false
 function CopyFolder($item, $name) {
   $target = Join-Path $Dest $name
   $script:lastErrored = $false
+  $script:lastTimedOut = $false
   for ($try = 1; $try -le 3; $try++) {
     $h0 = [ErrorWatch]::hits
     $p0 = [ErrorWatch]::permHits
+    # 上一次被打断可能留下半截目标目录；先清掉再重拷，避免 Windows 弹「确认文件夹替换」把拷贝卡死
+    if (Test-Path -LiteralPath $target) {
+      try { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
     try { $sh.Namespace($Dest).CopyHere($item, 1044) } catch { }
-    $t0 = Get-Date; $prev = ""; $same = 0
+    $t0 = Get-Date; $prev = ""; $same = 0; $timedOut = $false
     while ($true) {
       [System.Windows.Forms.Application]::DoEvents()
       $s = StageSig $target
       if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
       if ($same -ge 20) { break }
-      if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
+      if (((Get-Date) - $t0).TotalMinutes -gt 60) { $timedOut = $true; break }
       Start-Sleep -Seconds 2
     }
     if ([ErrorWatch]::permHits -gt $p0) { $script:permErr = $true; $script:lastErrored = $true; break }
+    if ($timedOut) { $script:lastTimedOut = $true; break }
     $errored = ([ErrorWatch]::hits -gt $h0)
     if ($errored) {
       $script:lastErrored = $true
@@ -372,7 +455,12 @@ function CopyFolder($item, $name) {
     }
     $cnt = 0
     try { $cnt = @(Get-ChildItem -LiteralPath $target -File -Force -ErrorAction SilentlyContinue).Count } catch { }
-    if ($cnt -gt 0) { return $cnt }
+    if ($cnt -gt 0) {
+      # 这一轮无报错、无超时、落盘稳定：即使前面重试过也算补全成功
+      $script:lastErrored = $false
+      $script:lastTimedOut = $false
+      return $cnt
+    }
     Start-Sleep -Seconds 3
   }
   $cnt = 0
@@ -394,7 +482,8 @@ try {
     $got = CopyFolder $it $it.Name
     if ($script:permErr) { [ErrorWatch]::Stop(); W "error" $PERM_MSG ""; exit }
     if ($got -le 0) { $failed += $it.Name }
-    elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个") }
+    elseif ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）") }
+    elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）") }
     $done++
   }
 } catch {
@@ -406,7 +495,7 @@ $sigAll = StageSig $Dest
 $noteAll = @()
 if ($spaceStop) { $noteAll += $spaceStop }
 if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（手机那边又断了一次，拔插后再勾这几个）") }
-if ($partial.Count -gt 0) { $noteAll += ("只拷了一部分（手机中途报错，三轮都没拷全）：" + ($partial -join "、") + "，拔插后单独再勾这几个补") }
+if ($partial.Count -gt 0) { $noteAll += ("只拷了一部分（手机中途报错或超时未拷全）：" + ($partial -join "、") + "，拔插后单独再勾这几个补") }
 if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") } else { W "done" $p $sigAll "" }
 """
 
@@ -6819,6 +6908,18 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/settings":
             try:
                 self.send_json({"ok": True, "settings": save_settings(json.loads(body))})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/boot_log":
+            try:
+                d = json.loads(body) if body.strip() else {}
+                ev = str(d.get("event") or "")
+                if ev in ("data: ready", "ui: first_paint"):
+                    boot_log(ev)
+                    self.send_json({"ok": True})
+                else:
+                    self.send_json({"ok": False, "error": "unknown event"})
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
             return

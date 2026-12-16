@@ -11,6 +11,8 @@ import socket
 import threading
 import shutil
 
+_BOOT_T0 = time.time()
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = getattr(sys, "frozen", False)
 if FROZEN:
@@ -44,6 +46,7 @@ if not os.path.exists(HTML_PATH):
 os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
 
 import tag_server as core
+core.BOOT_T0 = _BOOT_T0
 
 # build.py 生成：HEAD 短哈希 + 构建时间。check_build.py 拿它当"产物对应哪个提交"的硬锚，
 # 不依赖文件时间（touch / 恢复 mtime 都骗不过）。源码直跑时没有这个模块，回落成 dev。
@@ -1763,13 +1766,22 @@ def _activate_existing_instance(timeout=3.0):
 
 
 def _boot_log(msg):
-    r"""启动链路打点：写 data\startup.log。只用于排查"双击没反应"这类启动期问题。"""
+    r"""启动链路打点：写 data\startup.log（毫秒时间戳 + 启动后耗时，格式见 core.boot_log）。"""
+    try:
+        core.boot_log(msg)
+        return
+    except Exception:
+        pass
     try:
         p = os.path.join(DATA_DIR, "startup.log")
         if os.path.exists(p) and os.path.getsize(p) > 256 * 1024:
             os.replace(p, p + ".1")      # 只留上一份，别无限长
+        now = time.time()
+        ms = int((now % 1) * 1000)
         with open(p, "a", encoding="utf-8") as f:
-            f.write("%s pid=%d %s\n" % (time.strftime("%m-%d %H:%M:%S"), os.getpid(), msg))
+            f.write("%s.%03d [+%dms] pid=%d %s\n" % (
+                time.strftime("%m-%d %H:%M:%S", time.localtime(now)), ms,
+                int((now - _BOOT_T0) * 1000), os.getpid(), msg))
     except Exception:
         pass
 

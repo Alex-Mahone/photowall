@@ -9985,6 +9985,12 @@ loadLastMove();   /* 上次移动还能撤的话，把侧栏那颗「撤销上�
 initSettings().then(()=>render());
 /* 首屏加载：先摆"正在载入图库…"，/api/files 失败或回来是空就自己退避重试，
    不让用户去点"重新加载界面"（清单第 26 条）。库确实离线时不瞎重试，直接交给横幅提示。 */
+/* 启动性能打点：写后端 data\startup.log，与 surface: ok 同一条时间线 */
+const __BOOT_LOGGED={};
+function bootLog(ev){
+ if(__BOOT_LOGGED[ev])return;__BOOT_LOGGED[ev]=1;
+ try{fetch('/api/boot_log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:ev})})}catch(e){}
+}
 async function bootLoad(){
  const c=$('count');if(c)c.textContent='正在载入图库…';
  let n=0;
@@ -9996,7 +10002,12 @@ async function bootLoad(){
   await new Promise(r=>setTimeout(r,350*n));
  }
  BOOT_LOADING=false;
+ bootLog('data: ready');
  render();applyStartFolder();
+ let __painted=false;
+ const __markPaint=()=>{if(__painted)return;__painted=true;bootLog('ui: first_paint')};
+ requestAnimationFrame(()=>requestAnimationFrame(__markPaint));
+ setTimeout(__markPaint,1200);
 }
 /* 开机落到设置里那个文件夹：load() 每次都会把 folderFilter 清空（换库、删除后重载都走它），
    所以这里单独补一次，只在首次启动调。目录不存在就安静地留在整库。 */
