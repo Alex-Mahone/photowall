@@ -151,6 +151,49 @@ public static class PickFolder {
     op.PerformOperations();
   }
 }
+// MTP 拷到一半常弹「复制文件或文件夹时出错:无法确定请求的值」：这个框是模态的，CopyHere 会一直等
+// 人点确定，人不在电脑前就永远卡住（实测 22 个文件夹卡在第 5 个）。这里起一个后台线程盯着本进程
+// 的窗口，标题带「出错/错误/无法」的框自动点「确定」，并把次数记下来给脚本判断这次拷贝是被打断的
+public static class ErrorWatch {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  public static int hits = 0;
+  static System.Threading.Timer tm;
+  static uint me;
+  static IntPtr lastH = IntPtr.Zero;
+  static DateTime lastT = DateTime.MinValue;
+  public static void Start() {
+    me = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+    tm = new System.Threading.Timer(delegate(object st) { Sweep(); }, null, 800, 800);
+  }
+  public static void Stop() { if (tm != null) { tm.Dispose(); tm = null; } }
+  static void Sweep() {
+    try {
+      EnumWindows(delegate(IntPtr h, IntPtr l) {
+        if (!IsWindowVisible(h)) return true;
+        uint pid; GetWindowThreadProcessId(h, out pid);
+        if (pid != me) return true;
+        var sb = new System.Text.StringBuilder(256);
+        GetWindowText(h, sb, 256);
+        string t = sb.ToString();
+        if (t.IndexOf("出错") >= 0 || t.IndexOf("错误") >= 0 || t.IndexOf("无法") >= 0) {
+          if (h == lastH && (DateTime.Now - lastT).TotalSeconds < 5) return true;
+          lastH = h; lastT = DateTime.Now;
+          IntPtr b = GetDlgItem(h, 1);
+          if (b != IntPtr.Zero) PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+          else PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
+          System.Threading.Interlocked.Increment(ref hits);
+        }
+        return true;
+      }, IntPtr.Zero);
+    } catch { }
+  }
+}
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
 # 三种跑法：pick＝弹系统框选（老路子）；list＝不弹框，直接把 Internal Storage 的文件夹名字报回去；
@@ -245,9 +288,17 @@ try {
 # 拷一个文件夹进暂存区，返回落了几个文件。
 # MTP 拷贝是一张一张过来的、卡顿几十秒很常见：要连续 20 次（约 40 秒）没变化才算这个文件夹拷完，
 # 判早了脚本退出会把还没拷完的复制任务一起掐掉。一个文件都没落（MTP 半路断了）就隔 3 秒再试，最多 3 次
+# 拷一个文件夹进暂存区（返回落了几个文件），拷完等落盘稳定才轮到下一个。
+# MTP 拷贝是一张一张过来的、卡顿几十秒很常见：要连续 20 次（约 40 秒）没变化才算这个文件夹拷完，
+# 判早了脚本退出会把还没拷完的复制任务一起掐掉。
+# 中途弹「出错」框会被后台线程自动点掉，这次算被打断（lastErrored），隔 3 秒把同一文件夹再拷一遍，
+# 最多 3 遍（已落的会被覆盖）；3 遍都还被打断就标成「只拷了一部分」，接着拷下一个文件夹。
+$script:lastErrored = $false
 function CopyFolder($item, $name) {
   $target = Join-Path $Dest $name
+  $script:lastErrored = $false
   for ($try = 1; $try -le 3; $try++) {
+    $h0 = [ErrorWatch]::hits
     try { $sh.Namespace($Dest).CopyHere($item, 1044) } catch { }
     $t0 = Get-Date; $prev = ""; $same = 0
     while ($true) {
@@ -258,17 +309,27 @@ function CopyFolder($item, $name) {
       if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
       Start-Sleep -Seconds 2
     }
+    $errored = ([ErrorWatch]::hits -gt $h0)
+    if ($errored) {
+      $script:lastErrored = $true
+      Start-Sleep -Seconds 3
+      continue
+    }
     $cnt = 0
     try { $cnt = @(Get-ChildItem -LiteralPath $target -File -Force -ErrorAction SilentlyContinue).Count } catch { }
     if ($cnt -gt 0) { return $cnt }
     Start-Sleep -Seconds 3
   }
-  return 0
+  $cnt = 0
+  try { $cnt = @(Get-ChildItem -LiteralPath $target -File -Force -ErrorAction SilentlyContinue).Count } catch { }
+  return $cnt
 }
 $done = 0
 $spaceStop = ""
 $failed = @()
+$partial = @()
 $root = [IO.Path]::GetPathRoot($Dest)
+[ErrorWatch]::Start()
 try {
   foreach ($it in $picks) {
     try {
@@ -278,15 +339,19 @@ try {
     W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
     $got = CopyFolder $it $it.Name
     if ($got -le 0) { $failed += $it.Name }
+    elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个") }
     $done++
   }
 } catch {
+  [ErrorWatch]::Stop()
   W "error" ("拷贝中断：" + $_.Exception.Message); exit
 }
+[ErrorWatch]::Stop()
 $sigAll = StageSig $Dest
 $noteAll = @()
 if ($spaceStop) { $noteAll += $spaceStop }
-if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（多半是手机那边断了一下，拔插后再勾这几个）") }
+if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（手机那边又断了一次，拔插后再勾这几个）") }
+if ($partial.Count -gt 0) { $noteAll += ("只拷了一部分（手机中途报错，三轮都没拷全）：" + ($partial -join "、") + "，拔插后单独再勾这几个补") }
 if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") } else { W "done" $p $sigAll "" }
 """
 
