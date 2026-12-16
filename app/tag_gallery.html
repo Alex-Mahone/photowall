@@ -1987,7 +1987,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
-    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
+    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「J&R」（JPEG + RAW 共存），RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），J&R 角标就是合并格的文件类型，不再重复叠扩展名；视频时长仍并排保留。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -3521,7 +3521,7 @@ function albumNamesOf(x){
 }
 function listColVal(x,k){
  if(k==='dim'){const dw=+x.ow||x.w,dh=+x.oh||x.h;return (dw&&dh)?dw+'×'+dh:''}
- if(k==='ext')return String(x.ext||'').toUpperCase();
+ if(k==='ext')return hasRawPair(x)?'J&R':String(x.ext||'').toUpperCase();
  if(k==='rating'){const r=Math.max(0,Math.min(5,+x.rating||0));return r?('★'.repeat(r)+'☆'.repeat(5-r)):''}
  if(k==='album')return albumNamesOf(x);
  if(k==='place')return String(x.place||x.near||'').trim();
@@ -4274,20 +4274,19 @@ function card(x,p,defer){
  const br=()=>{if(!brbox){brbox=document.createElement('div');brbox.className='brbadges';ph.appendChild(brbox)}return brbox};
  if(isVideo(x)&&x.dur)br().insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
  if(x.liveId)br().insertAdjacentHTML('beforeend','<span class="badge-live" title="实况照片">LIVE</span>');
- if(settings.showTypeBadge&&!x.liveId&&x.ext){const et=esc(String(x.ext).toUpperCase());br().insertAdjacentHTML('beforeend','<span class="badge-type" title="文件类型：'+et+'">'+et+'</span>')}
- /* RAW 角标可点：原地在「JPEG ↔ RAW 原片」之间换画面。只换显示，标签/评分仍记在 JPEG 上 */
+ if(settings.showTypeBadge&&!x.liveId&&x.ext&&!hasRawPair(x)){const et=esc(String(x.ext).toUpperCase());br().insertAdjacentHTML('beforeend','<span class="badge-type" title="文件类型：'+et+'">'+et+'</span>')}
+ /* JPEG + RAW 共存角标可点：原地在「JPEG ↔ RAW 原片」之间换画面。只换显示，标签/评分仍记在 JPEG 上 */
 if(x._rawId&&settings.rawPair){
  const rawX=byId(x._rawId);
  if(rawX){
   const rb=document.createElement('button');
-  rb.type='button';rb.className='badge-raw';rb.textContent='RAW';
-  rb.title='看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）';
+  rb.type='button';rb.className='badge-raw';rb.textContent='J&R';
+  rb.title='JPEG + RAW 共存 · 点击看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）';
   rb.onclick=e=>{
    e.preventDefault();e.stopPropagation();
    const on=!rb.classList.contains('on');
    rb.classList.toggle('on',on);
-   rb.textContent=on?'JPEG':'RAW';
-   rb.title=on?('回到 '+x.name):('看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）');
+   rb.title=on?('当前看 RAW 原片 · 点一下回到 '+x.name):('JPEG + RAW 共存 · 点击看 RAW 原片 '+rawX.name+'（只换画面，标签仍记在 JPEG 上）');
    img.src=thumbUrl(on?rawX.id:x.id);
   };
   br().appendChild(rb);
@@ -4305,7 +4304,7 @@ if(x._rawId&&settings.rawPair){
   if(f.name||list){inner+='<span class="cn" title="'+esc(x.path)+'">'+esc(x.name)+'</span>';capName=true}
   const meta=[];
   if(!list){
-   if(f.ext&&x.ext)meta.push(x.ext);
+   if(f.ext&&x.ext)meta.push(hasRawPair(x)?'J&R':x.ext);
    if(f.size&&x.mb)meta.push(x.mb+' MB');
    if(f.dim){const dw=+x.ow||x.w,dh=+x.oh||x.h;if(dw&&dh)meta.push(dw+'×'+dh)}
   }
@@ -6458,13 +6457,13 @@ function drawFilm(force){
    im.src=thumbUrl(y.id);im.alt='';im.loading='eager';
    it.appendChild(im);
    if(isVideo(y)&&y.dur)it.insertAdjacentHTML('beforeend','<span class="fd">'+fmtDur(y.dur)+'</span>');
-   /* 配了同名 RAW 的照片：格子右下角挂 RAW 按钮。点当前这张＝切换画面，点别的格＝跳过去看它的原片 */
+   /* 配了同名 RAW 的照片：格子右下角挂 J&R 按钮。点当前这张＝切换画面，点别的格＝跳过去看它的原片 */
    if(!isVideo(y)&&y._rawId&&settings.rawPair){
     const rw=byId(y._rawId),curRaw=i===cur&&lbRawOn;
     const rb=document.createElement('button');
     rb.type='button';rb.className='fraw'+(curRaw?' on':'');
-    rb.textContent=curRaw?'JPEG':'RAW';
-    rb.title=curRaw?'回到 JPEG':('看 RAW 原片'+(rw?' '+rw.name:''));
+    rb.textContent='J&R';
+    rb.title=curRaw?'当前看 RAW 原片 · 点一下回到 JPEG':'JPEG + RAW 共存 · 点击看 RAW 原片'+(rw?' '+rw.name:'');
     rb.setAttribute('aria-label',rb.title);
     rb.onclick=(ev)=>{ev.stopPropagation();
      if(i===cur){switchLbSrc();return}
@@ -6765,7 +6764,7 @@ function exifHtml(d){
    '<button type="button" class="ibtn gpsi" data-kind="gps" title="经纬度等位置信息" aria-label="经纬度等位置信息">'+ICO_INFO+'</button></div>'+
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
- cell('format','格式',d.ext+(d.raw?' · RAW':''));
+ cell('format','格式',hasRawPair(d)?'J&R':(d.ext+(d.raw?' · RAW':'')));
  cell('bytes','大小',d.mb+' MB');
  /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
  const pth=String(d.path||'');
@@ -7266,14 +7265,14 @@ function switchLbSrc(){
  im.onerror=()=>{im.style.visibility='';toast('RAW 预览取不到，已退回 JPEG')};
  im.src=lbRawOn?previewUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
 }
-/* 胶片格上的 RAW 按钮跟着状态换字：当前这张看的是原片时按钮亮蓝、写 JPEG（再点回 JPEG） */
+/* 胶片格上的 J&R 按钮跟着状态换高亮：当前这张看的是原片时按钮亮蓝，再点回 JPEG */
 function syncFilmRaw(){
  const el=$('film');if(!el)return;
  const it=el.querySelector('.fitem[data-i="'+cur+'"]');if(!it)return;
  const b=it.querySelector('.fraw');if(!b)return;
  b.classList.toggle('on',lbRawOn);
- b.textContent=lbRawOn?'JPEG':'RAW';
- b.title=lbRawOn?'回到 JPEG':'看 RAW 原片';
+ b.textContent='J&R';
+ b.title=lbRawOn?'当前看 RAW 原片 · 点一下回到 JPEG':'JPEG + RAW 共存 · 点击看 RAW 原片';
 }
 $('btnRot').onclick=()=>rotateBy(90);
 /* 旋转只在看图时有意义：不动原文件，只转当前画面，翻到下一张自动回正 */
@@ -9262,7 +9261,7 @@ function postJson(url,body){
   .then(r=>r.json()).catch(()=>({ok:false}));
 }
 
-/* ---------- RAW + JPEG 配对：同目录同名时只显示 JPEG 一格，角标「RAW」 ---------- */
+/* ---------- RAW + JPEG 配对：同目录同名时只显示 JPEG 一格，角标「J&R」 ---------- */
 const RAW_EXT=new Set(['arw','cr2','cr3','nef','dng','raf','orf','rw2','sr2','pef','srw','3fr','x3f']);
 /* 去掉 iOS 导出副本的尾巴（xxx_1_100_o.jpeg / xxx_1_105_c.jpeg），
    这样 "A.arw" 能和 "A_1_100_o.jpeg" 认成同一条片 */
@@ -9301,6 +9300,8 @@ function ensureRawPairs(){
  buildRawPairs();
 }
 function isPairedRaw(x){return !!(x&&x._pairedTo&&settings.rawPair)}
+/* JPEG + RAW 共存并合成一格时，角标/格式统一显示 J&R */
+function hasRawPair(x){return !!(x&&x._rawId&&settings.rawPair)}
 
 /* ---------- 右侧时间轴：按 Windows 照片的做法，只列年份文字（点一下跳到那一年），
    滚动时在左边浮一个「2026年12月」的小气泡标出当前位置 ---------- */
