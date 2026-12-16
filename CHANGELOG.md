@@ -1,5 +1,10 @@
 # 更新日志
 
+## 未发版 · 实况播放控件移到左上角并加播放方式菜单，LIVE 角标移到缩略图右下角
+
+- 灯箱里实况照片的播放控件改成左上角浮动胶囊：播放图标 + 向下箭头；箭头展开可选「点 LIVE 图标再播放」或「打开时直接播放」，选择记在本地设置 liveAuto。
+- 网格缩略图的 LIVE 角标从左下角移到右下角；有 RAW 角标时 RAW 自动挪到左下角避免重叠。
+
 ## 未发版 · 支持 iOS 实况照片（Live Photo）+ 视频目录按时长筛选
 
 - 后端新增实况配对：后台探测每个视频的时长与 Apple 内容标识（com.apple.quicktime.content.identifier），按 UUID 在 HEIC/JPEG 元数据中核实配对，结果写 live_cache.json；/api/files 给实况照片加 liveId/liveDur，配对的动态 MOV 不再单独上墙、不进视频目录和计数；新增 /api/live 进度轮询，文件索引变化时自动重扫。删除实况照片会连同配套 MOV 一起进回收站。同时修复 _win_create_process 输出句柄不可继承导致 ffmpeg 探测一直为空、所有视频时长缓存为 0 的问题。
