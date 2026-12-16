@@ -2028,8 +2028,8 @@ body.trashview #reviewBar{display:none!important}
     <div class="dv-sec">标签排列</div>
     <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
     <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
-    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><input type="range" id="devPressY" min="0" max="1" step="1" value="1"></div>
-    <div class="dv-tip">所有按钮被按下时往下让多少（只有 0 和 1px 两档，0 = 不动）；选 1px 时各胶囊容器底部已留好同样 1px 的余量，不会被切</div>
+    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><label class="switch"><input type="checkbox" id="devPressY"><span class="slider"></span></label></div>
+    <div class="dv-tip">所有按钮被按下时往下让多少（只有 0 和 1px 两档，关 = 不动）；开着时各胶囊容器底部已留好 1px 的余量，不会被切</div>
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -3100,7 +3100,7 @@ function applySettings(){
  if($('devMoreColor')){$('devMoreColor').checked=mc;$('devMoreColorVal').textContent=mc?'开':'关'}
  const py=Math.max(0,Math.min(1,Number.isFinite(+settings.pressY)?+settings.pressY:1));   /* 只有 0 / 1 两档 */
  document.documentElement.style.setProperty('--press-y',py+'px');
- if($('devPressY')){$('devPressY').value=py;$('devPressYVal').textContent=py+'px'}
+ if($('devPressY')){$('devPressY').checked=py>0;$('devPressYVal').textContent=py>0?'1px':'0px'}
  const tp=!!settings.tagPack;
  document.documentElement.classList.toggle('tagpack',tp);
  if($('devTagPack')){$('devTagPack').checked=tp;$('devTagPackVal').textContent=tp?'开':'关'}
@@ -8193,7 +8193,7 @@ $('devBandSeg').onclick=e=>{
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
-$('devPressY').oninput=e=>{settings.pressY=+e.target.value;saveSettings();applySettings()};
+$('devPressY').onchange=e=>{settings.pressY=e.target.checked?1:0;saveSettings();applySettings()};
 $('devTagPack').onchange=e=>{settings.tagPack=!!e.target.checked;saveSettings();applySettings();drawTags();
  if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'));placeTagField()}};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
