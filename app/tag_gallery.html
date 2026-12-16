@@ -3825,7 +3825,7 @@ var BOOT_LOADING=true;
 const PROGRESS_HINT='进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）';
 /* 墙上这张图算不算「当前范围」：render 和整理面板里的张数共用这一条，
    免得两处各写一份谓词、数字对不上。albumNone=true 只问「还没进任何相册」 */
-function wallMatch(x,q,albumNone){
+function wallMatch(x,q,albumNone,opt){
  /* 相册是独立范围：进了相册就只看相册里的图，左栏目录 / 顶部目录 chips 都不再参与筛选。
    进相册时这两项本来也会被清掉（见 albumEnter），这里再压一道，别处漏改也不会把相册里的图筛没 */
  if(!albumFilter){
@@ -3834,7 +3834,7 @@ function wallMatch(x,q,albumNone){
  }
  if(albumFilter&&!(albumMap[x.id]||[]).includes(albumFilter))return false;
  if((albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
- if(!passFilter(x))return false;
+ if(!passFilter(x,opt))return false;
  if(isPairedRaw(x))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
  if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q))return false;
@@ -3863,6 +3863,8 @@ function render(opt){
  shown=DATA.filter(x=>wallMatch(x,q,false));
  sortShown();
  updateScopeInfo();
+ /* 日期弹层若开着，其它筛选条件一变就按新口径重算年份/月份张数 */
+ if(typeof renderDatePop==='function'){renderDatePop();renderMonPop()}
  /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
     （settings 取值 + String + trim），7052 张就是 7052 次字符串拼接。这里把标签名提到循环外，
     一次算完。 */
@@ -4631,7 +4633,11 @@ function dateParts(x){
 function dateActive(){return !!DATE_SEL.y}
 function dateIndex(){
  const years=new Map();let none=0;
+ /* 日期项的张数按「其它筛选条件生效、但不含日期本身」来算，跟总张数同一口径；
+    否则选了机型/标签/格式后总数变了，年份和月份的计数还是全库的。 */
+ const q=(q&&q.value||'').toLowerCase();
  DATA.forEach(x=>{
+  if(!wallMatch(x,q,false,{skipDate:true}))return;
   const p=dateParts(x);
   if(!p){none++;return}
   let e=years.get(p.y);
@@ -5641,7 +5647,7 @@ function passFilter(x,opt){
   const hit=tg.some(v=>TAG_SEL.has(v))||(TAG_SEL.has(TAG_NONE)&&!tg.length);
   if(!hit)return false;
  }
- if(DATE_SEL.y){
+ if(!(opt&&opt.skipDate)&&DATE_SEL.y){
   const p=dateParts(x);
   if(!p||p.y!==DATE_SEL.y)return false;
   if(DATE_SEL.m&&p.m!==DATE_SEL.m)return false;

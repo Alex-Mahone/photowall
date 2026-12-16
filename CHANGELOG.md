@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 日期筛选的年份/月份张数随其它筛选联动
+
+- dateIndex() 改用 wallMatch(…,{skipDate:true}) 统计：机型和格式、标签、评分、相册、文件夹、搜索等其它条件生效时，日期弹层里的「全部」以及各年/月张数都按当前口径重算；render() 里同步刷新日期与月份弹层。
+
 ## 未发版 · 导入后设备筛选自动带上新照片
 
 - 导入完成后 refreshAfterImport 重置 devPollDone 并重新 pollDevices；load() 也重置该标志。后端扫出新路径的 cam 后前端自动重拉 /api/files 并重建设备筛选，新导入的 iPhone 16 Pro 照片自动进入机型筛选，无需手动刷新。
