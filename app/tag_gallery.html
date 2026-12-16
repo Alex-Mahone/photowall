@@ -219,11 +219,11 @@ html.notagbar .chips-row{display:none}
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
 #fDurPop,#fSizePop,#fExtPop,#fDevPop,#fLocPop,#fTagPop,#fDatePop,#fMonPop{width:max-content;max-width:320px;padding:8px 0}
-#fDurPop,#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fLocPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
+#fDurPop .opt,#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fLocPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
 /* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
-#fDurPop,#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fLocPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fDurPop,#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fLocPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-#fDurPop,#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fLocPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
+#fDurPop .devn,#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fLocPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fDurPop .devc,#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fLocPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fDurPop .opt.on .devc,#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fLocPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
 #fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
 #fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
