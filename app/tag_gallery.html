@@ -1144,7 +1144,8 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .copybtn,.gpsmap{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:var(--sub);
       font-size:11px;line-height:1;padding:4px 7px;border-radius:6px;cursor:pointer;font-family:inherit}
 .copybtn:hover,.gpsmap:hover{color:var(--accent);border-color:var(--accent-soft)}
-.gpsplace{margin-top:2px;line-height:1.5;word-break:break-all}
+.gpsplace{line-height:1.5;word-break:break-all}
+.exifmore .em-body .gpsacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 /* 「拍摄模式」后那颗 i：点开列其余 EXIF 字段，主信息栏不再一行行铺开 */
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:5px;
       border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--sub);
@@ -1791,7 +1792,7 @@ body.trashview #reviewBar{display:none!important}
 </div>
 
 <div class="pop exifmore" id="exifMore">
-  <div class="em-h"><b>其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
+  <div class="em-h"><b id="exifMoreTitle">其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
   <div class="em-body" id="exifMoreBody"></div>
 </div>
 
@@ -6164,6 +6165,10 @@ const EXIF_CACHE=new Map(),exifPending=new Set(),exifQ=[];let exifBusy=false;
 const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M12 11.3v5.2"/><circle cx="12" cy="7.7" r="1.5" fill="currentColor" stroke="none"/></svg>';
 /* GPS 地点名：后端按 4 位小数缓存逆地理结果；exifHtml 先用已知值，未命中再异步补。 */
 const GPS_PLACE=new Map(),GPS_PENDING=new Set();
+function openGpsMap(lat,lon){
+ fetch('/api/openmap?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon))
+  .then(r=>r.json()).then(j=>{if(!j||!j.ok)toast('打不开地图')}).catch(()=>toast('打不开地图'));
+}
 function fillGpsPlaces(root){
  if(!root)return;
  root.querySelectorAll('.gpsplace[data-gps-key]').forEach(el=>{
@@ -6204,7 +6209,8 @@ function exifHtml(d){
   /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
   cells.set('mode','<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
  }
- /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事 */
+ /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事。
+    外显中文地点 + 海拔/朝向；经纬度、复制、地图收进后面的 i 信息框（与模式后的 i 同一交互）。 */
  if(infoRowOn('gps')&&d.gps&&d.gps.text){
   const sub=[];
   if(d.gps.alt!=null)sub.push('海拔 '+d.gps.alt+' m');
@@ -6212,11 +6218,12 @@ function exifHtml(d){
   const glat=Number(d.gps.lat),glon=Number(d.gps.lon),okll=isFinite(glat)&&isFinite(glon);
   const gk=okll?(glat.toFixed(4)+','+glon.toFixed(4)):'';
   const known=okll?(GPS_PLACE.get(gk)||'识别地点中…'):'';
-  cells.set('gps','<div class="exifk">GPS</div><div class="exifv"><div class="pathrow"><span class="pv">'+esc(d.gps.text)+
-   '</span><button class="copybtn" type="button" title="复制坐标">复制</button>'+
-   (okll?'<button class="gpsmap" type="button" data-lat="'+glat+'" data-lon="'+glon+'" title="在高德地图中查看拍摄位置">地图</button>':'')+
-   '</div>'+
-   (okll?'<div class="exifdim gpsplace" data-gps-key="'+gk+'" data-lat="'+glat+'" data-lon="'+glon+'">'+esc(known)+'</div>':'')+
+  const placeHtml=okll
+   ?'<span class="pv gpsplace" data-gps-key="'+gk+'" data-lat="'+glat+'" data-lon="'+glon+'">'+esc(known)+'</span>'
+   :'<span class="pv">'+esc(d.gps.text)+'</span>';
+  cells.set('gps','<div class="exifk">GPS</div><div class="exifv">'+
+   '<div class="pathrow">'+placeHtml+
+   '<button type="button" class="ibtn gpsi" data-kind="gps" title="经纬度等位置信息" aria-label="经纬度等位置信息">'+ICO_INFO+'</button></div>'+
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
  cell('format','格式',d.ext+(d.raw?' · RAW':''));
@@ -6236,15 +6243,31 @@ function exifHtml(d){
  return INFO_ROWS.every(([k])=>!infoRowOn(k))?'':'<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
 }
 /* 其余 EXIF 字段按 id 存一份，i 点开时直接用，不再回头请求 */
-const EXIF_MORE=new Map();
-function cacheExif(id,d){EXIF_MORE.set(id,Array.isArray(d&&d.extra)?d.extra:[]);const html=exifHtml(d);EXIF_CACHE.set(id,html);return html}
+const EXIF_MORE=new Map(),EXIF_GPS=new Map();
+function cacheExif(id,d){EXIF_MORE.set(id,Array.isArray(d&&d.extra)?d.extra:[]);EXIF_GPS.set(id,d&&d.gps?d.gps:null);const html=exifHtml(d);EXIF_CACHE.set(id,html);return html}
 function closeExifMore(){const p=$('exifMore');if(p)p.classList.remove('show')}
 /* 贴着 i 弹在它左边；左边放不下就翻到右边，上下夹在窗口里 */
 function openExifMore(btn){
- const x=shown[cur],rows=(x&&EXIF_MORE.get(x.id))||[];
- if(!rows.length){toast('这张没有更多 EXIF 信息');return}
- const p=$('exifMore'),body=$('exifMoreBody');
- body.innerHTML=rows.map(r=>'<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>').join('');
+ const x=shown[cur],p=$('exifMore'),body=$('exifMoreBody'),title=$('exifMoreTitle');
+ const isGps=!!(btn&&btn.dataset&&btn.dataset.kind==='gps');
+ if(isGps){
+  const g=(x&&EXIF_GPS.get(x.id))||null;
+  if(!g||!g.text){toast('这张没有经纬度信息');return}
+  if(title)title.textContent='拍摄位置';
+  const okll=isFinite(Number(g.lat))&&isFinite(Number(g.lon));
+  body.innerHTML='<div class="k">经纬度</div><div class="v">'+esc(g.text)+'</div>'+
+   (okll?'<div class="k">操作</div><div class="v gpsacts"><button class="copybtn" type="button" id="gpsPopCopy">复制坐标</button>'+
+    '<button class="gpsmap" type="button" id="gpsPopMap">高德地图</button></div>':'');
+  if(okll){
+   const cb=$('gpsPopCopy');if(cb)cb.onclick=()=>copyPathText(g.text,'已复制坐标');
+   const mb=$('gpsPopMap');if(mb)mb.onclick=()=>openGpsMap(g.lat,g.lon);
+  }
+ }else{
+  if(title)title.textContent='其他拍摄信息';
+  const rows=(x&&EXIF_MORE.get(x.id))||[];
+  if(!rows.length){toast('这张没有更多 EXIF 信息');return}
+  body.innerHTML=rows.map(r=>'<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>').join('');
+ }
  p.style.visibility='hidden';p.classList.add('show');
  const br=btn.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
  /* 落在信息栏左边、贴着那颗 i：i 本身在侧栏右端，只按它算会整块压在信息栏上 */
@@ -6735,8 +6758,8 @@ function setFitMode(){
  fitBig();
 }
 /* 复制完整路径：优先用剪贴板 API，失败退回 textarea + execCommand（WebView2 两种都认） */
-function copyPathText(s){
- const ok=()=>toast('已复制路径');
+function copyPathText(s,okMsg){
+ const ok=()=>toast(okMsg||'已复制路径');
  const fb=()=>{
   try{const ta=document.createElement('textarea');ta.value=s;ta.style.cssText='position:fixed;opacity:0;left:-9999px';
    document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();ok()}catch(e){toast('复制失败')}
@@ -6746,11 +6769,6 @@ function copyPathText(s){
 $('exifRows').addEventListener('click',e=>{
  const ib=e.target.closest&&e.target.closest('.ibtn');
  if(ib){e.preventDefault();e.stopPropagation();openExifMore(ib);return}
- const gm=e.target.closest&&e.target.closest('.gpsmap');
- if(gm){e.preventDefault();e.stopPropagation();
-  fetch('/api/openmap?lat='+encodeURIComponent(gm.dataset.lat)+'&lon='+encodeURIComponent(gm.dataset.lon))
-   .then(r=>r.json()).then(j=>{if(!j||!j.ok)toast('打不开地图')}).catch(()=>toast('打不开地图'));
-  return}
  const b=e.target.closest&&e.target.closest('.copybtn');if(!b)return;
  const pv=b.parentElement&&b.parentElement.querySelector('.pv');if(pv)copyPathText(pv.textContent);
 });
