@@ -8586,24 +8586,28 @@ function isPairedRaw(x){return !!(x&&x._pairedTo&&settings.rawPair)}
 let TL_YEARS=[],TL_MONTHS=[],TL_TICKS=[],TL_MODE='y';
 /* 刻度跟着「你在哪一层」走：跨着多年 → 年；进了某一年 → 月；进了某一个月 → 日。
    进了年份文件夹还只写一个「2026」等于没写，所以越往里走刻度越细。 */
+/* 月组标签有两种写法：拍摄时间「2026年12月」、导入/修改时间「导入 2026年12月」，
+   带不带维度词都要能认出年份，否则导入时间视图下月份带全被过滤掉、时间轴退回按日 */
+const TL_YEAR_RE=/(\d{4})年/;
+function tlYearOf(label){const m=TL_YEAR_RE.exec(String(label||''));return m?m[1]:''}
 function railTicksNow(){
  const ms=TL_MONTHS||[];
  const yrs=new Set(),mos=new Set();
- ms.forEach(p=>{const s=String(p.label||'');yrs.add(s.slice(0,4));mos.add(s)});
+ ms.forEach(p=>{const s=String(p.label||'');yrs.add(tlYearOf(s)||s.slice(0,4));mos.add(s)});
  const monTick=p=>{
   const s=String(p.label||'');
-  return {key:s,label:s.replace(/^\d{4}年/,'')||s,full:s,y:p.y,count:p.count||0};
+  return {key:s,label:s.replace(/^(?:导入 |修改 )?\d{4}年/,'')||s,full:s,y:p.y,count:p.count||0};
  };
  if(yrs.size>1){
   /* 月份带里没有单独的「2026年」这种带，年份从每年第一个月的前四位推出来 */
   const out=[];
   ms.forEach(p=>{
-   const yy=String(p.label).slice(0,4);
+   const yy=tlYearOf(p.label)||String(p.label).slice(0,4);
    if(out.length&&out[out.length-1].key===yy)return;
    out.push({key:yy,label:yy,full:yy+'年',y:p.y,count:0});
   });
   const tot={};
-  ms.forEach(p=>{const yy=String(p.label).slice(0,4);tot[yy]=(tot[yy]||0)+(p.count||0)});
+  ms.forEach(p=>{const yy=tlYearOf(p.label)||String(p.label).slice(0,4);tot[yy]=(tot[yy]||0)+(p.count||0)});
   out.forEach(t=>{t.count=tot[t.key]||0});
   return {mode:'y',ticks:out};
  }
@@ -8628,7 +8632,7 @@ function renderRail(){
  }
  rail.classList.add('on');
  const gt=gridTopDoc(),H=Math.max(1,WALLH);
- TL_MONTHS=POS.filter(p=>p.band&&p.gkey&&/^\d{4}年(\d+月)?$/.test(p.label||''));
+ TL_MONTHS=POS.filter(p=>p.band&&p.gkey&&/^(?:导入 |修改 )?\d{4}年(\d+月)?$/.test(p.label||''));
  const tk=railTicksNow();
  TL_MODE=tk.mode;
  TL_TICKS=tk.ticks;
@@ -8675,7 +8679,7 @@ function syncRailNow(curLabel){
  const s=String(curLabel||'');
  /* 日模式下没有「当前是第几日」的现成标签，就不做高亮，免得标错 */
  if(TL_MODE==='d')return;
- const key=(TL_MODE==='y')?s.slice(0,4):s;
+ const key=(TL_MODE==='y')?(tlYearOf(s)||s.slice(0,4)):s;
  if(!key||key===TL_CUR_YEAR)return;
  TL_CUR_YEAR=key;
  rail.querySelectorAll('.tl-yr').forEach(el=>el.classList.toggle('on',el.dataset.k===key));
@@ -8714,7 +8718,7 @@ function railLabelAt(y){
  if(d)return d;
  let cur=TL_MONTHS.length?TL_MONTHS[0]:null;
  for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
- return cur?(String(cur.label||'').replace(/^\d{4}年/,'')||String(cur.label||'')):'';
+ return cur?(String(cur.label||'').replace(/^(?:导入 |修改 )?\d{4}年/,'')||String(cur.label||'')):'';
 }
 /* 轨道最上面那一点点 = 从头开始，最下面那一点点 = 直接到底。
    按比例换算的话，压在最上端只能滚下去几十像素：月份标题被顶栏盖住、第一行还是缺一角，
