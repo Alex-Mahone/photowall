@@ -195,11 +195,16 @@ html.notagbar .chips-row{display:none}
 .setsel:hover,.setsel.on{border-color:var(--accent)}
 /* 设置面板里两个自绘下拉共用的菜单层：面板 z-index 120，菜单要压在它上面 */
 /* 这两个菜单要像按钮"长出来"的：圆角、宽度都跟 .setsel 对齐（9px / 按钮同宽） */
-#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:6px;border-radius:9px}
+#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:4px;border-radius:10px;border:1px solid var(--border);box-shadow:var(--shadow)}
 /* 菜单上下留白要一样：用 flex gap 控制项间距，不靠 .opt 自带的 margin-bottom
    （通用 .opt 有 margin-bottom:6px，最后一项不去掉会让下方空白比上方多 6px） */
-#setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:4px}
-#setThemePop .opt,#setLibPop .opt{border-radius:8px;margin:0}
+#setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:2px}
+/* 选项字号跟按钮一致（13px），内距让文字跟按钮文字左对齐；选中项不再是一整块实心主题色，
+   改成淡主题色底 + 主题色字 + 右侧小勾，跟设置面板的轻量风格统一 */
+#setThemePop .opt,#setLibPop .opt{border-radius:7px;margin:0;padding:7px 8px;font-size:13px;line-height:1.35}
+#setThemePop .opt:hover,#setLibPop .opt:hover{background:var(--accent-soft);color:var(--fg)}
+#setThemePop .opt.on,#setLibPop .opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:right;margin-left:12px;font-size:11px;font-weight:400;line-height:17px}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
