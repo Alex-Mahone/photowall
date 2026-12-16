@@ -16,7 +16,10 @@
   /* 灯箱胶片条「预览框」（当前这张的外框）：颜色/粗细可在开发者面板里调，默认跟主题色。
      不放在各个主题块里重复声明，用 var(--accent) 这样深浅主题各自取值 */
   --filmring:var(--accent); --filmring-w:2px;
+  /* 页面底纹：默认灰（--bg），可切「白」跟浏览侧栏同色（--card） */
+  --page-bg:var(--bg);
 }
+html.pagewhite{--page-bg:var(--card)}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
@@ -40,7 +43,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 /* 滚动条：细、轨道透明、滑块半透明圆角（不再是一条占满宽度的灰槽） */
 ::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--bg)}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--page-bg)}
 ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);border:3px solid transparent;background-clip:content-box;border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.3);background-clip:content-box}
 ::-webkit-scrollbar-thumb:active{background:rgba(0,0,0,.42);background-clip:content-box}
@@ -54,7 +57,7 @@
 :root[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.16);background-clip:content-box}
 /* 固定滚动条占位：打开设置/大图时 overflow:hidden 撤销滚动条，经典滚动条下整页会突然变宽像缩放 */
 html{scroll-behavior:auto;scrollbar-gutter:stable}
-body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 16px 16px;-webkit-font-smoothing:antialiased}   /* 底部 16px 与左右对齐；原来 40px，配 .wall 的 60px 内边距就空出一大条 */
+body{background:var(--page-bg);color:var(--fg);font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;padding:0 calc(16px - var(--sbw,0px)) 16px 16px;-webkit-font-smoothing:antialiased}   /* 底部 16px 与左右对齐；原来 40px，配 .wall 的 60px 内边距就空出一大条 */
 button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--border);border-radius:var(--btn-radius);padding:7px 14px;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .1s}
 button:hover{border-color:var(--accent);color:var(--accent)}
 button:active{transform:translateY(var(--press-y,1px))}
@@ -70,7 +73,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 /* 顶部 */
 /* 顶栏铺满整个窗口宽度：用负边距抵掉 body 的左右内边距，
    自身再补回同样内边距，内容位置不变、背景一直铺到窗口左右两边 */
-.app-header{position:sticky;top:0;z-index:30;background:var(--bg);padding:16px 16px 10px;margin:0 calc(-16px + var(--sbw,0px)) 0 -16px}
+.app-header{position:sticky;top:0;z-index:30;background:var(--page-bg);padding:16px 16px 10px;margin:0 calc(-16px + var(--sbw,0px)) 0 -16px}
 /* 右侧不再盖净空遮罩：它会把最右列卡片右缘和悬停阴影硬切一条竖边（2026-12-07 用户截图）。
    防横向溢出交给 .wall 的 overflow-x:clip，列宽本身已经精确贴合容器宽度。 */
 /* 顶栏整行按「底边齐」排：库、范围文字、未入相册 chip、搜索框、右侧图标共一条底边
@@ -2009,6 +2012,7 @@ body.trashview #reviewBar{display:none!important}
       <button type="button" class="dv-sw" data-c="#c2410c" title="橙" style="background:#c2410c"></button>
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
+    <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
 
     <div class="dv-sec">图片墙</div>
     <div class="dv-row"><span class="dv-k">圆角 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
@@ -2582,14 +2586,14 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
- lbFilmH:78,lbSideW:300,treeW:298,
+ lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
- lbFilmH:78,lbSideW:300,treeW:298,
+ lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
@@ -3066,6 +3070,10 @@ function applySettings(){
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
  if($('devBandSeg'))[...$('devBandSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.b==='1')===pill));
+ /* 底纹：灰 = 主题默认底色，白 = 跟浏览侧栏同色 */
+ const pwhite=!!settings.pageWhite;
+ document.documentElement.classList.toggle('pagewhite',pwhite);
+ if($('devBgSeg'))[...$('devBgSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.bg==='white')===pwhite));
  /* 评分菜单样式：整行多选 / 老版复选框（带全选·清空）。开关一变就重画一次，弹层开着也立刻换样 */
  const rck=!!settings.rateCk;
  if($('devRateSeg'))[...$('devRateSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===rck));
@@ -8146,6 +8154,11 @@ $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveS
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
 /* 开发者面板：两组框线 + 图片圆角，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
 $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
+/* 内联日期要不要外框：只切一个 class，不动排布，所以不用重排 */
+$('devBgSeg').onclick=e=>{
+ const b=e.target.closest('button[data-bg]');if(!b)return;
+ settings.pageWhite=(b.dataset.bg==='white');saveSettings();applySettings();
+};
 /* 内联日期要不要外框：只切一个 class，不动排布，所以不用重排 */
 $('devBandSeg').onclick=e=>{
  const b=e.target.closest('button[data-b]');if(!b)return;
