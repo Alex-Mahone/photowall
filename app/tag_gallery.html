@@ -5811,7 +5811,9 @@ async function addToAlbum(aid){
   if(r){renderAlbums();render();toast('已把 '+paths.length+' 张移出「'+(a?a.name:'')+'」')}
  }});
  const prevId=shown[cur]?shown[cur].id:null;
+ const wasBatch=albumTarget&&albumTarget.mode==='batch';
  $('albumPop').classList.remove('show');
+ if(wasBatch){selected.clear();updateBatch()}
  renderAlbums();render();
  if($('lb').classList.contains('show')){if(noAlbumOnly||albumUnfiled)syncShownAfterAlbum(prevId);drawAlbums()}
 }
