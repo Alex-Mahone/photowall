@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 修复设备下拉机型名与张数粘连
+
+- 上一条给地点筛选补 CSS 时把 #fDevPop .opt/.devn/.devc 选择器误替换成 #fDevPop,#fLocPop …，导致设备弹层的名字/张数布局失效、数字贴到机型名上；已恢复为两组正确的后代选择器。
+
 ## 未发版 · 新增「地点」筛选（按 GPS 省市区多选）
 
 - 后端新增 /api/locations 与后台地点扫描：批量读取每张图 GPS（RAW 走 TIFF、普通图走 PIL，视频/GIF 跳过），逆地理结果写 gps_cache.json，/api/files 每项新增 place（省市区）与 near（最近道路）。
