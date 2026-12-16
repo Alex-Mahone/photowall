@@ -218,12 +218,12 @@ html.notagbar .chips-row{display:none}
 #fKindPop,#fNotePop{width:max-content;min-width:0;padding:8px 0} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
-#fSizePop,#fExtPop,#fDevPop,#fTagPop,#fDatePop,#fMonPop{width:max-content;max-width:320px;padding:8px 0}
-#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
+#fSizePop,#fExtPop,#fDevPop,#fLocPop,#fTagPop,#fDatePop,#fMonPop{width:max-content;max-width:320px;padding:8px 0}
+#fSizePop .opt,#fExtPop .opt,#fDevPop,#fLocPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
 /* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
-#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
+#fSizePop .devn,#fExtPop .devn,#fDevPop,#fLocPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fSizePop .devc,#fExtPop .devc,#fDevPop,#fLocPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop,#fLocPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
 #fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
 #fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
@@ -1682,6 +1682,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" multiple hidden><option value="sm">&lt;1MB</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
     <div class="fitem"><span class="fk">格式</span><span class="selwrap"><select id="fExt" multiple hidden></select><button type="button" class="selbtn" id="fExtBtn" aria-haspopup="true" aria-expanded="false"><span id="fExtText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fExtPop"></div></span></div>
     <div class="fitem"><span class="fk">设备</span><span class="selwrap"><select id="fDev" multiple hidden></select><button type="button" class="selbtn" id="fDevBtn" aria-haspopup="true" aria-expanded="false"><span id="fDevText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDevPop"></div></span></div>
+    <div class="fitem"><span class="fk">地点</span><span class="selwrap"><select id="fLoc" multiple hidden></select><button type="button" class="selbtn" id="fLocBtn" aria-haspopup="true" aria-expanded="false"><span id="fLocText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fLocPop"></div></span></div>
     <div class="fitem"><span class="fk">备注</span><span class="selwrap"><select id="fNote" hidden><option value="">全部</option><option value="yes">有备注</option><option value="no">无备注</option></select><button type="button" class="selbtn" id="fNoteBtn" aria-haspopup="true" aria-expanded="false"><span id="fNoteText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fNotePop"></div></span></div>
     <div class="fitem"><span class="fk">标签</span><span class="selwrap"><select id="fTag" multiple hidden></select><button type="button" class="selbtn" id="fTagBtn" aria-haspopup="true" aria-expanded="false"><span id="fTagText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fTagPop"></div></span></div>
     <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="先选年份；选了年才会出现月份" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="selbtn" id="fMonBtn" style="display:none" title="不选月份就是整年" aria-haspopup="true" aria-expanded="false"><span id="fMonText">全年</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="sl" id="fDateList"></div></div><div class="pop selpop monpop" id="fMonPop"><div class="sl" id="fMonList"></div></div></div>
@@ -3816,7 +3817,7 @@ function updateScopeInfo(){
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
+ return [folderFilter,albumFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -3839,7 +3840,7 @@ function wallMatch(x,q,albumNone,opt){
  if(!passFilter(x,opt))return false;
  if(isPairedRaw(x))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
- if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[])].join(' ').toLowerCase().includes(q))return false;
+ if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[]),x.place||'',x.near||''].join(' ').toLowerCase().includes(q))return false;
  return true;
 }
 function wallCount(albumNone){
@@ -4339,7 +4340,7 @@ function buildLibSelPop(){
   pop.appendChild(b);
  });
 }
-function syncSelLabels(){['fKind','fNote'].forEach(buildSelPop);buildMulti('fSize');buildMulti('fExt');syncDevLabel()}
+function syncSelLabels(){['fKind','fNote'].forEach(buildSelPop);buildMulti('fSize');buildMulti('fExt');syncDevLabel();syncLocLabel()}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
  const el=id=>document.getElementById(id);
@@ -4347,6 +4348,7 @@ function filterActive(){
  return !!(el('fKind')&&el('fKind').value)||
         multiSet('fSize').size>0||multiSet('fExt').size>0||
         !!(el('fDev')&&el('fDev').selectedOptions.length)||
+        !!(el('fLoc')&&el('fLoc').selectedOptions.length)||
         !!(el('fNote')&&el('fNote').value)||TAG_SEL.size>0||dateActive()||rn<6;
 }
 function syncFilterState(){
@@ -4365,6 +4367,7 @@ function syncFilterState(){
  });
  syncMultiLabel('fSize');syncMultiLabel('fExt');   /* 多选的按钮文字与 .on 自己刷 */
  syncDevLabel();   /* 设备是多选，按钮文字和 .on 由它自己刷 */
+ syncLocLabel();   /* 地点是多选，按钮文字和 .on 由它自己刷 */
 }
 function buildExts(){MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;buildMulti('fExt');buildMulti('fSize')}
 /* 大小 / 格式改成多选（和设备下拉同一套）：隐藏的 select(multiple) 只存值，
@@ -4481,6 +4484,86 @@ function renderDevPop(){
  pop.appendChild(mk('','全部',DATA.length));
  list.forEach(d=>pop.appendChild(mk(d.cam,devLabel(d.cam),d.n)));
 }
+/* 地点筛选：后端后台扫描每张图的 GPS 并逆地理成中文地点（area），这里按省市区多选。 */
+let LOC_SEL=new Set(),LOC_SCANNING=false;
+function locList(){
+ const cnt={};let none=0;
+ DATA.forEach(x=>{const c=String(x.place||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
+ const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(c=>({place:c,n:cnt[c]}));
+ if(none)list.push({place:'__none__',n:none});
+ return list;
+}
+function locSelSet(){const s=$('fLoc');return new Set(s?[...s.options].filter(o=>o.selected).map(o=>o.value):[])}
+function locLabel(v){return v==='__none__'?'无地点信息':v}
+function buildLocs(){
+ const s=$('fLoc');if(!s)return;
+ const prev=locSelSet();
+ s.innerHTML=locList().map(d=>'<option value="'+esc(d.place)+'">'+esc(locLabel(d.place))+'</option>').join('');
+ [...s.options].forEach(o=>{o.selected=prev.has(o.value)});
+ renderLocPop();syncLocLabel();
+}
+function syncLocLabel(){
+ LOC_SEL=locSelSet();
+ const btn=$('fLocBtn'),txt=$('fLocText');
+ if(!txt)return;
+ const names=[...LOC_SEL].map(locLabel);
+ txt.textContent=!names.length?'全部':(names.length===1?names[0]:names[0]+' 等 '+names.length+' 个');
+ if(btn){
+  btn.title=!names.length?'按地点筛选（可多选，当前全部）':'按地点筛选（当前：'+names.join('、')+'）';
+  btn.classList.toggle('on',names.length>0);
+  const f=btn.closest('.fitem');if(f)f.classList.toggle('on',names.length>0);
+ }
+}
+function renderLocPop(){
+ const pop=$('fLocPop');if(!pop)return;
+ const sel=locSelSet(),list=locList();
+ pop.replaceChildren();
+ if(LOC_SCANNING){
+  const tip=document.createElement('div');tip.className='exifdim';tip.style.cssText='padding:6px 10px';
+  tip.textContent='正在扫描照片地点，稍等自动补齐…';
+  pop.appendChild(tip);
+ }
+ const mk=(v,label,n)=>{
+  const b=document.createElement('button');b.type='button';
+  const isAll=(v==='');
+  b.className='opt devopt'+((isAll?!sel.size:sel.has(v))?' on':'');b.dataset.v=v;b.title=label+'（'+n+' 张）';
+  const nm=document.createElement('span');nm.className='devn';nm.textContent=label;
+  const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
+  b.appendChild(nm);b.appendChild(ct);
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=e=>{
+   e.stopPropagation();
+   const s=$('fLoc');
+   if(isAll){[...s.options].forEach(o=>o.selected=false)}
+   else{const o=[...s.options].find(x=>x.value===v);if(!o)return;o.selected=!o.selected}
+   renderLocPop();syncLocLabel();syncFilterState();render();
+  };
+  return b;
+ };
+ pop.appendChild(mk('','全部',DATA.length));
+ list.forEach(d=>pop.appendChild(mk(d.place,locLabel(d.place),d.n)));
+}
+let locPollTimer=null,locPollDone=false;
+async function pollLocations(){
+ if(locPollTimer||locPollDone)return;
+ const tick=async()=>{
+  locPollTimer=null;
+  let j=null;
+  try{j=await (await fetch('/api/locations')).json()}catch(e){}
+  if(!j){locPollTimer=setTimeout(tick,5000);return}
+  LOC_SCANNING=!j.done;
+  if(!j.done){
+   if($('fLocPop')&&$('fLocPop').classList.contains('show'))renderLocPop();
+   locPollTimer=setTimeout(tick,2500);return;
+  }
+  LOC_SCANNING=false;locPollDone=true;
+  try{
+   const r=await fetch('/api/files?scope='+scope);
+   if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
+  }catch(e){}
+ };
+ locPollTimer=setTimeout(tick,600);
+}
 /* 机型是后台慢慢扫出来的：扫完之前先轮询 /api/devices，完事把文件列表重拉一遍拿 cam */
 let devPollTimer=null,devPollDone=false;
 async function pollDevices(){
@@ -4494,7 +4577,7 @@ async function pollDevices(){
   devPollDone=true;
   try{
    const r=await fetch('/api/files?scope='+scope);
-   if(r.ok){DATA=await r.json();buildDevs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
+   if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
   }catch(e){}
  };
  devPollTimer=setTimeout(tick,1000);
@@ -4919,7 +5002,7 @@ async function load(){
  cat='';tagFilter='';folderFilter='';albumFilter=0;albumPrevScope=null;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
- updateBatch();buildChips();buildExts();buildDevs();buildTags();devPollDone=false;pollDevices();renderAlbums();render();
+ updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();locPollDone=false;pollLocations();renderAlbums();render();
  updateScopeInfo();
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
@@ -4936,11 +5019,12 @@ async function refreshAfterDelete(){
   TREE=null;                       /* 强制重取 /api/tree，让目录张数跟着减 */
   const t=await loadTree();if(t)renderTree(t);
   /* 也走轻量重排：此时布局已定，服务端回来的列表与本地一致，重建整墙只会让前面的图白闪一次 */
-  buildChips();buildExts();buildDevs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
+  buildChips();buildExts();buildDevs();buildLocs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
   clearDeletingMarks();
   /* 导入/移动/删除都走这里：机型是后台按路径哈希扫的，这一轮可能有新路径没扫到，
      重开一次轮询（服务端见缺就补），补完再把 cam 带回来重算设备下拉。 */
   devPollDone=false;pollDevices();
+  locPollDone=false;pollLocations();
   /* 删除/导入/移动之后顺带把左栏「最近删除」的张数对齐，不用点进回收站才变 */
   if(typeof refreshTrashCount==='function')refreshTrashCount();
  }catch(e){console.error('refreshAfterDelete',e)}
@@ -5638,6 +5722,8 @@ function passFilter(x,opt){
  const evs=MULTI_SEL.fExt;if(evs.size&&!evs.has(x.ext))return false;
  const dv=DEV_SEL;
  if(dv.size){const cam=String(x.cam||'').trim()||'__none__';if(!dv.has(cam))return false}
+ const lv=LOC_SEL;
+ if(lv.size){const pl=String(x.place||'').trim()||'__none__';if(!lv.has(pl))return false}
  const kv=$('fKind').value;
  if(kv==='photo'&&isVideo(x))return false;
  if(kv==='video'&&!isVideo(x))return false;
@@ -7381,6 +7467,7 @@ $('q').oninput=()=>{
 });
 /* 设备是多选下拉：点开时按当前选中项重画一遍，点选项不收起弹层 */
 $('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains('show'))renderDevPop();togglePop('fDevPop','fDevBtn')};
+$('fLocBtn').onclick=e=>{e.stopPropagation();if(!$('fLocPop').classList.contains('show'))renderLocPop();togglePop('fLocPop','fLocBtn')};
 $('fTagBtn').onclick=e=>{e.stopPropagation();if(!$('fTagPop').classList.contains('show'))renderTagPop();togglePop('fTagPop','fTagBtn')};
 $('fDateBtn').onclick=e=>{e.stopPropagation();if(!$('fDatePop').classList.contains('show'))renderDatePop();togglePop('fDatePop','fDateBtn')};
 $('fMonBtn').onclick=e=>{e.stopPropagation();if(!DATE_SEL.y)return;if(!$('fMonPop').classList.contains('show'))renderMonPop();togglePop('fMonPop','fMonBtn')};
@@ -7398,7 +7485,7 @@ $('cmpAReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{
 $('cmpBReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
-$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={y:0,m:0};renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();syncSelLabels();syncFilterState();render()};
+$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);[...$('fLoc').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={y:0,m:0};renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();renderLocPop();syncSelLabels();syncFilterState();render()};
 $('btnTagBar').onclick=()=>{settings.tagBar=!(settings.tagBar!==false);saveSettings();applySettings();measureLayout()};   /* 再点一次收回去 */
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
 /* 打标：点图标只把输入框浮出来（同「加入相册」）；回车才打标，再点图标 = 取消打标 */
@@ -8020,10 +8107,11 @@ async function refreshAfterImport(){
   try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
   TREE=null;
   const t=await loadTree();if(t)renderTree(t);
-  buildChips();buildExts();buildDevs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();loadLib();
+  buildChips();buildExts();buildDevs();buildLocs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();loadLib();
   /* 导入完成后重置机型轮询：服务端发现新路径没扫机型会自动开启后台扫描，
      前端必须重新盯 /api/devices，扫完把带 cam 的文件列表重拉一遍，否则设备筛选一直用旧的 cam。 */
   devPollDone=false;pollDevices();
+  locPollDone=false;pollLocations();
  }catch(e){console.error('refreshAfterImport',e)}
 }
 $('btnImportPhotos').onclick=openImport;
@@ -8139,8 +8227,8 @@ function setView(patch){
  if('sortKey' in patch&&patch.sortKey!==view.sortKey){groupFilter='';groupFilterLabel=''}
  Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
- ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fDevPop','fDevBtn'],['fNotePop','fNoteBtn'],['fTagPop','fTagBtn'],['fDatePop','fDateBtn'],['fMonPop','fMonBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
-const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDevPop','fNotePop','fTagPop','fDatePop','fMonPop','setThemePop','setLibPop']);
+ ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fDevPop','fDevBtn'],['fLocPop','fLocBtn'],['fNotePop','fNoteBtn'],['fTagPop','fTagBtn'],['fDatePop','fDateBtn'],['fMonPop','fMonBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDevPop','fLocPop','fNotePop','fTagPop','fDatePop','fMonPop','setThemePop','setLibPop']);
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
@@ -8161,7 +8249,7 @@ function placePop(pop,btn){
 /* 这几个按钮的 .on 表示「这个筛选条件生效中」，由筛选值决定，不能在关弹层时被一律摘掉
    ——否则选完「大小 1–5MB」或「设备 …」，一点别处收起菜单，蓝色就变回灰字（用户："筛选栏又没有激活颜色了"）。
    布局/排序/信息那几个按钮的 .on 表示「弹层正开着」，仍照旧跟着开关走。 */
-const POP_STATE_BTNS=new Set(['fRatingBtn','fKindBtn','fSizeBtn','fExtBtn','fDevBtn','fNoteBtn']);
+const POP_STATE_BTNS=new Set(['fRatingBtn','fKindBtn','fSizeBtn','fExtBtn','fDevBtn','fLocBtn','fNoteBtn']);
 function popBtnsSync(){
  POP_PAIRS.forEach(([p,b])=>{const btn=$(b);if(!btn)return;
   if(POP_STATE_BTNS.has(b))return;                      /* 筛选值按钮交给 syncFilterState */

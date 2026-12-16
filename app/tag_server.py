@@ -1427,6 +1427,7 @@ def init_db():
     load_origd()
     load_devs()
     load_shots()
+    load_gps()
     load_videometa()
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS tags (
@@ -2161,6 +2162,7 @@ def _build_files_json(scope):
     miss_o = 0
     miss_cam = 0
     miss_sd = 0
+    miss_geo = 0
     for p in files:
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         top = rel.split("/")[0]
@@ -2170,6 +2172,9 @@ def _build_files_json(scope):
             continue
         t = tg.get(p, {"tags": [], "rating": 0, "note": ""})
         fk = fid(p)
+        gv = _gps.get(fk) or {}
+        if fk not in _gps:
+            miss_geo += 1
         if fk not in _devs:
             miss_cam += 1
         dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
@@ -2209,6 +2214,8 @@ def _build_files_json(scope):
             "hdr": bool(vm.get("hdr")),
             "cam": _devs.get(fk, ""),
             "sd": sd or "",
+            "place": (gv.get("area", "") if isinstance(gv, dict) else ""),
+            "near": (gv.get("near", "") if isinstance(gv, dict) else ""),
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
@@ -2218,6 +2225,8 @@ def _build_files_json(scope):
         start_devs_worker()      # 有机型没扫到就补（导入/移动后的新路径全靠这条兜住）
     if miss_sd:
         start_shots_worker()     # 有文件还没读拍摄日就补（拍摄时间分组全靠它准）
+    if miss_geo:
+        start_geo_worker()       # 有文件还没扫 GPS 地点就补（地点筛选靠它）
     return items
 
 
@@ -3575,6 +3584,154 @@ def geo_place(lat, lon):
             cache[key] = place
             _geo_save(cache)
     return place
+
+GPS_JSON = os.path.join(BASE_DIR, "gps_cache.json")
+_gps = {}
+_gps_lock = threading.Lock()
+_gps_busy = [False]
+
+
+def load_gps():
+    global _gps
+    try:
+        with open(GPS_JSON, encoding="utf-8") as f:
+            raw = json.load(f)
+        _gps = {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(raw, dict) else {}
+    except Exception:
+        _gps = {}
+
+
+def save_gps():
+    try:
+        tmp = GPS_JSON + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_gps, f, ensure_ascii=False)
+        os.replace(tmp, GPS_JSON)
+    except Exception:
+        pass
+
+
+def _probe_gps_coords(path):
+    """只取经纬度；视频和 GIF 跳过，普通图走 PIL，RAW 走 TIFF IFD。"""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT or ext in (".gif", ".apng"):
+        return None
+    try:
+        if ext in RAW_EXTS:
+            d = _tiff_exif(path)
+            gps = d.get("gps") if isinstance(d, dict) else None
+            return _gps_text(gps) if gps else None
+        with Image.open(path) as im:
+            ex = im.getexif()
+            gps = ex.get_ifd(0x8825) if ex else None
+            return _gps_text(gps) if gps else None
+    except Exception:
+        return None
+
+
+def start_geo_worker():
+    """后台补全每张图的经纬度并解析成中文地点，结果写 gps_cache.json；扫完让 /api/files 重算。"""
+    with _gps_lock:
+        if _gps_busy[0]:
+            return
+        _gps_busy[0] = True
+
+    def run():
+        changed = False
+        try:
+            for _round in range(3):
+                files, _ = snapshot()
+                with _gps_lock:
+                    todo = [p for p in files if fid(p) not in _gps]
+                if not todo:
+                    break
+                for i, p in enumerate(todo):
+                    k = fid(p)
+                    g = _probe_gps_coords(p)
+                    ent = {"lat": None, "lon": None, "place": "", "area": "", "near": ""}
+                    if g and g.get("lat") is not None and g.get("lon") is not None:
+                        ent["lat"] = g.get("lat")
+                        ent["lon"] = g.get("lon")
+                    with _gps_lock:
+                        if k not in _gps:
+                            _gps[k] = ent
+                    changed = True
+                    if (i + 1) % 200 == 0:
+                        with _gps_lock:
+                            save_gps()
+            with _gps_lock:
+                bykey = {}
+                need = {}
+                for k, v in _gps.items():
+                    if not isinstance(v, dict) or v.get("lat") is None or v.get("area"):
+                        continue
+                    try:
+                        key = "%.4f,%.4f" % (float(v["lat"]), float(v["lon"]))
+                    except Exception:
+                        continue
+                    bykey.setdefault(key, []).append(k)
+                    if key not in need:
+                        need[key] = (float(v["lat"]), float(v["lon"]))
+            if need:
+                def resolve(key):
+                    la, lo = need[key]
+                    return key, geo_place(la, lo)
+                with ThreadPoolExecutor(max_workers=4) as ex:
+                    results = list(ex.map(resolve, list(need.keys())))
+                with _gps_lock:
+                    for key, full in results:
+                        full = str(full or "").strip()
+                        if " · " in full:
+                            area, near = full.split(" · ", 1)
+                        else:
+                            area, near = full, ""
+                        area = area.strip()
+                        near = near.strip()
+                        if not area:
+                            continue
+                        for k in bykey.get(key, []):
+                            v = _gps.get(k)
+                            if isinstance(v, dict):
+                                v["place"] = full
+                                v["area"] = area
+                                v["near"] = near
+                                changed = True
+                    save_gps()
+            elif changed:
+                with _gps_lock:
+                    save_gps()
+        finally:
+            if changed:
+                _invalidate_files()
+            with _gps_lock:
+                _gps_busy[0] = False
+    threading.Thread(target=run, daemon=True).start()
+
+
+def locations_json():
+    files, _ = snapshot()
+    with _gps_lock:
+        known = dict(_gps)
+    cnt = {}
+    miss = 0
+    for p in files:
+        k = fid(p)
+        if k not in known:
+            miss += 1
+            cnt[""] = cnt.get("", 0) + 1
+            continue
+        v = known.get(k) or {}
+        area = str(v.get("area") or "") if isinstance(v, dict) else ""
+        cnt[area] = cnt.get(area, 0) + 1
+    if miss:
+        start_geo_worker()
+    lst = [{"place": k, "n": v} for k, v in cnt.items()]
+    lst.sort(key=lambda d: (d["place"] == "", -d["n"], d["place"]))
+    with _gps_lock:
+        busy = bool(_gps_busy[0])
+    return {"ok": True, "total": len(files), "missing": miss,
+            "busy": busy, "done": miss == 0 and not busy, "locations": lst}
+
 
 def _gps_text(gps):
     """GPS 子 IFD（PIL 和自读 TIFF 用的是同一套 tag 号）→ 坐标文本 + 海拔/朝向。"""
@@ -5818,6 +5975,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/devices":
             self.send_json(devices_json())
+            return
+        if path == "/api/locations":
+            self.send_json(locations_json())
             return
         if path == "/api/ident":
             self.send_json(ident_status())
