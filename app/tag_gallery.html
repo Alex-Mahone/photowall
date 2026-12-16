@@ -581,6 +581,12 @@ html.rz-nofx .card img{transition:none!important}
 #listHead .lh-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #listHead .lh-date{flex:none;min-width:62px;text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--sub);padding:70px;text-align:center;font-size:13px}
+.empty .etitle{color:var(--fg);font-size:14px;font-weight:600;margin-bottom:8px}
+.empty .esub{font-size:12px;margin-bottom:10px}
+.empty .echips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:560px;margin:0 auto 16px}
+.empty .echip{display:inline-flex;align-items:center;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:12px}
+.empty .eacts{display:flex;justify-content:center;gap:8px}
+.numtip{border-bottom:1px dotted var(--sub);cursor:help}
 /* 图库离线提示条 */
 .libwarn{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(196,43,28,.07);border:1px solid rgba(196,43,28,.3);color:var(--danger);border-radius:10px;padding:9px 13px;margin:10px 0 0;font-size:12px}
 .libwarn.show{display:flex}
@@ -2044,7 +2050,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="pg-bar"><i id="pgFill" style="width:0"></i></div>
     <div class="tp-stats">
      <div><b id="pgTagged">—</b><span>已打标</span></div>
-     <div><b id="pgTotal">—</b><span>总数</span></div>
+     <div title="文件数：图库索引里的全部文件数，含配套 RAW、实况 MOV 等；照片墙上实际展示的卡片数另见左栏「格子数」"><b id="pgTotal">—</b><span>文件数</span></div>
      <div><b id="pgRated">—</b><span>已评分</span></div>
     </div>
    </div>
@@ -2057,7 +2063,7 @@ body.trashview #reviewBar{display:none!important}
    <div class="tp-tip">点下面的年份直接筛到那一年。进大图后：<kbd>1</kbd>–<kbd>5</kbd> 打星并自动下一张 ·
     <kbd>T</kbd> 打标签 · <kbd>空格</kbd> 下一张 · <kbd>Esc</kbd> 退出。<br>
     「只看未入相册」不跳大图，只把墙筛成还没归到任何相册的图，<kbd>Esc</kbd> 退出筛选。</div>
-   <div class="tp-yh"><span>年份</span><span>已打标 / 总数</span></div>
+   <div class="tp-yh"><span>年份</span><span>已打标 / 文件数</span></div>
    <div id="pgYears" class="tp-years"></div>
   </div>
  </div>
@@ -3952,7 +3958,7 @@ function render(opt){
     一次算完。 */
  const hnHid=hiddenName();
  const hid=hnHid?DATA.reduce((n,x)=>n+((x.tags||[]).includes(hnHid)?1:0),0):0;
- $('count').textContent='显示 '+shown.length+' / '+DATA.length+' 张'+(hid?' · 已隐藏 '+hid+' 张':''); const fc=$('folderChip');
+ $('count').innerHTML='显示 <span class="numtip" title="格子数：当前筛选后照片墙上实际展示的卡片数">'+shown.length.toLocaleString()+'</span> / <span class="numtip" title="可上墙文件数：当前索引里可上墙的文件数（配对 RAW 已合并前，实况配套 MOV 不占格）">'+DATA.length.toLocaleString()+'</span> 张'+(hid?' · <span class="numtip" title="带隐藏标签、默认不展示的文件数">已隐藏 '+hid.toLocaleString()+' 张</span>':''); const fc=$('folderChip');
  if(folderFilter&&!albumFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(albumUnfiled){ac.style.display='';ac.textContent='📚 未入相册 ×'}
@@ -3974,12 +3980,23 @@ function render(opt){
   groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
   clearWall();
   syncBodyPad();
-  g.innerHTML='<div class="empty">'+(LIBINFO.online===false?'图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。':(albumUnfiled?'未入相册里没有匹配的图片。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':(groupFilter?'这一组里没有匹配的图片。':'没有匹配的图片')))))+'</div>';
-  /* 这一组一张都没剩下时，墙上那条可点的分组带也不存在了，这里补一个明确出口，不然就卡死在这一组里 */
-  if(groupFilter){
-   const b=document.createElement('button');b.className='chip on';b.textContent='取消只看：'+groupFilterLabel;
-   b.onclick=()=>setGroupFilter(groupFilter,groupFilterLabel);
-   g.querySelector('.empty').appendChild(b);
+  if(LIBINFO.online===false){
+   g.innerHTML='<div class="empty">图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。</div>';
+  }else{
+   const conds=emptyActiveConditions();
+   const baseMsg=(albumUnfiled?'未入相册里没有匹配的图片。':(albumFilter?'这个相册里没有匹配的图片。选中图片后点「加入相册」把图放进来。':(folderFilter?'这个文件夹下没有匹配的图片。':(groupFilter?'这一组里没有匹配的图片。':'没有匹配的图片。'))));
+   if(conds.length){
+    g.innerHTML='<div class="empty"><div class="etitle">'+esc(baseMsg)+'</div>'
+     +'<div class="esub">当前叠加了 '+conds.length+' 个筛选条件：</div>'
+     +'<div class="echips">'+conds.map(c=>'<span class="echip" title="'+esc(c.title||c.label)+'">'+esc(c.label)+'</span>').join('')+'</div>'
+     +'<div class="eacts"><button type="button" class="tp-btn primary" id="emptyClear">清除筛选</button>'
+     +'<button type="button" class="tp-btn" id="emptyGlobal">全库搜索</button></div></div>';
+    const bc=$('emptyClear'),bg=$('emptyGlobal');
+    if(bc)bc.onclick=()=>clearEmptyFilters(false);
+    if(bg)bg.onclick=()=>clearEmptyFilters(true);
+   }else{
+    g.innerHTML='<div class="empty">'+esc(baseMsg)+'</div>';
+   }
   }
   measureLayout();
   syncFloat();return;
@@ -4463,6 +4480,65 @@ function syncFilterState(){
  syncDevLabel();   /* 设备是多选，按钮文字和 .on 由它自己刷 */
  syncLocLabel();   /* 地点是多选，按钮文字和 .on 由它自己刷 */
  syncDurLabel();   /* 时长是多选，按钮文字和 .on 由它自己刷 */
+}
+/* 把当前所有筛选/搜索口径转成 chips；空状态与数字口径说明共用同一份来源 */
+function emptyActiveConditions(){
+ const out=[];
+ const qi=$('q'),q=qi?String(qi.value||'').trim():'';
+ if(q)out.push({label:'搜索：'+q,title:'搜索关键词：'+q});
+ if(folderFilter)out.push({label:'文件夹：'+(folderFilter.split('/').pop()||folderFilter),title:folderFilter});
+ else if(cat)out.push({label:'目录：'+(cat.split('/').pop()||cat),title:cat});
+ if(albumUnfiled)out.push({label:'相册：未入相册'});
+ else if(albumFilter){const a=albums.find(x=>x.id===albumFilter);if(a)out.push({label:'相册：'+a.name})}
+ if(noAlbumOnly)out.push({label:'范围：只看未入相册'});
+ if(groupFilter)out.push({label:'分组：'+(groupFilterLabel||groupFilter)});
+ const kind=$('fKind')?$('fKind').value:'';
+ if(kind){const o=$('fKind').selectedOptions[0];out.push({label:'类型：'+(o?o.textContent:kind)})}
+ const note=$('fNote')?$('fNote').value:'';
+ if(note){const o=$('fNote').selectedOptions[0];out.push({label:'备注：'+(o?o.textContent:note)})}
+ const sz=[...multiSet('fSize')];
+ if(sz.length){const m={};SIZE_DEFS.forEach(r=>m[r[0]]=r[1]);out.push({label:'大小：'+sz.map(v=>m[v]||v).join('、')})}
+ const ext=[...multiSet('fExt')];
+ if(ext.length)out.push({label:'格式：'+ext.join('、')});
+ const dv=[...devSelSet()];
+ if(dv.length)out.push({label:'设备：'+dv.map(devLabel).join('、')});
+ const lc=[...locSelSet()];
+ if(lc.length)out.push({label:'地点：'+lc.map(locLabel).join('、')});
+ const du=[...durSelSet()];
+ if(du.length){const m={};DUR_BUCKETS.forEach(r=>m[r[0]]=r[1]);out.push({label:'时长：'+du.map(v=>m[v]||v).join('、')})}
+ if(TAG_SEL.size)out.push({label:'标签：'+[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v).join('、')});
+ if(DATE_SEL.y)out.push({label:'日期：'+DATE_SEL.y+' 年'+(DATE_SEL.m?' '+DATE_SEL.m+' 月':' 全年')});
+ if(RATE_SEL.size<6)out.push({label:'评分：'+[...RATE_SEL].sort().map(r=>RATE_LABEL[r]||r).join('、')});
+ if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&SIM_SEL.size)out.push({label:'相似组：'+SIM_SEL.size+' 张'});
+ return out;
+}
+function resetFilterConditions(){
+ RATE_SEL.clear();[0,1,2,3,4,5].forEach(r=>RATE_SEL.add(r));syncRateUI();renderRatePop();
+ if($('fKind'))$('fKind').value='';
+ ['fSize','fExt'].forEach(id=>{const s=$(id);if(s)[...s.options].forEach(o=>o.selected=false);renderMultiPop(id)});
+ ['fDev','fLoc','fDur'].forEach(id=>{const s=$(id);if(s)[...s.options].forEach(o=>o.selected=false)});
+ if($('fNote'))$('fNote').value='';
+ if($('fTag'))[...$('fTag').options].forEach(o=>o.selected=false);
+ DATE_SEL={y:0,m:0};
+ renderDurPop();syncDurLabel();renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();renderLocPop();syncSelLabels();syncFilterState();
+}
+function setSearchQuiet(v){
+ clearTimeout(qTimer);qTimer=null;
+ const qi=$('q');if(!qi)return;
+ qi.value=v;
+ if($('qbox'))$('qbox').classList.toggle('has-q',!!v);
+}
+function clearEmptyFilters(wholeLibrary){
+ setSearchQuiet(wholeLibrary?String($('q').value||''):'');
+ resetFilterConditions();
+ groupFilter='';groupFilterLabel='';noAlbumOnly=false;
+ if(wholeLibrary){
+  folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;cat='';
+  const nac=$('rvState');if(nac)nac.style.display='none';
+ }
+ if(typeof SIM_SEL!=='undefined'&&SIM_SEL){SIM_SEL=null;const sb=$('simBar');if(sb)sb.style.display='none'}
+ buildChips();syncTreeSel();renderAlbums();
+ render();window.scrollTo(0,0);
 }
 function buildExts(){MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;buildMulti('fExt');buildMulti('fSize')}
 /* 大小 / 格式改成多选（和设备下拉同一套）：隐藏的 select(multiple) 只存值，
@@ -5225,7 +5301,7 @@ function applyLib(){
  if(sel)sel.innerHTML=(LIBINFO.items||[]).map((it,i)=>'<option value="'+i+'"'+(it.current?' selected':'')+'>'+esc(it.name)+(it.online?'':' · 离线')+'</option>').join('');
  buildLibSelPop();
  const d=$('libDesc');
- if(d)d.innerHTML='当前 <b>'+esc(LIBINFO.path||'—')+'</b><br>'+(on?('在线 · '+LIBINFO.files+' 张图片'):'未连接：移动硬盘没插，或目录被改名');
+ if(d)d.innerHTML='当前 <b>'+esc(LIBINFO.path||'—')+'</b><br>'+(on?('在线 · <span class="numtip" title="文件数：图库索引里的全部图片/视频文件数，含配套 RAW、实况 MOV 等；不等于墙上实际展示的格子数">文件数 '+LIBINFO.files.toLocaleString()+'</span>'):'未连接：移动硬盘没插，或目录被改名');
 }
 async function loadLib(){
  try{const r=await fetch('/api/lib');if(r.ok){LIBINFO=await r.json();applyLib()}}catch(e){}
@@ -5237,7 +5313,7 @@ async function postLib(body){
   if(!j.ok){toast('操作失败：'+(j.error||'未知错误'));return}
   LIBINFO=j;applyLib();
   await load();refreshThumbStat();
-  toast(j.online?('已切换图库：'+j.name+'（'+j.files+' 张）'):('图库未连接：'+j.path));
+  toast(j.online?('已切换图库：'+j.name+'（文件数 '+j.files.toLocaleString()+'）'):('图库未连接：'+j.path));
  }catch(e){toast('操作失败：'+e.message)}
 }
 /* ---------- 文件夹树 ---------- */
@@ -5338,7 +5414,8 @@ function renderTree(root){
  const box=$('tree');box.innerHTML='';box.appendChild(treeEl(root,true,cm));
  syncTreeSel();   /* 建完树立刻标出当前选中的目录（点节点后也要跟着变） */
  const cc=root.children.reduce((a,c)=>a+(cm.get(c.path)||0),0);
- $('treeHint').textContent=root.name+' · '+cc+' 张';
+ $('treeHint').textContent=root.name+' · 格子数 '+cc.toLocaleString();
+ $('treeHint').title='格子数：照片墙上实际展示的卡片数（合并 RAW+JPEG，实况照片与配套 MOV 只算一格；隐藏图片不计入）';
 }
 function treeEl(n,isRoot,cntMap){
  const wrap=document.createElement('div');
@@ -5354,6 +5431,7 @@ function treeEl(n,isRoot,cntMap){
  const cnt=document.createElement('span');cnt.className='cnt';
  if(isRoot&&cntMap){cnt.textContent=n.children.reduce((a,c)=>a+(cntMap.get(c.path)||c.count),0)}
  else cnt.textContent=(cntMap&&cntMap.has(n.path))?cntMap.get(n.path):n.count;
+ cnt.title='格子数：该目录在照片墙上实际展示的卡片数（合并 RAW+JPEG 与实况配套 MOV；隐藏图片不计入）';
  row.append(tw,ic,nm,cnt);
  const kids=document.createElement('div');kids.className='tkids';
  n.children.forEach(c=>kids.appendChild(treeEl(c,false,cntMap)));
@@ -6731,14 +6809,15 @@ async function drawExif(x){
 }
 async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,tags:x.tags||[],rating:x.rating||0,note:x.note||''},patch);
  const r=await fetch('/api/tag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
- if(!j.ok){toast('保存失败：'+(j.error||'未知错误'));return}
+ if(!j.ok){toast('保存失败：'+(j.error||'未知错误'));return false}
  const id=x.id;Object.assign(x,body);
  /* 后端把这次改动按差异同步到了同源的另一份（JPEG ↔ RAW），返回的是它合并后的值，
     这里照抄回内存里那条记录：不然关掉合并开关、等 RAW 单独上墙时，还是旧标签 */
  if(j.siblings)j.siblings.forEach(s=>{const o=DATA.find(y=>y.path===s.path);if(o){o.tags=s.tags;o.rating=s.rating;o.note=s.note}});
- if(silent)return;
+ if(silent)return true;
  buildChips();render();
  if($('lb').classList.contains('show')){const idx=shown.findIndex(y=>y.id===id);if(idx>=0)openLb(id);else closeLb()}
+ return true;
 }
 function setTags(x,tags){saveMeta(x,{tags})}
 /* 常用标签胶囊：按全库使用次数排序，聚焦输入框即弹出；点胶囊直接给当前图打标 */
@@ -7479,10 +7558,23 @@ async function delCurrent(){const x=shown[cur];if(!x)return;
   openLb(shown[Math.min(cur,shown.length-1)].id);
  }finally{delBusy=false}
 }
-function toggleHide(x){const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return null}
- const was=isHidden(x);const tags=(x.tags||[]).filter(t=>t!==h);if(!was)tags.push(h);saveMeta(x,{tags});return was;
+async function hideWithUndo(x){
+ const h=hiddenName();if(!h){toast('请先在设置里填写隐藏标签名');return}
+ const was=isHidden(x),prevTags=(x.tags||[]).slice();
+ const tags=prevTags.filter(t=>t!==h);if(!was)tags.push(h);
+ const lbWasOpen=$('lb').classList.contains('show');
+ const ok=await saveMeta(x,{tags});
+ if(ok===false)return;
+ if(was){toast('已取消隐藏');return}
+ toast('已隐藏',{label:'撤销',keep:8000,fn:async()=>{
+  const ok2=await saveMeta(x,{tags:prevTags.slice()},true);
+  if(ok2===false)return;
+  buildChips();render();
+  if(lbWasOpen&&!$('lb').classList.contains('show')){const idx=shown.findIndex(y=>y.id===x.id);if(idx>=0)openLb(x.id)}
+  toast('已撤销隐藏');
+ }});
 }
-$('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x);if(was===null)return;toast(was?'已取消隐藏':'已隐藏，可在设置或顶部开关中查看')};
+$('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;hideWithUndo(x)};
 
 /* ---------- 大图右键菜单（清单第17条） ---------- */
 (function(){
@@ -7537,10 +7629,7 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;const was=toggleHide(x
   addItem('在资源管理器中显示',revealInExplorer,false,'reveal');
   addItem('移动到文件夹…',()=>{openMovePicker('one',null)},false,'movefolder');
   addSep();
-  addItem(hidden?'取消隐藏':'隐藏此图',t=>{
-   const was=toggleHide(t);if(was===null)return;
-   render({soft:true});toast(was?'已取消隐藏':'已隐藏，可在设置里恢复');
-  },false,hidden?'eye':'hide');
+  addItem(hidden?'取消隐藏':'隐藏此图',t=>{hideWithUndo(t)},false,hidden?'eye':'hide');
   addItem('删除到回收站',()=>delCurrent(),true,'trash');
   menu.style.left='0px';menu.style.top='0px';
   menu.classList.add('show');menu.setAttribute('aria-hidden','false');
@@ -7814,7 +7903,7 @@ $('cmpAReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{
 $('cmpBReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
-$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);[...$('fLoc').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fDur').options].forEach(o=>o.selected=false);renderDurPop();syncDurLabel();[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={y:0,m:0};renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();renderLocPop();syncSelLabels();syncFilterState();render()};
+$('fReset').onclick=()=>{resetFilterConditions();render()};
 $('btnTagBar').onclick=()=>{settings.tagBar=!(settings.tagBar!==false);saveSettings();applySettings();measureLayout()};   /* 再点一次收回去 */
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
 /* 打标：点图标只把输入框浮出来（同「加入相册」）；回车才打标，再点图标 = 取消打标 */
@@ -8966,7 +9055,7 @@ async function refreshThumbStat(){
    el.textContent='正在重建 '+j.done+'/'+j.total+'（'+pct+'%）';
    thumbTimer=setTimeout(refreshThumbStat,1200);
   }else{
-   el.textContent='已缓存 '+j.cached+' / '+j.files+' 张';
+   el.innerHTML='<span class="numtip" title="缓存条数：缩略图缓存目录里的缓存文件条数；同一张图可能有多份缓存，或残留未清理的孤儿缓存">缓存条数 '+j.cached.toLocaleString()+'</span> · <span class="numtip" title="文件数：图库索引里的全部文件数">文件数 '+j.files.toLocaleString()+'</span>';
    if(thumbTimer){clearTimeout(thumbTimer);thumbTimer=null}
    if(thumbWasRunning){thumbWasRunning=false;toast('缩略图重建完成')}
   }
@@ -9468,7 +9557,7 @@ async function loadProgress(){
    const p=y.total?Math.round(y.tagged*100/y.total):0;
    const row=document.createElement('div');
    row.className='pg-yr'+(y.total&&y.tagged>=y.total?' done':'');
-   row.title='筛选 '+y.year+' 年 · 已打标 '+y.tagged+' / '+y.total;
+   row.title='筛选 '+y.year+' 年 · 已打标 '+y.tagged+' / 文件数 '+y.total;
    row.innerHTML='<span class="y">'+esc(y.year)+'</span>'
     +'<span class="b"><i style="width:'+p+'%"></i></span>'
     +'<span class="n">'+(y.tagged||0).toLocaleString()+'<em>/</em>'+(y.total||0).toLocaleString()+'</span>';
