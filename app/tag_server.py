@@ -2548,6 +2548,7 @@ DEFAULT_VIEW = {
     "layout": "waterfall", "density": "cozy", "dateMode": "dynamic",
     "sortKey": "shot", "sortDesc": True,
     "info": {"name": True, "ext": False, "size": True, "dim": False},
+    "listCols": {"dim": True, "ext": True, "rating": True, "album": False, "place": False},
 }
 VIEW_LAYOUTS = ("grid", "waterfall", "justified", "list")
 VIEW_DENSITIES = ("cozy", "compact")
@@ -2566,6 +2567,8 @@ def normalize_view(src):
     d["sortDesc"] = bool(src.get("sortDesc", DEFAULT_VIEW["sortDesc"]))
     inf = src.get("info") if isinstance(src.get("info"), dict) else {}
     d["info"] = {k: bool(inf.get(k, DEFAULT_VIEW["info"][k])) for k in DEFAULT_VIEW["info"]}
+    lc = src.get("listCols") if isinstance(src.get("listCols"), dict) else {}
+    d["listCols"] = {k: bool(lc.get(k, DEFAULT_VIEW["listCols"][k])) for k in DEFAULT_VIEW["listCols"]}
     return d
 
 
