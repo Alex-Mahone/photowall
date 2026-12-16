@@ -163,6 +163,7 @@ public static class ErrorWatch {
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
@@ -177,6 +178,21 @@ public static class ErrorWatch {
     tm = new System.Threading.Timer(delegate(object st) { Sweep(); }, null, 800, 800);
   }
   public static void Stop() { if (tm != null) { tm.Dispose(); tm = null; } }
+  static IntPtr FindOkButton(IntPtr h) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(h, delegate(IntPtr ch, IntPtr l) {
+      if (found == IntPtr.Zero && IsWindowVisible(ch)) {
+        var cb = new System.Text.StringBuilder(64); GetClassName(ch, cb, 64);
+        if (cb.ToString() == "Button") {
+          var tb = new System.Text.StringBuilder(64); GetWindowText(ch, tb, 64);
+          string bt = tb.ToString();
+          if (bt.Length > 0) found = ch;
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
   static void Sweep() {
     try {
       EnumWindows(delegate(IntPtr h, IntPtr l) {
@@ -193,12 +209,20 @@ public static class ErrorWatch {
           if (sc.Length > 0) all += "|" + sc.ToString();
           return true;
         }, IntPtr.Zero);
-        bool perm = all.IndexOf("权限") >= 0 || all.IndexOf("访问该设备") >= 0 || all.IndexOf("访问被拒绝") >= 0;
+        var cn = new System.Text.StringBuilder(64);
+        GetClassName(h, cn, 64);
+        IntPtr okBtn = GetDlgItem(h, 1);
+        if (okBtn == IntPtr.Zero) okBtn = FindOkButton(h);
+        /* 系统 MTP 错误框（如「你没有访问该设备的权限」）正文在 DirectUI 里枚举不到，
+           用 #32770 + 设备名标题 + 可见按钮兜底识别；排除我们自己的文件夹选择框 */
+        bool deviceErr = cn.ToString() == "#32770" && okBtn != IntPtr.Zero && t.IndexOf("选择") < 0 &&
+          (t.IndexOf("Apple", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("iPhone", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Android", StringComparison.OrdinalIgnoreCase) >= 0);
+        bool perm = deviceErr || all.IndexOf("权限") >= 0 || all.IndexOf("访问该设备") >= 0 || all.IndexOf("访问被拒绝") >= 0;
         bool err = perm || t.IndexOf("出错") >= 0 || t.IndexOf("错误") >= 0 || t.IndexOf("无法") >= 0;
         if (err) {
           if (h == lastH && (DateTime.Now - lastT).TotalSeconds < 5) return true;
           lastH = h; lastT = DateTime.Now;
-          IntPtr b = GetDlgItem(h, 1);
+          IntPtr b = okBtn;
           if (b != IntPtr.Zero) PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
           else PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
           System.Threading.Interlocked.Increment(ref hits);
