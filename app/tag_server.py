@@ -1683,6 +1683,10 @@ def init_db():
         cover TEXT NOT NULL DEFAULT '',
         created TEXT NOT NULL DEFAULT ''
     )""")
+    # 相册手动排序：老库补一列 ord（0 = 没排过，按名字兜底）
+    _acols = [r[1] for r in con.execute("pragma table_info(albums)").fetchall()]
+    if "ord" not in _acols:
+        con.execute("alter table albums add column ord INTEGER NOT NULL DEFAULT 0")
     con.execute("""CREATE TABLE IF NOT EXISTS album_items (
         album_id INTEGER NOT NULL,
         path TEXT NOT NULL,
@@ -2631,7 +2635,7 @@ def album_list():
     """相册清单 + 每张图所属相册（id 索引，前端一次拿全）。"""
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
-    rows = con.execute("select id,name,note,cover,created from albums order by name").fetchall()
+    rows = con.execute("select id,name,note,cover,created from albums order by ord, name, id").fetchall()
     cnt = {}
     cov = {}
     for aid, p in con.execute("select album_id,path from album_items"):
@@ -2660,8 +2664,10 @@ def album_action(d):
             name = str(d.get("name") or "").strip()[:80]
             if not name:
                 return {"ok": False, "error": "相册名不能为空"}
-            cur = con.execute("insert into albums(name,note,cover,created) values(?,?,?,?)",
-                              (name, str(d.get("note") or ""), "", ts))
+            _mx = con.execute("select coalesce(max(ord),0) from albums").fetchone()
+            _nord = int((_mx or [0])[0] or 0) + 1
+            cur = con.execute("insert into albums(name,note,cover,created,ord) values(?,?,?,?,?)",
+                              (name, str(d.get("note") or ""), "", ts, _nord))
             aid = cur.lastrowid
             paths = [p for p in (d.get("paths") or []) if p in PATHSET]
             con.executemany("insert or ignore into album_items(album_id,path,added) values(?,?,?)",
@@ -2680,6 +2686,22 @@ def album_action(d):
                 con.executemany("delete from albums where id=?", [(i,) for i in ids])
                 con.commit()
             return {"ok": True, "removed": ids}
+        if a == "reorder":
+            ids = []
+            for v in d.get("ids") or []:
+                try:
+                    ids.append(int(v))
+                except Exception:
+                    pass
+            if not ids:
+                return {"ok": False, "error": "缺少相册顺序"}
+            cur_ids = [int(r[0]) for r in con.execute("select id from albums").fetchall()]
+            if sorted(ids) != sorted(cur_ids):
+                return {"ok": False, "error": "相册列表已变化，请重试"}
+            for i, aid0 in enumerate(ids, 1):
+                con.execute("update albums set ord=? where id=?", (i, aid0))
+            con.commit()
+            return {"ok": True}
         aid = int(d.get("id") or 0)
         if not aid:
             return {"ok": False, "error": "缺少相册 id"}
