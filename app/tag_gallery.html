@@ -9221,20 +9221,23 @@ function startReview(mode){
  else toast('没有未打标的图了');
 }
 /* 墙上（还没开大图）时那条提示说的是「怎么离开这一批」，进了大图才换成打星/打标/翻页的键位 */
-let __rvBarT=null,__rvBarMode=null;
+let __rvBarT=null,__rvBarMode=null,__rvWallDone=false;
 function syncReviewBar(){
  const bar=$('reviewBar');if(!bar)return;
- if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');clearTimeout(__rvBarT);bar.classList.remove('rvfade');__rvBarMode=null;return}
+ if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');clearTimeout(__rvBarT);bar.classList.remove('rvfade');__rvBarMode=null;__rvWallDone=false;return}
  bar.style.display='block';
  document.body.classList.add('rvopen');   /* 墙底部给提示条让位，见 CSS body.rvopen .wall */
  const inLb=$('lb').classList.contains('show');
  bar.innerHTML=inLb
   ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出'
   : '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · <b>Esc</b> 退出筛选';
- /* 墙上和刚进灯箱时都只浮 3 秒再淡出；灯箱翻页也会调这里，内容没变就不重新计时 */
+ /* 墙上第一次显示浮 3 秒淡出；进灯箱再浮 3 秒淡出；
+    从灯箱退回墙上不再弹（墙上已经提醒过了）。翻页内容没变也不重新计时 */
  const mode=inLb?'lb':'wall';
+ if(mode==='wall'&&__rvWallDone){bar.classList.add('rvfade');clearTimeout(__rvBarT);__rvBarMode=mode;return}
  if(__rvBarMode!==mode){
   __rvBarMode=mode;
+  if(mode==='wall')__rvWallDone=true;
   clearTimeout(__rvBarT);
   bar.classList.remove('rvfade');
   __rvBarT=setTimeout(()=>bar.classList.add('rvfade'),3000);
@@ -9246,7 +9249,8 @@ function syncReviewBar(){
 $('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
- const bar=$('reviewBar');if(bar)bar.style.display='none';
+ clearTimeout(__rvBarT);__rvBarMode=null;__rvWallDone=false;
+ const bar=$('reviewBar');if(bar){bar.style.display='none';bar.classList.remove('rvfade')}
  document.body.classList.remove('rvopen');
 }
 /* 点左栏「整理模式」旁边那枚状态胶囊 = 退出这一批：未入相册/未打标的筛法一起卸掉 */
