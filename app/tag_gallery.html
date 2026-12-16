@@ -4635,7 +4635,7 @@ function dateIndex(){
  const years=new Map();let none=0;
  /* 日期项的张数按「其它筛选条件生效、但不含日期本身」来算，跟总张数同一口径；
     否则选了机型/标签/格式后总数变了，年份和月份的计数还是全库的。 */
- const q=(q&&q.value||'').toLowerCase();
+ const q=(document.getElementById('q')&&document.getElementById('q').value||'').toLowerCase();
  DATA.forEach(x=>{
   if(!wallMatch(x,q,false,{skipDate:true}))return;
   const p=dateParts(x);

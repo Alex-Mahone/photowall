@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 修复日期筛选联动导致图片墙空白
+
+- 上一提交 dateIndex 里的搜索框取值被误写成裸变量 q，触发 TDZ ReferenceError 让 render() 中断、墙面画不出来；改为 document.getElementById('q')。
+
 ## 未发版 · 日期筛选的年份/月份张数随其它筛选联动
 
 - dateIndex() 改用 wallMatch(…,{skipDate:true}) 统计：机型和格式、标签、评分、相册、文件夹、搜索等其它条件生效时，日期弹层里的「全部」以及各年/月张数都按当前口径重算；render() 里同步刷新日期与月份弹层。
