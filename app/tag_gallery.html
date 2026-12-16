@@ -8195,6 +8195,7 @@ let PH_TIMER=null,PH_PICK=null;
 /* 弹系统文件夹选择框：里面能展开「此电脑」选到 iPhone。选到设备就让 Shell 自己拷进暂存区，
    拷完自动扫描——页面只轮询服务端的 phone_pick.json，不碰 MTP 枚举 */
 async function phPickStart(){
+ if(PH_PICK&&PH_PICK.stage==='picking')return;
  try{await fetch('/api/phone/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
  PH_PICK={stage:'picking'};
  $('phState').textContent='请在弹窗里展开「此电脑」→ Apple iPhone：选 Internal Storage 会把里面的文件夹列出来让你勾，进一层选某个月份就只导那一个月';
@@ -8408,12 +8409,13 @@ async function impFs(p){
    只列文件夹（几秒），拿到名字就照常摆成可勾清单。MTP 没法像盘符那样逐层浏览，
    所以只做这一层；再深的层要么慢、要么直接卡住 */
 async function phoneLoadFolders(){
+ if(IMP.phoneBusy)return;
+ IMP.phoneBusy=true;
  impStep(2);
  IMP.phoneMode=false;IMP.sel=[];
  $('fbUp').disabled=true;
  $('fbPath').value='手机 · Internal Storage';$('fbPath').title='';
- $('fbChips').innerHTML='';
- $('fbList').innerHTML='<div class="fb-empty">正在读手机里的文件夹…（第一次要几秒，别拔线）</div>';
+ $('fbList').innerHTML='<div class="fb-empty">正在读手机里的文件夹…（第一次要几秒，别拔线，也别重复点）</div>';
  $('fbSel').innerHTML='';
  try{
   const r=await fetch('/api/phone/folders');const j=await r.json();
@@ -8425,7 +8427,7 @@ async function phoneLoadFolders(){
   impPhoneFolders(j.list||[]);
  }catch(e){
   $('fbList').innerHTML='<div class="fb-empty">读手机文件夹失败：'+esc(String(e))+'</div>';
- }
+ }finally{IMP.phoneBusy=false}
 }
 /* 手机那条路：脚本先把 Internal Storage 里的文件夹名字列出来（只列文件夹，不点进去数文件），
    这里直接复用「浏览」那一页的清单：勾几个就是拷几个，再多也能全选/反选/清空 */

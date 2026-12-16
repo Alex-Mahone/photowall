@@ -71,6 +71,9 @@ PHONE_PICK_LOG = os.path.join(BASE_DIR, "phone_pick.log")
 # 手机整机全导的分两步：脚本先把 Internal Storage 里的月份文件夹名字列出来（只列文件夹，不点进去数文件——
 # MTP 上枚举文件会卡死），页面勾完把名字写进这个文件，脚本看到就只拷这几个
 PHONE_SEL = os.path.join(BASE_DIR, "phone_sel.json")
+_PHONE_START_LOCK = threading.RLock()
+_PHONE_PROC = {"p": None}
+_PHONE_LIST_BUSY = {"v": False}
 PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest, [string]$Mode = "pick", [string]$Names = "")
 $ErrorActionPreference = "Stop"
 function W($stage, $src, $sig, $note, $list) {
@@ -157,12 +160,14 @@ public static class PickFolder {
 public static class ErrorWatch {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   public static int hits = 0;
+  public static int permHits = 0;
   static System.Threading.Timer tm;
   static uint me;
   static IntPtr lastH = IntPtr.Zero;
@@ -181,13 +186,23 @@ public static class ErrorWatch {
         var sb = new System.Text.StringBuilder(256);
         GetWindowText(h, sb, 256);
         string t = sb.ToString();
-        if (t.IndexOf("出错") >= 0 || t.IndexOf("错误") >= 0 || t.IndexOf("无法") >= 0) {
+        string all = t;
+        EnumChildWindows(h, delegate(IntPtr ch, IntPtr l2) {
+          var sc = new System.Text.StringBuilder(512);
+          GetWindowText(ch, sc, 512);
+          if (sc.Length > 0) all += "|" + sc.ToString();
+          return true;
+        }, IntPtr.Zero);
+        bool perm = all.IndexOf("权限") >= 0 || all.IndexOf("访问该设备") >= 0 || all.IndexOf("访问被拒绝") >= 0;
+        bool err = perm || t.IndexOf("出错") >= 0 || t.IndexOf("错误") >= 0 || t.IndexOf("无法") >= 0;
+        if (err) {
           if (h == lastH && (DateTime.Now - lastT).TotalSeconds < 5) return true;
           lastH = h; lastT = DateTime.Now;
           IntPtr b = GetDlgItem(h, 1);
           if (b != IntPtr.Zero) PostMessage(b, 0x00F5, IntPtr.Zero, IntPtr.Zero);
           else PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
           System.Threading.Interlocked.Increment(ref hits);
+          if (perm) System.Threading.Interlocked.Increment(ref permHits);
         }
         return true;
       }, IntPtr.Zero);
@@ -196,6 +211,7 @@ public static class ErrorWatch {
 }
 "@
 Add-Type -TypeDefinition $cs -Language CSharp
+[ErrorWatch]::Start()
 # 三种跑法：pick＝弹系统框选（老路子）；list＝不弹框，直接把 Internal Storage 的文件夹名字报回去；
 # copy＝不弹框，按给的名字拷。后两种给应用内「浏览」页里的手机那一栏用
 $p = ""
@@ -212,6 +228,7 @@ $null = [IO.Directory]::CreateDirectory($Dest)
 $sh = New-Object -ComObject Shell.Application
 function Find-Child($folder, $name) {
   for ($k = 0; $k -lt 40; $k++) {
+    if ([ErrorWatch]::permHits -gt 0) { return $null }
     $it = @($folder.Items()) | Where-Object { $_.Name -eq $name } | Select-Object -First 1
     if ($it) { return $it }
     Start-Sleep -Milliseconds 400
@@ -229,33 +246,42 @@ function StageSig($path) {
     return "$($items.Count)/$([int64]$sum)"
   } catch { return "" }
 }
+$PERM_MSG = "没有访问 iPhone 的权限：请保持手机解锁，拔插数据线后在手机上点「信任」；如果仍不行，解锁手机后重新插一次再试"
 try {
   # 设备不一定马上在「此电脑」里列出来（尤其应用内直接读、没先弹系统框的时候）：
   # 重试十几秒，别一次拿空就当没有手机
   $dev = $null
   for ($i = 0; $i -lt 30; $i++) {
+    if ([ErrorWatch]::permHits -gt 0) { break }
     $thispc = $sh.Namespace(17)
     $dev = @($thispc.Items()) | Where-Object { $_.Path -like "::*" } | Select-Object -First 1
     if ($dev) { break }
     Start-Sleep -Milliseconds 500
   }
+  if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
   if (-not $dev) { W "error" "没看到手机：先解锁手机、允许访问，再拔插一次数据线（设备的枚举服务被系统停了也会这样）"; exit }
   $storage = Find-Child $dev.GetFolder "Internal Storage"
+  if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
   if (-not $storage) { W "error" "没找到 Internal Storage，手机可能锁屏了"; exit }
   if ($Mode -eq "list") {
+    $hl0 = [ErrorWatch]::hits
     $kidsL = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
+    if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
+    if ([ErrorWatch]::hits -gt $hl0) { W "error" "读取手机文件夹时被系统打断，请拔插数据线后再试" ""; exit }
     W "folders" $p ($kidsL.Count.ToString()) "" (@($kidsL | ForEach-Object { $_.Name }))
     exit
   }
   if ($Mode -eq "copy") {
     $want = @($Names -split ",") | Where-Object { $_ }
     $picks = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($want -contains $_.Name) })
+    if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
     if (-not $picks.Count) { W "error" "手机上没找到这些文件夹"; exit }
   } elseif ($leaf -eq "Internal Storage" -or $leaf -eq $dev.Name) {
     # 选到 Internal Storage（或设备本身）这一层＝整机全导，但照 30 个文件夹全拷会几十 GB、还要几十分钟，
     # 所以分两步：先把这一层的文件夹名字列给页面（只列文件夹，不点进去数文件——MTP 上枚举文件会卡住），
     # 用户勾完把名字写进 phone_sel.json，脚本看到才拷
     $kids = @(@($storage.GetFolder.Items()) | Where-Object { $_.IsFolder -and ($_.Name -notin $BLOCK) })
+    if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
     if (-not $kids.Count) { W "error" "Internal Storage 里没有可导的文件夹"; exit }
     W "folders" $p ($kids.Count.ToString()) "" (@($kids | ForEach-Object { $_.Name }))
     $selFile = [IO.Path]::Combine([IO.Path]::GetDirectoryName($Out), "phone_sel.json")
@@ -277,10 +303,12 @@ try {
     if (-not $picks.Count) { W "error" "勾选的文件夹在手机里没找到"; exit }
   } else {
     $one = Find-Child $storage.GetFolder $leaf
+    if ([ErrorWatch]::permHits -gt 0) { W "error" $PERM_MSG ""; exit }
     if (-not $one) { W "error" ("设备里没找到文件夹：" + $leaf); exit }
     $picks = @($one)
   }
 } catch {
+  if ([ErrorWatch]::permHits -gt 0 -or $_.Exception.Message -match "权限|访问该设备|访问被拒绝") { W "error" $PERM_MSG ""; exit }
   W "error" ("设备树走查失败：" + $_.Exception.Message); exit
 }
 # 一个一个拷：每开始一个文件夹先看剩余空间（低于 3 GB 就停，别把系统盘塞满），
@@ -294,11 +322,13 @@ try {
 # 中途弹「出错」框会被后台线程自动点掉，这次算被打断（lastErrored），隔 3 秒把同一文件夹再拷一遍，
 # 最多 3 遍（已落的会被覆盖）；3 遍都还被打断就标成「只拷了一部分」，接着拷下一个文件夹。
 $script:lastErrored = $false
+$script:permErr = $false
 function CopyFolder($item, $name) {
   $target = Join-Path $Dest $name
   $script:lastErrored = $false
   for ($try = 1; $try -le 3; $try++) {
     $h0 = [ErrorWatch]::hits
+    $p0 = [ErrorWatch]::permHits
     try { $sh.Namespace($Dest).CopyHere($item, 1044) } catch { }
     $t0 = Get-Date; $prev = ""; $same = 0
     while ($true) {
@@ -309,6 +339,7 @@ function CopyFolder($item, $name) {
       if (((Get-Date) - $t0).TotalMinutes -gt 60) { break }
       Start-Sleep -Seconds 2
     }
+    if ([ErrorWatch]::permHits -gt $p0) { $script:permErr = $true; $script:lastErrored = $true; break }
     $errored = ([ErrorWatch]::hits -gt $h0)
     if ($errored) {
       $script:lastErrored = $true
@@ -329,7 +360,6 @@ $spaceStop = ""
 $failed = @()
 $partial = @()
 $root = [IO.Path]::GetPathRoot($Dest)
-[ErrorWatch]::Start()
 try {
   foreach ($it in $picks) {
     try {
@@ -338,6 +368,7 @@ try {
     if ($freeGB -lt 3) { $spaceStop = ("磁盘只剩 " + [math]::Round($freeGB, 1) + " GB，先导了 " + $done + " 个文件夹"); break }
     W "copying" $p (($picks.IndexOf($it) + 1).ToString() + "/" + $picks.Count.ToString() + "|" + $it.Name) ""
     $got = CopyFolder $it $it.Name
+    if ($script:permErr) { [ErrorWatch]::Stop(); W "error" $PERM_MSG ""; exit }
     if ($got -le 0) { $failed += $it.Name }
     elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个") }
     $done++
@@ -5442,13 +5473,34 @@ def phone_open(what):
     return {"ok": True}
 
 
+def _phone_kill_active():
+    """结束上一个手机中转脚本及其弹出的系统框：旧脚本还活着会和新请求抢 MTP，还会把错误框越堆越多。"""
+    p = _PHONE_PROC.get("p")
+    _PHONE_PROC["p"] = None
+    if p is None:
+        return
+    try:
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=2)
+            except Exception:
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        pass
+
+
 def phone_stage_clean():
     """清掉手机暂存区：导入框关掉、或下一次重新选手机时调。"""
-    try:
-        if os.path.isdir(PHONE_STAGE):
-            shutil.rmtree(PHONE_STAGE, ignore_errors=True)
-    except OSError:
-        pass
+    with _PHONE_START_LOCK:
+        _phone_kill_active()
+        try:
+            if os.path.isdir(PHONE_STAGE):
+                shutil.rmtree(PHONE_STAGE, ignore_errors=True)
+        except OSError:
+            pass
     return {"ok": True}
 
 
@@ -5456,19 +5508,20 @@ def phone_pick_start(mode="pick", names=""):
     """起一个 STA 的 PowerShell 弹系统文件夹选择框：里面能选到手机（MTP 设备）。
     选到设备（:: 开头的 shell 路径）就让 Shell 自己 CopyHere 拷进暂存区，
     进度/完成都写进 phone_pick.json，页面轮询这个文件——服务端不碰 MTP 枚举。"""
-    try:
-        phone_stage_clean()
-        os.makedirs(PHONE_STAGE, exist_ok=True)
-        # 上一次遗留的勾选文件先删掉，不然新脚本一起床就当成已经选好了
+    with _PHONE_START_LOCK:
         try:
-            os.remove(PHONE_SEL)
-        except OSError:
-            pass
-        io.open(PHONE_PICK_PS, "w", encoding="utf-8-sig", newline="").write(PHONE_PICK_PS_TEXT)
-        io.open(PHONE_PICK, "w", encoding="utf-8").write(
-            json.dumps({"stage": "picking", "src": "", "sig": "", "dest": PHONE_STAGE}, ensure_ascii=False))
-    except OSError as e:
-        return {"ok": False, "error": str(e)}
+            phone_stage_clean()
+            os.makedirs(PHONE_STAGE, exist_ok=True)
+            # 上一次遗留的勾选文件先删掉，不然新脚本一起床就当成已经选好了
+            try:
+                os.remove(PHONE_SEL)
+            except OSError:
+                pass
+            io.open(PHONE_PICK_PS, "w", encoding="utf-8-sig", newline="").write(PHONE_PICK_PS_TEXT)
+            io.open(PHONE_PICK, "w", encoding="utf-8").write(
+                json.dumps({"stage": "picking", "src": "", "sig": "", "dest": PHONE_STAGE}, ensure_ascii=False))
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
     # 用系统自带的 Windows PowerShell 5.1：它一定在、且是完整桌面进程；
     # 之前优先找 pwsh，PATH 里可能只有沙箱那份，弹不出窗口（实测脚本秒退、状态卡在 picking）。
     cand = [r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
@@ -5478,10 +5531,11 @@ def phone_pick_start(mode="pick", names=""):
         return {"ok": False, "error": "找不到 PowerShell"}
     try:
         log = io.open(PHONE_PICK_LOG, "w", encoding="utf-8", errors="replace")
-        subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
-                          "-Out", PHONE_PICK, "-Dest", PHONE_STAGE, "-Mode", mode, "-Names", names],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        proc = subprocess.Popen([exe, "-NoProfile", "-Sta", "-ExecutionPolicy", "Bypass", "-File", PHONE_PICK_PS,
+                                 "-Out", PHONE_PICK, "-Dest", PHONE_STAGE, "-Mode", mode, "-Names", names],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        _PHONE_PROC["p"] = proc
     except Exception as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True}
@@ -5490,18 +5544,35 @@ def phone_pick_start(mode="pick", names=""):
 def phone_folders():
     """不弹系统框，直接问手机：Internal Storage 里有哪些文件夹。
     走的是同一条 PowerShell（Mode=list），它只列文件夹、不点进去数文件，几秒就回来。"""
-    r = phone_pick_start("list")
-    if not r.get("ok"):
-        return r
-    end = time.time() + 40
-    while time.time() < end:
-        st = phone_pick_state()
-        if st.get("stage") == "folders":
-            return {"ok": True, "list": st.get("list") or []}
-        if st.get("stage") in ("error", "cancelled"):
-            return {"ok": False, "error": st.get("src") or "没读到手机里的文件夹"}
-        time.sleep(0.4)
-    return {"ok": False, "error": "手机没响应（40 秒没读到文件夹列表），拔插一次再试"}
+    with _PHONE_START_LOCK:
+        if _PHONE_LIST_BUSY["v"]:
+            return {"ok": False, "error": "正在读取手机文件夹，请稍候…"}
+        _PHONE_LIST_BUSY["v"] = True
+    try:
+        r = phone_pick_start("list")
+        if not r.get("ok"):
+            return r
+        proc = _PHONE_PROC.get("p")
+        end = time.time() + 40
+        while time.time() < end:
+            st = phone_pick_state()
+            if st.get("stage") == "folders":
+                return {"ok": True, "list": st.get("list") or []}
+            if st.get("stage") in ("error", "cancelled"):
+                return {"ok": False, "error": st.get("src") or "没读到手机里的文件夹"}
+            if proc is None or proc.poll() is not None:
+                time.sleep(0.2)
+                st = phone_pick_state()
+                if st.get("stage") == "folders":
+                    return {"ok": True, "list": st.get("list") or []}
+                if st.get("stage") in ("error", "cancelled"):
+                    return {"ok": False, "error": st.get("src") or "没读到手机里的文件夹"}
+                return {"ok": False, "error": "读取手机文件夹的脚本异常退出，请重试"}
+            time.sleep(0.4)
+        return {"ok": False, "error": "手机没响应（40 秒没读到文件夹列表），拔插一次再试"}
+    finally:
+        with _PHONE_START_LOCK:
+            _PHONE_LIST_BUSY["v"] = False
 
 
 def phone_copy(names):
