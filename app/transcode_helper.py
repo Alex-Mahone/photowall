@@ -21,7 +21,18 @@ else:
 
 
 def find_ffmpeg():
-    for d in (BASE, os.path.join(BASE, "_internal"), RES):
+    dirs = [BASE, os.path.join(BASE, "_internal"), RES]
+    cur = BASE
+    for _ in range(3):
+        cur = os.path.dirname(cur)
+        if not cur:
+            break
+        dirs += [cur, os.path.join(cur, "_internal")]
+    seen = set()
+    for d in dirs:
+        if d in seen:
+            continue
+        seen.add(d)
         for p in glob.glob(os.path.join(d, "ffmpeg*.exe")):
             if os.path.isfile(p):
                 return p

@@ -218,12 +218,12 @@ html.notagbar .chips-row{display:none}
 #fKindPop,#fNotePop{width:max-content;min-width:0;padding:8px 0} /* 选项文字很短，按内容收紧，别留半屏空白 */
 /* 大小 / 格式 / 设备三个下拉：宽度按内容自适应（极长的机型名封顶 320px 后省略），
    名字与张数之间的那段空白由开发者面板的「筛选菜单中间宽度」控制（--selpop-gap，默认 35px） */
-#fSizePop,#fExtPop,#fDevPop,#fLocPop,#fTagPop,#fDatePop,#fMonPop{width:max-content;max-width:320px;padding:8px 0}
-#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fLocPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
+#fDurPop,#fSizePop,#fExtPop,#fDevPop,#fLocPop,#fTagPop,#fDatePop,#fMonPop{width:max-content;max-width:320px;padding:8px 0}
+#fDurPop,#fSizePop .opt,#fExtPop .opt,#fDevPop .opt,#fLocPop .opt,#fTagPop .opt,#fDatePop .opt,#fMonPop .opt{display:flex;align-items:center;gap:0;padding:6px 8px}
 /* 名字吃掉整行剩余宽度，张数就被顶到最右缘：所有行的个位对齐（不会像只按自身宽度排版那样参差） */
-#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fLocPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fLocPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fLocPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
+#fDurPop,#fSizePop .devn,#fExtPop .devn,#fDevPop .devn,#fLocPop .devn,#fTagPop .devn,#fDatePop .devn,#fMonPop .devn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fDurPop,#fSizePop .devc,#fExtPop .devc,#fDevPop .devc,#fLocPop .devc,#fTagPop .devc,#fDatePop .devc,#fMonPop .devc{flex:0 0 auto;margin-left:var(--selpop-gap,35px);text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#fDurPop,#fSizePop .opt.on .devc,#fExtPop .opt.on .devc,#fDevPop .opt.on .devc,#fLocPop .opt.on .devc,#fTagPop .opt.on .devc,#fDatePop .opt.on .devc,#fMonPop .opt.on .devc{color:rgba(255,255,255,.85)}
 /* 评分行：星星（或「未评分」）+ 张数，行高和其它下拉的 30px 对齐，弹层里不留复选框和底部按钮 */
 #fRatingPop .opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;line-height:14px}
 #fRatingPop .rate-stars{flex:1 1 auto;min-width:0;font-size:12px;color:var(--fg)}
@@ -536,6 +536,8 @@ html.rz-nofx .card img{transition:none!important}
 .card .badge-raw:hover{background:rgba(0,0,0,.82)}
 .card .badge-raw.on{background:var(--accent);color:#fff}
 .card .badge-vid + .badge-raw{right:auto;left:7px}
+.card .badge-live{position:absolute;bottom:7px;left:7px;z-index:4;line-height:1.5;font-size:9.5px;font-weight:600;letter-spacing:.4px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;display:inline-flex;align-items:center;gap:4px}
+.card .badge-live:before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1.5px rgba(255,255,255,.4);box-sizing:border-box}
 .card .badge-vid:before{content:"\25B6";font-size:8px;margin-right:4px;vertical-align:1px}
 .card .ov{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;
  padding:14px 9px 9px;background:linear-gradient(to top,rgba(0,0,0,.8),rgba(0,0,0,.35) 55%,transparent);color:#fff;opacity:0;transition:opacity .16s;z-index:2;line-height:0}
@@ -563,7 +565,7 @@ html.rz-nofx .card img{transition:none!important}
 .card.list .cap .cn{font-size:12.5px;line-height:1.5}
 .card.list .cap .cm{font-size:11px}
 .card.list .ldate{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
-.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid{display:none}
+.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid,.card.list .badge-live{display:none}
 /* 列表吸顶表头：滚到任何位置都贴住顶部工具条下面。列宽与 .card.list 完全同参
    （44 缩略图 + 11 间距 + 名称弹性 + 日期右对齐 + 12 内边距）才能对得上 */
 #listHead{position:sticky;z-index:6;display:none;align-items:center;gap:11px;height:30px;
@@ -647,6 +649,9 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 .zoombar input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .zoombar output{min-width:36px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .tbtn.danger:hover{background:rgba(196,43,28,.1);color:var(--danger)}
+#btnLive.livebtn{display:none;width:auto;min-width:30px;padding:0 8px;gap:5px}
+#btnLive.livebtn.show{display:inline-flex;align-items:center;justify-content:center}
+#btnLive.livebtn.on{background:var(--accent-soft);color:var(--accent)}
 /* 信息栏宽度可拖动（拖 #lbSplitR 改 --side-w，松手落 settings.lbSideW）。
    三处一起跟着走：正文让出的位置、信息栏本身、胶片条右边让出的 300px。 */
 .lbbody{flex:1;display:flex;min-height:0;padding-right:var(--side-w,300px)} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
@@ -667,6 +672,7 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
    这样 90°/270° 时占位也跟着变成长方形，滚动范围和居中都以盒子为准，不会切边。 */
 #bigbox{flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}
 #big{flex:0 0 auto;object-fit:contain;border-radius:3px;background:var(--card);cursor:default;transform-origin:center center}
+#livevid{display:none;width:100%;height:100%;object-fit:contain;border-radius:3px;background:var(--card);cursor:pointer}
 /* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
 .lbmain.overflowing .lbarrow{display:none}
 #bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
@@ -1680,6 +1686,8 @@ body.trashview #reviewBar{display:none!important}
     </div>
     <div class="fitem"><span class="fk">类型</span><span class="selwrap"><select id="fKind" hidden><option value="">全部</option><option value="photo">照片</option><option value="video">视频</option></select><button type="button" class="selbtn" id="fKindBtn" aria-haspopup="true" aria-expanded="false"><span id="fKindText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fKindPop"></div></span></div>
     <div class="fitem"><span class="fk">大小</span><span class="selwrap"><select id="fSize" multiple hidden><option value="sm">&lt;1MB</option><option value="sm">&lt;1MB</option><option value="md">1–5MB</option><option value="lg">5–20MB</option><option value="xl">&gt;20MB</option></select><button type="button" class="selbtn" id="fSizeBtn" aria-haspopup="true" aria-expanded="false"><span id="fSizeText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fSizePop"></div></span></div>
+
+    <div class="fitem" id="fDurItem" style="display:none"><span class="fk">时长</span><span class="selwrap"><select id="fDur" multiple hidden><option value="s">≤ 5 秒</option><option value="ss">5–30 秒</option><option value="sm">30 秒–2 分钟</option><option value="lm">2–10 分钟</option><option value="xl">10 分钟以上</option><option value="na">未知时长</option></select><button type="button" class="selbtn" id="fDurBtn" aria-haspopup="true" aria-expanded="false"><span id="fDurText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDurPop"></div></span></div>
     <div class="fitem"><span class="fk">格式</span><span class="selwrap"><select id="fExt" multiple hidden></select><button type="button" class="selbtn" id="fExtBtn" aria-haspopup="true" aria-expanded="false"><span id="fExtText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fExtPop"></div></span></div>
     <div class="fitem"><span class="fk">设备</span><span class="selwrap"><select id="fDev" multiple hidden></select><button type="button" class="selbtn" id="fDevBtn" aria-haspopup="true" aria-expanded="false"><span id="fDevText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fDevPop"></div></span></div>
     <div class="fitem"><span class="fk">地点</span><span class="selwrap"><select id="fLoc" multiple hidden></select><button type="button" class="selbtn" id="fLocBtn" aria-haspopup="true" aria-expanded="false"><span id="fLocText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="fLocPop"></div></span></div>
@@ -1805,6 +1813,7 @@ body.trashview #reviewBar{display:none!important}
   <span class="sp"></span>
   <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="0" max="1000" step="1" value="699" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
   <button class="tbtn" id="btnRot" title="旋转 90°（R）" aria-label="旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
+  <button class="tbtn livebtn" id="btnLive" title="播放实况照片" aria-label="播放实况照片"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="9"/></svg></button>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
   <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
   <button class="tbtn" id="btnHide" title="隐藏此图" aria-label="隐藏此图"><svg class="ic-eyeoff" viewBox="0 0 24 24"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><svg class="ic-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -1813,7 +1822,7 @@ body.trashview #reviewBar{display:none!important}
  </div>
  <div class="lbbody">
   <div class="lbmain" id="lbmain">
-   <div id="bigbox"><img id="big" src=""></div>
+   <div id="bigbox"><img id="big" src=""><video id="livevid" playsinline preload="metadata"></video></div>
    <video id="bigvid" playsinline controls preload="metadata"></video>
    <div id="mpvwrap"><div id="mpvbox"><div id="mpvview"></div></div><div id="mpvbarclip"><div id="mpvbar">
     <button class="mbtn" title="后退 5 秒" aria-label="后退 5 秒" onclick="mpvCmd('seek',{seconds:-5})"><svg viewBox="0 0 24 24"><path d="M11.5 12 18 7v10zM5 12l6.5-5v10z"/></svg></button>
@@ -3861,6 +3870,9 @@ function render(opt){
  lastScopeKey=sk;
  refreshTagChips();
  ensureRawPairs();
+ const vd=inVideoDirScope();
+ const durItem=$('fDurItem');if(durItem)durItem.style.display=vd?'':'none';
+ if(!vd){const ds=$('fDur');if(ds&&[...ds.options].some(o=>o.selected)){[...ds.options].forEach(o=>o.selected=false);syncDurLabel()}}
  const anchor=soft?null:anchorNow(), prevKey=lastShownKey;
  const q=$('q').value.toLowerCase();
  shown=DATA.filter(x=>wallMatch(x,q,false));
@@ -3868,6 +3880,7 @@ function render(opt){
  updateScopeInfo();
  /* 日期弹层若开着，其它筛选条件一变就按新口径重算年份/月份张数 */
  if(typeof renderDatePop==='function'){renderDatePop();renderMonPop()}
+ if($('fDurPop')&&$('fDurPop').classList.contains('show'))renderDurPop();
  /* 已隐藏的张数：以前用 DATA.filter(isHidden)，而 isHidden 每张都重新构造一遍隐藏标签名
     （settings 取值 + String + trim），7052 张就是 7052 次字符串拼接。这里把标签名提到循环外，
     一次算完。 */
@@ -4112,6 +4125,7 @@ function card(x,p){
  }
  if(isHidden(x))ph.insertAdjacentHTML('beforeend','<span class="badge-hidden">隐藏</span>');
  if(isVideo(x)&&x.dur)ph.insertAdjacentHTML('beforeend','<span class="badge-vid">'+fmtDur(x.dur)+'</span>');
+ if(x.liveId)ph.insertAdjacentHTML('beforeend','<span class="badge-live" title="实况照片">LIVE</span>');
  /* RAW 角标可点：原地在「JPEG ↔ RAW 原片」之间换画面。只换显示，标签/评分仍记在 JPEG 上 */
 if(x._rawId&&settings.rawPair){
  const rawX=byId(x._rawId);
@@ -4340,7 +4354,7 @@ function buildLibSelPop(){
   pop.appendChild(b);
  });
 }
-function syncSelLabels(){['fKind','fNote'].forEach(buildSelPop);buildMulti('fSize');buildMulti('fExt');syncDevLabel();syncLocLabel()}
+function syncSelLabels(){['fKind','fNote'].forEach(buildSelPop);buildMulti('fSize');buildMulti('fExt');syncDevLabel();syncLocLabel();syncDurLabel()}
 /* 组合版筛选：有任何生效条件时才亮出「重置筛选」，改过的值由 buildSelPop/rate 各自打 .on */
 function filterActive(){
  const el=id=>document.getElementById(id);
@@ -4349,6 +4363,7 @@ function filterActive(){
         multiSet('fSize').size>0||multiSet('fExt').size>0||
         !!(el('fDev')&&el('fDev').selectedOptions.length)||
         !!(el('fLoc')&&el('fLoc').selectedOptions.length)||
+        !!(el('fDur')&&el('fDur').selectedOptions.length)||
         !!(el('fNote')&&el('fNote').value)||TAG_SEL.size>0||dateActive()||rn<6;
 }
 function syncFilterState(){
@@ -4368,6 +4383,7 @@ function syncFilterState(){
  syncMultiLabel('fSize');syncMultiLabel('fExt');   /* 多选的按钮文字与 .on 自己刷 */
  syncDevLabel();   /* 设备是多选，按钮文字和 .on 由它自己刷 */
  syncLocLabel();   /* 地点是多选，按钮文字和 .on 由它自己刷 */
+ syncDurLabel();   /* 时长是多选，按钮文字和 .on 由它自己刷 */
 }
 function buildExts(){MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;buildMulti('fExt');buildMulti('fSize')}
 /* 大小 / 格式改成多选（和设备下拉同一套）：隐藏的 select(multiple) 只存值，
@@ -4543,6 +4559,76 @@ function renderLocPop(){
  pop.appendChild(mk('','全部',DATA.length));
  list.forEach(d=>pop.appendChild(mk(d.place,locLabel(d.place),d.n)));
 }
+/* 视频目录专用「时长」筛选：只在 02_拍摄视频 / 04_其他视频 下显示，多选。 */
+let DUR_SEL=new Set();
+const DUR_BUCKETS=[
+ ['s','≤ 5 秒',5,'le'],
+ ['ss','5–30 秒',30,'le'],
+ ['sm','30 秒–2 分钟',120,'le'],
+ ['lm','2–10 分钟',600,'le'],
+ ['xl','10 分钟以上',0,'gt'],
+ ['na','未知时长',0,'na'],
+];
+function durBucketOf(d){
+ d=+d||0;
+ if(d<=0)return 'na';
+ if(d<=5)return 's';
+ if(d<=30)return 'ss';
+ if(d<=120)return 'sm';
+ if(d<=600)return 'lm';
+ return 'xl';
+}
+function inVideoDirScope(){
+ const p=String(folderFilter||cat||'');
+ return /^(02_拍摄视频|04_其他视频)(\/|$)/.test(p);
+}
+function durSelSet(){const s=$('fDur');return new Set(s?[...s.options].filter(o=>o.selected).map(o=>o.value):[])}
+function syncDurLabel(){
+ DUR_SEL=durSelSet();
+ const btn=$('fDurBtn'),txt=$('fDurText');if(!txt)return;
+ const names=[...DUR_SEL].map(v=>{const b=DUR_BUCKETS.find(r=>r[0]===v);return b?b[1]:v});
+ txt.textContent=!names.length?'全部':(names.length===1?names[0]:names[0]+' 等 '+names.length+' 档');
+ if(btn){
+  btn.title=!names.length?'按时长筛选（可多选，当前全部）':'按时长筛选（当前：'+names.join('、')+'）';
+  btn.classList.toggle('on',names.length>0);
+  const f=btn.closest('.fitem');if(f)f.classList.toggle('on',names.length>0);
+ }
+}
+function durCounts(){
+ const q=$('q')?$('q').value.toLowerCase():'';
+ const cnt={};let total=0;
+ DUR_BUCKETS.forEach(b=>cnt[b[0]]=0);
+ DATA.forEach(x=>{
+  if(!isVideo(x))return;
+  if(!wallMatch(x,q,false,{skipDur:true}))return;
+  const b=durBucketOf(x.dur);if(cnt[b]!==undefined){cnt[b]++;total++}
+ });
+ return {cnt,total};
+}
+function renderDurPop(){
+ const pop=$('fDurPop');if(!pop)return;
+ const sel=durSelSet();const {cnt,total}=durCounts();
+ pop.replaceChildren();
+ const mk=(v,label,n)=>{
+  const b=document.createElement('button');b.type='button';
+  const isAll=(v==='');
+  b.className='opt devopt'+((isAll?!sel.size:sel.has(v))?' on':'');b.dataset.v=v;b.title=label+'（'+n+' 张）';
+  const nm=document.createElement('span');nm.className='devn';nm.textContent=label;
+  const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
+  b.appendChild(nm);b.appendChild(ct);
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=e=>{
+   e.stopPropagation();
+   const s=$('fDur');
+   if(isAll){[...s.options].forEach(o=>o.selected=false)}
+   else{const o=[...s.options].find(x=>x.value===v);if(!o)return;o.selected=!o.selected}
+   renderDurPop();syncDurLabel();syncFilterState();render();
+  };
+  return b;
+ };
+ pop.appendChild(mk('','全部',total));
+ DUR_BUCKETS.forEach(([v,label])=>pop.appendChild(mk(v,label,cnt[v]||0)));
+}
 let locPollTimer=null,locPollDone=false;
 async function pollLocations(){
  if(locPollTimer||locPollDone)return;
@@ -4565,6 +4651,27 @@ async function pollLocations(){
  locPollTimer=setTimeout(tick,600);
 }
 /* 机型是后台慢慢扫出来的：扫完之前先轮询 /api/devices，完事把文件列表重拉一遍拿 cam */
+/* 实况配对/视频时长是后台慢慢扫的：扫完把文件列表重拉一遍拿 liveId 与 dur */
+let livePollTimer=null,livePollDone=false;
+async function pollLive(){
+ if(livePollTimer||livePollDone)return;
+ const tick=async()=>{
+  livePollTimer=null;
+  let j=null;
+  try{j=await (await fetch('/api/live')).json()}catch(e){}
+  if(!j){livePollTimer=setTimeout(tick,5000);return}
+  if(!j.done){livePollTimer=setTimeout(tick,2500);return}
+  livePollDone=true;
+  try{
+   const r=await fetch('/api/files?scope='+scope);
+   if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
+    if($('fDurPop')&&$('fDurPop').classList.contains('show'))renderDurPop();
+    try{TREE=null;const t=await loadTree();if(t)renderTree(t)}catch(e){}
+   }
+  }catch(e){}
+ };
+ livePollTimer=setTimeout(tick,600);
+}
 let devPollTimer=null,devPollDone=false;
 async function pollDevices(){
  if(devPollTimer||devPollDone)return;
@@ -5002,7 +5109,7 @@ async function load(){
  cat='';tagFilter='';folderFilter='';albumFilter=0;albumPrevScope=null;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
- updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();locPollDone=false;pollLocations();renderAlbums();render();
+ updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();locPollDone=false;pollLocations();livePollDone=false;pollLive();renderAlbums();render();
  updateScopeInfo();
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
@@ -5025,6 +5132,7 @@ async function refreshAfterDelete(){
      重开一次轮询（服务端见缺就补），补完再把 cam 带回来重算设备下拉。 */
   devPollDone=false;pollDevices();
   locPollDone=false;pollLocations();
+  livePollDone=false;pollLive();
   /* 删除/导入/移动之后顺带把左栏「最近删除」的张数对齐，不用点进回收站才变 */
   if(typeof refreshTrashCount==='function')refreshTrashCount();
  }catch(e){console.error('refreshAfterDelete',e)}
@@ -5727,6 +5835,7 @@ function passFilter(x,opt){
  const kv=$('fKind').value;
  if(kv==='photo'&&isVideo(x))return false;
  if(kv==='video'&&!isVideo(x))return false;
+ if(!(opt&&opt.skipDur)&&DUR_SEL.size){const b=durBucketOf(x.dur);if(!isVideo(x)||!b||!DUR_SEL.has(b))return false}
  const nv=$('fNote').value;
  if(nv==='yes'&&!x.note)return false;
  if(nv==='no'&&x.note)return false;
@@ -5896,6 +6005,47 @@ async function ensureVideoPreview(x,vid,tok){
  }
  if(tok===lbSeq){$('lbstat').textContent='';lb.classList.remove('loading')}
 }
+/* ---------- 实况照片：灯箱内原地播放配套 MOV（走转码预览通道，HEVC 也能放） ---------- */
+let liveTok=0,livePlaying=false;
+function stopLive(){
+ liveTok++;
+ const v=$('livevid'),im=$('big');
+ if(v){v.onended=null;v.onerror=null;v.onclick=null;try{v.pause()}catch(e){};v.removeAttribute('src');try{v.load()}catch(e){};v.style.display='none'}
+ if(im)im.style.display='';
+ livePlaying=false;
+ const b=$('btnLive');if(b){b.classList.remove('on');b.title='播放实况照片';b.setAttribute('aria-label','播放实况照片')}
+ const st=$('lbstat');if(st&&(st.textContent==='正在加载实况…'||st.textContent==='预览转换中…'))st.textContent='';
+}
+async function toggleLive(){
+ const x=shown[cur];
+ if(!x||!x.liveId||isVideo(x))return;
+ if(livePlaying){stopLive();return}
+ const v=$('livevid'),im=$('big'),b=$('btnLive');
+ if(!v||!im)return;
+ if(lbZoom)setZoom(false);
+ const tok=++liveTok;
+ livePlaying=true;
+ if(b){b.classList.add('on');b.title='停止实况';b.setAttribute('aria-label','停止实况')}
+ im.style.display='none';v.style.display='block';v.muted=false;
+ $('lbstat').textContent='正在加载实况…';
+ const finishErr=()=>{if(tok!==liveTok)return;stopLive();toast('实况播放失败')};
+ v.onended=()=>{if(tok===liveTok)stopLive()};
+ v.onclick=()=>{if(tok===liveTok)stopLive()};
+ try{
+  let j=await (await fetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  if(tok!==liveTok)return;
+  for(let i=0;i<180&&j&&j.status==='preparing';i++){
+   await new Promise(r=>setTimeout(r,400));
+   if(tok!==liveTok)return;
+   j=await (await fetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  }
+  if(tok!==liveTok)return;
+  if(!j||j.status!=='ready'){finishErr();return}
+  $('lbstat').textContent='';
+  v.src='/videopreview/'+x.liveId+'?t='+Date.now();
+  try{await v.play()}catch(e){try{v.muted=true;await v.play()}catch(_){finishErr()}}
+ }catch(e){if(tok===liveTok)finishErr()}
+}
 function openLb(id){
  const prev=shown[cur],prevIdx=cur,tok=++lbSeq;
  cur=shown.findIndex(x=>x.id===id);if(cur<0){cur=prevIdx;return}const x=shown[cur];if(!x)return;
@@ -5916,6 +6066,8 @@ function openLb(id){
  im.onload=null;im.onerror=null;
  vid.onplaying=null;vid.onloadeddata=null;vid.onerror=null;
  try{vid.pause()}catch(e){}
+ stopLive();
+ const lvb=$('btnLive');if(lvb)lvb.classList.toggle('show',!!(!isVid&&x.liveId));
  /* 视频没有"适应/1:1"，但沉浸和全屏照样要用：只藏前面两档和分隔线 */
  $('btnFit').style.display=isVid?'none':'';$('btnRaw').style.display=isVid?'none':'';
  $('btnRot').style.display=isVid?'none':'';
@@ -5952,7 +6104,7 @@ function openLb(id){
  }
  prefetchAround(cur);
  $('lbname').textContent=x.name;
- $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB'+(isVid&&x.dur?' · '+fmtDur(x.dur):'');
+ $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB'+(isVid&&x.dur?' · '+fmtDur(x.dur):'')+(x.liveId?' · 实况':'');
  $('noteInput').value=x.note||'';$('tagInput').value='';
  /* 按钮是图标：状态只切 class/title，别往按钮里写文字（会把 SVG 顶掉，变成两行字） */
  $('btnHide').classList.toggle('hid',isHidden(x));
@@ -6868,10 +7020,12 @@ $('btnLbPick').onclick=()=>{const x=shown[cur];if(!x)return;
 $('btnImmersive').onclick=()=>setImmersive(!immersive);
 $('btnScreenFull').onclick=()=>toggleScreenFull();
 $('btnBackLb').onclick=()=>closeLb();
+$('btnLive').onclick=toggleLive;
 /* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
 let lbTempId=null;
 function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
  mpvClose();
+ stopLive();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
  l.classList.remove('show','loading','bad');$('big').src='';$('lbstat').textContent='';$('btnFit').style.display='';$('btnRaw').style.display='';
  lbRawOn=false;lbRawId=null;
@@ -7468,6 +7622,7 @@ $('q').oninput=()=>{
 /* 设备是多选下拉：点开时按当前选中项重画一遍，点选项不收起弹层 */
 $('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains('show'))renderDevPop();togglePop('fDevPop','fDevBtn')};
 $('fLocBtn').onclick=e=>{e.stopPropagation();if(!$('fLocPop').classList.contains('show'))renderLocPop();togglePop('fLocPop','fLocBtn')};
+$('fDurBtn').onclick=e=>{e.stopPropagation();if(!$('fDurPop').classList.contains('show'))renderDurPop();togglePop('fDurPop','fDurBtn')};
 $('fTagBtn').onclick=e=>{e.stopPropagation();if(!$('fTagPop').classList.contains('show'))renderTagPop();togglePop('fTagPop','fTagBtn')};
 $('fDateBtn').onclick=e=>{e.stopPropagation();if(!$('fDatePop').classList.contains('show'))renderDatePop();togglePop('fDatePop','fDateBtn')};
 $('fMonBtn').onclick=e=>{e.stopPropagation();if(!DATE_SEL.y)return;if(!$('fMonPop').classList.contains('show'))renderMonPop();togglePop('fMonPop','fMonBtn')};
@@ -7485,7 +7640,7 @@ $('cmpAReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{
 $('cmpBReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
-$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);[...$('fLoc').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={y:0,m:0};renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();renderLocPop();syncSelLabels();syncFilterState();render()};
+$('fReset').onclick=()=>{setRates([0,1,2,3,4,5]);$('fKind').value='';['fSize','fExt'].forEach(id=>{[...$(id).options].forEach(o=>o.selected=false);renderMultiPop(id)});[...$('fDev').options].forEach(o=>o.selected=false);[...$('fLoc').options].forEach(o=>o.selected=false);$('fNote').value='';[...$('fDur').options].forEach(o=>o.selected=false);renderDurPop();syncDurLabel();[...$('fTag').options].forEach(o=>o.selected=false);DATE_SEL={y:0,m:0};renderTagPop();syncTagLabel();renderDatePop();renderMonPop();syncDateLabel();renderDevPop();renderLocPop();syncSelLabels();syncFilterState();render()};
 $('btnTagBar').onclick=()=>{settings.tagBar=!(settings.tagBar!==false);saveSettings();applySettings();measureLayout()};   /* 再点一次收回去 */
 $('btnFilter').onclick=()=>{$('filters').classList.toggle('show');syncFilterState();measureLayout()};
 /* 打标：点图标只把输入框浮出来（同「加入相册」）；回车才打标，再点图标 = 取消打标 */
@@ -7703,9 +7858,9 @@ $('batchDel').onclick=async()=>{
   clearDeletingMarks();
   if(fails.length){
    const why=(fails[0]&&fails[0][1])||'未知原因';
-   toast('已删除 '+okPaths.length+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
+   toast('已删除 '+doneIds.length+' 张；失败 '+fails.length+' 张（'+why+'）'+(fails.length>1?' 等':''));
   }else{
-   toast('已删除 '+okPaths.length+' 张到回收站',{label:'撤销',keep:8000,fn:()=>undoDelete(j.token)});
+   toast('已删除 '+doneIds.length+' 张到回收站',{label:'撤销',keep:8000,fn:()=>undoDelete(j.token)});
   }
   schedulePurge(j.token);
   refreshAfterDelete();
@@ -8112,6 +8267,7 @@ async function refreshAfterImport(){
      前端必须重新盯 /api/devices，扫完把带 cam 的文件列表重拉一遍，否则设备筛选一直用旧的 cam。 */
   devPollDone=false;pollDevices();
   locPollDone=false;pollLocations();
+  livePollDone=false;pollLive();
  }catch(e){console.error('refreshAfterImport',e)}
 }
 $('btnImportPhotos').onclick=openImport;
@@ -8227,8 +8383,8 @@ function setView(patch){
  if('sortKey' in patch&&patch.sortKey!==view.sortKey){groupFilter='';groupFilterLabel=''}
  Object.assign(view,patch);saveView();applyView();render()}
 const POP_PAIRS=[['layoutPop','btnLayout'],['sortPop','btnSort'],['infoPop','btnInfo'],['fRatingPop','fRatingBtn'],
- ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fDevPop','fDevBtn'],['fLocPop','fLocBtn'],['fNotePop','fNoteBtn'],['fTagPop','fTagBtn'],['fDatePop','fDateBtn'],['fMonPop','fMonBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
-const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDevPop','fLocPop','fNotePop','fTagPop','fDatePop','fMonPop','setThemePop','setLibPop']);
+ ['fKindPop','fKindBtn'],['fSizePop','fSizeBtn'],['fExtPop','fExtBtn'],['fDevPop','fDevBtn'],['fLocPop','fLocBtn'],['fDurPop','fDurBtn'],['fNotePop','fNoteBtn'],['fTagPop','fTagBtn'],['fDatePop','fDateBtn'],['fMonPop','fMonBtn'],['setThemePop','setThemeBtn'],['setLibPop','setLibBtn']];
+const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDevPop','fLocPop','fDurPop','fNotePop','fTagPop','fDatePop','fMonPop','setThemePop','setLibPop']);
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
@@ -8249,7 +8405,7 @@ function placePop(pop,btn){
 /* 这几个按钮的 .on 表示「这个筛选条件生效中」，由筛选值决定，不能在关弹层时被一律摘掉
    ——否则选完「大小 1–5MB」或「设备 …」，一点别处收起菜单，蓝色就变回灰字（用户："筛选栏又没有激活颜色了"）。
    布局/排序/信息那几个按钮的 .on 表示「弹层正开着」，仍照旧跟着开关走。 */
-const POP_STATE_BTNS=new Set(['fRatingBtn','fKindBtn','fSizeBtn','fExtBtn','fDevBtn','fLocBtn','fNoteBtn']);
+const POP_STATE_BTNS=new Set(['fRatingBtn','fKindBtn','fSizeBtn','fExtBtn','fDevBtn','fLocBtn','fDurBtn','fNoteBtn']);
 function popBtnsSync(){
  POP_PAIRS.forEach(([p,b])=>{const btn=$(b);if(!btn)return;
   if(POP_STATE_BTNS.has(b))return;                      /* 筛选值按钮交给 syncFilterState */

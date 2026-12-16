@@ -597,14 +597,27 @@ def _win_create_process(argv, timeout_ms=1800000, err_file=None):
     桌面程序里 pywebview 起窗口后，subprocess.run 会诡异地返回 rc=5（连 cmd /c exit 0
     都是），但 CreateProcessW 直接调用正常。stderr 写到 err_file 供调用方读取。"""
     k32 = ctypes.windll.kernel32
+    # 显式声明 64 位安全句柄类型，并让输出文件句柄可被 child 继承；
+    # 否则 ffmpeg 的 stderr 写不到文件，探测结果永远是空（旧缓存全是 dur=0 的原因）。
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                wintypes.HANDLE]
+    k32.SetHandleInformation.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD]
+    k32.SetHandleInformation.restype = wintypes.BOOL
+    k32.CreateProcessW.restype = wintypes.BOOL
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
     si = _STARTUPINFOW()
     si.cb = ctypes.sizeof(si)
     pi = _PROCESS_INFORMATION()
     h_err = None
     if err_file:
-        h_err = k32.CreateFileW(ctypes.c_wchar_p(err_file), 0x40000000, 1, None,
+        h_err = k32.CreateFileW(err_file, 0x40000000, 1, None,
                                 4, 0x80, None)  # GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS
-    if h_err and h_err != ctypes.c_void_p(-1).value:
+    if h_err and h_err != wintypes.HANDLE(-1).value:
+        k32.SetHandleInformation(h_err, 1, 1)  # HANDLE_FLAG_INHERIT
         si.dwFlags |= 0x100  # STARTF_USESTDHANDLES
         si.hStdOutput = h_err
         si.hStdError = h_err
@@ -732,6 +745,230 @@ def video_meta(path, refresh=False):
         _VMETA[key] = info
         save_videometa()
     return info
+
+
+
+# ---------- iOS Live Photo（实况照片）配对 ----------
+# iPhone 导入后，HEIC 在 01_拍摄照片，配套的动态 MOV 落在 02_拍摄视频。
+# MOV 携带 com.apple.quicktime.content.identifier，HEIC/JPEG 的元数据里也写着同一个 UUID；
+# 用这个做配对，比只按文件名可靠（不同年份的 IMG_xxxx 会重号）。
+LIVE = os.path.join(BASE_DIR, "live_cache.json")
+LIVE_IMG_EXT = {".heic", ".heif", ".jpg", ".jpeg"}
+LIVE_VID_EXT = {".mov", ".mp4", ".m4v"}
+_live_lock = threading.Lock()
+_live_busy = [False]
+_live_scanned_sig = [""]
+_live_s2v = {}       # 照片 fid -> 实况视频 fid
+_live_v2s = {}       # 实况视频 fid -> 照片 fid
+
+
+def load_live():
+    global _live_s2v, _live_v2s
+    try:
+        with open(LIVE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        raw = {}
+    s2v = raw.get("s2v") if isinstance(raw, dict) else {}
+    if not isinstance(s2v, dict):
+        s2v = {}
+    _live_s2v = {str(k): str(v) for k, v in s2v.items() if k and v}
+    _live_v2s = {}
+    for k, v in _live_s2v.items():
+        _live_v2s.setdefault(v, k)
+
+
+def save_live():
+    try:
+        tmp = LIVE + ".tmp"
+        with _live_lock:
+            data = {"s2v": dict(_live_s2v)}
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, LIVE)
+    except Exception:
+        pass
+
+
+def _parse_video_probe(s):
+    """解析 ffmpeg -i 的 stderr，顺带取 Apple 实况内容标识。"""
+    info = {"dur": 0.0, "w": 0, "h": 0, "vc": "", "ac": "",
+            "ci": "", "probed": True}
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", s or "")
+    if m:
+        info["dur"] = round(int(m.group(1)) * 3600 + int(m.group(2)) * 60
+                            + float(m.group(3)), 2)
+    m = re.search(r"Video:\s*([^,\n]+)", s or "")
+    if m:
+        info["vc"] = m.group(1).strip()
+    m = re.search(r"Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b", s or "")
+    if m:
+        info["w"], info["h"] = int(m.group(1)), int(m.group(2))
+    info["ac"] = "yes" if re.search(r"Audio:\s", s or "") else ""
+    vline = next((l for l in (s or "").splitlines() if "Video:" in l), "")
+    if "arib-std-b67" in vline or "smpte2084" in vline or \
+       "bt2020" in vline or "smpte432" in vline:
+        info["hdr"] = True
+    m = re.search(r"com\.apple\.quicktime\.content\.identifier:\s*([0-9A-Fa-f-]{36})", s or "")
+    if m:
+        info["ci"] = m.group(1).upper()
+    return info
+
+
+def _probe_video_raw(path):
+    """独立探测一个视频（用唯一日志文件，允许线程池并发）。"""
+    ff = ffmpeg_exe()
+    if not ff:
+        return ""
+    ef = os.path.join(tempfile.gettempdir(),
+                      "pw_probe_%d_%d.log" % (threading.get_ident(), time.time_ns()))
+    try:
+        _win_create_process([ff, "-hide_banner", "-i", path], timeout_ms=30000, err_file=ef)
+        with open(ef, encoding="utf-8", errors="ignore") as f:
+            return f.read()
+    except Exception:
+        return ""
+    finally:
+        try:
+            if os.path.exists(ef):
+                os.remove(ef)
+        except Exception:
+            pass
+
+
+def _file_has_ci(path, ci):
+    if not ci:
+        return False
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        return ci.upper().encode("ascii") in data.upper()
+    except Exception:
+        return False
+
+
+def start_live_worker():
+    """后台补齐视频时长并扫描实况配对；完成后 /api/files 会重新组装。"""
+    with _live_lock:
+        if _live_busy[0]:
+            return
+        _live_busy[0] = True
+
+    def run():
+        changed = False
+        try:
+            files, _ = snapshot()
+            with _live_lock:
+                _live_scanned_sig[0] = _files_sig()
+            imgs, vids = {}, []
+            for p in files:
+                ext = os.path.splitext(p)[1].lower()
+                if ext in LIVE_IMG_EXT:
+                    imgs.setdefault(os.path.splitext(os.path.basename(p))[0].lower(), []).append(p)
+                elif ext in LIVE_VID_EXT:
+                    vids.append(p)
+            todo = []
+            for vp in vids:
+                vk = fid(vp)
+                with _VLOCK:
+                    vm = _VMETA.get(vk) or {}
+                if not vm.get("probed") or (not vm.get("dur") and not vm.get("vc")):
+                    stem = os.path.splitext(os.path.basename(vp))[0].lower()
+                    todo.append((vp, vk, imgs.get(stem) or []))
+            if todo:
+                def one(item):
+                    vp, vk, cands = item
+                    return vk, _parse_video_probe(_probe_video_raw(vp))
+                with ThreadPoolExecutor(max_workers=4) as ex:
+                    for i, (vk, info) in enumerate(ex.map(one, todo)):
+                        with _VLOCK:
+                            _VMETA[vk] = info
+                        if (i + 1) % 200 == 0:
+                            save_videometa()
+                save_videometa()
+                changed = True
+            pairs_changed = False
+            for vp in vids:
+                vk = fid(vp)
+                stem = os.path.splitext(os.path.basename(vp))[0].lower()
+                cands = imgs.get(stem) or []
+                if not cands:
+                    continue
+                with _VLOCK:
+                    vm = _VMETA.get(vk) or {}
+                ci = str(vm.get("ci") or "").upper()
+                if not ci:
+                    continue
+                with _live_lock:
+                    if _live_v2s.get(vk):
+                        continue
+                found = ""
+                for im in cands:
+                    ik = fid(im)
+                    with _live_lock:
+                        if _live_s2v.get(ik) == vk:
+                            found = ik
+                            break
+                    if _file_has_ci(im, ci):
+                        found = ik
+                        break
+                if found:
+                    with _live_lock:
+                        _live_s2v[found] = vk
+                        _live_v2s[vk] = found
+                    pairs_changed = True
+            if pairs_changed:
+                save_live()
+                changed = True
+        except Exception:
+            traceback.print_exc()
+        finally:
+            with _live_lock:
+                _live_busy[0] = False
+            if changed:
+                _invalidate_files()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def live_json():
+    files, _ = snapshot()
+    vids = [p for p in files if os.path.splitext(p)[1].lower() in LIVE_VID_EXT]
+    with _VLOCK:
+        meta = dict(_VMETA)
+    missing = sum(1 for p in vids
+                  if not (meta.get(fid(p)) or {}).get("probed")
+                  or (not (meta.get(fid(p)) or {}).get("dur")
+                      and not (meta.get(fid(p)) or {}).get("vc")))
+    with _live_lock:
+        busy = bool(_live_busy[0])
+        pairs = len(_live_s2v)
+    # 文件索引变了（新导入/移动/删除）才重新检查一次配对；已有缓存时很快。
+    sig = _files_sig()
+    with _live_lock:
+        scanned = _live_scanned_sig[0]
+    if not busy and (missing > 0 or sig != scanned):
+        _invalidate_files()
+        start_live_worker()
+        busy = True
+    return {"ok": True, "total": len(vids), "missing": missing,
+            "busy": busy, "done": missing == 0 and not busy, "pairs": pairs}
+
+
+def _expand_live_paths(paths):
+    """删实况照片时把配套的动态 MOV 一起删，避免留下孤立的短视频。"""
+    out, seen = [], set()
+    for p in paths or []:
+        if p not in seen:
+            out.append(p); seen.add(p)
+    for p in list(out):
+        with _live_lock:
+            vk = _live_s2v.get(fid(p))
+        if not vk:
+            continue
+        vp = IDMAP.get(vk)
+        if vp and vp in PATHSET and os.path.isfile(vp) and vp not in seen:
+            out.append(vp); seen.add(vp)
+    return out
 
 
 def video_thumb(path):
@@ -1429,6 +1666,7 @@ def init_db():
     load_shots()
     load_gps()
     load_videometa()
+    load_live()
     con = sqlite3.connect(DB)
     con.execute("""CREATE TABLE IF NOT EXISTS tags (
         path TEXT PRIMARY KEY,
@@ -1665,7 +1903,7 @@ def delete_stage(paths):
     页面上的「8 秒可撤销」和设置里的「最近删除」用的是同一份台账。"""
     snap_auto()
     batch = datetime.now().strftime("%Y%m%d-%H%M%S")
-    moved, failed = trash_send(paths, batch)
+    moved, failed = trash_send(_expand_live_paths(paths), batch)
     return {"ok": True, "token": batch, "moved": moved, "failed": failed}
 
 
@@ -2163,6 +2401,8 @@ def _build_files_json(scope):
     miss_cam = 0
     miss_sd = 0
     miss_geo = 0
+    miss_live = 0
+    present = {fid(x) for x in files}
     for p in files:
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         top = rel.split("/")[0]
@@ -2179,6 +2419,16 @@ def _build_files_json(scope):
             miss_cam += 1
         dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
         vm = _VMETA.get(fk) or {}
+        is_vid = os.path.splitext(p)[1].lower() in VIDEO_EXT
+        if is_vid and (not vm.get("probed") or (not vm.get("dur") and not vm.get("vc"))):
+            miss_live += 1
+        with _live_lock:
+            live_of = _live_v2s.get(fk) if is_vid else None
+            live_id = "" if is_vid else _live_s2v.get(fk, "")
+        if live_of and live_of in present:
+            continue                     # 已配对的动态 MOV 不单独上墙/进视频目录
+        if live_id and live_id not in present:
+            live_id = ""
         if not dw:
             miss += 1
         ow, oh = _origd.get(fk, (0, 0))
@@ -2209,9 +2459,11 @@ def _build_files_json(scope):
             "note": t["note"],
             "w": dw, "h": dh,
             "ow": ow, "oh": oh,
-            "video": os.path.splitext(p)[1].lower() in VIDEO_EXT,
+            "video": is_vid,
             "dur": vm.get("dur", 0), "vc": vm.get("vc", ""),
             "hdr": bool(vm.get("hdr")),
+            "liveId": live_id,
+            "liveDur": ((_VMETA.get(live_id) or {}).get("dur", 0) if live_id else 0),
             "cam": _devs.get(fk, ""),
             "sd": sd or "",
             "place": (gv.get("area", "") if isinstance(gv, dict) else ""),
@@ -2227,6 +2479,8 @@ def _build_files_json(scope):
         start_shots_worker()     # 有文件还没读拍摄日就补（拍摄时间分组全靠它准）
     if miss_geo:
         start_geo_worker()       # 有文件还没扫 GPS 地点就补（地点筛选靠它）
+    if miss_live:
+        start_live_worker()      # 视频时长/实况配对没齐就后台补
     return items
 
 
@@ -5976,6 +6230,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/devices":
             self.send_json(devices_json())
             return
+        if path == "/api/live":
+            self.send_json(live_json())
+            return
         if path == "/api/locations":
             self.send_json(locations_json())
             return
@@ -6578,7 +6835,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "文件不存在或不在图片库中"})
                 return
             snap_auto()
-            moved, failed = trash_send([p])
+            moved, failed = trash_send(_expand_live_paths([p]))
             if not moved:
                 self.send_json({"ok": False, "error": (failed[0][1] if failed else "删除失败")})
                 return
@@ -6654,7 +6911,7 @@ class Handler(BaseHTTPRequestHandler):
             paths = d.get("paths", [])
             if paths:
                 snap_auto()
-            moved, failed = trash_send(paths)
+            moved, failed = trash_send(_expand_live_paths(paths))
             self.send_json({"ok": True, "deleted": moved, "count": len(moved), "failed": failed})
             return
         if u.path == "/api/sync":
