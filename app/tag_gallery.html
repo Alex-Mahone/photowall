@@ -530,6 +530,10 @@ html.rz-nofx .card img{transition:none!important}
 .card .pick svg path{opacity:0}
 .card.sel .pick svg path{opacity:1}
 .card .badge-hidden{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;z-index:3;line-height:1.5}   /* 右上让给勾选框，角标挪到左上 */
+/* 列表视图的 44px 小缩略图也要保留「隐藏」角标，并按同一套左上角标语言缩小显示 */
+.card.list .badge-hidden{display:inline-block;top:2px;left:2px;font-size:8px;line-height:12px;padding:0 4px;border-radius:4px;z-index:4}
+/* 列表视图缩略图很小，隐藏图再压到 0.4 会白成占位；保留完整缩略图，只靠角标提示隐藏 */
+.card.list.is-hidden img{opacity:1}
 .card .badge-vid{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:10px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
 /* RAW 角标本身就是切换按钮：默认画 JPEG、点一下换成同名 RAW 原片，再点切回 */
 .card .badge-raw{position:absolute;bottom:7px;right:7px;z-index:4;line-height:1.5;font-size:9.5px;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);border-radius:4px;padding:1px 5px;border:0;font-family:inherit;cursor:pointer;transition:background .15s,color .15s}
@@ -570,7 +574,7 @@ html.rz-nofx .card img{transition:none!important}
 /* 列表可选列：表头与行共用同一组固定宽度类，名称列弹性吃剩余宽度 */
 .card.list .lcol,#listHead .lcol{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lc-dim{width:86px}.lc-ext{width:48px}.lc-rating{width:68px}.lc-album{width:96px}.lc-place{width:120px}
-.card.list .badge-hidden,.card.list .badge-stars,.card.list .badge-vid,.card.list .badge-live,.card.list .brbadges{display:none}
+.card.list .badge-stars,.card.list .badge-vid,.card.list .badge-live,.card.list .brbadges{display:none}
 /* 列表吸顶表头：滚到任何位置都贴住顶部工具条下面。列宽与 .card.list 完全同参
    （44 缩略图 + 11 间距 + 名称弹性 + 日期右对齐 + 12 内边距）才能对得上 */
 #listHead{position:sticky;z-index:6;display:none;align-items:center;gap:11px;height:30px;
@@ -1217,6 +1221,14 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
+/* 带开关的设置卡默认折叠：一行只留「标题 + 开关」，点标题行再展开说明 */
+.set-fold-head{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;user-select:none}
+.set-fold-head .title{margin-bottom:0;flex:1;min-width:0}
+.set-fold-head::before{content:"▸";flex:none;order:-1;width:10px;font-size:10px;color:var(--sub);transition:transform .15s ease}
+.set-fold.open .set-fold-head::before{transform:rotate(90deg)}
+.set-fold .desc{display:none}
+.set-fold.open .desc{display:block}
+.set-fold .desc b{font-weight:600;color:var(--fg)}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* 设置面板里的按钮一律不折行：面板窄，按钮文字被挤成两行很丑；
    一行放不下就让调用处自己换行（见「启动时默认展示」那行） */
@@ -1644,8 +1656,10 @@ body.trashview #reviewBar{display:none!important}
 .pg-yr .y{width:42px;flex:none;color:var(--fg);font-weight:500}
 .pg-yr .b{flex:1;height:6px;border-radius:99px;background:var(--border);overflow:hidden}
 .pg-yr .b i{display:block;height:100%;background:var(--accent);opacity:.8}
-.pg-yr .n{width:86px;flex:none;text-align:right;color:var(--sub)}
+.pg-yr .n{min-width:148px;flex:none;text-align:right;color:var(--sub);white-space:nowrap}
 .pg-yr .n em{font-style:normal;opacity:.55;margin:0 3px}
+.pg-yr .n small{font-size:10px;font-weight:400;color:var(--sub);opacity:.82}
+.tp-stats b small{font-size:10.5px;font-weight:400;color:var(--sub);letter-spacing:0}
 .pg-yr.done .b i{background:#3fa46a}
 .pg-yr.done .n{color:#3fa46a}
 .tr-list{display:flex;flex-direction:column;gap:8px}
@@ -1963,12 +1977,17 @@ body.trashview #reviewBar{display:none!important}
     <div class="syncbox" id="lrbbox"></div>
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </div>
-  <div class="set-item">
-    <span class="title">浏览辅助</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
-    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
-    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
-    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">右侧时间轴</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
+    <div class="desc">右侧时间轴（点年份跳到那一年）在窗口最右边，每条刻度是一个月份，鼠标停住看张数。</div>
+  </div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
+    <div class="desc">只在本目录内「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「RAW」，RAW 文件本身不动、也不删，关掉开关就恢复各占一格。</div>
+  </div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
+    <div class="desc">文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），视频时长、RAW 角标并排保留。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -1976,19 +1995,16 @@ body.trashview #reviewBar{display:none!important}
     <div class="syncbox" id="snapList" style="margin-top:8px"></div>
     <div class="desc">tags.db 是标签、评分、备注的唯一数据源。程序启动后自动拍一张、每次批量删除前也补拍一张（同一小时内只拍一次），保留最近 12 张。点某一张回滚——回滚前会先把当前库另存一张，点错也能回去。</div>
   </div>
-  <div class="set-item">
-    <span class="title">删除前二次确认</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">删除前二次确认</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
     <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
   </div>
-  <div class="set-item">
-    <span class="title">更多动效</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除覆盖动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">更多动效</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
     <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位。关闭则回到静止的蓝灰色边框，删除直接消失（不做动画）。</div>
   </div>
-  <div class="set-item">
-    <span class="title">显示隐藏图片</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">临时查看已隐藏的图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
+  <div class="set-item set-fold">
+    <div class="set-fold-head"><span class="title">显示隐藏图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
     <div class="desc">带「<b id="hiddenTagName">隐藏</b>」标签的图片默认不显示，不会删除原片。这里是唯一入口：打开后它们会重新出现并带「隐藏」标记，关闭即恢复隐藏；大图里点「隐藏此图」或批量栏可一键打标/取消。</div>
   </div>
   <div class="set-item">
@@ -2050,7 +2066,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="pg-bar"><i id="pgFill" style="width:0"></i></div>
     <div class="tp-stats">
      <div><b id="pgTagged">—</b><span>已打标</span></div>
-     <div title="文件数：图库索引里的全部文件数，含配套 RAW、实况 MOV 等；照片墙上实际展示的卡片数另见左栏「格子数」"><b id="pgTotal">—</b><span>文件数</span></div>
+     <div title="格子数：照片墙上实际展示的卡片数（RAW+JPEG 合并、实况配套 MOV 不占格）；括号里是文件数"><b id="pgTotal">—</b><span>格子数</span></div>
      <div><b id="pgRated">—</b><span>已评分</span></div>
     </div>
    </div>
@@ -7768,7 +7784,28 @@ window.addEventListener('resize',closeEditMenu);
  window.__lbMenuClose=closeMenu;
 })();
 
+function searchHotkeyAllowed(){
+ if($('panel')&&$('panel').classList.contains('show'))return false;
+ if($('toolsPage')&&$('toolsPage').classList.contains('show'))return false;
+ if($('lb')&&$('lb').classList.contains('show'))return false;
+ if($('tlb')&&$('tlb').classList.contains('show'))return false;
+ if($('icoEdit')&&$('icoEdit').classList.contains('show'))return false;
+ if($('icoPanel')&&$('icoPanel').classList.contains('show'))return false;
+ if($('infoPick')&&$('infoPick').classList.contains('show'))return false;
+ if($('exifMore')&&$('exifMore').classList.contains('show'))return false;
+ if($('albumPop')&&$('albumPop').classList.contains('show'))return false;
+ if($('movePop')&&$('movePop').classList.contains('show'))return false;
+ if($('batch')&&$('batch').classList.contains('tagopen'))return false;
+ return true;
+}
 document.onkeydown=e=>{
+ /* 搜索快捷键：Ctrl+F / 直接按 / 聚焦搜索框，Esc 由下面已有分支清空 */
+ const _mod=(e.ctrlKey||e.metaKey)&&!e.altKey;
+ const _typing=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')||!!(e.target&&e.target.isContentEditable);
+ if(searchHotkeyAllowed()){
+  if(_mod&&(e.key==='f'||e.key==='F')){e.preventDefault();const qi=$('q');if(qi){qi.focus();qi.select()}return}
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!_typing){e.preventDefault();const qi=$('q');if(qi){qi.focus();qi.select()}return}
+ }
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
  if($('delConfirm').classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();closeDelConfirm(false)}
@@ -9538,31 +9575,84 @@ function openTools(){
 function closeTools(){const d=$('toolsPage');d.classList.remove('show');d.setAttribute('aria-hidden','true')}
 $('btnCloseTools').onclick=closeTools;
 $('toolsPage').onclick=e=>{if(e.target===$('toolsPage'))closeTools()};
+/* 设置面板里带开关的卡片：点标题行展开/收起说明；点开关本身只切开关 */
+document.addEventListener('click',e=>{
+ const head=e.target&&e.target.closest&&e.target.closest('#panel .set-fold .set-fold-head');
+ if(!head)return;
+ if(e.target.closest('.switch'))return;
+ head.parentElement.classList.toggle('open');
+ head.setAttribute('aria-expanded',head.parentElement.classList.contains('open')?'true':'false');
+});
+document.querySelectorAll('#panel .set-fold .set-fold-head').forEach(h=>{
+ h.setAttribute('role','button');h.setAttribute('tabindex','0');h.setAttribute('aria-expanded','false');
+ h.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  if(e.target.closest('.switch'))return;
+  e.preventDefault();h.click();
+ });
+});
 
+function progressYearOf(x){
+ const p=String(x.path||'');
+ const m=/[\\/]((?:19|20)\d\d)[\\/]/.exec(p);
+ if(m)return m[1];
+ const sd=String(x.sd||'');
+ if(sd.length>=4&&/^(?:19|20)\d\d/.test(sd))return sd.slice(0,4);
+ return '未标年份';
+}
+/* 整理进度按「墙面格子数」算：和墙上一致，配对 RAW 不另算一格、配套实况 MOV 本来就不在 DATA 里；
+   隐藏图默认不上墙，也不计。返回每个年份和全库的格子数 / 已打标 / 已评分。 */
+function progressGridStats(){
+ ensureRawPairs();
+ const hn=hiddenName();
+ const by=new Map();
+ let total=0,tagged=0,rated=0;
+ const bump=(y,hasT,hasR)=>{
+  let d=by.get(y);if(!d){d={total:0,tagged:0,rated:0};by.set(y,d)}
+  d.total++;if(hasT)d.tagged++;if(hasR)d.rated++;
+  total++;if(hasT)tagged++;if(hasR)rated++;
+ };
+ for(const x of DATA){
+  if(isPairedRaw(x))continue;
+  if(hn&&(x.tags||[]).includes(hn))continue;
+  bump(progressYearOf(x),(x.tags||[]).length>0,(+x.rating||0)>0);
+ }
+ return {by,total,tagged,rated};
+}
 async function loadProgress(){
  try{
   const j=await (await fetch('/api/progress')).json();
   if(!j.ok)return;
-  const pct=j.total?Math.round(j.tagged*100/j.total):0;
-  $('pgBig').innerHTML=(j.untagged||0).toLocaleString()+'<small>张还没打标</small>';
+  const hasData=!!(typeof DATA!=='undefined'&&DATA&&DATA.length);
+  const gs=hasData?progressGridStats():null;
+  const gTotal=gs?gs.total:j.total;
+  const gTagged=gs?gs.tagged:j.tagged;
+  const gRated=gs?gs.rated:(j.rated||0);
+  const gUntagged=Math.max(0,gTotal-gTagged);
+  const pct=gTotal?Math.round(gTagged*100/gTotal):0;
+  $('pgBig').innerHTML=gUntagged.toLocaleString()+'<small>张还没打标</small>';
   $('pgFill').style.width=pct+'%';
   $('pgPct').textContent=pct+'%';
-  $('pgTagged').textContent=j.tagged.toLocaleString();
-  $('pgTotal').textContent=j.total.toLocaleString();
-  $('pgRated').textContent=(j.rated||0).toLocaleString();
+  $('pgTagged').textContent=gTagged.toLocaleString();
+  $('pgTotal').innerHTML=hasData?(gTotal.toLocaleString()+'<small>（文件 '+j.total.toLocaleString()+'）</small>'):j.total.toLocaleString();
+  $('pgRated').textContent=gRated.toLocaleString();
   /* 未进相册的张数标在按钮上：相册是前端拿 albumMap 记的，这里直接数一遍内存里的图 */
   const bn=$('pgReviewNoAlbum');
   if(bn){let nb=0;try{nb=wallCount(true)}catch(e){}
    bn.textContent='只看未入相册（'+nb.toLocaleString()+'）';}
   const box=$('pgYears');box.replaceChildren();
   (j.years||[]).filter(y=>/^\d{4}$/.test(y.year)).slice(0,14).forEach(y=>{
-   const p=y.total?Math.round(y.tagged*100/y.total):0;
+   const gy=gs&&gs.by.get(y.year);
+   const yTotal=gy?gy.total:y.total;
+   const yTagged=gy?gy.tagged:y.tagged;
+   const p=yTotal?Math.round(yTagged*100/yTotal):0;
    const row=document.createElement('div');
-   row.className='pg-yr'+(y.total&&y.tagged>=y.total?' done':'');
-   row.title='筛选 '+y.year+' 年 · 已打标 '+y.tagged+' / 文件数 '+y.total;
+   row.className='pg-yr'+(yTotal&&yTagged>=yTotal?' done':'');
+   row.title='筛选 '+y.year+' 年 · 已打标 '+yTagged.toLocaleString()+' / 格子数 '+yTotal.toLocaleString()+'（文件数 '+y.total.toLocaleString()+'）';
    row.innerHTML='<span class="y">'+esc(y.year)+'</span>'
     +'<span class="b"><i style="width:'+p+'%"></i></span>'
-    +'<span class="n">'+(y.tagged||0).toLocaleString()+'<em>/</em>'+(y.total||0).toLocaleString()+'</span>';
+    +'<span class="n">'+yTagged.toLocaleString()+'<em>/</em>'+yTotal.toLocaleString()
+    +'<small>（文件 '+y.total.toLocaleString()+'）</small></span>';
    row.onclick=()=>{applyYearFilter(y.year);closeTools()};
    box.appendChild(row);
   });
