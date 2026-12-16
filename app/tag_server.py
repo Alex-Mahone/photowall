@@ -44,6 +44,8 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 # 打包后数据/HTML 跟随 exe 所在目录，改 HTML 无需重打包
 BASE_DIR = os.environ.get("PHOTOWALL_DATA_DIR", HERE)
 BOOT_T0 = time.time()
+_BOOT_LOG_LOCK = threading.Lock()
+_BOOT_EVENTS_LOGGED = set()
 
 
 def boot_log(msg):
@@ -6916,8 +6918,14 @@ class Handler(BaseHTTPRequestHandler):
                 d = json.loads(body) if body.strip() else {}
                 ev = str(d.get("event") or "")
                 if ev in ("data: ready", "ui: first_paint"):
-                    boot_log(ev)
-                    self.send_json({"ok": True})
+                    fresh = False
+                    with _BOOT_LOG_LOCK:
+                        if ev not in _BOOT_EVENTS_LOGGED:
+                            _BOOT_EVENTS_LOGGED.add(ev)
+                            fresh = True
+                    if fresh:
+                        boot_log(ev)   # 每次启动只记第一次，刷新页面/自检不再追加
+                    self.send_json({"ok": True, "logged": fresh})
                 else:
                     self.send_json({"ok": False, "error": "unknown event"})
             except Exception as e:
