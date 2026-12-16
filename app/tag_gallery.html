@@ -7262,7 +7262,15 @@ function switchLbSrc(){
  drawExif(lbRawOn?raw:x);
  im.style.visibility='hidden';
  im.onload=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
- im.onerror=()=>{im.style.visibility='';toast('RAW 预览取不到，已退回 JPEG')};
+ im.onerror=()=>{
+  if(lbRawOn){
+   lbRawOn=false;syncFilmRaw();
+   $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB';
+   drawExif(x);
+   im.onerror=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
+   im.src=imageUrl(x.id);
+  }else{im.style.visibility='';$('lb').classList.remove('loading');fitBig()}
+ };
  im.src=lbRawOn?previewUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
 }
 /* 胶片格上的 J&R 按钮跟着状态换高亮：当前这张看的是原片时按钮亮蓝，再点回 JPEG */
