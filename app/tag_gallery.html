@@ -1651,7 +1651,8 @@ body.trashview #reviewBar{display:none!important}
  box-shadow:0 2px 8px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.06);pointer-events:none;display:none;z-index:43;white-space:nowrap;transform:translateY(-50%)}
 :root[data-theme="dark"] .tl-tip{background:#2f2f2f;color:#f2f2f2;box-shadow:0 2px 8px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.08)}
 /* ---------- 灯箱整理模式提示 ---------- */
-#reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap}
+#reviewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:7px 13px;border-radius:99px;z-index:130;display:none;white-space:nowrap;transition:opacity .45s ease}
+#reviewBar.rvfade{opacity:0;pointer-events:none}
 #reviewBar b{color:#ffd479;font-weight:600}
 </style>
 </head>
@@ -9220,14 +9221,20 @@ function startReview(mode){
  else toast('没有未打标的图了');
 }
 /* 墙上（还没开大图）时那条提示说的是「怎么离开这一批」，进了大图才换成打星/打标/翻页的键位 */
+let __rvBarT=null;
 function syncReviewBar(){
  const bar=$('reviewBar');if(!bar)return;
- if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');return}
+ if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');clearTimeout(__rvBarT);bar.classList.remove('rvfade');return}
  bar.style.display='block';
  document.body.classList.add('rvopen');   /* 墙底部给提示条让位，见 CSS body.rvopen .wall */
- bar.innerHTML=$('lb').classList.contains('show')
+ const inLb=$('lb').classList.contains('show');
+ bar.innerHTML=inLb
   ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出'
   : '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · <b>Esc</b> 退出筛选';
+ /* 墙上这条只浮 3 秒，然后淡出消失；灯箱里的快捷键提示常驻 */
+ clearTimeout(__rvBarT);
+ bar.classList.remove('rvfade');
+ if(!inLb)__rvBarT=setTimeout(()=>bar.classList.add('rvfade'),3000);
 }
 /* 左栏底部「整理模式」入口：先打开打标进度页（原来的整理弹窗就并进这里），
    从里面的「开始整理未打标」再进灯箱过片。

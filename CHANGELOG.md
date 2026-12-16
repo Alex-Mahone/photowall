@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 「未入相册」提示条浮 3 秒后淡出
+
+- #reviewBar 加 transition:opacity .45s；syncReviewBar 在墙上显示后 3 秒加 .rvfade 淡出消失（灯箱里的整理快捷键条保持常驻）。
+
 ## 未发版 · 删除/打标/加相册等带撤销的提示气泡统一成未入相册提示条样式
 
 - #toast 由 #1f2937 圆角 9px、13px 字，改为与 #reviewBar 一致的半透明黑胶囊（rgba(0,0,0,.78)、border-radius:99px、12px 白字、padding 8px 14px）。删除、打标签、加入/新建相册、隐藏等所有 toast 自动统一。
