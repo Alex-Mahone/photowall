@@ -2593,12 +2593,14 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ lbFilmH:78,lbSideW:300,treeW:298,
  hnoise:0,hline:false,sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,hnoise:0,hline:false,
+ lbFilmH:78,lbSideW:300,treeW:298,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
@@ -2717,6 +2719,7 @@ window.addEventListener('pagehide',()=>{
   sp.addEventListener('pointermove',move);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
  });
  sp.addEventListener('dblclick',()=>{document.documentElement.style.setProperty('--plw','298px');settings.treeW=298;saveSettings()});
+ window.__applyTreeW=w=>apply(Math.max(MIN,Math.min(MAX,w)));
 })();
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
@@ -5983,6 +5986,7 @@ function mpvRectSoon(){
   try{grip.setPointerCapture(e.pointerId)}catch(_){}
   grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up);
  });
+ window.__applyFilmH=h=>apply(Math.max(MINF,Math.min(MAXF,h)));
 })();
 /* 信息栏宽度可拖动：拖 #lbSplitR 改 --side-w（240–560，并至少给预览区留 420px），
    松手落 settings.lbSideW，双击回 300。正文让位 / 信息栏 / 胶片条右边让位三处都吃这个变量。 */
@@ -6017,6 +6021,7 @@ function mpvRectSoon(){
   sp.addEventListener('pointermove',move);sp.addEventListener('pointerup',up);sp.addEventListener('pointercancel',up);
  });
  sp.addEventListener('dblclick',()=>{apply(300);settings.lbSideW=300;saveSettings();if(mpvCurrent)mpvRect()});
+ window.__applyLbSideW=w=>apply(w);
 })();
 /* 标签智能排列（开发者面板「标签排列 · 智能排列」，html.tagpack 开着才生效）。
    不按原顺序硬排：每行从剩下的胶囊里挨个找"还放得下的"，放不下就跳过去找更窄的顶上，
@@ -8332,7 +8337,7 @@ document.addEventListener('mousedown',e=>{
 },true);
 $('devSaveDefault').onclick=()=>{
  const snap={};const dc=v=>(v&&typeof v==='object')?JSON.parse(JSON.stringify(v)):v;
- Object.keys(DEV_DEFAULTS).forEach(k=>{if(k!=='customDefault')snap[k]=dc(settings[k])});
+ Object.keys(DEV_DEFAULTS).forEach(k=>{const v=settings[k];snap[k]=dc(v===undefined?DEV_DEFAULTS[k]:v)});
  settings.customDefault=snap;saveSettings();
  toast('已设为默认：以后点「重置默认」就回到这一套');
 };
@@ -8344,8 +8349,15 @@ $('devReset').onclick=(ev)=>{
  const dflt=Object.assign({},DEV_DEFAULTS,cd||{});
  Object.keys(dflt).forEach(k=>{settings[k]=(dflt[k]&&typeof dflt[k]==='object')?JSON.parse(JSON.stringify(dflt[k])):dflt[k]});
  saveSettings();applySettings();refreshInfoRows();
+ /* 三处拖出来的尺寸也一起回默认：预览条高度、看图右侧信息栏宽度、左侧浏览栏宽度 */
+ try{
+  if(window.__applyFilmH)__applyFilmH(+settings.lbFilmH||78);
+  if(window.__applyLbSideW)__applyLbSideW(+settings.lbSideW||300);
+  if(window.__applyTreeW)__applyTreeW(+settings.treeW||298);
+  if(typeof measureLayout==='function')measureLayout();
+ }catch(e){}
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）');
+ toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）、预览条 78px / 信息栏 300px / 左栏 298px');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;closeIcoPanel();closeIcoEdit();saveSettings();applySettings()};
 /* 顶栏图标系统：开发者面板里点开独立小窗 */
