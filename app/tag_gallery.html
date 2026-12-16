@@ -1106,9 +1106,18 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;line-height:1.35}
 .arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
-.arow .adel{flex:none;border:none;background:transparent;color:var(--sub);font-size:13px;cursor:pointer;padding:0 2px;opacity:0}
-.arow:hover .adel{opacity:1}
-.arow .adel:hover{color:var(--danger)}
+.arow .aedit{flex:none;border:none;background:transparent;color:var(--sub);cursor:pointer;padding:2px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;opacity:0}
+.arow .aedit svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.arow:hover .aedit,.arow.on .aedit{opacity:1}
+.arow .aedit:hover{background:var(--accent-soft);color:var(--accent)}
+.arow .anedit{flex:1;min-width:0;font:inherit;font-size:12.5px;font-weight:400;color:var(--fg);background:var(--card);border:1px solid var(--accent);border-radius:5px;padding:1px 5px;height:22px;outline:none}
+/* 相册行编辑图标弹出的小菜单：重命名 / 删除 */
+.aeditpop{display:none;position:fixed;z-index:140;min-width:104px;padding:4px;background:var(--card);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow)}
+.aeditpop.show{display:flex;flex-direction:column;gap:2px}
+.aeditpop button{border:0;background:none;border-radius:6px;padding:6px 9px;font-size:12px;text-align:left;color:var(--fg);cursor:pointer}
+.aeditpop button:hover{background:var(--accent-soft);color:var(--accent)}
+.aeditpop button.danger{color:var(--danger)}
+.aeditpop button.danger:hover{background:rgba(196,43,28,.12);color:var(--danger)}
 /* 「清理 N 个空相册」：列表底部一条低调的文字按钮，平时不打扰，有空的才出现 */
 .albclean{display:block;width:100%;margin:6px 0 0;padding:5px 6px;border:0;background:transparent;
  color:var(--sub);font:inherit;font-size:11.5px;text-align:left;border-radius:7px;cursor:pointer}
@@ -2000,6 +2009,7 @@ body.trashview #reviewBar{display:none!important}
 <div id="tlRail"><div class="tl-in" id="tlIn"></div><div class="tl-hit" id="tlHit"></div><div class="tl-bar" id="tlBar"></div></div>
 <div class="tl-tip" id="tlTip"></div>
 <div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
+<div class="aeditpop" id="albumEditPop"><button type="button" data-act="rename">重命名</button><button type="button" data-act="delete" class="danger">删除相册</button></div>
 
 <!-- 开发者面板：从侧滑设置里独立出来的浮动小窗（Ctrl+Alt+D 开关）。
      不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
@@ -5125,6 +5135,62 @@ async function postAlbum(body){
   return j;
  }catch(e){toast('相册操作失败：'+e.message);return null}
 }
+/* 相册行末编辑菜单：重命名（行内改名）/ 删除相册 */
+let albumEditId=null;
+function closeAlbumEditPop(){const p=$('albumEditPop');if(p)p.classList.remove('show');albumEditId=null}
+function openAlbumEditPop(a,btn){
+ const pop=$('albumEditPop');if(!pop)return;
+ albumEditId=a.id;pop.classList.add('show');
+ const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+ let left=Math.max(8,Math.min(r.right-pw,innerWidth-pw-8));
+ let top=r.bottom+4;if(top+ph>innerHeight-8)top=r.top-ph-4;
+ pop.style.left=Math.round(left)+'px';pop.style.top=Math.round(Math.max(8,top))+'px';
+}
+async function deleteAlbum(a){
+ if(!await confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。',0))return;
+ if(await postAlbum({action:'delete',id:a.id})){
+  if(albumFilter===a.id)albumExit();
+  renderAlbums();render();toast('已删除相册：'+a.name);
+ }
+}
+function startAlbumRename(a){
+ const row=document.querySelector('#albumList .arow[data-aid="'+a.id+'"]');if(!row)return;
+ const nm=row.querySelector('.an');if(!nm)return;
+ const inp=document.createElement('input');inp.type='text';inp.className='an anedit';inp.value=a.name;inp.maxLength=80;
+ nm.replaceWith(inp);inp.focus();inp.select();
+ let done=false;
+ const finish=async(ok)=>{
+  if(done)return;done=true;
+  const v=inp.value.trim();
+  if(!ok||!v||v===a.name){renderAlbums();return}
+  const j=await postAlbum({action:'rename',id:a.id,name:v});
+  if(j){
+   renderAlbums();try{drawAlbums()}catch(e){}
+   toast('已重命名为：'+v);
+  }
+ };
+ inp.onclick=e=>e.stopPropagation();
+ inp.onkeydown=e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){e.preventDefault();finish(true)}
+  else if(e.key==='Escape'){e.preventDefault();finish(false)}
+ };
+ inp.onblur=()=>finish(true);
+}
+$('albumEditPop').onclick=e=>{
+ e.stopPropagation();
+ const b=e.target.closest('button[data-act]');if(!b||albumEditId==null)return;
+ const a=albums.find(x=>x.id===albumEditId),act=b.dataset.act;closeAlbumEditPop();
+ if(!a)return;
+ if(act==='rename')startAlbumRename(a);
+ else if(act==='delete')deleteAlbum(a);
+};
+document.addEventListener('mousedown',e=>{
+ const pop=$('albumEditPop');if(!pop||!pop.classList.contains('show'))return;
+ if(pop.contains(e.target)||(e.target.closest&&e.target.closest('.aedit')))return;
+ closeAlbumEditPop();
+},true);
+window.addEventListener('resize',closeAlbumEditPop);
 function renderAlbums(){
  const box=$('albumList');box.innerHTML='';
  if(!albums.length){
@@ -5145,16 +5211,12 @@ function renderAlbums(){
   }
   const nm=document.createElement('span');nm.className='an';nm.textContent=a.name;
   const ct=document.createElement('span');ct.className='ac';ct.textContent=a.count;
-  const del=document.createElement('button');del.className='adel';del.textContent='✕';del.title='删除相册（不删图片）';
-  del.onclick=async e=>{
-   e.stopPropagation();
-   if(!await confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。',0))return;
-   if(await postAlbum({action:'delete',id:a.id})){
-    if(albumFilter===a.id)albumExit();
-    renderAlbums();render();toast('已删除相册：'+a.name);
-   }
-  };
-  row.append(nm,ct,del);
+  row.dataset.aid=a.id;
+  /* 行末编辑图标：点开小菜单，重命名 / 删除相册 */
+  const ed=document.createElement('button');ed.type='button';ed.className='aedit';ed.title='编辑相册';ed.setAttribute('aria-label','编辑相册');
+  ed.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg>';
+  ed.onclick=e=>{e.stopPropagation();openAlbumEditPop(a,ed)};
+  row.append(nm,ct,ed);
  /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
   row.onclick=()=>{
    if(albumFilter===a.id)albumExit();else albumEnter(a.id);
