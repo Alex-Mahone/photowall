@@ -204,7 +204,7 @@ html.notagbar .chips-row{display:none}
 #setThemePop .opt,#setLibPop .opt{border-radius:7px;margin:0;padding:7px 8px;font-size:13px;line-height:1.35}
 #setThemePop .opt:hover,#setLibPop .opt:hover{background:var(--accent-soft);color:var(--fg)}
 #setThemePop .opt.on,#setLibPop .opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
-#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:right;margin-left:12px;font-size:11px;font-weight:400;line-height:17px}
+#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:right;margin-left:8px;font-size:11px;font-weight:400;line-height:17px}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
@@ -4291,6 +4291,16 @@ function buildThemeSel(){
  const sel=$('setTheme'),pop=$('setThemePop'),text=$('setThemeText');
  if(!sel||!pop||!text)return;
  text.textContent=(sel.options[sel.selectedIndex]||{}).textContent||'跟随系统';
+ /* 按钮宽度按最宽的那个选项定死：切到「浅色」按钮也不会变窄 */
+ const btn=$('setThemeBtn');
+ if(btn){
+  try{
+   const cv=document.createElement('canvas').getContext('2d'),cs=getComputedStyle(btn);
+   cv.font=(cs.fontWeight||'400')+' '+(cs.fontSize||'13px')+' '+(cs.fontFamily||'sans-serif');
+   const wmax=Math.max(...[...sel.options].map(o=>cv.measureText(o.textContent).width));
+   btn.style.minWidth=Math.ceil(wmax+8+12+20+2+6)+'px';   /* 文字 + gap8 + 箭头12 + 左右内距20 + 边框2 + 菜单里 ✓ 的余量6 */
+  }catch(e){}
+ }
  pop.replaceChildren();
  [...sel.options].forEach(o=>{
   const b=document.createElement('button');
@@ -8013,8 +8023,9 @@ const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDev
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
- /* 设置面板两个下拉：菜单按内容收窄，但不比按钮窄（宽度不够就和按钮左对齐不同宽了） */
- if(pop.id==='setThemePop'||pop.id==='setLibPop'){pop.style.width='max-content';pop.style.minWidth=Math.round(r.width)+'px'}
+ /* 设置面板两个下拉：菜单宽度跟按钮一致（按钮宽度按最宽的那个选项算出来），
+   选项条 100% 铺满内框，上下左右留白统一 4px */
+ if(pop.id==='setThemePop'||pop.id==='setLibPop'){pop.style.width=Math.round(r.width)+'px';pop.style.minWidth=''}
  const w=pop.offsetWidth||240,h=pop.offsetHeight||320;
  const vw=window.innerWidth,vh=window.innerHeight;
  /* 左栏常驻时要避开它，否则弹层左半截被 panelL 盖住点不到 */
