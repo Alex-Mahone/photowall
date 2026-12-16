@@ -2004,39 +2004,44 @@ body.trashview #reviewBar{display:none!important}
       <button type="button" class="dv-sw" data-c="#c2410c" title="橙" style="background:#c2410c"></button>
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
-    <div class="dv-sec">图片圆角</div>
-    <div class="dv-row"><span class="dv-k">半径 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
-    <div class="dv-sec">图片间距</div>
-    <div class="dv-row"><span class="dv-k">宽敞 <b id="devGapCozyVal">18px</b></span><input type="range" id="devGapCozy" min="0" max="40" step="1" value="18"></div>
-    <div class="dv-row"><span class="dv-k">紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
-    <div class="dv-sec">内联日期</div>
-    <div class="dv-row"><span class="dv-k">外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
-    <div class="dv-sec">标签排列</div>
-    <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
-    <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
-    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><label class="switch"><input type="checkbox" id="devPressY"><span class="slider"></span></label></div>
-    <div class="dv-tip">所有按钮被按下时往下让多少（只有 0 和 1px 两档，关 = 不动）；开着时各胶囊容器底部已留好 1px 的余量，不会被切</div>
+
+    <div class="dv-sec">图片墙</div>
+    <div class="dv-row"><span class="dv-k">圆角 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
+    <div class="dv-row"><span class="dv-k">间距 · 宽敞 <b id="devGapCozyVal">18px</b></span><input type="range" id="devGapCozy" min="0" max="40" step="1" value="18"></div>
+    <div class="dv-row"><span class="dv-k">间距 · 紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
+    <div class="dv-row"><span class="dv-k">内联日期外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
+
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
-    <div class="dv-sec">预览框（灯箱胶片条）</div>
-    <div class="dv-row"><span class="dv-k">颜色 <b id="devFilmColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devFilmColorReset">跟随主题</button><input type="color" id="devFilmColor" value="#0067c0"></div>
-    <div class="dv-row"><span class="dv-k">粗细 <b id="devFilmWVal">2px</b></span><input type="range" id="devFilmW" min="0" max="16" step="1" value="2"></div>
-    <div class="dv-sec">预览条未选中</div>
-    <div class="dv-row"><span class="dv-k">压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
-    <div class="dv-tip">100% = 和当前这张一样亮；数值越小，非当前那张越灰</div>
-    <div class="dv-sec">更多色彩</div>
-    <div class="dv-row"><span class="dv-k">上色 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
-    <div class="dv-tip">导入完成那四格：关着是灰底纯文字，打开后每类带彩色图标和同色浅底</div>
-    <div class="dv-sec">顶栏按钮</div>
+
+    <div class="dv-sec">灯箱预览</div>
+    <div class="dv-row"><span class="dv-k">预览框颜色 <b id="devFilmColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devFilmColorReset">跟随主题</button><input type="color" id="devFilmColor" value="#0067c0"></div>
+    <div class="dv-row"><span class="dv-k">预览框粗细 <b id="devFilmWVal">2px</b></span><input type="range" id="devFilmW" min="0" max="16" step="1" value="2"></div>
+    <div class="dv-row"><span class="dv-k">预览条未选中压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
+    <div class="dv-tip">压暗 100% = 和当前这张一样亮；数值越小，非当前那张越灰</div>
+
+    <div class="dv-sec">侧栏标签</div>
+    <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
+    <div class="dv-tip">侧栏标签行与常用标签浮窗：按实测宽度重排，尽量把每行排满再换行，行数更少；关着就按原顺序铺</div>
+
+    <div class="dv-sec">顶栏图标</div>
     <div class="dv-row"><span class="dv-k">图标系统</span><button type="button" class="dv-reset" id="btnOpenIco" style="flex:0 0 auto">调整…</button></div>
     <div class="dv-tip" id="icoSummary"></div>
-    <div class="dv-sec">筛选菜单</div>
-    <div class="dv-row"><span class="dv-k">中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
+
+    <div class="dv-sec">菜单</div>
+    <div class="dv-row"><span class="dv-k">筛选菜单中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-tip">大小 / 格式 / 设备下拉里，名字与右侧张数之间的留白</div>
-    <div class="dv-sec">评分菜单</div>
-    <div class="dv-row"><span class="dv-k">样式</span><div class="segmented" id="devRateSeg" style="flex:1"><button type="button" data-r="0">整行多选</button><button type="button" data-r="1">复选框</button></div></div>
+    <div class="dv-row"><span class="dv-k">评分菜单样式</span><div class="segmented" id="devRateSeg" style="flex:1"><button type="button" data-r="0">整行多选</button><button type="button" data-r="1">复选框</button></div></div>
     <div class="dv-tip">复选框版带「全选 / 清空」脚注；整行版没有复选框，和设备下拉同款</div>
+
+    <div class="dv-sec">整理与导入</div>
+    <div class="dv-row"><span class="dv-k">更多色彩 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
+    <div class="dv-tip">导入完成那四格：关着是灰底纯文字，打开后每类带彩色图标和同色浅底</div>
+
+    <div class="dv-sec">交互</div>
+    <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><label class="switch"><input type="checkbox" id="devPressY"><span class="slider"></span></label></div>
+    <div class="dv-tip">所有按钮被按下时往下让多少（只有 0 和 1px 两档，关 = 不动）；开着时各胶囊容器底部已留好 1px 的余量，不会被切</div>
     <div class="dv-tip">拖动标题栏可挪位置；调完按 Ctrl+Alt+D 收起</div>
   </div>
   <div class="dv-foot"><button type="button" id="devSaveDefault" title="把当前这一套样式记成你自己的默认（之后「重置默认」回到它）">设为默认</button><button type="button" id="devReset" title="回到默认（设过「设为默认」就回到那一套；Shift+点 = 连自定义默认一起清掉）">重置默认</button></div>
