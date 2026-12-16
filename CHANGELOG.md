@@ -1,5 +1,10 @@
 # 更新日志
 
+## 未发版 · 设置面板主题下拉按钮与菜单收窄
+
+- .setsel 去掉 min-width:120px（改 min-width:0、gap 8、左右内距 10px），按钮按文字宽度收紧。
+- #setThemePop/#setLibPop 去掉 min-width:120px，placePop 改为 width:max-content + minWidth=按钮宽度，菜单不比方框宽、也不再留两侧大片空白。
+
 ## 未发版 · 顶栏「库」与右侧按钮垂直对齐
 
 - .title-row 从 align-items:flex-end 改为 center：左侧「库」不再贴着底边、比右侧圆钮低一截；高度仍由右侧按钮行决定，顶栏高度不变。

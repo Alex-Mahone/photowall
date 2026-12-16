@@ -188,14 +188,14 @@ html.notagbar .chips-row{display:none}
 }
 /* 设置面板的主题下拉：浏览器原生菜单是浅灰高亮+白边框，跟深色面板完全不搭。
    隐藏的 select 只存值，按钮和弹层沿用筛选下拉的自绘观感；面板 z-index 120，弹层要压在它上面。 */
-.setsel{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:120px;
-  padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);
+.setsel{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;
+  padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card);
   color:var(--fg);font-size:13px;user-select:none}
 .setsel svg{flex:none;color:var(--sub)}
 .setsel:hover,.setsel.on{border-color:var(--accent)}
 /* 设置面板里两个自绘下拉共用的菜单层：面板 z-index 120，菜单要压在它上面 */
 /* 这两个菜单要像按钮"长出来"的：圆角、宽度都跟 .setsel 对齐（9px / 按钮同宽） */
-#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:120px;max-width:280px;padding:4px;border-radius:10px;border:1px solid var(--border);box-shadow:var(--shadow)}
+#setThemePop,#setLibPop{z-index:130;width:max-content;min-width:0;max-width:280px;padding:4px;border-radius:10px;border:1px solid var(--border);box-shadow:var(--shadow)}
 /* 菜单上下留白要一样：用 flex gap 控制项间距，不靠 .opt 自带的 margin-bottom
    （通用 .opt 有 margin-bottom:6px，最后一项不去掉会让下方空白比上方多 6px） */
 #setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:2px}
@@ -8013,8 +8013,8 @@ const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDev
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
- /* 设置面板两个下拉：菜单宽度跟按钮一致，不然展开后内外两个框宽窄不一 */
- if(pop.id==='setThemePop'||pop.id==='setLibPop')pop.style.width=Math.max(120,Math.round(r.width))+'px';
+ /* 设置面板两个下拉：菜单按内容收窄，但不比按钮窄（宽度不够就和按钮左对齐不同宽了） */
+ if(pop.id==='setThemePop'||pop.id==='setLibPop'){pop.style.width='max-content';pop.style.minWidth=Math.round(r.width)+'px'}
  const w=pop.offsetWidth||240,h=pop.offsetHeight||320;
  const vw=window.innerWidth,vh=window.innerHeight;
  /* 左栏常驻时要避开它，否则弹层左半截被 panelL 盖住点不到 */
