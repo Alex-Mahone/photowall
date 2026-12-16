@@ -1149,7 +1149,8 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 #albumList .arow.dragging{opacity:.45;cursor:grabbing}
 #albumList .arow.unfiled .acover{display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--accent-soft)}
 #albumList .arow.unfiled svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#albumList .arow .an{display:-webkit-box;position:absolute;left:0;right:0;bottom:0;z-index:2;padding:20px 8px 7px 8px;font-size:11.5px;font-weight:600;line-height:1.3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;overflow:hidden;text-overflow:ellipsis;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:#fff;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.25) 55%,transparent);border-radius:0 0 10px 10px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none}
+#albumList .arow .an{display:block;position:absolute;left:0;right:0;bottom:0;z-index:2;padding:20px 8px 7px 8px;font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.25) 55%,transparent);border-radius:0 0 10px 10px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none}
+#albumList .arow .an .at,#albumList .arow .an .ad{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #albumList .arow .ac{position:absolute;left:6px;top:6px;z-index:3;margin:0;flex:none;color:#fff;font-size:9.5px;line-height:1.3;background:rgba(0,0,0,.45);padding:1px 5px;border-radius:99px;font-variant-numeric:tabular-nums;pointer-events:none}
 #albumList .arow .aedit{position:absolute;top:5px;right:5px;z-index:4;width:22px;height:22px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;opacity:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #albumList .arow:hover .aedit,#albumList .arow.on .aedit{opacity:1}
@@ -5672,7 +5673,12 @@ function renderAlbums(){
    }else{
     const ph=document.createElement('div');ph.className='acover ph';ph.textContent='📚';row.appendChild(ph);
    }
-   const nm=document.createElement('span');nm.className='an';nm.textContent=a.name;
+   const nm=document.createElement('span');nm.className='an';
+   const dm=String(a.name||'').match(/\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?/);
+   if(dm){
+    const txt=a.name.replace(dm[0],'').replace(/\s+/g,' ').trim();
+    nm.innerHTML='<span class="at">'+esc(txt||a.name)+'</span><span class="ad">'+esc(dm[0])+'</span>';
+   }else nm.textContent=a.name;
    const ct=document.createElement('span');ct.className='ac';ct.textContent=a.count;
    row.dataset.aid=a.id;
    /* 卡片右上角编辑图标：点开小菜单，重命名 / 删除相册 */
