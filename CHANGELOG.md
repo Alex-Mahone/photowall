@@ -1,5 +1,9 @@
 # 更新日志
 
+## 未发版 · 导入后设备筛选自动带上新照片
+
+- 导入完成后 refreshAfterImport 重置 devPollDone 并重新 pollDevices；load() 也重置该标志。后端扫出新路径的 cam 后前端自动重拉 /api/files 并重建设备筛选，新导入的 iPhone 16 Pro 照片自动进入机型筛选，无需手动刷新。
+
 ## 未发版 · 相册行编辑图标与侧栏编辑笔统一，且可自定义
 
 - 相册行末 .aedit 的 svg 改用 iconMarkup('edit', btnIcoIdx('edit'))，与侧栏三行编辑笔同一颗（默认「笔加底线」样式），开发者面板「编辑」里换图标时 .sedit/.aedit 一起刷新。

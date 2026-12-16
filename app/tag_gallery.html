@@ -4911,7 +4911,7 @@ async function load(){
  cat='';tagFilter='';folderFilter='';albumFilter=0;albumPrevScope=null;noAlbumOnly=false;TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
- updateBatch();buildChips();buildExts();buildDevs();buildTags();pollDevices();renderAlbums();render();
+ updateBatch();buildChips();buildExts();buildDevs();buildTags();devPollDone=false;pollDevices();renderAlbums();render();
  updateScopeInfo();
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
@@ -7966,6 +7966,9 @@ async function refreshAfterImport(){
   TREE=null;
   const t=await loadTree();if(t)renderTree(t);
   buildChips();buildExts();buildDevs();buildTags();renderAlbums();render({soft:true});updateScopeInfo();loadLib();
+  /* 导入完成后重置机型轮询：服务端发现新路径没扫机型会自动开启后台扫描，
+     前端必须重新盯 /api/devices，扫完把带 cam 的文件列表重拉一遍，否则设备筛选一直用旧的 cam。 */
+  devPollDone=false;pollDevices();
  }catch(e){console.error('refreshAfterImport',e)}
 }
 $('btnImportPhotos').onclick=openImport;
