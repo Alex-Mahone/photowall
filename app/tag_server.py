@@ -203,12 +203,15 @@ public static class ErrorWatch {
   [DllImport("user32.dll")] static extern void mouse_event(uint f, uint dx, uint dy, uint dw, UIntPtr e);
   struct RECT { public int L,T,R,B; }
   public static int hits = 0;
+  public static int skipHits = 0;
   public static int permHits = 0;
   public static int replaceHits = 0;
   static System.Threading.Timer tm;
   static uint me;
   static IntPtr lastH = IntPtr.Zero;
   static DateTime lastT = DateTime.MinValue;
+  static IntPtr lastSkipH = IntPtr.Zero;
+  static DateTime lastSkipT = DateTime.MinValue;
   static IntPtr lastReplH = IntPtr.Zero;
   static DateTime lastReplT = DateTime.MinValue;
   public static void Start() {
@@ -248,6 +251,25 @@ public static class ErrorWatch {
     if (yes == IntPtr.Zero) return false;
     ClickControl(h, yes);
     return true;
+  }
+  // 复制某个文件失败时系统框带「跳过」按钮：点「跳过」只丢这一个文件，后面的继续拷；
+  // 没有跳过按钮（权限/设备掉线这类整机错误）才走原来的确定=中止。
+  static IntPtr FindSkipButton(IntPtr h) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(h, delegate(IntPtr ch, IntPtr l) {
+      if (found == IntPtr.Zero && IsWindowVisible(ch)) {
+        var cb = new System.Text.StringBuilder(64); GetClassName(ch, cb, 64);
+        if (cb.ToString() == "Button") {
+          var tb = new System.Text.StringBuilder(64); GetWindowText(ch, tb, 64);
+          string bt = tb.ToString();
+          if (bt.IndexOf("跳过") >= 0 || bt.IndexOf("Skip", StringComparison.OrdinalIgnoreCase) >= 0) {
+            found = ch; return false;
+          }
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
   }
   static IntPtr FindOkButton(IntPtr h) {
     IntPtr found = IntPtr.Zero;
@@ -300,6 +322,16 @@ public static class ErrorWatch {
         bool perm = deviceErr || all.IndexOf("权限") >= 0 || all.IndexOf("访问该设备") >= 0 || all.IndexOf("访问被拒绝") >= 0;
         bool err = perm || t.IndexOf("出错") >= 0 || t.IndexOf("错误") >= 0 || t.IndexOf("无法") >= 0;
         if (err) {
+          if (!perm) {
+            IntPtr skip = FindSkipButton(h);
+            if (skip != IntPtr.Zero) {
+              if (h == lastSkipH && (DateTime.Now - lastSkipT).TotalSeconds < 2) return true;
+              lastSkipH = h; lastSkipT = DateTime.Now;
+              PostMessage(skip, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+              System.Threading.Interlocked.Increment(ref skipHits);
+              return true;
+            }
+          }
           if (h == lastH && (DateTime.Now - lastT).TotalSeconds < 5) return true;
           lastH = h; lastT = DateTime.Now;
           IntPtr b = okBtn;
@@ -427,25 +459,34 @@ try {
 # 最多 3 遍（已落的会被覆盖）；3 遍都还被打断就标成「只拷了一部分」，接着拷下一个文件夹。
 $script:lastErrored = $false
 $script:lastTimedOut = $false
+$script:lastSkipped = 0
 $script:permErr = $false
 function CopyFolder($item, $name) {
   $target = Join-Path $Dest $name
   $script:lastErrored = $false
   $script:lastTimedOut = $false
+  $script:lastSkipped = 0
   for ($try = 1; $try -le 3; $try++) {
     $h0 = [ErrorWatch]::hits
     $p0 = [ErrorWatch]::permHits
+    $sk0 = [ErrorWatch]::skipHits
     # 上一次被打断可能留下半截目标目录；先清掉再重拷，避免 Windows 弹「确认文件夹替换」把拷贝卡死
     if (Test-Path -LiteralPath $target) {
       try { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
     try { $sh.Namespace($Dest).CopyHere($item, 1044) } catch { }
-    $t0 = Get-Date; $prev = ""; $same = 0; $timedOut = $false
+    $t0 = Get-Date; $prev = ""; $same = 0; $timedOut = $false; $seen = $false
     while ($true) {
       [System.Windows.Forms.Application]::DoEvents()
       $s = StageSig $target
+      if (-not $seen -and $s -and $s -notlike "0/*") { $seen = $true }
       if ($s -eq $prev -and $s -ne "") { $same++ } else { $same = 0; $prev = $s }
-      if ($same -ge 20) { break }
+      if ($same -ge 25) {
+        # 有大文件夹 MTP 要先「准备/统计」很久，一个文件都还没落时不能按 40 秒就判完；
+        # 空目录要等满 180 秒还没动静才算失败重试
+        if ($seen) { break }
+        if (((Get-Date) - $t0).TotalSeconds -ge 180) { break }
+      }
       if (((Get-Date) - $t0).TotalMinutes -gt 60) { $timedOut = $true; break }
       Start-Sleep -Seconds 2
     }
@@ -463,6 +504,7 @@ function CopyFolder($item, $name) {
       # 这一轮无报错、无超时、落盘稳定：即使前面重试过也算补全成功
       $script:lastErrored = $false
       $script:lastTimedOut = $false
+      $script:lastSkipped = [Math]::Max(0, [ErrorWatch]::skipHits - $sk0)
       return $cnt
     }
     Start-Sleep -Seconds 3
@@ -486,8 +528,11 @@ try {
     $got = CopyFolder $it $it.Name
     if ($script:permErr) { [ErrorWatch]::Stop(); W "error" $PERM_MSG ""; exit }
     if ($got -le 0) { $failed += $it.Name }
-    elseif ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）") }
-    elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）") }
+    else {
+      if ($script:lastSkipped -gt 0) { $partial += ($it.Name + " 跳过 " + $script:lastSkipped + " 个手机读不出的文件（其余已拷）") }
+      if ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）") }
+      elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）") }
+    }
     $done++
   }
 } catch {
