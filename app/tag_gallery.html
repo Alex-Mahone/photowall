@@ -8440,8 +8440,7 @@ document.onkeydown=e=>{
  /* 搜索框有字时 Esc 先退出搜索：清空输入、立刻重画（不等 120ms 防抖）、失焦。
     没字时行为不变，继续走下面的清选择/关灯箱 */
  if(e.key==='Escape'&&$('q').value){clearSearch();return}
- /* 墙上按 Esc = 退出这一批：连「只看未入相册」的筛法一起收掉（提示条上写的就是「Esc 退出筛选」） */
- if(e.key==='Escape'&&REVIEW&&!$('lb').classList.contains('show')){stopReview();if(noAlbumOnly){noAlbumOnly=false;render()}return}
+ /* 整理模式不再响应墙上 Esc 退出：必须主动点左下角「退出整理」/状态胶囊 × 才结束这一批（用户 2026-12-17 明确要求） */
  if(e.key==='Escape'){
   closeAllPops();
   /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
@@ -10544,8 +10543,10 @@ function syncReviewBar(){
  document.body.classList.add('rvopen');   /* 墙底部给提示条让位，见 CSS body.rvopen .wall */
  const inLb=$('lb').classList.contains('show');
  bar.innerHTML=inLb
-  ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出'
-  : '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · <b>Esc</b> 退出筛选';
+  ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 关大图 · 点左下角「退出整理」结束'
+  : (noAlbumOnly
+      ? '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · 点左下角「退出整理」结束'
+      : '未打标：<b>'+shown.length+'</b> 张 · 点一张开始过片 · 点左下角「退出整理」结束');
  /* 墙上第一次显示浮 3 秒淡出；进灯箱再浮 3 秒淡出；
     从灯箱退回墙上不再弹（墙上已经提醒过了）。翻页内容没变也不重新计时 */
  const mode=inLb?'lb':'wall';
