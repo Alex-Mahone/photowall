@@ -1199,7 +1199,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .arow .acover{width:30px;height:30px;flex:none;border-radius:6px;object-fit:cover;background:var(--accent-soft)}
 .arow .acover.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
 /* 侧栏相册页：两列正方形宫格（相册弹层里仍保持 30px 紧凑行） */
-#albumList{display:grid;grid-template-columns:repeat(var(--album-cols,2),var(--album-size,132px));gap:8px;align-items:start;justify-content:start}
+#albumList{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(88px,calc((100% - 16px)/3)),1fr));gap:8px;align-items:start}
 #albumList .treehint{grid-column:1/-1}
 #albumList .arow{position:relative;display:block;padding:0;gap:0;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--accent-soft);min-width:0}
 #albumList .arow .acover{width:100%;height:100%;border-radius:10px;display:block;object-fit:cover}
@@ -1227,7 +1227,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
-#albumList .achildren{grid-column:1/-1;display:block;position:relative;width:var(--album-full-w,calc(100% + 24px));box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background-color:var(--drawer-bg);background-image:var(--drawer-sh-bottom,linear-gradient(to top,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px))}
+#albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background-color:var(--drawer-bg);background-image:var(--drawer-sh-bottom,linear-gradient(to top,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px))}
 #albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:8px;background-color:var(--drawer-bg);background-image:var(--drawer-tri-grad,linear-gradient(to bottom,rgba(0,0,0,.12) 0,rgba(0,0,0,.22) 100%));clip-path:polygon(50% 0,100% 100%,0 100%);pointer-events:none;z-index:2}
 /* 顶部内阴影按三角位置断开：只在外侧水平顶边压暗，三角区域交给两条斜边的内阴影；底部内阴影直接铺在底色上不参与遮罩 */
 #albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:var(--drawer-sh-top,linear-gradient(to bottom,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px))}
@@ -1239,7 +1239,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .achildren::after{-webkit-mask-image:linear-gradient(to right,#000 calc(var(--tri-cx) - 7px),transparent calc(var(--tri-cx) - 7px),transparent calc(var(--tri-cx) + 7px),#000 calc(var(--tri-cx) + 7px));mask-image:linear-gradient(to right,#000 calc(var(--tri-cx) - 7px),transparent calc(var(--tri-cx) - 7px),transparent calc(var(--tri-cx) + 7px),#000 calc(var(--tri-cx) + 7px))}
 #albumList .achildren::before{left:calc(var(--tri-cx) - 7px)}
 #albumList .achildren>.akkids{position:relative;z-index:1;overflow:hidden;box-sizing:border-box;padding:8px 12px}
-#albumList .achildren>.akkids>.akgrid{display:grid;grid-template-columns:repeat(var(--album-cols,2),var(--album-size,132px));gap:8px;justify-content:start}
+#albumList .achildren>.akkids>.akgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(88px,calc((100% - 16px)/3)),1fr));gap:8px}
 /* 展开/收起的划开过渡由 JS 逐帧同步驱动（内层高度 + 左栏舞台高度同一帧更新），避免末尾追赶卡顿 */
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
@@ -2227,9 +2227,6 @@ body.trashview #reviewBar{display:none!important}
     <div class="dv-row"><span class="dv-k">间距 · 紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
     <div class="dv-row"><span class="dv-k">内联日期外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
 
-    <div class="dv-sec">相册</div>
-    <div class="dv-row" title="相册封面方块边长；左栏够宽时最多排三列"><span class="dv-k">封面方块大小 <b id="devAlbumSizeVal">132px</b></span><input type="range" id="devAlbumSize" min="80" max="200" step="1" value="132"></div>
-
     <div class="dv-sec">二级相册抽屉</div>
     <div class="dv-row"><span class="dv-k">底纹颜色 <b id="devDrawerColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devDrawerColorReset">跟随主题</button><input type="color" id="devDrawerColor" value="#e4e9f0"></div>
     <div class="dv-row"><span class="dv-k">内阴影范围 <b id="devDrawerShRangeVal">11px</b></span><input type="range" id="devDrawerShRange" min="0" max="30" step="1" value="11"></div>
@@ -2834,7 +2831,7 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
- drawerColor:'',drawerShRange:11,drawerShDepth:22,albumSize:132,
+ drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
@@ -2843,7 +2840,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
- drawerColor:'',drawerShRange:11,drawerShDepth:22,albumSize:132,
+ drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
@@ -3331,9 +3328,6 @@ function applySettings(){
     '#albumList .achildren::after{background:'+dlit('bottom')+' !important}'+
     '#albumList .achildren::before{background-color:'+dbase+' !important;background-image:'+dddiag('L')+','+dddiag('R')+' !important;background-blend-mode:darken,darken !important}';
   }
- const asz=albumSizeVal();
- if($('devAlbumSize')){$('devAlbumSize').value=asz;$('devAlbumSizeVal').textContent=asz+'px'}
- syncAlbumGridVars(true);
  if($('devDrawerColor')){
   const curD=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
   $('devDrawerColor').value=hexOK(curD)?curD:'#e4e9f0';
@@ -6205,25 +6199,22 @@ function bindAlbumDnd(box){
   setTimeout(()=>{albDragMoved=0},0);
  });
 }
-function albumSizeVal(){
- return Math.max(80,Math.min(200,settings.albumSize==null?132:+settings.albumSize||132));
-}
-/* 相册宫格：方块边长可调；左栏拖宽时按可用宽度排 1~3 列，最多三列，不把方块拉变形 */
+/* 相册宫格沿用二级相册之前的自适应排法：CSS auto-fill minmax 随左栏宽度自动缩放方块并增减列数（最多三列）。
+   JS 这里只算当前列数和实际方块边长，用来按排插入二级抽屉、对齐抽屉顶部小三角 */
 function albumGridCols(){
  const box=$('albumList');if(!box)return 2;
  const pw=$('panelL')?$('panelL').getBoundingClientRect().width:0;
  const w=box.clientWidth||Math.max(0,Math.round(pw)-24)||274;
- const s=albumSizeVal();
- return Math.max(1,Math.min(3,Math.floor((w+8)/(s+8))));
+ return w>=280?3:Math.max(1,Math.floor((w+8)/96));
 }
 function syncAlbumGridVars(renderIfChanged){
  const box=$('albumList');if(!box)return 2;
- const s=albumSizeVal(),cols=albumGridCols();
+ const cols=albumGridCols();
  const pw=$('panelL')?Math.round($('panelL').getBoundingClientRect().width):0;
  const w=box.clientWidth||Math.max(0,pw-24)||274;
- box.style.setProperty('--album-size',s+'px');
+ const size=(w-(cols-1)*8)/cols;
+ box.style.setProperty('--album-size',size.toFixed(2)+'px');
  box.style.setProperty('--album-cols',String(cols));
- box.style.setProperty('--album-full-w',(w+24)+'px');
  const prev=box.dataset.acols;
  box.dataset.acols=String(cols);
  if(renderIfChanged&&prev&&prev!==String(cols)&&leftTab==='album'){renderAlbums()}
@@ -9826,7 +9817,6 @@ $('devDrawerColor').oninput=e=>{settings.drawerColor=e.target.value;saveSettings
 $('devDrawerColorReset').onclick=()=>{settings.drawerColor='';saveSettings();applySettings()};
 $('devDrawerShRange').oninput=e=>{settings.drawerShRange=+e.target.value;saveSettings();applySettings()};
 $('devDrawerShDepth').oninput=e=>{settings.drawerShDepth=+e.target.value;saveSettings();applySettings()};
-$('devAlbumSize').oninput=e=>{settings.albumSize=+e.target.value;saveSettings();applySettings()};
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
 /* 把当前这一套外观记成「我的默认」：只快照 DEV_DEFAULTS 里那些键（主题色/圆角/间距/框线/各开关） */
