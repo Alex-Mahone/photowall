@@ -947,9 +947,12 @@ body.sidedrag *{cursor:col-resize!important}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
 .spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
-.spv .tagx{display:inline-flex;align-items:center;max-width:100%;white-space:nowrap;overflow:hidden;vertical-align:top}
+.spv .tagx{position:relative;display:inline-flex;align-items:center;max-width:100%;white-space:nowrap;overflow:hidden;vertical-align:top}
 .spv .tagx .txn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spv .tagx .txx{flex:0 0 auto;margin-left:4px}
+/* 名字被截断的长相册胶囊：不占位显示 ×，省出空间给名字；鼠标悬停时才浮出来盖住末尾 */
+.spv .tagx.long .txx{position:absolute;right:0;top:0;bottom:0;display:none;align-items:center;margin:0;padding:0 8px 0 12px;background:linear-gradient(90deg,transparent,var(--accent-soft) 35%);border-radius:0 999px 999px 0}
+.spv .tagx.long:hover .txx{display:inline-flex}
 #alblist{gap:4px}
 .tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
 .tagx:hover{filter:brightness(.96)}
@@ -6786,6 +6789,7 @@ function drawAlbums(){
   const nm=document.createElement('span');nm.className='txn';nm.textContent=a.name;
   const xx=document.createElement('span');xx.className='txx';xx.textContent='×';
   b.append(nm,xx);
+  requestAnimationFrame(()=>{if(nm.scrollWidth>nm.clientWidth+1)b.classList.add('long')});
   b.onclick=async()=>{await postAlbum({action:'remove',id:id,paths:[x.path]});drawAlbums();renderAlbums();render()};
   el.appendChild(b);
  });
