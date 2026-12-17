@@ -1214,6 +1214,10 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .aedit{position:absolute;top:5px;right:5px;z-index:4;width:22px;height:22px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;opacity:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #albumList .arow:hover .aedit,#albumList .arow.on .aedit{opacity:1}
 #albumList .arow .aedit:hover{background:var(--accent-soft);color:var(--accent)}
+/* 含二级相册的父相册卡片：右上角常驻叠层标识，和普通一级相册区分；悬停/选中露出编辑按钮时让位 */
+#albumList .arow .akidbadge{position:absolute;top:5px;right:5px;z-index:3;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;display:inline-flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .12s}
+#albumList .arow .akidbadge svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#albumList .arow:hover .akidbadge,#albumList .arow.on .akidbadge{opacity:0}
 #albumList .arow.on{color:inherit;font-weight:inherit}
 /* 选中框画在卡片内侧（伪元素描边）：原来用向外的 box-shadow，紧贴左栏边缘时会被 .ltab-stage 的 overflow:hidden 切掉 */
 #albumList .arow.on::after{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 2px var(--accent);z-index:6;pointer-events:none}
@@ -6227,6 +6231,12 @@ function renderAlbums(){
    }else nm.textContent=a.name;
    const ct=document.createElement('span');ct.className='ac';ct.textContent=albumTotal(a).toLocaleString();
    row.append(nm,ct);
+   /* 含二级相册的父相册：右上角加叠层图标，一眼和普通一级相册区分（点卡片仍展开/收起抽屉） */
+   if(hasKids){
+    const kb=document.createElement('span');kb.className='akidbadge';kb.title='含二级相册';kb.setAttribute('aria-label','含二级相册');
+    kb.innerHTML='<svg viewBox="0 0 24 24"><rect x="8" y="3" width="13" height="13" rx="3"/><path d="M16 20H6a3 3 0 0 1-3-3V7"/></svg>';
+    row.appendChild(kb);
+   }
    /* 卡片右上角编辑图标：点开小菜单，重命名 / 新建二级相册 / 删除相册 */
    const ed=document.createElement('button');ed.type='button';ed.className='aedit';ed.title='编辑相册';ed.setAttribute('aria-label','编辑相册');
    ed.innerHTML='<svg viewBox="0 0 24 24">'+(typeof iconMarkup==='function'?iconMarkup('edit',btnIcoIdx('edit')):'')+'</svg>';   /* 跟侧栏三行的编辑笔用同一颗图标，开发者面板「编辑」里可改 */
