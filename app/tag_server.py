@@ -193,6 +193,10 @@ def _phone_issue_sync(st):
         old = import_issue_read()
         if old and old.get("sig") == sig:
             return old
+        # 已经记着「某个文件夹没拷全」时，后面一次权限/连接报错不要把这条更重要的记录冲掉
+        # （错误本身会显示在导入框的状态行里；没拷全的文件夹要留到补导成功再清）
+        if old and not old.get("dismissed") and old.get("kind") == "phone" and (old.get("folders") or []) and not (d.get("folders") or []):
+            return old
         d["sig"] = sig
         try:
             p = IMPORT_ISSUE + ".tmp"
@@ -483,7 +487,7 @@ function StageSig($path) {
     return "$($items.Count)/$([int64]$sum)"
   } catch { return "" }
 }
-$PERM_MSG = "iPhone 没有响应或还没授权访问：请保持手机解锁，拔掉数据线重插后在手机上点「信任」；仍不行就换一个 USB 口或数据线再试"
+$PERM_MSG = "iPhone 没有响应或还没授权访问：先完全退出电脑上的「Apple 设备」App（它会占用手机连接），保持手机解锁，拔掉数据线重插并在手机上点「信任」/允许访问照片；仍不行就换一个 USB 口或数据线再试"
 try {
   # 设备不一定马上在「此电脑」里列出来（尤其应用内直接读、没先弹系统框的时候）：
   # 重试十几秒，别一次拿空就当没有手机
