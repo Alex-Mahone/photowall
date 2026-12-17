@@ -1223,7 +1223,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
 #albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background:var(--drawer-bg)}
-#albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:7px;background-color:var(--drawer-bg);background-image:var(--drawer-tri-grad,linear-gradient(to bottom,rgba(0,0,0,.08) 0,rgba(0,0,0,.22) 100%));clip-path:polygon(50% 0,100% 100%,0 100%);pointer-events:none;z-index:2}
+#albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:7px;background-color:var(--drawer-bg);background-image:var(--drawer-tri-grad,linear-gradient(to bottom,rgba(0,0,0,.26) 0,rgba(0,0,0,.22) 100%));clip-path:polygon(50% 0,100% 100%,0 100%);pointer-events:none;z-index:2}
 /* 只在内侧顶部/底部压暗，两侧不产生阴影；盖在底色上、卡片下面 */
 #albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:var(--drawer-sh-top,linear-gradient(to bottom,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px)),var(--drawer-sh-bottom,linear-gradient(to top,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px))}
 #albumList .achildren[data-col="0"]::before{left:calc(26% - 7px)}
@@ -3298,7 +3298,7 @@ function applySettings(){
  const dgrad=dir=>'linear-gradient(to '+dir+', rgb(0 0 0 / '+da.toFixed(3)+') 0, rgb(0 0 0 / '+dmid.toFixed(3)+') '+dpk.toFixed(2)+'px, rgb(0 0 0 / 0) '+dr+'px)';
  rs.setProperty('--drawer-sh-top',dgrad('bottom'));
  rs.setProperty('--drawer-sh-bottom',dgrad('top'));
- rs.setProperty('--drawer-tri-grad','linear-gradient(to bottom, rgb(0 0 0 / '+(da*0.36).toFixed(3)+') 0, rgb(0 0 0 / '+da.toFixed(3)+') 100%)');
+ rs.setProperty('--drawer-tri-grad','linear-gradient(to bottom, rgb(0 0 0 / '+Math.min(1,da*1.18).toFixed(3)+') 0, rgb(0 0 0 / '+da.toFixed(3)+') 100%)');
  if($('devDrawerColor')){
   const curD=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
   $('devDrawerColor').value=hexOK(curD)?curD:'#e4e9f0';
