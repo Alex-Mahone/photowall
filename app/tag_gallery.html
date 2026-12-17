@@ -6242,7 +6242,7 @@ function renderAlbums(){
   hint.textContent='相册是自己归的组：一次旅行、一场婚礼。';
  }else{
   const tot=DATA.filter(x=>albumMap[x.id]).length;
-  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；有二级相册的点一下展开，再点一下收起。';
+  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；有二级相册的点一下查看整个相册并展开，再点一下取消并收起。';
   const mkRow=(a,isParent)=>{
    const row=document.createElement('div');
    const hasKids=!!(isParent&&albumKids(a.id).length);
@@ -6251,7 +6251,7 @@ function renderAlbums(){
    row.dataset.aid=a.id;row.dataset.parent=String(a.parent_id||0);
    row.draggable=true;
    row.title=hasKids
-    ? (closed?'拖动排序 · 点一下展开二级相册':'拖动排序 · 点一下收起二级相册')
+    ? '拖动排序 · 点一下查看整个一级相册（含二级）并展开二级抽屉，再点取消并收起'
     : (a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
    if(a.cover&&a.cover_ok){
     const im=document.createElement('img');im.className='acover';im.src=thumbUrl(a.cover);im.draggable=false;im.alt='';
@@ -6284,8 +6284,16 @@ function renderAlbums(){
    /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
    row.onclick=()=>{
     if(albDragMoved)return;
-    /* 有二级相册的父相册：点方块卡片本身展开/收起二级抽屉，不做相册筛选，也不靠小箭头 */
-    if(hasKids){toggleAlbumExpanded(a.id);return}
+    /* 有二级相册的父相册：点一下同时进入这个一级相册的范围（自己直接挂的图 + 所有二级相册的图）并展开二级抽屉；
+       再点一下退出范围并收起抽屉。这样以前直接加到一级相册里的图也能看到 */
+    if(hasKids){
+     const wasSel=albumFilter===a.id;
+     if(wasSel)albumExit();else albumEnter(a.id);
+     const needToggle=wasSel?albumExpanded.has(a.id):!albumExpanded.has(a.id);
+     if(needToggle)toggleAlbumExpanded(a.id);else renderAlbums();
+     render();if(albumFilter&&!settings.pinTree)closeTree();
+     return;
+    }
     if(albumFilter===a.id)albumExit();else albumEnter(a.id);
     renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()
    };
