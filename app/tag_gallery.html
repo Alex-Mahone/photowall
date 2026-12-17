@@ -1240,6 +1240,16 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .aeditpop button:hover{background:var(--accent-soft);color:var(--accent)}
 .aeditpop button.danger{color:var(--danger)}
 .aeditpop button.danger:hover{background:rgba(196,43,28,.12);color:var(--danger)}
+/* 相册重命名小浮窗：比卡片里的内嵌输入框大得多，中文输入法候选也能正常按回车确认 */
+.arnpop{display:none;position:fixed;z-index:230;width:244px;padding:10px 11px;box-sizing:border-box;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.arnpop.show{display:block}
+.arnpop .arn-t{font-size:12px;font-weight:600;color:var(--fg);margin:0 0 7px}
+.arnpop input{display:block;width:100%;box-sizing:border-box;height:32px;padding:4px 9px;font-size:13px;font-family:inherit;border-radius:8px;border:1px solid var(--accent);background:var(--card);color:var(--fg);outline:none}
+.arnpop .arn-btns{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}
+.arnpop button{font-size:12px;font-family:inherit;padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--fg);cursor:pointer}
+.arnpop button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.arnpop button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.arnpop button.primary:hover{filter:brightness(1.06);color:#fff}
 /* 「清理 N 个空相册」：列表底部一条低调的文字按钮，平时不打扰，有空的才出现 */
 .albclean{display:block;width:100%;margin:6px 0 0;padding:5px 6px;border:0;background:transparent;
  color:var(--sub);font:inherit;font-size:11.5px;text-align:left;border-radius:7px;cursor:pointer}
@@ -2163,6 +2173,11 @@ body.trashview #reviewBar{display:none!important}
 <div class="tl-tip" id="tlTip"></div>
 <div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
 <div class="aeditpop" id="albumEditPop"><button type="button" data-act="rename">重命名</button><button type="button" data-act="newsub">新建二级相册</button><button type="button" data-act="delete" class="danger">删除相册</button></div>
+<div id="albumRenamePop" class="arnpop" aria-hidden="true">
+ <div class="arn-t">重命名相册</div>
+ <input type="text" id="arnInput" maxlength="80" placeholder="相册名" autocomplete="off">
+ <div class="arn-btns"><button type="button" id="arnCancel">取消</button><button type="button" id="arnOk" class="primary">保存</button></div>
+</div>
 
 <!-- 开发者面板：从侧滑设置里独立出来的浮动小窗（Ctrl+Alt+D 开关）。
      不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
@@ -5942,36 +5957,52 @@ async function deleteAlbum(a){
   renderAlbums();render();toast('已删除相册：'+a.name+(hasKids?'（子相册已移到顶层）':''));
  }
 }
-function startAlbumRename(a){
- const row=document.querySelector('#albumList .arow[data-aid="'+a.id+'"]');if(!row)return;
- const nm=row.querySelector('.an');if(!nm)return;
- const inp=document.createElement('input');inp.type='text';inp.className='an anedit';inp.value=a.name;inp.maxLength=80;
- nm.replaceWith(inp);inp.focus();inp.select();
- let done=false;
- const finish=async(ok)=>{
-  if(done)return;done=true;
-  const v=inp.value.trim();
-  if(!ok||!v||v===a.name){renderAlbums();return}
-  const j=await postAlbum({action:'rename',id:a.id,name:v});
-  if(j){
-   renderAlbums();try{drawAlbums()}catch(e){}render();
-   toast('已重命名为：'+v);
-  }
- };
- inp.onclick=e=>e.stopPropagation();
- inp.onkeydown=e=>{
-  e.stopPropagation();
-  if(e.key==='Enter'){e.preventDefault();finish(true)}
-  else if(e.key==='Escape'){e.preventDefault();finish(false)}
- };
- inp.onblur=()=>finish(true);
+let albumRenameId=null;
+function closeAlbumRename(){
+ const pop=$('albumRenamePop');if(!pop)return;
+ pop.classList.remove('show');pop.setAttribute('aria-hidden','true');
+ /* 浮窗关掉后把焦点还给页面，避免后续快捷键还落在这个输入框里 */
+ if(pop.contains(document.activeElement)){try{document.activeElement.blur()}catch(e){}}
+ albumRenameId=null;
 }
+function openAlbumRename(a){
+ const pop=$('albumRenamePop'),inp=$('arnInput');if(!pop||!inp)return;
+ albumRenameId=a.id;inp.value=a.name||'';
+ const row=document.querySelector('#albumList .arow[data-aid="'+a.id+'"]');
+ pop.classList.add('show');pop.setAttribute('aria-hidden','false');
+ const pr=pop.getBoundingClientRect(),r=row?row.getBoundingClientRect():{left:12,top:100,bottom:120};
+ const left=Math.min(Math.max(8,r.left),Math.max(8,innerWidth-pr.width-8));
+ let top=r.bottom+6;if(top+pr.height>innerHeight-8)top=r.top-pr.height-6;if(top<8)top=8;
+ pop.style.left=Math.round(left)+'px';pop.style.top=Math.round(top)+'px';
+ inp.focus();inp.select();
+}
+async function saveAlbumRename(){
+ const a=albums.find(x=>x.id===albumRenameId),inp=$('arnInput');if(!a||!inp)return;
+ const v=inp.value.trim();if(!v){inp.focus();return}
+ if(v===a.name){closeAlbumRename();return}
+ const j=await postAlbum({action:'rename',id:a.id,name:v});
+ if(j){closeAlbumRename();renderAlbums();try{drawAlbums()}catch(e){}render();toast('已重命名为：'+v)}
+}
+$('arnOk').onclick=saveAlbumRename;
+$('arnCancel').onclick=closeAlbumRename;
+$('arnInput').onkeydown=e=>{
+ e.stopPropagation();
+ /* 中文输入法选候选时的回车/Esc 属于输入法组合态，不能当成保存/取消 */
+ if(e.isComposing||e.keyCode===229)return;
+ if(e.key==='Enter'){e.preventDefault();saveAlbumRename()}
+ else if(e.key==='Escape'){e.preventDefault();closeAlbumRename()}
+};
+document.addEventListener('mousedown',e=>{
+ const pop=$('albumRenamePop');if(!pop||!pop.classList.contains('show'))return;
+ if(pop.contains(e.target))return;
+ closeAlbumRename();
+},true);
 $('albumEditPop').onclick=e=>{
  e.stopPropagation();
  const b=e.target.closest('button[data-act]');if(!b||albumEditId==null)return;
  const a=albums.find(x=>x.id===albumEditId),act=b.dataset.act;closeAlbumEditPop();
  if(!a)return;
- if(act==='rename')startAlbumRename(a);
+ if(act==='rename')openAlbumRename(a);
  else if(act==='newsub')startSubAlbumCreate(a);
  else if(act==='delete')deleteAlbum(a);
 };
@@ -8408,6 +8439,7 @@ document.onkeydown=e=>{
   if(e.key==='Escape'){e.preventDefault();if(IMP.step===2)impStep(1);else if(!IMP.running)closeImport()}
   return;
  }
+ if(e.key==='Escape'&&$('albumRenamePop')&&$('albumRenamePop').classList.contains('show')){e.preventDefault();closeAlbumRename();return}
  /* 右键菜单打开时 Esc 先关菜单，不要顺带退出大图 */
  if($('lbMenu').classList.contains('show')&&e.key==='Escape'&&window.__lbMenuClose){e.preventDefault();window.__lbMenuClose();return}
  if(e.key==='Escape'&&$('panel').classList.contains('show')){closeSettings();return}
