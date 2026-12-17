@@ -5951,12 +5951,13 @@ function animateAlbumDrawerOpen(id){
  const basePaneH=Math.max(0,fullPaneH-fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=basePaneH+'px';}
  wrap.style.height='0px';wrap.style.paddingTop='0px';wrap.style.paddingBottom='0px';wrap.style.opacity='0';
- setDrawerTri(kbox,0,0);
+ /* 三角一拉开就完整出现（像裂开），只随速度拉伸变形，不再等抽屉展开后才长出来 */
+ setDrawerTri(kbox,1,0);
  let lastH=0;
  animateDrawerEl(kbox,0,fullWrapH,280,(h,p)=>{
   const ratio=fullWrapH?h/fullWrapH:1;
   const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
-  lastH=h;setDrawerTri(kbox,ratio,v);
+  lastH=h;setDrawerTri(kbox,1,v);
   wrap.style.height=h+'px';
   const py=8*ratio;
   wrap.style.paddingTop=py+'px';wrap.style.paddingBottom=py+'px';
@@ -5982,12 +5983,12 @@ function animateAlbumDrawerClose(id,kbox){
  wrap.style.height=prev.h;wrap.style.paddingTop=prev.pt;wrap.style.paddingBottom=prev.pb;wrap.style.opacity=prev.op;
  const startH=Math.min(curH||fullWrapH,fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=(basePaneH+startH)+'px';}
- setDrawerTri(kbox,fullWrapH?startH/fullWrapH:0,0);
+ setDrawerTri(kbox,1,0);
  let lastH=startH;
  animateDrawerEl(kbox,startH,0,280,(h,p)=>{
   const ratio=fullWrapH?h/fullWrapH:0;
   const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
-  lastH=h;setDrawerTri(kbox,ratio,v);
+  lastH=h;setDrawerTri(kbox,fullWrapH?Math.min(1,h/(fullWrapH*0.12)):0,v);
   wrap.style.height=h+'px';
   wrap.style.paddingTop=(8*ratio)+'px';wrap.style.paddingBottom=(8*ratio)+'px';
   wrap.style.opacity=Math.min(1,p*2);
