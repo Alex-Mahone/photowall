@@ -1144,8 +1144,6 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 #smartList .srow .sd{font-size:10.5px;color:var(--sub);line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #smartList .srow .sc{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 #smartList .srow.on .sc{color:var(--accent);font-weight:600}
-.smartact{align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:11.5px;font-weight:600}
-.smartact button{margin-left:auto;border:0;background:var(--card);color:var(--accent);border-radius:6px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
 .album-new{display:flex;gap:6px}
 /* 新相册的输入框和旁边「新建」按钮同一套胶囊圆角，别一边方一边圆 */
 .album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
@@ -1980,8 +1978,7 @@ body.trashview #reviewBar{display:none!important}
   </div>
   <div id="tabSmart" style="display:none;flex-direction:column;gap:10px">
     <div class="treehint">按规则自动识别，不移动文件；一次只选一项，再点一次取消。</div>
-    <div class="smartact" id="smartAct" style="display:none"><span id="smartActTxt"></span><button type="button" id="smartClear">取消</button></div>
-    <div class="smartlist" id="smartList"></div>
+        <div class="smartlist" id="smartList"></div>
   </div>
   <div class="pl-foot">
     <div class="pf-row">
@@ -5858,12 +5855,7 @@ function renderSmart(){
   el.onclick=go;
   el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
  });
- const sa=$('smartAct'),sc2=smartCat(smartFilter);
- if(sa){
-  sa.style.display=sc2?'flex':'none';
-  if(sc2){$('smartActTxt').textContent='当前：'+sc2.label;$('smartClear').onclick=()=>{smartFilter='';renderSmart();render()}}
  }
-}
 function openAlbumPicker(mode,btn){
  $('movePop').classList.remove('show');   /* 两个弹层是互斥的：开一个先关掉另一个，别叠在一起 */
  albumTarget={mode:mode};
