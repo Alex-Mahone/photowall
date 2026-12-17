@@ -114,7 +114,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .tagmode-row .tmn{font-size:11px;color:var(--sub);white-space:nowrap}
 .row-label{flex:none;color:var(--sub);font-size:11px;padding-top:6px;min-width:42px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:1px}   /* 按下位移 1px 的余量，写死不让版式跟着动 */
-#tagChips{max-height:58px;overflow:auto;padding-right:4px}
+#tagRow{flex-wrap:nowrap}
+#tagChips{flex:1 1 0;min-width:0;max-height:58px;overflow:auto;padding-right:4px}
 .chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
