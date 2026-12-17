@@ -78,7 +78,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
    防横向溢出交给 .wall 的 overflow-x:clip，列宽本身已经精确贴合容器宽度。 */
 /* 顶栏整行按「底边齐」排：库、范围文字、未入相册 chip、搜索框、右侧图标共一条底边
    （原来是中线/基线混排，chip 和 12px 文字会比搜索框低或高 3–6px，看着像没对齐） */
-.title-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}   /* 左右垂直居中：左边「库」不再比右侧圆钮低一截 */
+.title-row{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:nowrap;row-gap:8px}   /* 左右垂直居中：左边「库」不再比右侧圆钮低一截 */
 .brand{display:flex;align-items:flex-end;gap:12px;min-width:0;flex:1 1 auto}
 h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif}
 .brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3962,20 +3962,44 @@ function updateScopeInfo(){
  const el=$('scopeInfo');if(!el)return;
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
- const used=new Set(),parts=[];
- if(noAlbumOnly){parts.push('未入相册');used.add('noalbum')}
- else if(albumUnfiled){parts.push('相册：未入相册');used.add('album')}
- else if(a){parts.push(a.name);used.add('album')}
- else if(folderFilter){parts.push(folderFilter.split('/').pop());used.add('folder')}
- else if(cat){parts.push(cat.split('/').pop());used.add('cat')}
- else if(kw){parts.push('搜索“'+kw+'”');used.add('q')}
- else if(TAG_SEL.size){parts.push(tagScopeLabel());used.add('tag')}
- else parts.push('全部文件夹');
+ const used=new Set();let baseLabel='';
+ if(noAlbumOnly){baseLabel='未入相册';used.add('noalbum')}
+ else if(albumUnfiled){baseLabel='相册：未入相册';used.add('album')}
+ else if(a){baseLabel=a.name;used.add('album')}
+ else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder')}
+ else if(cat){baseLabel=cat.split('/').pop();used.add('cat')}
+ else if(kw){baseLabel='搜索“'+kw+'”';used.add('q')}
  /* 顶部范围文字带上所有生效的筛选条件（智能分类、评分、类型、日期等），不再只显示当前目录 */
- emptyActiveConditions().forEach(c=>{if(!used.has(c.key))parts.push(c.label)});
- el.textContent=shown.length+' 张 · '+parts.join(' · ');
- el.title=el.textContent;
+ const before=[],after=[];let hasTag=false,seenTag=false;
+ emptyActiveConditions().forEach(c=>{
+  if(used.has(c.key))return;
+  if(c.key==='tag'){hasTag=true;seenTag=true;return}
+  (seenTag?after:before).push(c.label);
+ });
+ if(!baseLabel&&!hasTag&&!before.length&&!after.length)baseLabel='全部文件夹';
+ const tags=[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v);
+ const compose=tagLabel=>{
+  const arr=[shown.length+' 张'];
+  if(baseLabel)arr.push(baseLabel);
+  before.forEach(l=>arr.push(l));
+  if(hasTag)arr.push(tagLabel);
+  after.forEach(l=>arr.push(l));
+  return arr.join(' · ');
+ };
+ const fullTag=hasTag?'标签：'+tags.join('、'):'';
+ const fullText=compose(fullTag);
+ el.title=fullText;
+ el.textContent=fullText;
+ if(!hasTag||el.scrollWidth<=el.clientWidth)return;
+ /* 标签多选时按实际可用宽度自适应少显示几个标签名，最少显示 3 个；悬停 title 仍看完整条件 */
+ const n=tags.length,minK=Math.min(n,3);let fits=false;
+ for(let k=n-1;k>=minK;k--){
+  el.textContent=compose('标签：'+tags.slice(0,k).join('、')+' 等 '+n+' 个');
+  if(el.scrollWidth<=el.clientWidth){fits=true;break}
+ }
+ if(!fits&&n>minK)el.textContent=compose('标签：'+tags.slice(0,minK).join('、'));
 }
+window.addEventListener('resize',()=>{if($('scopeInfo'))updateScopeInfo()});
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
 function scopeStateKey(){
