@@ -187,6 +187,23 @@ def _mpv_stop(proc=None, pipe=None, graceful=True):
             pass
 
 
+def _mpv_wait_first_frame(timeout=3.0):
+    """等 mpv 真正解出第一帧（time-pos 可读）。外壳在起播前盖着视频缩略图，
+    等这里返回后再收掉——否则 mpv 原生窗口刚创建还没画面，用户看到的就是黑屏 1~2 秒。"""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        with MPV_LOCK:
+            proc = MPV.get("proc")
+            alive = bool(proc and proc.poll() is None)
+        if not alive:
+            return False
+        j = _mpv_send(["get_property", "time-pos"], timeout=0.35)
+        if j and j.get("error") == "success" and j.get("data") is not None:
+            return True
+        time.sleep(0.03)
+    return False
+
+
 def _mpv_open(data):
     exe = data.get("mpv") or ""
     src = data.get("src") or ""
@@ -243,7 +260,14 @@ def _mpv_open(data):
             break
         except Exception:
             time.sleep(0.1)
+    ready = False
+    try:
+        if MPV.get("proc") and MPV["proc"].poll() is None:
+            ready = _mpv_wait_first_frame(3.0)
+    except Exception:
+        ready = False
     st = _mpv_status()
+    st["ready"] = ready
     if not st.get("running"):
         st["log"] = _mpv_log_tail()
     else:

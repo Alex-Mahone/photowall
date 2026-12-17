@@ -719,9 +719,10 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 .lbmain.vidmode #bigbox{display:none}
 /* 旋转：img 自己按「未旋转」的尺寸排，外面这层盒子按「旋转后」的视觉尺寸占位，
    这样 90°/270° 时占位也跟着变成长方形，滚动范围和居中都以盒子为准，不会切边。 */
-#bigbox{flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}
+#bigbox{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}
 #big{flex:0 0 auto;object-fit:contain;border-radius:3px;background:var(--card);cursor:default;transform-origin:center center}
-#livevid{display:none;width:100%;height:100%;object-fit:contain;border-radius:3px;background:var(--card);cursor:pointer}
+/* 实况视频叠在大图上：先保持静态图作为封面，第一帧 loadeddata 出来前视频不可见，避免黑 1~2 秒 */
+#livevid{display:none;position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;border-radius:3px;background:transparent;cursor:pointer}
 /* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
 .lbmain.overflowing .lbarrow{display:none}
 #bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
@@ -2441,6 +2442,7 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
+ const mview=$('mpvview');if(mview)mview.style.backgroundImage='';
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
  /* 控制栏和视频态标记一起收掉：原来只藏了画面容器，横栏还挂在预览区底部，
     切到图片后底部仍压着一条播放条，看着像"视频没关"。 */
@@ -2544,7 +2546,7 @@ function mpvHeal(){
  if(Math.abs(cw-availW)>2||Math.abs(ch-(availH+Math.round(barH)))>2
     ||Math.abs(bw-availW)>1||Math.abs(bh-availH)>1)mpvFit(mpvCurrent);
 }
-function mpvRect(){
+function mpvRect(poster){
  mpvHeal();
  const w=$('mpvwrap'),view=$('mpvview');
  if(!w||!view||w.style.display==='none')return Promise.resolve();
@@ -2553,8 +2555,10 @@ function mpvRect(){
     原样传给外壳会让视频面板和页面占位差半像素，下边/右边露出 1px 黑线。 */
  const rx=Math.round(r.left),ry=Math.round(r.top);
  const rw=Math.max(1,Math.round(r.width)),rh=Math.max(1,Math.round(r.height));
+ const body={x:rx,y:ry,w:rw,h:rh,vw:window.innerWidth,vh:window.innerHeight};
+ if(poster&&mpvCurrent)body.poster=mpvCurrent.id;   /* 只在起播前那次传：外壳据此盖缩略图等首帧 */
  try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({x:rx,y:ry,w:rw,h:rh,vw:window.innerWidth,vh:window.innerHeight})}).catch(()=>{})}
+  body:JSON.stringify(body)}).catch(()=>{})}
  catch(e){return Promise.resolve()}
 }
 function mpvFit(x){
@@ -2698,7 +2702,7 @@ async function mpvOpen(x,tok){
  const run=async()=>{
   clearInterval(mpvSyncTimer);mpvSyncTimer=null;
   clearInterval(mpvPollTimer);mpvPollTimer=null;
-  await mpvRect();                       /* 面板必须先到位，mpv 才能挂到正确位置 */
+  await mpvRect(true);                       /* 面板先到位并盖缩略图，mpv 出首帧后外壳自己收 */
   if(tok!==lbSeq||my!==mpvSeq)return;   /* 排队期间已被新视频取代：别发请求 */
   const r=await fetch('/api/mpvopen',{method:'POST',headers:{'Content-Type':'application/json'},
    /* 静音是 volume=0 实现的：新 mpv 进程默认 volume=100，不带过去就会
@@ -6708,7 +6712,7 @@ function stopLive(){
  liveTok++;clearTimeout(liveAutoTimer);
 
  const v=$('livevid'),im=$('big');
- if(v){v.onended=null;v.onerror=null;v.onclick=null;try{v.pause()}catch(e){};v.removeAttribute('src');try{v.load()}catch(e){};v.style.display='none'}
+ if(v){v.onended=null;v.onerror=null;v.onclick=null;v.onloadeddata=null;v.onplaying=null;try{v.pause()}catch(e){};v.removeAttribute('src');try{v.load()}catch(e){};v.style.display='none';v.style.opacity=''}
  if(im)im.style.display='';
  livePlaying=false;
  const b=$('btnLive');if(b){b.classList.remove('on');b.title='播放实况照片';b.setAttribute('aria-label','播放实况照片')}
@@ -6724,8 +6728,11 @@ async function toggleLive(){
  const tok=++liveTok;
  livePlaying=true;
  if(b){b.classList.add('on');b.title='停止实况';b.setAttribute('aria-label','停止实况')}
- im.style.display='none';v.style.display='block';v.muted=false;
+ /* 先保留静态图当封面：视频元素叠在上面但先透明，等 loadeddata 再亮，避免黑屏 */
+ im.style.display='';v.style.display='block';v.style.opacity='0';v.muted=false;
  $('lbstat').textContent='正在加载实况…';
+ const reveal=()=>{if(tok!==liveTok)return;v.style.opacity='1';const st=$('lbstat');if(st&&st.textContent==='正在加载实况…')st.textContent=''};
+ v.onloadeddata=reveal;v.onplaying=reveal;
  const finishErr=()=>{if(tok!==liveTok)return;stopLive();toast('实况播放失败')};
  v.onended=()=>{if(tok===liveTok)stopLive()};
  v.onclick=()=>{if(tok===liveTok)stopLive()};
@@ -6776,6 +6783,8 @@ function openLb(id){
   im.style.display='none';vid.style.display='none';vid.removeAttribute('src');
   $('mpvwrap').style.display='flex';
   $('mpvbarclip').style.display='';
+  /* 原生面板出现前先用缩略图占位：web 预览和外壳 PosterOverlay 双保险 */
+  const mv=$('mpvview');if(mv){mv.style.backgroundImage='url("'+thumbUrl(x.id)+'")';mv.style.backgroundSize='contain';mv.style.backgroundPosition='center';mv.style.backgroundRepeat='no-repeat'}
   ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
  }else{

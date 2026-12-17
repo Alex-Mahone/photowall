@@ -359,6 +359,17 @@ class MpvHost:
         self._panel.BringToFront()
         self.hwnd = int(self._panel.Handle.ToInt64())
         self._wv = _find_webview2(form)
+        self._poster_path = ""
+        self._poster_on = False
+        try:
+            self._poster_over = PosterOverlay(form, self)
+        except Exception as e:
+            self._poster_over = None
+            try:
+                with open(os.path.join(DATA_DIR, "mpvhost_error.log"), "a", encoding="utf-8") as f:
+                    f.write("poster overlay init failed: %r\n" % (e,))
+            except Exception:
+                pass
         if self._wv is not None:
             threading.Thread(target=self._reclaim_keyboard, daemon=True,
                              name="mpv-focus").start()
@@ -426,10 +437,13 @@ class MpvHost:
         except Exception:
             pass
 
-    def set_rect(self, x, y, w, h, vw, vh):
+    def set_rect(self, x, y, w, h, vw, vh, poster=None):
         # 前端给的是 CSS 像素，WinForms 面板要物理像素。宽高必须用同一个缩放比：
         # 分开用 sx/sy 时，只要视口和 client 区的比例有微小差异，Panel 宽高比就被
         # 破坏，mpv 按 keepaspect 补黑边（尤其中间那条 1~2px 的竖黑边）。
+        if poster is not None:
+            self._poster_path = poster or ""
+            self._poster_on = bool(poster and os.path.isfile(poster))
         s = self._form.ClientSize.Width / max(1.0, vw)
         # 面板要严格铺满容器、并向右下各多 1px：以前为了露出容器 1px 边框，
         # 把面板四周内缩 1px（px+1、pw-2），结果四周留出一条 1px 的缝 ——
@@ -450,11 +464,191 @@ class MpvHost:
             if not self._panel.Visible:
                 self._panel.Visible = True
                 self._panel.BringToFront()
+            if self._poster_on and self._poster_over is not None:
+                # 首帧还没解出来：缩略图盖层跟着视频面板一起摆，避免黑屏
+                self._poster_over.show_now(self._poster_path, px, py, pw, ph)
+            elif self._poster_over is not None:
+                self._poster_over.hide_now()
+
+        self._ui(apply)
+
+    def poster_done(self):
+        """mpv 已解出首帧：收掉缩略图盖层，露出真实画面。"""
+        self._poster_on = False
+
+        def apply():
+            if self._poster_over is not None:
+                self._poster_over.hide_now()
 
         self._ui(apply)
 
     def hide(self):
+        self._poster_on = False
+        self._poster_path = ""
+        if self._poster_over is not None:
+            self._poster_over.hide()
         self._ui(lambda: setattr(self._panel, "Visible", False))
+
+
+class PosterOverlay:
+    """视频起播前的首帧封面 —— 独立 Owned 无边框小窗，盖在 mpv 面板上。
+
+    mpv 用 --wid 嵌入后窗口立刻出现，但第一帧解码前是黑的；WebView2 的 DOM
+    又被原生面板挡住，所以复用 ProgressOverlay 的 Owned 窗口思路：先盖缩略图，
+    等 helper 确认 time-pos 可读（首帧已渲染）再隐藏。WS_EX_TRANSPARENT 保证
+    显示期间鼠标点击仍能穿透到视频/网页。
+    """
+
+    def __init__(self, form, host):
+        import clr  # noqa: F401
+        from System import Action
+        from System.Drawing import Color
+        from System.Windows.Forms import (Form, FormBorderStyle, FormStartPosition,
+                                          PictureBox, PictureBoxSizeMode, DockStyle)
+
+        self._form = form
+        self._host = host
+        self._action = Action
+        self._win = Form()
+        self._win.FormBorderStyle = getattr(FormBorderStyle, 'None')   # None 是 Python 关键字
+        self._win.StartPosition = FormStartPosition.Manual
+        self._win.ShowInTaskbar = False
+        self._win.MinimizeBox = False
+        self._win.MaximizeBox = False
+        self._win.TopMost = False
+        self._win.BackColor = Color.Black
+        self._win.Text = "PhotosWallPoster"
+        try:
+            self._win.Owner = form
+        except Exception:
+            pass
+        self._pic = PictureBox()
+        self._pic.Dock = DockStyle.Fill
+        self._pic.SizeMode = PictureBoxSizeMode.Zoom
+        self._pic.BackColor = Color.Black
+        self._win.Controls.Add(self._pic)
+        self._img = None
+        self._path = ""
+        self._shown = False
+        self._ever = False
+        try:
+            _ = self._win.Handle
+        except Exception:
+            pass
+
+    def _ui(self, fn):
+        try:
+            self._form.BeginInvoke(self._action(fn))
+        except Exception:
+            try:
+                fn()
+            except Exception:
+                pass
+
+    def _style(self):
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            h = int(self._win.Handle.ToInt64())
+            GWL_EXSTYLE = -20
+            WS_EX_LAYERED, WS_EX_TRANSPARENT = 0x00080000, 0x00000020
+            WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW = 0x08000000, 0x00000080
+            cur = u.GetWindowLongW(h, GWL_EXSTYLE)
+            u.SetWindowLongW(h, GWL_EXSTYLE,
+                             cur | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
+        except Exception:
+            pass
+
+    def _alpha(self, on):
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            h = int(self._win.Handle.ToInt64())
+            u.SetLayeredWindowAttributes(h, 0, 255 if on else 0, 2)
+        except Exception:
+            pass
+
+    def _raise(self):
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            h = int(self._win.Handle.ToInt64())
+            owner = int(self._form.Handle.ToInt64())
+            prev = u.GetWindow(owner, 3)      # GW_HWNDPREV：插到主窗正上方
+            u.SetWindowPos(h, prev if prev else 0, 0, 0, 0, 0,
+                           0x0002 | 0x0001 | 0x0010)   # NOMOVE|NOSIZE|NOACTIVATE
+        except Exception:
+            pass
+
+    def _load(self, path):
+        from System.Drawing import Image, Bitmap
+        from System.IO import FileStream, FileMode, FileAccess, FileShare
+        try:
+            fs = FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+            try:
+                img = Image.FromStream(fs)
+                bmp = Bitmap(img)
+                img.Dispose()
+            finally:
+                fs.Close()
+            if self._img is not None:
+                try:
+                    self._img.Dispose()
+                except Exception:
+                    pass
+            self._img = bmp
+            self._pic.Image = bmp
+            return True
+        except Exception:
+            return False
+
+    def _hide_now(self):
+        if not self._shown:
+            return
+        self._shown = False
+        self._alpha(False)
+
+    def hide_now(self):
+        self._hide_now()
+
+    def show_now(self, path, px, py, pw, ph):
+        try:
+            if path != self._path:
+                self._path = path
+                if not self._load(path):
+                    self._img = None
+                    self._pic.Image = None
+                    self._hide_now()
+                    return
+            from System.Drawing import Rectangle, Point
+            org = self._form.PointToScreen(Point(0, 0))
+            self._win.Bounds = Rectangle(org.X + px, org.Y + py, pw, ph)
+            if not self._ever:
+                self._win.Show()
+                self._ever = True
+                self._style()
+                try:
+                    self._form.Activate()
+                    wv = getattr(self._host, "_wv", None)
+                    if wv is not None:
+                        wv.Focus()
+                except Exception:
+                    pass
+            if not self._shown:
+                self._alpha(True)
+                self._shown = True
+            self._raise()
+        except Exception:
+            pass
+
+    def show(self, path, px, py, pw, ph):
+        def apply():
+            self.show_now(path, px, py, pw, ph)
+
+        self._ui(apply)
+
+    def hide(self):
+        self._ui(self._hide_now)
 
 
 class VolumeOverlay:

@@ -6939,9 +6939,12 @@ class Handler(BaseHTTPRequestHandler):
                             payload["wid"] = int(MPV_HOST.hwnd)
                         except Exception:
                             pass
-                    r = _helper_json("/mpvopen", payload)
-                    if not r.get("ok") and MPV_HOST is not None:
-                        MPV_HOST.hide()
+                    r = _helper_json("/mpvopen", payload, timeout=10)
+                    if MPV_HOST is not None:
+                        if r.get("ok"):
+                            MPV_HOST.poster_done()   # helper 已等到首帧可读，收掉缩略图盖层
+                        else:
+                            MPV_HOST.hide()
                     self.send_json(r)
                 return
             if u.path == "/api/mpvclose":
@@ -6952,9 +6955,19 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/mpvrect":
                 if MPV_HOST is not None:
                     try:
+                        poster = d.get("poster")
+                        poster_path = None
+                        if poster:
+                            src = IDMAP.get(str(poster))
+                            if src:
+                                try:
+                                    poster_path = make_thumb(src)
+                                except Exception:
+                                    poster_path = ""
                         MPV_HOST.set_rect(float(d.get("x", 0)), float(d.get("y", 0)),
                                           float(d.get("w", 0)), float(d.get("h", 0)),
-                                          float(d.get("vw", 0)), float(d.get("vh", 0)))
+                                          float(d.get("vw", 0)), float(d.get("vh", 0)),
+                                          poster=poster_path)
                         self.send_json({"ok": True, "embedded": True})
                     except Exception as e:
                         self.send_json({"ok": False, "error": str(e)})
