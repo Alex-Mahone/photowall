@@ -1223,9 +1223,9 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
 #albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background:var(--drawer-bg)}
-#albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:7px;background-color:var(--drawer-bg);background-image:linear-gradient(to bottom,rgba(0,0,0,.08) 0,rgba(0,0,0,.22) 100%);clip-path:polygon(50% 0,100% 100%,0 100%);transform-origin:50% 100%;transform:translateY(var(--tri-y,0px)) scale(var(--tri-sx,1),var(--tri-sy,1));opacity:var(--tri-o,1);pointer-events:none;z-index:2}
+#albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:7px;background-color:var(--drawer-bg);background-image:var(--drawer-tri-grad,linear-gradient(to bottom,rgba(0,0,0,.08) 0,rgba(0,0,0,.22) 100%));clip-path:polygon(50% 0,100% 100%,0 100%);pointer-events:none;z-index:2}
 /* 只在内侧顶部/底部压暗，两侧不产生阴影；盖在底色上、卡片下面 */
-#albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px),linear-gradient(to top,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px)}
+#albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:var(--drawer-sh-top,linear-gradient(to bottom,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px)),var(--drawer-sh-bottom,linear-gradient(to top,rgba(0,0,0,.22) 0,rgba(0,0,0,.09) 4px,rgba(0,0,0,0) 11px))}
 #albumList .achildren[data-col="0"]::before{left:calc(26% - 7px)}
 #albumList .achildren[data-col="1"]::before{left:calc(73.4% - 7px)}
 #albumList .achildren>.akkids{position:relative;z-index:1;overflow:hidden;box-sizing:border-box;padding:8px 12px}
@@ -2217,6 +2217,11 @@ body.trashview #reviewBar{display:none!important}
     <div class="dv-row"><span class="dv-k">间距 · 紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
     <div class="dv-row"><span class="dv-k">内联日期外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
 
+    <div class="dv-sec">二级相册抽屉</div>
+    <div class="dv-row"><span class="dv-k">底纹颜色 <b id="devDrawerColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devDrawerColorReset">跟随主题</button><input type="color" id="devDrawerColor" value="#e4e9f0"></div>
+    <div class="dv-row"><span class="dv-k">内阴影范围 <b id="devDrawerShRangeVal">11px</b></span><input type="range" id="devDrawerShRange" min="0" max="30" step="1" value="11"></div>
+    <div class="dv-row"><span class="dv-k">内阴影深度 <b id="devDrawerShDepthVal">22%</b></span><input type="range" id="devDrawerShDepth" min="0" max="60" step="1" value="22"></div>
+
     <div class="dv-sec">网格选框</div>
     <div class="dv-row"><span class="dv-k">颜色 <b id="devSelColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devSelColorReset">跟随主题</button><input type="color" id="devSelColor" value="#93b6e2"></div>
     <div class="dv-row"><span class="dv-k">粗细 <b id="devSelWVal">4px</b></span><input type="range" id="devSelW" min="0" max="16" step="1" value="4"></div>
@@ -2816,6 +2821,7 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
+ drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
@@ -2824,6 +2830,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
+ drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
@@ -3282,6 +3289,23 @@ function applySettings(){
     以前固定 .72，现在可在开发者面板里调（用户："非选中图上面的蒙版灰白程度"）。 */
  const fd=Math.max(0,Math.min(100,settings.filmDim==null?72:+settings.filmDim||0));
  document.documentElement.style.setProperty('--film-dim',(fd/100).toFixed(2));
+ /* 二级相册抽屉：底纹颜色清空 = 跟随主题；内阴影范围 px / 深度 % 同时驱动顶部+底部渐变和顶部小三角的衔接阴影 */
+ const dcol=String(settings.drawerColor||'').trim();
+ if(hexOK(dcol))rs.setProperty('--drawer-bg',dcol);else rs.removeProperty('--drawer-bg');
+ const dr=Math.max(0,Math.min(30,settings.drawerShRange==null?11:+settings.drawerShRange||0));
+ const dd=Math.max(0,Math.min(60,settings.drawerShDepth==null?22:+settings.drawerShDepth||0));
+ const da=dd/100,dmid=da*0.41,dpk=dr*0.36;
+ const dgrad=dir=>'linear-gradient(to '+dir+', rgb(0 0 0 / '+da.toFixed(3)+') 0, rgb(0 0 0 / '+dmid.toFixed(3)+') '+dpk.toFixed(2)+'px, rgb(0 0 0 / 0) '+dr+'px)';
+ rs.setProperty('--drawer-sh-top',dgrad('bottom'));
+ rs.setProperty('--drawer-sh-bottom',dgrad('top'));
+ rs.setProperty('--drawer-tri-grad','linear-gradient(to bottom, rgb(0 0 0 / '+(da*0.36).toFixed(3)+') 0, rgb(0 0 0 / '+da.toFixed(3)+') 100%)');
+ if($('devDrawerColor')){
+  const curD=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
+  $('devDrawerColor').value=hexOK(curD)?curD:'#e4e9f0';
+  $('devDrawerColorHex').textContent=hexOK(dcol)?('#'+dcol.slice(1).toUpperCase()):'跟随主题';
+  $('devDrawerShRange').value=dr;$('devDrawerShRangeVal').textContent=dr+'px';
+  $('devDrawerShDepth').value=dd;$('devDrawerShDepthVal').textContent=dd+'%';
+ }
  if($('devAccent')){
   $('devAccent').value=hexOK(ac)?ac:'#0067c0';
   $('devAccentHex').textContent=hexOK(ac)?('#'+ac.slice(1).toUpperCase()):'跟随主题';
@@ -5932,14 +5956,6 @@ function endAlbumDrawerAnim(){
  syncLeftTabHeight();
  requestAnimationFrame(()=>st.classList.remove('drawer-anim'));
 }
-function setDrawerTri(kbox,ratio,vel){
- const e=Math.max(0,Math.min(1,ratio)),v=Math.max(0,Math.min(1,vel||0));
- const sx=(0.3+0.7*e)*(1-0.16*v),sy=(0.15+0.85*e)*(1+0.5*v);
- kbox.style.setProperty('--tri-sx',sx.toFixed(3));
- kbox.style.setProperty('--tri-sy',sy.toFixed(3));
- kbox.style.setProperty('--tri-y',((1-e)*3).toFixed(2)+'px');
- kbox.style.setProperty('--tri-o',(0.25+0.75*e).toFixed(3));
-}
 function animateAlbumDrawerOpen(id){
  const kbox=document.querySelector('#albumList .achildren[data-parent-id="'+id+'"]');
  if(!kbox)return;
@@ -5951,13 +5967,8 @@ function animateAlbumDrawerOpen(id){
  const basePaneH=Math.max(0,fullPaneH-fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=basePaneH+'px';}
  wrap.style.height='0px';wrap.style.paddingTop='0px';wrap.style.paddingBottom='0px';wrap.style.opacity='0';
- /* 三角一拉开就完整出现（像裂开），只随速度拉伸变形，不再等抽屉展开后才长出来 */
- setDrawerTri(kbox,1,0);
- let lastH=0;
  animateDrawerEl(kbox,0,fullWrapH,280,(h,p)=>{
   const ratio=fullWrapH?h/fullWrapH:1;
-  const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
-  lastH=h;setDrawerTri(kbox,1,v);
   wrap.style.height=h+'px';
   const py=8*ratio;
   wrap.style.paddingTop=py+'px';wrap.style.paddingBottom=py+'px';
@@ -5965,7 +5976,6 @@ function animateAlbumDrawerOpen(id){
   if(st)st.style.height=(basePaneH+h)+'px';
  },()=>{
   wrap.style.height='';wrap.style.paddingTop='';wrap.style.paddingBottom='';wrap.style.opacity='';
-  ['--tri-sx','--tri-sy','--tri-y','--tri-o'].forEach(k=>kbox.style.removeProperty(k));
   if(st)st.style.height=fullPaneH+'px';
   endAlbumDrawerAnim();
  });
@@ -5983,12 +5993,8 @@ function animateAlbumDrawerClose(id,kbox){
  wrap.style.height=prev.h;wrap.style.paddingTop=prev.pt;wrap.style.paddingBottom=prev.pb;wrap.style.opacity=prev.op;
  const startH=Math.min(curH||fullWrapH,fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=(basePaneH+startH)+'px';}
- setDrawerTri(kbox,1,0);
- let lastH=startH;
  animateDrawerEl(kbox,startH,0,280,(h,p)=>{
   const ratio=fullWrapH?h/fullWrapH:0;
-  const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
-  lastH=h;setDrawerTri(kbox,fullWrapH?Math.min(1,h/(fullWrapH*0.12)):0,v);
   wrap.style.height=h+'px';
   wrap.style.paddingTop=(8*ratio)+'px';wrap.style.paddingBottom=(8*ratio)+'px';
   wrap.style.opacity=Math.min(1,p*2);
@@ -9744,6 +9750,10 @@ $('devFilmColor').oninput=e=>{settings.filmColor=e.target.value;saveSettings();a
 $('devFilmColorReset').onclick=()=>{settings.filmColor='';saveSettings();applySettings()};
 $('devFilmW').oninput=e=>{settings.filmW=+e.target.value;saveSettings();applySettings()};
 $('devFilmDim').oninput=e=>{settings.filmDim=+e.target.value;saveSettings();applySettings()};
+$('devDrawerColor').oninput=e=>{settings.drawerColor=e.target.value;saveSettings();applySettings()};
+$('devDrawerColorReset').onclick=()=>{settings.drawerColor='';saveSettings();applySettings()};
+$('devDrawerShRange').oninput=e=>{settings.drawerShRange=+e.target.value;saveSettings();applySettings()};
+$('devDrawerShDepth').oninput=e=>{settings.drawerShDepth=+e.target.value;saveSettings();applySettings()};
 /* 重置默认：把圆角/间距/两组框线一次性写回 DEV_DEFAULTS；
    间距与圆角影响排布，稍等一拍再重排一次墙（和拖动滑块同一套节奏） */
 /* 把当前这一套外观记成「我的默认」：只快照 DEV_DEFAULTS 里那些键（主题色/圆角/间距/框线/各开关） */
