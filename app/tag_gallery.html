@@ -1209,7 +1209,9 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .aedit{position:absolute;top:5px;right:5px;z-index:4;width:22px;height:22px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;opacity:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #albumList .arow:hover .aedit,#albumList .arow.on .aedit{opacity:1}
 #albumList .arow .aedit:hover{background:var(--accent-soft);color:var(--accent)}
-#albumList .arow.on{box-shadow:0 0 0 2px var(--accent);color:inherit;font-weight:inherit}
+#albumList .arow.on{color:inherit;font-weight:inherit}
+/* 选中框画在卡片内侧（伪元素描边）：原来用向外的 box-shadow，紧贴左栏边缘时会被 .ltab-stage 的 overflow:hidden 切掉 */
+#albumList .arow.on::after{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 2px var(--accent);z-index:6;pointer-events:none}
 #albumList .arow:hover .acover{filter:brightness(.92)}
 #albumList .arow.on .acover{filter:none}
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
