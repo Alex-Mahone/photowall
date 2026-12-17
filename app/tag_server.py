@@ -525,7 +525,7 @@ except Exception:
 RAW_EXTS = (".arw", ".cr2", ".cr3", ".nef", ".dng", ".raf", ".orf", ".rw2", ".pef", ".srw")
 RAW_FULL_MAX = 2600          # 缓存的大图长边（像素），够全屏看细节
 PREVIEW_MAX = 2200           # 大图预览长边：够 2K 屏看，又不至于解码慢
-PREVIEW_VER = "2"            # 预览规格版本，改了尺寸/质量就 +1
+PREVIEW_VER = "3"            # 预览规格版本，改了尺寸/质量就 +1（v3：RAW 内嵌预览按容器 EXIF 方向摆正）
 _prev_sem = threading.Semaphore(2)   # 同时最多 2 张预览生成，快速连翻时不把 CPU 打死
 _raw_sem = threading.Semaphore(2)   # 同时最多 2 个 RAW 解码，避免卡住其他请求
 if not os.path.exists(HTML):
@@ -2983,14 +2983,55 @@ def arw_preview_bytes(path):
     return None
 
 
+def _raw_orientation(path):
+    """RAW 容器 IFD0 里的 Orientation（1–8）。内嵌 JPEG 段常被厂商剥掉 EXIF，
+    但方向仍记在 ARW/TIFF 头里；读不到就当 1（不转）。"""
+    try:
+        d = _tiff_exif(path)
+        return int((d.get("main") or {}).get(274) or 1)
+    except Exception:
+        return 1
+
+
+def _orient_image(im, ori):
+    """按给定 EXIF 方向把图摆正；图自带方向优先，没有再用 ori。"""
+    try:
+        ex = im.getexif()
+        own = ex.get(274) if ex else None
+        if own:
+            return ImageOps.exif_transpose(im)
+        if ori in (2, 3, 4, 5, 6, 7, 8):
+            ex[274] = ori
+            im.info["exif"] = ex.tobytes()
+            return ImageOps.exif_transpose(im)
+    except Exception:
+        pass
+    return im
+
+
 def arw_preview(path):
+    """RAW 快速预览：优先 rawpy.extract_thumb()——相机内嵌 JPEG 连同方向标记一起取出；
+    拿不到再退回扫文件里的 JPEG 段，同时用 RAW 容器的 Orientation 补转一次。
+    两条路最后都保证是「摆正后的像素」（竖拍就是竖图，跟缩略图同向）。"""
+    if RAW_OK:
+        try:
+            with _raw_sem:
+                with rawpy.imread(path) as r:
+                    th = r.extract_thumb()
+            if th.format == rawpy.ThumbFormat.JPEG:
+                im = Image.open(io.BytesIO(th.data))
+                im.load()
+                im = _orient_image(im, _raw_orientation(path))
+                return im.convert("RGB")
+        except Exception:
+            pass
     b = arw_preview_bytes(path)
     if not b:
         return None
     try:
         im = Image.open(io.BytesIO(b))
         im.load()
-        im = ImageOps.exif_transpose(im)
+        im = _orient_image(im, _raw_orientation(path))
         return im.convert("RGB")
     except Exception:
         return None
@@ -4427,12 +4468,19 @@ def exif_info(path):
             try:
                 with _raw_sem:
                     with rawpy.imread(path) as r:
-                        info["w"], info["h"] = int(r.sizes.width), int(r.sizes.height)
+                        w, h = int(r.sizes.width), int(r.sizes.height)
+                        flip = int(getattr(r.sizes, "flip", 0) or 0)
+                        if flip in (5, 6, 7, 8):
+                            w, h = h, w
+                        info["w"], info["h"] = w, h
             except Exception:
                 pass
         # 打包版没有 rawpy：用 TIFF 头的 ImageWidth/ImageLength 补尺寸（都拿不到就留空，不猜）
         if (not info["w"] or not info["h"]) and g.get("w") and g.get("h"):
-            info["w"], info["h"] = int(g["w"]), int(g["h"])
+            gw, gh = int(g["w"]), int(g["h"])
+            if int(g.get("ori") or 1) in (5, 6, 7, 8):
+                gw, gh = gh, gw
+            info["w"], info["h"] = gw, gh
     else:
         try:
             im = Image.open(path)
@@ -4452,8 +4500,12 @@ def image_bytes(path, full=False):
         b = raw_image_bytes(path, full=full)
         if b:
             return b, "image/jpeg"
-        b = arw_preview_bytes(path)
-        return (b, "image/jpeg") if b else None
+        im = arw_preview(path)          # 解码失败时退回预览，也要按方向摆正
+        if not im:
+            return None
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=88)
+        return buf.getvalue(), "image/jpeg"
     if ext == ".heic" or ext == ".heif" or is_heif_file(path):
         # 走预览通道：转码为 JPEG 并落盘缓存，第二次 2ms（伪装成 .JPG 的 HEIC 也在这里兜住）
         return preview_bytes(path)      # (bytes, ctype) 或 None
