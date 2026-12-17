@@ -1248,6 +1248,12 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .albumlist .arow.asub{padding-left:24px;position:relative}
 .albumlist .arow.asub::before{content:'└';position:absolute;left:9px;color:var(--sub);font-size:11px;pointer-events:none}
 .albumlist .arow.asub .acover{width:22px;height:22px;font-size:12px}
+.albumlist .arow.apickparent .apickcar{flex:none;width:12px;text-align:center;color:var(--sub);font-size:10px;margin-left:2px}
+.albumlist .arow.apicknew{color:var(--sub);font-size:11.5px}
+.albumlist .arow.apicknew .acover{display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--sub);font-size:13px}
+.albumlist .arow.apicknew .an{flex:1;min-width:0}
+.albumlist .arow.apicknew .apicknewin{flex:1;min-width:0;height:24px;box-sizing:border-box;border:1px solid var(--accent);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;font-size:12px;padding:2px 6px;outline:none}
+.albumlist .arow.apicknew .apickgo{flex:none;height:24px;padding:0 8px;border-radius:6px;font-size:11px}
 .arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;line-height:1.35}
 .arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
@@ -6419,36 +6425,89 @@ function renderSmart(){
   el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
  });
  }
+let albumPickClosed=new Set();
 function openAlbumPicker(mode,btn){
  $('movePop').classList.remove('show');   /* 两个弹层是互斥的：开一个先关掉另一个，别叠在一起 */
  albumTarget={mode:mode};
  albumAnchor=btn||null;
  $('albumPopTitle').textContent=mode==='batch'?('把所选 '+selected.size+' 张加入相册'):'把这张加入相册';
- const box=$('albumPopList');box.innerHTML='';
- if(!albums.length){
-  box.innerHTML='<div class="treehint">还没有相册，在下面新建一个。</div>';
- }else{
-  const mkPick=a=>{
-   const row=document.createElement('div');row.className='arow'+(a.parent_id?' asub':'');
-   row.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+albumTotal(a)+'</span>';
-   row.onclick=()=>addToAlbum(a.id);
-   return row;
+ const box=$('albumPopList');
+ albumPickClosed=new Set();
+ const finishPick=()=>{
+  const wasBatch=albumTarget&&albumTarget.mode==='batch';
+  $('albumPop').classList.remove('show');
+  if(wasBatch){selected.clear();updateBatch()}
+  renderAlbums();render();
+  if($('lb').classList.contains('show'))drawAlbums();
+ };
+ const mkPick=a=>{
+  const row=document.createElement('div');row.className='arow'+(a.parent_id?' asub':'');
+  row.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+albumTotal(a)+'</span>';
+  row.onclick=()=>addToAlbum(a.id);
+  return row;
+ };
+ const mkNewSub=a=>{
+  const row=document.createElement('div');row.className='arow asub apicknew';
+  row.title='在这个一级相册下面新建二级相册，并把所选图片加进去';
+  row.innerHTML='<div class="acover ph">＋</div><span class="an">新建二级相册…</span>';
+  row.onclick=async e=>{
+   e.stopPropagation();
+   const line=document.createElement('div');line.className='arow asub apicknew';
+   line.innerHTML='<div class="acover ph">＋</div><input type="text" class="apicknewin" maxlength="80" placeholder="二级相册名，回车新建并加入"><button type="button" class="apickgo">新建</button>';
+   row.replaceWith(line);
+   const inp=line.querySelector('.apicknewin'),goBtn=line.querySelector('.apickgo');
+   inp.focus();
+   const go=async()=>{
+    const name=inp.value.trim();if(!name){inp.focus();return}
+    const paths=albumPickPaths();if(!paths.length){toast('先选中图片');return}
+    const j=await postAlbum({action:'create',name:name,parent_id:a.id,paths:paths});
+    if(!j)return;
+    toast('已新建二级相册「'+name+'」并加入 '+paths.length+' 张',{label:'撤销',keep:8000,fn:async()=>{
+     const r=await postAlbum({action:'delete',id:j.id});
+     if(r){renderAlbums();render();toast('已撤销新建的二级相册「'+name+'」')}
+    }});
+    albumExpanded.add(a.id);
+    finishPick();
+   };
+   goBtn.onclick=e=>{e.stopPropagation();go()};
+   inp.onclick=e=>e.stopPropagation();
+   inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();go()}else if(e.key==='Escape'){e.preventDefault();renderPickList()}};
   };
-  const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
-  tops.forEach(a=>{
-   box.appendChild(mkPick(a));
-   albumKids(a.id).forEach(k=>box.appendChild(mkPick(k)));
-  });
-  if(albumFilter){
-   const cur=albums.find(a=>a.id===albumFilter);
-   if(cur){
-    const rm=document.createElement('div');rm.className='arow';rm.style.marginTop='4px';
-    rm.innerHTML='<div class="acover ph">－</div><span class="an">移出「'+esc(cur.name)+'」</span>';
-    rm.onclick=()=>removeFromAlbum(cur.id);
-    box.appendChild(rm);
+  return row;
+ };
+ const renderPickList=()=>{
+  box.innerHTML='';
+  if(!albums.length){
+   box.innerHTML='<div class="treehint">还没有相册，在下面新建一个。</div>';
+  }else{
+   const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
+   tops.forEach(a=>{
+    const kids=albumKids(a.id);
+    if(!kids.length){box.appendChild(mkPick(a));return}
+    /* 有二级相册的一级相册不能直接往里加图：点它只展开/收起，图片要选它的二级相册，或在其下新建二级相册 */
+    const closed=albumPickClosed.has(a.id);
+    const prow=document.createElement('div');prow.className='arow apickparent';
+    prow.title='含二级相册，点击'+(closed?'展开':'收起')+'；请选择二级相册，或在下面新建二级相册';
+    prow.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+albumTotal(a)+'</span><span class="apickcar">'+(closed?'▸':'▾')+'</span>';
+    prow.onclick=e=>{e.stopPropagation();if(albumPickClosed.has(a.id))albumPickClosed.delete(a.id);else albumPickClosed.add(a.id);renderPickList()};
+    box.appendChild(prow);
+    if(!closed){
+     kids.forEach(k=>box.appendChild(mkPick(k)));
+     box.appendChild(mkNewSub(a));
+    }
+   });
+   if(albumFilter){
+    const cur=albums.find(a=>a.id===albumFilter);
+    if(cur){
+     const rm=document.createElement('div');rm.className='arow';rm.style.marginTop='4px';
+     rm.innerHTML='<div class="acover ph">－</div><span class="an">移出「'+esc(cur.name)+'」</span>';
+     rm.onclick=()=>removeFromAlbum(cur.id);
+     box.appendChild(rm);
+    }
    }
   }
- }
+ };
+ renderPickList();
  $('albumPop').classList.add('show');
  $('albumPopNew').value='';$('albumPopNew').focus();syncAlbumGo();
  placeAlbumPop();
