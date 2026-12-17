@@ -7319,7 +7319,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path == "/api/delete_batch":
             d = json.loads(body)
-            paths = d.get("paths", [])
+            paths = d.get("paths", [])[:10]   # 每批最多处理 10 个（小批量原则；页面侧 i+=10 分批）
             if paths:
                 snap_auto()
             moved, failed = trash_send(_expand_live_paths(paths))
