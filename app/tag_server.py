@@ -2004,6 +2004,9 @@ def init_db():
     _acols = [r[1] for r in con.execute("pragma table_info(albums)").fetchall()]
     if "ord" not in _acols:
         con.execute("alter table albums add column ord INTEGER NOT NULL DEFAULT 0")
+    # 二级相册：parent_id=0 是顶层，子相册只挂到顶层相册下（最多两级）
+    if "parent_id" not in _acols:
+        con.execute("alter table albums add column parent_id INTEGER NOT NULL DEFAULT 0")
     con.execute("""CREATE TABLE IF NOT EXISTS album_items (
         album_id INTEGER NOT NULL,
         path TEXT NOT NULL,
@@ -2964,30 +2967,55 @@ def get_tags():
 
 
 def album_list():
-    """相册清单 + 每张图所属相册（id 索引，前端一次拿全）。"""
+    """相册清单 + 每张图所属相册（id 索引，前端一次拿全）。
+    支持两级：parent_id=0 为顶层；父相册的 total 把子相册里的图也并进来（同一张只算一次）。"""
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
-    rows = con.execute("select id,name,note,cover,created from albums order by ord, name, id").fetchall()
-    cnt = {}
+    rows = con.execute("select id,name,note,cover,created,parent_id from albums order by ord, name, id").fetchall()
+    own = {}
     cov = {}
-    for aid, p in con.execute("select album_id,path from album_items"):
-        cnt[aid] = cnt.get(aid, 0) + 1
+    items = con.execute("select album_id,path from album_items").fetchall()
+    for aid, p in items:
+        own.setdefault(aid, set()).add(p)
         cov.setdefault(aid, p)
+    ids = {r["id"] for r in rows}
+    parents, kids = {}, {}
+    for r in rows:
+        pid = int(r["parent_id"] or 0)
+        if pid == r["id"] or pid not in ids or pid == 0:
+            pid = 0
+        parents[r["id"]] = pid
+        if pid:
+            kids.setdefault(pid, []).append(r["id"])
+    # 防御脏数据：父相册本身又是子相册时提回顶层，保证最多两级
+    for r in rows:
+        aid = r["id"]
+        pid = parents[aid]
+        if pid and parents.get(pid, 0):
+            parents[aid] = 0
+            if aid in kids.get(pid, []):
+                kids[pid].remove(aid)
     albums = []
     for r in rows:
-        p = r["cover"] if r["cover"] else cov.get(r["id"], "")
-        albums.append({"id": r["id"], "name": r["name"], "note": r["note"],
+        aid = r["id"]
+        p = r["cover"] if r["cover"] else cov.get(aid, "")
+        scope = set(own.get(aid, ()))
+        for kid in kids.get(aid, []):
+            scope |= own.get(kid, set())
+        albums.append({"id": aid, "name": r["name"], "note": r["note"],
+                       "parent_id": parents[aid],
                        "cover": fid(p) if p else "", "cover_ok": bool(p and os.path.exists(p)),
-                       "count": cnt.get(r["id"], 0), "created": r["created"]})
+                       "count": len(own.get(aid, ())), "total": len(scope),
+                       "created": r["created"]})
     imap = {}
-    for aid, p in con.execute("select album_id,path from album_items"):
+    for aid, p in items:
         imap.setdefault(fid(p), []).append(aid)
     con.close()
     return {"ok": True, "albums": albums, "map": imap}
 
 
 def album_action(d):
-    """create / rename / delete / add / remove / cover / purge_empty 七个动作。"""
+    """create / rename / delete / add / remove / cover / reorder / purge_empty。"""
     a = str(d.get("action") or "")
     ts = datetime.now().isoformat(timespec="seconds")
     con = sqlite3.connect(DB)
@@ -2996,10 +3024,20 @@ def album_action(d):
             name = str(d.get("name") or "").strip()[:80]
             if not name:
                 return {"ok": False, "error": "相册名不能为空"}
+            try:
+                pid = int(d.get("parent_id") or 0)
+            except Exception:
+                pid = 0
+            if pid:
+                pr = con.execute("select id,parent_id from albums where id=?", (pid,)).fetchone()
+                if not pr:
+                    return {"ok": False, "error": "父相册不存在"}
+                if int(pr[1] or 0):
+                    return {"ok": False, "error": "最多支持二级相册"}
             _mx = con.execute("select coalesce(max(ord),0) from albums").fetchone()
             _nord = int((_mx or [0])[0] or 0) + 1
-            cur = con.execute("insert into albums(name,note,cover,created,ord) values(?,?,?,?,?)",
-                              (name, str(d.get("note") or ""), "", ts, _nord))
+            cur = con.execute("insert into albums(name,note,cover,created,ord,parent_id) values(?,?,?,?,?,?)",
+                              (name, str(d.get("note") or ""), "", ts, _nord, pid))
             aid = cur.lastrowid
             paths = [p for p in (d.get("paths") or []) if p in PATHSET]
             con.executemany("insert or ignore into album_items(album_id,path,added) values(?,?,?)",
@@ -3007,15 +3045,22 @@ def album_action(d):
             if paths:
                 con.execute("update albums set cover=? where id=?", (paths[0], aid))
             con.commit()
-            return {"ok": True, "id": aid, "added": len(paths)}
+            return {"ok": True, "id": aid, "added": len(paths), "parent_id": pid}
         if a == "purge_empty":
-            # 清掉「一张图都没有」的相册：删图/移出后留下的空壳，只删分组，不碰文件
-            rows = con.execute(
-                "select id from albums where id not in "
-                "(select distinct album_id from album_items)").fetchall()
-            ids = [int(r[0]) for r in rows]
+            # 清掉「一张图都没有」的相册：删图/移出后留下的空壳，只删分组，不碰文件。
+            # 空父相册要等它的空子相册先删掉，所以最多跑三轮（两级树够用）。
+            ids = []
+            for _ in range(3):
+                rows = con.execute(
+                    "select id from albums a where not exists "
+                    "(select 1 from album_items i where i.album_id=a.id) and not exists "
+                    "(select 1 from albums b where b.parent_id=a.id)").fetchall()
+                batch = [int(r[0]) for r in rows]
+                if not batch:
+                    break
+                con.executemany("delete from albums where id=?", [(i,) for i in batch])
+                ids.extend(batch)
             if ids:
-                con.executemany("delete from albums where id=?", [(i,) for i in ids])
                 con.commit()
             return {"ok": True, "removed": ids}
         if a == "reorder":
@@ -3027,11 +3072,23 @@ def album_action(d):
                     pass
             if not ids:
                 return {"ok": False, "error": "缺少相册顺序"}
-            cur_ids = [int(r[0]) for r in con.execute("select id from albums").fetchall()]
-            if sorted(ids) != sorted(cur_ids):
-                return {"ok": False, "error": "相册列表已变化，请重试"}
-            for i, aid0 in enumerate(ids, 1):
-                con.execute("update albums set ord=? where id=?", (i, aid0))
+            if "parent_id" in d:
+                try:
+                    pid = int(d.get("parent_id") or 0)
+                except Exception:
+                    pid = 0
+                cur_ids = [int(r[0]) for r in con.execute(
+                    "select id from albums where coalesce(parent_id,0)=?", (pid,)).fetchall()]
+                if sorted(ids) != sorted(cur_ids):
+                    return {"ok": False, "error": "相册列表已变化，请重试"}
+                for i, aid0 in enumerate(ids, 1):
+                    con.execute("update albums set ord=? where id=? and coalesce(parent_id,0)=?", (i, aid0, pid))
+            else:
+                cur_ids = [int(r[0]) for r in con.execute("select id from albums").fetchall()]
+                if sorted(ids) != sorted(cur_ids):
+                    return {"ok": False, "error": "相册列表已变化，请重试"}
+                for i, aid0 in enumerate(ids, 1):
+                    con.execute("update albums set ord=? where id=?", (i, aid0))
             con.commit()
             return {"ok": True}
         aid = int(d.get("id") or 0)
@@ -3047,6 +3104,8 @@ def album_action(d):
             con.commit()
             return {"ok": True}
         if a == "delete":
+            # 删父相册不连带删子相册：子相册升到顶层，图片和分组都保住
+            con.execute("update albums set parent_id=0 where parent_id=?", (aid,))
             con.execute("delete from album_items where album_id=?", (aid,))
             con.execute("delete from albums where id=?", (aid,))
             con.commit()

@@ -1216,6 +1216,26 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow.on .acover{filter:none}
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
+/* 二级相册：父相册横向卡片 + 缩进的子相册小宫格，整组占满左栏宽度 */
+#albumList .agroup{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;min-width:0}
+#albumList .achildren{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
+#albumList .arow.aparent{display:flex;align-items:center;gap:8px;padding:6px 7px;aspect-ratio:auto;overflow:visible;border-radius:9px}
+#albumList .arow.aparent .acover{width:36px;height:36px;flex:none;border-radius:7px;font-size:20px}
+#albumList .arow.aparent .an{position:static;display:block;flex:1;min-width:0;padding:0;background:none;color:var(--fg);text-shadow:none;font-size:12.5px;line-height:1.25;pointer-events:none}
+#albumList .arow.aparent .an .at{display:block}
+#albumList .arow.aparent .an .ad{display:inline;color:var(--sub);font-size:10px;font-weight:400}
+#albumList .arow.aparent .ac{position:static;margin:0 0 0 auto;padding:0;background:transparent;color:var(--sub);font-size:10.5px;border-radius:0}
+#albumList .arow.aparent .aedit{position:static;width:22px;height:22px;flex:none;background:transparent;color:var(--sub);opacity:0}
+#albumList .arow.aparent:hover .aedit,#albumList .arow.aparent.on .aedit{opacity:1}
+#albumList .arow.aparent .aedit:hover{background:var(--accent-soft);color:var(--accent)}
+#albumList .arow.aparent.on::after{border-radius:9px}
+#albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
+#albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
+#albumList .asubnew input:focus{border-color:var(--accent)}
+#albumList .asubnew button{flex:none;font-size:11px;padding:4px 8px;border-radius:7px}
+.albumlist .arow.asub{padding-left:24px;position:relative}
+.albumlist .arow.asub::before{content:'└';position:absolute;left:9px;color:var(--sub);font-size:11px;pointer-events:none}
+.albumlist .arow.asub .acover{width:22px;height:22px;font-size:12px}
 .arow .an{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;flex-direction:column;line-height:1.35}
 .arow .an .mvhint{font-size:10px;font-style:normal;color:var(--sub);font-weight:400;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arow .ac{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
@@ -2152,7 +2172,7 @@ body.trashview #reviewBar{display:none!important}
 <div id="tlRail"><div class="tl-in" id="tlIn"></div><div class="tl-hit" id="tlHit"></div><div class="tl-bar" id="tlBar"></div></div>
 <div class="tl-tip" id="tlTip"></div>
 <div id="reviewBar">整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 退出</div>
-<div class="aeditpop" id="albumEditPop"><button type="button" data-act="rename">重命名</button><button type="button" data-act="delete" class="danger">删除相册</button></div>
+<div class="aeditpop" id="albumEditPop"><button type="button" data-act="rename">重命名</button><button type="button" data-act="newsub">新建二级相册</button><button type="button" data-act="delete" class="danger">删除相册</button></div>
 
 <!-- 开发者面板：从侧滑设置里独立出来的浮动小窗（Ctrl+Alt+D 开关）。
      不遮主界面、不开遮罩、不影响点选，就是为了边调边看效果。
@@ -2769,7 +2789,7 @@ window.addEventListener('resize',()=>{
   });
 });
 let folderFilter='',TREE=null,TREE_SCOPE='',treeOpen=new Set(['']);
-let albums=[],albumMap={},albumFilter=0,albumUnfiled=false,noAlbumOnly=false,albumTarget={mode:'batch'};   /* 相册：手动归组，跟标签两条线 */
+let albums=[],albumMap={},albumScopeCache={},albumFilter=0,albumUnfiled=false,noAlbumOnly=false,albumTarget={mode:'batch'};   /* 相册：手动归组，跟标签两条线；支持两级相册 */
 let smartFilter='';   /* 智能分类：单选，叠加在当前范围上 */
 let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
 const $=id=>document.getElementById(id);
@@ -4151,7 +4171,10 @@ function wallMatch(x,q,albumNone,opt){
   if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return false;
   if(cat&&x.cat!==cat&&!String(x.cat||'').startsWith(cat+'/'))return false;
  }
- if(albumFilter&&!(albumMap[x.id]||[]).includes(albumFilter))return false;
+ if(albumFilter){
+  const aset=albumScopeCache[albumFilter]||(albumScopeCache[albumFilter]=new Set(albumScopeIds(albumFilter)));
+  if(!(albumMap[x.id]||[]).some(id=>aset.has(id)))return false;
+ }
  if(albumUnfiled&&(albumMap[x.id]||[]).length)return false;
  if((albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
  if(!passFilter(x,opt))return false;
@@ -5870,12 +5893,17 @@ function albumExit(){
   syncTreeSel();
  }
 }
+function albumKids(id){return albums.filter(a=>a.parent_id===id)}
+function albumTop(){return albums.filter(a=>!a.parent_id)}
+function albumIdsOf(id){const out=[id];albums.forEach(a=>{if(a.parent_id===id)out.push(a.id)});return out}
+function albumScopeIds(id){return albumIdsOf(id)}
+function albumTotal(a){return (a.total!=null?a.total:a.count)||0}
 async function loadAlbums(){
  try{
   const r=await fetch('/api/albums');const j=await r.json();
-  albums=j.albums||[];albumMap=j.map||{};
+  albums=j.albums||[];albumMap=j.map||{};albumScopeCache={};
   if(albumFilter&&!albums.some(a=>a.id===albumFilter))albumExit();
- }catch(e){albums=[];albumMap={}}
+ }catch(e){albums=[];albumMap={};albumScopeCache={}}
 }
 async function postAlbum(body){
  try{
@@ -5892,16 +5920,27 @@ function closeAlbumEditPop(){const p=$('albumEditPop');if(p)p.classList.remove('
 function openAlbumEditPop(a,btn){
  const pop=$('albumEditPop');if(!pop)return;
  albumEditId=a.id;pop.classList.add('show');
+ /* 只有顶层相册能建二级相册（最多两级） */
+ const ns=pop.querySelector('button[data-act="newsub"]');if(ns)ns.style.display=(a.parent_id?'none':'');
  const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
  let left=Math.max(8,Math.min(r.right-pw,innerWidth-pw-8));
  let top=r.bottom+4;if(top+ph>innerHeight-8)top=r.top-ph-4;
  pop.style.left=Math.round(left)+'px';pop.style.top=Math.round(Math.max(8,top))+'px';
 }
+let albumSubFor=0;
+function startSubAlbumCreate(a){
+ closeAlbumEditPop();
+ albumSubFor=a.id;renderAlbums();
+ const inp=document.querySelector('#albumList .asubnew input');
+ if(inp){inp.focus();try{inp.scrollIntoView({block:'nearest'})}catch(e){}}
+}
 async function deleteAlbum(a){
- if(!await confirmDelete('删除相册「'+a.name+'」？\n\n只删分组，图片本身不动。',0))return;
+ const hasKids=albumKids(a.id).length>0;
+ if(!await confirmDelete('删除相册「'+a.name+'」？'+(hasKids?'\n\n里面的子相册会保留并移到顶层，图片本身不动。':'\n\n只删分组，图片本身不动。'),0))return;
  if(await postAlbum({action:'delete',id:a.id})){
   if(albumFilter===a.id)albumExit();
-  renderAlbums();render();toast('已删除相册：'+a.name);
+  if(albumSubFor===a.id)albumSubFor=0;
+  renderAlbums();render();toast('已删除相册：'+a.name+(hasKids?'（子相册已移到顶层）':''));
  }
 }
 function startAlbumRename(a){
@@ -5934,6 +5973,7 @@ $('albumEditPop').onclick=e=>{
  const a=albums.find(x=>x.id===albumEditId),act=b.dataset.act;closeAlbumEditPop();
  if(!a)return;
  if(act==='rename')startAlbumRename(a);
+ else if(act==='newsub')startSubAlbumCreate(a);
  else if(act==='delete')deleteAlbum(a);
 };
 document.addEventListener('mousedown',e=>{
@@ -5950,28 +5990,37 @@ function unfiledCount(){
 function bindAlbumDnd(box){
  if(!box||box.dataset.dnd)return;box.dataset.dnd='1';
  const rowOf=el=>el&&el.closest?el.closest('.arow[data-aid]'):null;
+ /* 顶层相册有子相册时整组（.agroup）一起拖，子相册只在自己父级里拖，不会跨级 */
+ const unitOf=row=>row.dataset.parent==='0'&&row.closest('.agroup')?row.closest('.agroup'):row;
+ let dragRow=null,dragUnit=null;
  box.addEventListener('dragstart',e=>{
   const r=rowOf(e.target);if(!r)return;
-  albDragEl=r;albDragMoved=0;r.classList.add('dragging');
+  dragRow=r;dragUnit=unitOf(r);albDragEl=r;albDragMoved=0;r.classList.add('dragging');
+  if(dragUnit!==r)dragUnit.classList.add('dragging');
   if(e.dataTransfer){e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',r.dataset.aid)}catch(_){}}
  });
  box.addEventListener('drag',()=>{if(albDragEl)albDragMoved=1});
  box.addEventListener('dragover',e=>{
-  if(!albDragEl)return;e.preventDefault();
+  if(!dragRow)return;e.preventDefault();
   if(e.dataTransfer)e.dataTransfer.dropEffect='move';
   const over=rowOf(e.target);
-  if(!over||over===albDragEl)return;
-  const rows=[...box.querySelectorAll('.arow[data-aid]')];
-  const from=rows.indexOf(albDragEl),to=rows.indexOf(over);
+  if(!over||over===dragRow||over.dataset.parent!==dragRow.dataset.parent)return;
+  const ou=unitOf(over);
+  if(ou===dragUnit)return;
+  const rows=[...box.querySelectorAll('.arow[data-aid]')].filter(r=>r.dataset.parent===dragRow.dataset.parent);
+  const from=rows.indexOf(dragRow),to=rows.indexOf(over);
   if(from<0||to<0||from===to)return;
-  if(from<to)over.after(albDragEl);else over.before(albDragEl);
+  if(from<to)ou.after(dragUnit);else ou.before(dragUnit);
  });
- box.addEventListener('drop',e=>{if(albDragEl)e.preventDefault()});
+ box.addEventListener('drop',e=>{if(dragRow)e.preventDefault()});
  box.addEventListener('dragend',async()=>{
-  if(!albDragEl)return;
-  albDragEl.classList.remove('dragging');albDragEl=null;
-  const ids=[...box.querySelectorAll('.arow[data-aid]')].map(r=>+r.dataset.aid);
-  await postAlbum({action:'reorder',ids});
+  if(!dragRow)return;
+  const pid=dragRow.dataset.parent||'0';
+  box.querySelectorAll('.dragging').forEach(el=>el.classList.remove('dragging'));
+  dragRow=null;dragUnit=null;
+  const rows=[...box.querySelectorAll('.arow[data-aid]')].filter(r=>r.dataset.parent===pid);
+  const ids=rows.map(r=>+r.dataset.aid);
+  await postAlbum({action:'reorder',ids,parent_id:+pid});
   renderAlbums();
   setTimeout(()=>{albDragMoved=0},0);
  });
@@ -5979,19 +6028,21 @@ function bindAlbumDnd(box){
 function renderAlbums(){
  const box=$('albumList');box.innerHTML='';
  bindAlbumDnd(box);
+ const hint=$('albumHint');
  if(!albums.length){
-  const hint=document.createElement('div');hint.className='treehint';hint.style.padding='6px 3px';
-  hint.textContent='还没有相册。上面输入名字新建一个，选中图片后用批量条的「加入相册」放进去。';
-  box.appendChild(hint);
-  $('albumHint').textContent='相册是自己归的组：一次旅行、一场婚礼。';
+  const h=document.createElement('div');h.className='treehint';h.style.padding='6px 3px';
+  h.textContent='还没有相册。上面输入名字新建一个，选中图片后用批量条的「加入相册」放进去。';
+  box.appendChild(h);
+  hint.textContent='相册是自己归的组：一次旅行、一场婚礼。';
  }else{
   const tot=DATA.filter(x=>albumMap[x.id]).length;
-  $('albumHint').textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；拖动相册可排序。';
-  albums.forEach(a=>{
+  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；卡片右上角编辑可新建二级相册。';
+  const mkRow=(a,isParent)=>{
    const row=document.createElement('div');
-   row.className='arow'+(albumFilter===a.id?' on':'');
+   row.className='arow'+(isParent?' aparent':'')+(albumFilter===a.id?' on':'');
+   row.dataset.aid=a.id;row.dataset.parent=String(a.parent_id||0);
    row.draggable=true;
-   row.title='拖动排序 · 点一下只看这个相册，再点取消';
+   row.title=isParent?'拖动排序 · 点一下只看这个相册（含子相册），再点取消':(a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
    if(a.cover&&a.cover_ok){
     const im=document.createElement('img');im.className='acover';im.src=thumbUrl(a.cover);im.draggable=false;im.alt='';
     row.appendChild(im);
@@ -6004,21 +6055,47 @@ function renderAlbums(){
     const txt=a.name.replace(dm[0],'').replace(/\s+/g,' ').trim();
     nm.innerHTML='<span class="at">'+esc(txt||a.name)+'</span><span class="ad">'+esc(dm[0])+'</span>';
    }else nm.textContent=a.name;
-   const ct=document.createElement('span');ct.className='ac';ct.textContent=a.count;
-   row.dataset.aid=a.id;
-   /* 卡片右上角编辑图标：点开小菜单，重命名 / 删除相册 */
+   const ct=document.createElement('span');ct.className='ac';ct.textContent=albumTotal(a).toLocaleString();
+   row.append(nm,ct);
+   /* 卡片右上角编辑图标：点开小菜单，重命名 / 新建二级相册 / 删除相册 */
    const ed=document.createElement('button');ed.type='button';ed.className='aedit';ed.title='编辑相册';ed.setAttribute('aria-label','编辑相册');
    ed.innerHTML='<svg viewBox="0 0 24 24">'+(typeof iconMarkup==='function'?iconMarkup('edit',btnIcoIdx('edit')):'')+'</svg>';   /* 跟侧栏三行的编辑笔用同一颗图标，开发者面板「编辑」里可改 */
    ed.draggable=false;
    ed.onclick=e=>{e.stopPropagation();openAlbumEditPop(a,ed)};
-   row.append(nm,ct,ed);
-  /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
+   row.appendChild(ed);
+   /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
    row.onclick=()=>{
     if(albDragMoved)return;
     if(albumFilter===a.id)albumExit();else albumEnter(a.id);
     renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()
    };
-   box.appendChild(row);
+   return row;
+  };
+  const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
+  tops.forEach(a=>{
+   const kids=albumKids(a.id);
+   if(!kids.length&&albumSubFor!==a.id){box.appendChild(mkRow(a,false));return}
+   const grp=document.createElement('div');grp.className='agroup';
+   grp.appendChild(mkRow(a,true));
+   const kbox=document.createElement('div');kbox.className='achildren';
+   kids.forEach(k=>kbox.appendChild(mkRow(k,false)));
+   if(albumSubFor===a.id){
+    const line=document.createElement('div');line.className='asubnew';
+    line.innerHTML='<input type="text" maxlength="80" placeholder="二级相册名，如 Day 1"><button type="button" class="primary">新建</button><button type="button">取消</button>';
+    const inp=line.querySelector('input'),bs=line.querySelectorAll('button');
+    const go=async()=>{
+     const name=inp.value.trim();if(!name){inp.focus();return}
+     const j=await postAlbum({action:'create',name,parent_id:a.id});
+     if(!j)return;
+     albumSubFor=0;renderAlbums();render();toast('已新建二级相册：'+name);
+    };
+    bs[0].onclick=e=>{e.stopPropagation();go()};
+    bs[1].onclick=e=>{e.stopPropagation();albumSubFor=0;renderAlbums()};
+    inp.onclick=e=>e.stopPropagation();
+    inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();go()}else if(e.key==='Escape'){e.preventDefault();albumSubFor=0;renderAlbums()}};
+    kbox.appendChild(line);
+   }
+   grp.appendChild(kbox);box.appendChild(grp);
   });
  }
  /* 固定虚拟相册「未入相册」放在最后：不落盘、不参与拖动排序，点一下只看还没归到任何相册的图 */
@@ -6030,7 +6107,7 @@ function renderAlbums(){
  vr.onclick=()=>{if(albumUnfiled)albumExit();else albumEnterUnfiled();renderAlbums();render()};
  box.appendChild(vr);
  /* 删图/移出后留下的空壳：列表底部给一条清理入口，只删空分组，不碰图片 */
- const empties=albums.filter(a=>!a.count);
+ const empties=albums.filter(a=>albumTotal(a)===0);
  if(empties.length){
   const bar=document.createElement('button');
   bar.type='button';bar.className='albclean';
@@ -6127,11 +6204,16 @@ function openAlbumPicker(mode,btn){
  if(!albums.length){
   box.innerHTML='<div class="treehint">还没有相册，在下面新建一个。</div>';
  }else{
-  albums.forEach(a=>{
-   const row=document.createElement('div');row.className='arow';
-   row.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+a.count+'</span>';
+  const mkPick=a=>{
+   const row=document.createElement('div');row.className='arow'+(a.parent_id?' asub':'');
+   row.innerHTML='<div class="acover ph">📚</div><span class="an">'+esc(a.name)+'</span><span class="ac">'+albumTotal(a)+'</span>';
    row.onclick=()=>addToAlbum(a.id);
-   box.appendChild(row);
+   return row;
+  };
+  const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
+  tops.forEach(a=>{
+   box.appendChild(mkPick(a));
+   albumKids(a.id).forEach(k=>box.appendChild(mkPick(k)));
   });
   if(albumFilter){
    const cur=albums.find(a=>a.id===albumFilter);
