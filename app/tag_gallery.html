@@ -104,9 +104,17 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .segmented button.primary{color:#fff}
 .tool-sep{width:1px;height:22px;background:var(--border);margin:0 2px}
 .chips-row{display:flex;gap:10px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
+.tagmode{display:inline-flex;flex:none;align-self:flex-start;height:26px;border:1px solid var(--border);border-radius:99px;overflow:hidden;background:var(--card);user-select:none}
+.tagmode button{border:0;background:transparent;color:var(--sub);font-size:11px;line-height:24px;height:24px;padding:0 10px;cursor:pointer}
+.tagmode button+button{border-left:1px solid var(--border)}
+.tagmode button:hover{color:var(--accent)}
+.tagmode button.on{background:var(--accent);color:#fff}
+.tagmode button.on:hover{color:#fff}
+.tagmode-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;padding:4px 10px 9px;margin-bottom:4px;border-bottom:1px solid var(--border)}
+.tagmode-row .tmn{font-size:11px;color:var(--sub);white-space:nowrap}
 .row-label{flex:none;color:var(--sub);font-size:11px;padding-top:6px;min-width:42px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:1px}   /* 按下位移 1px 的余量，写死不让版式跟着动 */
-#tagChips{max-height:58px;overflow:auto;padding-right:4px}
+#tagChips{flex:1 1 auto;min-width:0;max-height:58px;overflow:auto;padding-right:4px}
 .chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -1767,7 +1775,7 @@ body.trashview #reviewBar{display:none!important}
   </div>
   <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
-   <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
+   <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="tagmode" id="tagMode" role="group" aria-label="多选标签匹配方式" title="多选标签时：任一＝带其中任意一个就显示；全部＝同时带所有选中的标签才显示"><button type="button" data-m="any">任一</button><button type="button" data-m="all">全部</button></div><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
 
@@ -2733,7 +2741,7 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
@@ -2792,6 +2800,7 @@ async function initSettings(){
   settings=Object.assign({},DEFAULTS,settings,j||{});
   if(sv){view=normalizeView(Object.assign({},view,sv));saveView();applyView()}
   applySettings();
+  if(typeof syncTagFromSettings==='function')syncTagFromSettings();
  }}catch(e){}
 }
 function saveSettings(){
@@ -4031,7 +4040,7 @@ window.addEventListener('resize',()=>{if($('scopeInfo'))updateScopeInfo()});
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
  const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,albumUnfiled?1:0,smartFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
+ return [folderFilter,albumFilter,albumUnfiled?1:0,smartFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),TAG_MODE,DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -5053,7 +5062,8 @@ function buildChips(){
 }
 function mkChip(parent,text,val,on,fn,cls){const b=document.createElement('div');b.className='chip'+(cls?' '+cls:'')+(on?' on':'');b.textContent=text;b.onclick=()=>fn(val);parent.appendChild(b)}
 /* 顶部标签胶囊跟「标签」下拉是同一份选择（TAG_SEL）：点一下加进来，再点一下去掉，
-   可以同时选多个，带其中任一标签的都会留下；「全部标签」就是把它们一起清掉。 */
+   可以同时选多个；「全部标签」就是把它们一起清掉。匹配方式由 TAG_MODE 决定：
+   任一 = 并集（带其中任意一个就显示），全部 = 交集（要同时带所有选中标签）。 */
 function tagSelPick(t,on){
  const s=$('fTag');if(!s)return;
  const o=[...s.options].find(x=>x.value===t);
@@ -5082,10 +5092,28 @@ function refreshTagChips(){
   tc.appendChild(b);
  });
 }
-/* 标签筛选：多选，可同时勾「无标签」。原来的「无标签」开关升级成这里的一项 ——
-   勾具体标签 = 只要带其中任一标签的；再勾上「无标签」= 没标签的也算进来。 */
+/* 标签筛选：多选，可同时勾「无标签」。默认「任一」= 只要带其中任一标签的；
+   切到「全部」= 必须同时带所有选中的标签（交集，标签之间是且）。 */
 let TAG_SEL=new Set();
+let TAG_MODE=(settings&&settings.tagMode==='all')?'all':'any';
 const TAG_NONE='__none__';
+function syncTagModeUI(){
+ document.querySelectorAll('#tagMode button[data-m],#fTagPop .tagmode button[data-m]').forEach(b=>{
+  const on=b.dataset.m===TAG_MODE;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+ });
+}
+function syncTagFromSettings(){
+ TAG_MODE=(settings&&settings.tagMode==='all')?'all':'any';
+ syncTagModeUI();
+}
+function setTagMode(m){
+ const next=m==='all'?'all':'any';
+ TAG_MODE=next;
+ settings.tagMode=next;saveSettings();
+ syncTagModeUI();
+ render();
+}
 function tagList(){
  const cnt={};let none=0;
  DATA.forEach(x=>{
@@ -5109,16 +5137,29 @@ function syncTagLabel(){
  const btn=$('fTagBtn'),txt=$('fTagText');if(!btn||!txt)return;
  const names=[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v);
  txt.textContent=!names.length?'全部':(names.length===1?names[0]:names[0]+' 等 '+names.length+' 个');
- btn.title=!names.length?'按标签筛选（可多选，当前全部）':'按标签筛选（当前：'+names.join('、')+'）';
+ btn.title=!names.length?'按标签筛选（可多选，当前全部）':'按标签筛选（'+(names.length>1?(TAG_MODE==='all'?'多选需同时满足：':'多选任一满足：'):'当前：')+names.join('、')+'）';
  const on=names.length>0;
  btn.classList.toggle('on',on);
  const f=btn.closest('.fitem');if(f)f.classList.toggle('on',on);
+ syncTagModeUI();
  syncFilterState();
 }
 function renderTagPop(){
  const pop=$('fTagPop'),s=$('fTag');if(!pop||!s)return;
  const sel=tagSelSet();
  pop.replaceChildren();
+ const modeRow=document.createElement('div');modeRow.className='tagmode-row';
+ const modeLb=document.createElement('span');modeLb.className='tmn';modeLb.textContent='多选匹配';
+ const modeSeg=document.createElement('div');modeSeg.className='tagmode';modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','多选标签匹配方式');
+ [['any','任一'],['all','全部']].forEach(([m,txt])=>{
+  const b=document.createElement('button');b.type='button';b.dataset.m=m;b.textContent=txt;
+  b.className=TAG_MODE===m?'on':'';
+  b.title=m==='all'?'全部：同时带所有选中的标签才显示':'任一：带其中任意一个标签就显示';
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=e=>{e.stopPropagation();setTagMode(m)};
+  modeSeg.appendChild(b);
+ });
+ modeRow.appendChild(modeLb);modeRow.appendChild(modeSeg);pop.appendChild(modeRow);
  const wrap=document.createElement('div');wrap.className='sl';pop.appendChild(wrap);
  const mk=(v,label,n,isAll)=>{
   const b=document.createElement('button');b.type='button';
@@ -6306,7 +6347,16 @@ function passFilter(x,opt){
  if(nv==='no'&&x.note)return false;
  if(TAG_SEL.size){
   const tg=(x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
-  const hit=tg.some(v=>TAG_SEL.has(v))||(TAG_SEL.has(TAG_NONE)&&!tg.length);
+  let hit;
+  if(TAG_MODE==='all'){
+   /* 全部：选中的每个具体标签都要有；若同时选了「无标签」，则只匹配真正无标签的（和其它标签合取）
+      用 every 逐项检查；只选「无标签」时 need 为空，落到后面的 !tg.length */
+   const need=[...TAG_SEL].filter(v=>v!==TAG_NONE);
+   hit=need.every(v=>tg.includes(v))&&(!TAG_SEL.has(TAG_NONE)||!tg.length);
+  }else{
+   /* 任一：带其中任意一个标签就留下；选「无标签」也算一项，无标签的同样留下 */
+   hit=tg.some(v=>TAG_SEL.has(v))||(TAG_SEL.has(TAG_NONE)&&!tg.length);
+  }
   if(!hit)return false;
  }
  if(!(opt&&opt.skipDate)&&DATE_SEL.y){
@@ -8165,6 +8215,7 @@ $('fDevBtn').onclick=e=>{e.stopPropagation();if(!$('fDevPop').classList.contains
 $('fLocBtn').onclick=e=>{e.stopPropagation();if(!$('fLocPop').classList.contains('show'))renderLocPop();togglePop('fLocPop','fLocBtn')};
 $('fDurBtn').onclick=e=>{e.stopPropagation();if(!$('fDurPop').classList.contains('show'))renderDurPop();togglePop('fDurPop','fDurBtn')};
 $('fTagBtn').onclick=e=>{e.stopPropagation();if(!$('fTagPop').classList.contains('show'))renderTagPop();togglePop('fTagPop','fTagBtn')};
+{const tm=$('tagMode');if(tm)tm.onclick=e=>{const b=e.target.closest('button[data-m]');if(b)setTagMode(b.dataset.m)}}
 $('fDateBtn').onclick=e=>{e.stopPropagation();if(!$('fDatePop').classList.contains('show'))renderDatePop();togglePop('fDatePop','fDateBtn')};
 $('fMonBtn').onclick=e=>{e.stopPropagation();if(!DATE_SEL.y)return;if(!$('fMonPop').classList.contains('show'))renderMonPop();togglePop('fMonPop','fMonBtn')};
 $('setDupBtn').onclick=()=>{closeSettings();setTimeout(openDup,120)};
@@ -8960,11 +9011,14 @@ function popBtnsSync(){
 /* 下拉项要滚，就让它们待在内层 .sl 里：滚动区缩在 padding 之内，
    最后一行不会贴着边框被切，弹层圆角和阴影始终完整 */
 function selPopInner(pop){
- let sl=pop.firstElementChild;
- if(sl&&sl.classList.contains('sl'))return sl;
- sl=document.createElement('div');sl.className='sl';
- while(pop.firstChild)sl.appendChild(pop.firstChild);
- pop.appendChild(sl);return sl;
+ let sl=null;
+ for(const c of pop.children){if(c.classList.contains('sl')){sl=c;break}}
+ if(!sl){sl=document.createElement('div');sl.className='sl';pop.appendChild(sl)}
+ for(const c of [...pop.children]){
+  if(c===sl||c.classList.contains('tagmode-row'))continue;   /* 标签弹层的多选匹配条固定在滚动区外 */
+  sl.appendChild(c);
+ }
+ return sl;
 }
 /* 每次勾选都会把选项整段重画，重画出来的裸节点会把 .sl 冲掉——那样左右留白和滚动一起没了
    （用户报的「选中之后边距没了」）。盯着每个下拉：一旦出现裸选项就立刻补回包裹层。 */
@@ -8973,7 +9027,8 @@ document.querySelectorAll('.pop.selpop').forEach(pop=>{
  pop.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('sl'))pop._st=t.scrollTop},true);
  new MutationObserver(()=>{
   if(!pop.children.length)return;
-  for(const c of pop.children){if(!c.classList.contains('sl')){selPopInner(pop).scrollTop=pop._st||0;break}}
+  /* 标签弹层顶部的「多选匹配」固定条不参与滚动，别被包进 .sl */
+  for(const c of pop.children){if(!c.classList.contains('sl')&&!c.classList.contains('tagmode-row')){selPopInner(pop).scrollTop=pop._st||0;break}}
  }).observe(pop,{childList:true});
 });
 /* 滚动位置一变不用做别的：留白在弹层自己身上、滚动在 .sl 上，两者互不影响 */

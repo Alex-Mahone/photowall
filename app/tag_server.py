@@ -2703,6 +2703,7 @@ def cat_of(path, root=None):
 DEFAULT_SETTINGS = {
     "thumbSize": 180, "confirmDelete": True, "hiddenTag": "隐藏",
     "showHidden": False, "theme": "system", "pinTree": False, "treeW": 298,
+    "tagMode": "any",
 }
 
 # 视图状态（布局/密度/日期/排序/信息列）以前只写在 WebView2 的 localStorage 里，
@@ -2764,6 +2765,7 @@ def save_settings(d):
     v["confirmDelete"] = bool(d.get("confirmDelete", True))
     v["hiddenTag"] = str(d.get("hiddenTag", "隐藏"))[:40]
     v["showHidden"] = bool(d.get("showHidden", False))
+    v["tagMode"] = d.get("tagMode") if d.get("tagMode") in ("any", "all") else "any"
     v["theme"] = d.get("theme") if d.get("theme") in ("system", "light", "dark") else "system"
     v["pinTree"] = bool(d.get("pinTree", False))
     try:
