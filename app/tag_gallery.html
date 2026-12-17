@@ -947,7 +947,9 @@ body.sidedrag *{cursor:col-resize!important}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
 .spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
-.spv .tagx{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.spv .tagx{display:inline-flex;align-items:center;max-width:100%;white-space:nowrap;overflow:hidden;vertical-align:top}
+.spv .tagx .txn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spv .tagx .txx{flex:0 0 auto;margin-left:4px}
 #alblist{gap:4px}
 .tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
 .tagx:hover{filter:brightness(.96)}
@@ -6780,7 +6782,10 @@ function drawAlbums(){
  if(!ids.length){el.innerHTML='<span class="spnone">-</span>';return}
  ids.forEach(id=>{
   const a=albums.find(y=>y.id===id);if(!a)return;
-  const b=document.createElement('span');b.className='tagx';b.textContent=a.name+' ×';
+  const b=document.createElement('span');b.className='tagx';b.title=a.name+'（点击移出相册）';
+  const nm=document.createElement('span');nm.className='txn';nm.textContent=a.name;
+  const xx=document.createElement('span');xx.className='txx';xx.textContent='×';
+  b.append(nm,xx);
   b.onclick=async()=>{await postAlbum({action:'remove',id:id,paths:[x.path]});drawAlbums();renderAlbums();render()};
   el.appendChild(b);
  });
