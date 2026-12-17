@@ -7139,6 +7139,43 @@ class Handler(BaseHTTPRequestHandler):
             _invalidate_files()   # 标签变了，缓存里的 items 还带着旧 tags
             self.send_json({"ok": True, "siblings": synced})
             return
+        if u.path == "/api/clear_tags":
+            # 一键清除所有图片标签：只清 tags 列，评分与备注保留；清空前强制拍快照，失败则不清。
+            try:
+                d = json.loads(body) if body.strip() else {}
+                if not isinstance(d, dict):
+                    raise ValueError("body 不是 JSON 对象")
+            except Exception:
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
+            if str(d.get("confirm") or "") != "CLEAR_ALL_TAGS":
+                self.send_json({"ok": False, "error": "缺少确认标记"}, code=400)
+                return
+            snap = snap_make("before-clear-tags")
+            if not snap:
+                self.send_json({"ok": False, "error": "清除前快照失败，已取消"})
+                return
+            con = sqlite3.connect(DB, timeout=20)
+            try:
+                rows = con.execute("select tags from tags").fetchall()
+                n = 0
+                for (tg,) in rows:
+                    try:
+                        if json.loads(tg) if tg else False:
+                            n += 1
+                    except Exception:
+                        if tg and tg.strip() not in ("", "[]"):
+                            n += 1
+                con.execute(
+                    "update tags set tags='[]', updated=case when tags is not null and tags not in ('','[]') "
+                    "then ? else updated end",
+                    (now,))
+                con.commit()
+            finally:
+                con.close()
+            _invalidate_files()
+            self.send_json({"ok": True, "cleared": n, "snapshot": snap})
+            return
         if u.path == "/api/copypath":
             d = json.loads(body)
             ok, msg = copy_text_to_clipboard(d.get("path", ""))

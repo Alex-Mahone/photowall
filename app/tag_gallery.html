@@ -2026,8 +2026,9 @@ body.trashview #reviewBar{display:none!important}
       <button id="btnLrSync">同步 Lightroom</button>
       <button id="btnExport">导出标签</button>
       <button id="btnImport">导入标签</button>
+      <button id="btnClearAllTags" class="danger" title="清除全部图片上的标签（评分和备注保留，清空前自动拍快照）">清除所有标签</button>
     </div>
-    <div class="desc">同步在两侧只新增标签、不删除已有标签；Lightroom 通过同名 .xmp 侧车交换元数据。标签导入导出使用 JSON 文件。</div>
+    <div class="desc">同步在两侧只新增标签、不删除已有标签；Lightroom 通过同名 .xmp 侧车交换元数据。标签导入导出使用 JSON 文件。「清除所有标签」会清空全部图片标签（评分、备注保留），清空前自动拍一张库快照，可在下方「库快照」回滚。</div>
     <div class="syncbox" id="syncbox"></div>
     <div class="syncbox" id="lrbbox"></div>
     <input type="file" id="fileImport" accept=".json" style="display:none">
@@ -3354,8 +3355,8 @@ function toast(msg,act){
    opt.okText / opt.cancelText：按钮文字（默认「确定删除N张 / 取消」）。 */
 let dcResolve=null;
 function confirmDelete(msg,n,opt){
- if(!settings.confirmDelete)return Promise.resolve(true);
  opt=opt||{};
+ if(!settings.confirmDelete&&!opt.force)return Promise.resolve(true);
  return new Promise(resolve=>{
   dcResolve=resolve;
   $('dcMsg').textContent=String(msg||'').replace(/\n+/g,' · ');   /* 隐藏但保留给读屏/调试 */
@@ -8552,6 +8553,23 @@ $('btnDel').onclick=delCurrent;
 $('btnExport').onclick=async()=>{const r=await fetch('/api/export');const j=await r.json();
  const b=new Blob([JSON.stringify(j,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photo_tags.json';a.click();URL.revokeObjectURL(a.href)};
 $('btnImport').onclick=()=>$('fileImport').click();
+$('btnClearAllTags').onclick=async()=>{
+ const b=$('btnClearAllTags');if(b.disabled)return;
+ if(!await confirmDelete('清除所有图片的标签？\n\n会清空全部照片和视频上的标签；评分和备注保留。清空前会自动拍一张库快照，可在「库快照」里回滚。',0,{anchor:b,okText:'确认清除',force:true}))return;
+ b.disabled=true;const old=b.textContent;b.textContent='清除中…';
+ try{
+  const r=await fetch('/api/clear_tags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:'CLEAR_ALL_TAGS'})});
+  const j=await r.json();
+  if(!j.ok){toast('清除失败：'+(j.error||'未知错误'));return}
+  TAG_SEL.clear();tagFilter='';
+  const s=$('fTag');if(s)[...s.options].forEach(o=>o.selected=false);
+  syncTagLabel();renderTagPop();
+  await refreshAfterDelete();
+  if(typeof loadSnapshots==='function')loadSnapshots();
+  toast('已清除 '+Number(j.cleared||0).toLocaleString()+' 条图片标签'+(j.snapshot?'，已留快照':''));
+ }catch(e){toast('清除失败：'+e.message)}
+ finally{b.disabled=false;b.textContent=old}
+};
 $('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();
  const r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});const j=await r.json();toast('导入 '+j.imported+' 条标签');load()};
 $('btnSync').onclick=async()=>{
