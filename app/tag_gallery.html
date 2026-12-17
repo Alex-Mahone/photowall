@@ -3965,7 +3965,7 @@ function updateScopeInfo(){
  const where=(noAlbumOnly||albumUnfiled)?'未入相册':(a?a.name:(folderFilter?folderFilter.split('/').pop()
    :(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
  /* 只写「张数 · 范围」，后面紧跟筛选 chip；库名和「标签存本地 tags.db」不再占地方 */
- el.textContent=shown.length+' 张 · '+where+(smartCat(smartFilter)?' · 智能分类：'+smartCat(smartFilter).label:'');
+ el.textContent=shown.length+' 张 · '+where;
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
