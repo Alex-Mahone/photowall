@@ -1194,7 +1194,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .arow .acover{width:30px;height:30px;flex:none;border-radius:6px;object-fit:cover;background:var(--accent-soft)}
 .arow .acover.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub)}
 /* 侧栏相册页：两列正方形宫格（相册弹层里仍保持 30px 紧凑行） */
-#albumList{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;align-items:start}
+#albumList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
 #albumList .treehint{grid-column:1/-1}
 #albumList .arow{position:relative;display:block;padding:0;gap:0;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--accent-soft);min-width:0}
 #albumList .arow .acover{width:100%;height:100%;border-radius:10px;display:block;object-fit:cover}
@@ -1216,14 +1216,8 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow.on .acover{filter:none}
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
-/* 二级相册：父相册跟普通一级相册一样是方块卡片，展开后子相册缩进排在下面 */
-#albumList .agroup{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;align-items:start;min-width:0}
-#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
-#albumList .arow.aparent .an{padding-right:27px}
-#albumList .arow.aparent .atoggle{position:absolute;right:5px;bottom:6px;z-index:5;width:20px;height:20px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-#albumList .arow.aparent .atoggle:hover{background:var(--accent);color:#fff}
-#albumList .arow.aparent .atoggle svg{width:11px;height:11px;display:block;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
-#albumList .arow.aparent .atoggle.closed svg{transform:rotate(-90deg)}
+/* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后子相册整行排在父相册所在行下方，同排其他相册不动，只把下面的内容往下推 */
+#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
@@ -6041,7 +6035,7 @@ function renderAlbums(){
   hint.textContent='相册是自己归的组：一次旅行、一场婚礼。';
  }else{
   const tot=DATA.filter(x=>albumMap[x.id]).length;
-  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；有二级相册的点一下展开，右下角箭头可折叠。';
+  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；有二级相册的点一下展开，再点一下收起。';
   const mkRow=(a,isParent)=>{
    const row=document.createElement('div');
    const hasKids=!!(isParent&&albumKids(a.id).length);
@@ -6050,15 +6044,8 @@ function renderAlbums(){
    row.dataset.aid=a.id;row.dataset.parent=String(a.parent_id||0);
    row.draggable=true;
    row.title=hasKids
-    ? (closed?'拖动排序 · 点一下展开二级相册':'拖动排序 · 点一下查看这个相册（含子相册）；点右下角箭头折叠')
+    ? (closed?'拖动排序 · 点一下展开二级相册':'拖动排序 · 点一下收起二级相册')
     : (a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
-   if(hasKids){
-    const tw=document.createElement('button');tw.type='button';tw.className='atoggle'+(closed?' closed':'');
-    tw.title=closed?'展开二级相册':'折叠二级相册';tw.setAttribute('aria-label',tw.title);tw.draggable=false;
-    tw.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-    tw.onclick=e=>{e.stopPropagation();toggleAlbumExpanded(a.id)};
-    row.appendChild(tw);
-   }
    if(a.cover&&a.cover_ok){
     const im=document.createElement('img');im.className='acover';im.src=thumbUrl(a.cover);im.draggable=false;im.alt='';
     row.appendChild(im);
@@ -6082,24 +6069,17 @@ function renderAlbums(){
    /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
    row.onclick=()=>{
     if(albDragMoved)return;
-    /* 有二级相册的父相册：默认收起成普通方块，点卡片先展开子相册；展开后点卡片看相册本身（含子相册），点右下角箭头折叠 */
-    if(hasKids&&!albumExpanded.has(a.id)){albumExpanded.add(a.id);saveAlbumExpanded();renderAlbums();return}
+    /* 有二级相册的父相册：点方块卡片本身展开/收起二级抽屉，不做相册筛选，也不靠小箭头 */
+    if(hasKids){toggleAlbumExpanded(a.id);return}
     if(albumFilter===a.id)albumExit();else albumEnter(a.id);
     renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()
    };
    return row;
   };
   const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
-  tops.forEach(a=>{
-   const kids=albumKids(a.id);
-   const creating=albumSubFor===a.id;
-   if(!kids.length&&!creating){box.appendChild(mkRow(a,false));return}
-   /* 有子相册的父相册默认收起成普通方块卡片；展开状态记在本机，下次打开还保持 */
-   if(!albumExpanded.has(a.id)&&!creating){box.appendChild(mkRow(a,true));return}
-   const grp=document.createElement('div');grp.className='agroup';
-   grp.appendChild(mkRow(a,true));
+  const mkKidsBox=(a,creating)=>{
    const kbox=document.createElement('div');kbox.className='achildren';
-   kids.forEach(k=>kbox.appendChild(mkRow(k,false)));
+   albumKids(a.id).forEach(k=>kbox.appendChild(mkRow(k,false)));
    if(creating){
     const line=document.createElement('div');line.className='asubnew';
     line.innerHTML='<input type="text" maxlength="80" placeholder="二级相册名，如 Day 1"><button type="button" class="primary">新建</button><button type="button">取消</button>';
@@ -6116,8 +6096,19 @@ function renderAlbums(){
     inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();go()}else if(e.key==='Escape'){e.preventDefault();albumSubFor=0;renderAlbums()}};
     kbox.appendChild(line);
    }
-   grp.appendChild(kbox);box.appendChild(grp);
-  });
+   return kbox;
+  };
+  /* 按两列一排摆顶层相册；展开的二级抽屉插在父相册所在排的下一行，同排其他相册位置不动，只把下面内容往下推 */
+  for(let i=0;i<tops.length;i+=2){
+   const pair=tops.slice(i,i+2),opened=[];
+   pair.forEach(a=>{
+    const kids=albumKids(a.id),creating=albumSubFor===a.id;
+    if(!kids.length&&!creating){box.appendChild(mkRow(a,false));return}
+    box.appendChild(mkRow(a,true));
+    if(albumExpanded.has(a.id)||creating)opened.push({a,creating});
+   });
+   opened.forEach(o=>box.appendChild(mkKidsBox(o.a,o.creating)));
+  }
  }
  /* 固定虚拟相册「未入相册」放在最后：不落盘、不参与拖动排序，点一下只看还没归到任何相册的图 */
  const vr=document.createElement('div');

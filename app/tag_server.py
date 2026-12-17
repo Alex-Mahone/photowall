@@ -2996,9 +2996,18 @@ def album_list():
             if aid in kids.get(pid, []):
                 kids[pid].remove(aid)
     albums = []
+    rowmap = {r["id"]: r for r in rows}
     for r in rows:
         aid = r["id"]
         p = r["cover"] if r["cover"] else cov.get(aid, "")
+        # 父相册自己没有图/封面时，封面借用二级相册里的第一张图（文件夹抽屉外观）
+        if (not p or not os.path.exists(p)) and kids.get(aid):
+            for kid in kids.get(aid, []):
+                kr = rowmap.get(kid)
+                kp = (kr["cover"] if kr and kr["cover"] else cov.get(kid, ""))
+                if kp and os.path.exists(kp):
+                    p = kp
+                    break
         scope = set(own.get(aid, ()))
         for kid in kids.get(aid, []):
             scope |= own.get(kid, set())
