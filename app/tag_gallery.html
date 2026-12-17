@@ -1219,12 +1219,16 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 /* 二级相册：父相册横向卡片 + 缩进的子相册小宫格，整组占满左栏宽度 */
 #albumList .agroup{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;min-width:0}
 #albumList .achildren{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
-#albumList .arow.aparent{display:flex;align-items:center;gap:8px;padding:6px 7px;aspect-ratio:auto;overflow:visible;border-radius:9px}
+#albumList .arow.aparent{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px 7px;aspect-ratio:auto;overflow:visible;border-radius:9px}
 #albumList .arow.aparent .acover{width:36px;height:36px;flex:none;border-radius:7px;font-size:20px}
 #albumList .arow.aparent .an{position:static;display:block;flex:1;min-width:0;padding:0;background:none;color:var(--fg);text-shadow:none;font-size:12.5px;line-height:1.25;pointer-events:none}
 #albumList .arow.aparent .an .at{display:block}
 #albumList .arow.aparent .an .ad{display:inline;color:var(--sub);font-size:10px;font-weight:400}
 #albumList .arow.aparent .ac{position:static;margin:0 0 0 auto;padding:0;background:transparent;color:var(--sub);font-size:10.5px;border-radius:0}
+#albumList .arow.aparent .atoggle{flex:none;width:16px;height:24px;padding:0;border:0;background:transparent;color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+#albumList .arow.aparent .atoggle:hover{color:var(--accent)}
+#albumList .arow.aparent .atoggle svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
+#albumList .arow.aparent .atoggle.closed svg{transform:rotate(-90deg)}
 #albumList .arow.aparent .aedit{position:static;width:22px;height:22px;flex:none;background:transparent;color:var(--sub);opacity:0}
 #albumList .arow.aparent:hover .aedit,#albumList .arow.aparent.on .aedit{opacity:1}
 #albumList .arow.aparent .aedit:hover{background:var(--accent-soft);color:var(--accent)}
@@ -1659,6 +1663,7 @@ html.morecolor .imp-counts b{color:var(--c)}
   font-size:12px;cursor:pointer;font-family:inherit}
 .pl-foot button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .pl-foot .hint{font-size:10.5px;color:var(--sub);line-height:1.45}
+.pl-foot #btnReviewEntry.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 /* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批 */
 .pl-foot .pf-row{display:flex;align-items:center;gap:6px}
 .pl-foot .pf-row>#btnReviewEntry{flex:1 1 auto;min-width:0}
@@ -4233,6 +4238,7 @@ function render(opt){
   else if(REVIEW&&untagged){nac.style.display='';nac.textContent='🏷 未打标 '+shown.length.toLocaleString()+' ×'}
   else{nac.style.display='none'}
  }
+ syncReviewEntry();
  const rh=$('rvHint');
  if(rh){
   rh.textContent=noAlbumOnly?'这批只过还没归到相册的图 · 点一张开始过片'
@@ -5893,6 +5899,13 @@ function albumExit(){
   syncTreeSel();
  }
 }
+let albumCollapsed=new Set();
+try{const _ac=JSON.parse(localStorage.getItem('photowall.albumCollapsed.v1')||'[]');if(Array.isArray(_ac))albumCollapsed=new Set(_ac.map(Number).filter(Boolean))}catch(e){}
+function saveAlbumCollapsed(){try{localStorage.setItem('photowall.albumCollapsed.v1',JSON.stringify([...albumCollapsed]))}catch(e){}}
+function toggleAlbumCollapsed(id){
+ if(albumCollapsed.has(id))albumCollapsed.delete(id);else albumCollapsed.add(id);
+ saveAlbumCollapsed();renderAlbums();
+}
 function albumKids(id){return albums.filter(a=>a.parent_id===id)}
 function albumTop(){return albums.filter(a=>!a.parent_id)}
 function albumIdsOf(id){const out=[id];albums.forEach(a=>{if(a.parent_id===id)out.push(a.id)});return out}
@@ -5930,6 +5943,7 @@ function openAlbumEditPop(a,btn){
 let albumSubFor=0;
 function startSubAlbumCreate(a){
  closeAlbumEditPop();
+ if(albumCollapsed.has(a.id)){albumCollapsed.delete(a.id);saveAlbumCollapsed()}
  albumSubFor=a.id;renderAlbums();
  const inp=document.querySelector('#albumList .asubnew input');
  if(inp){inp.focus();try{inp.scrollIntoView({block:'nearest'})}catch(e){}}
@@ -6043,6 +6057,13 @@ function renderAlbums(){
    row.dataset.aid=a.id;row.dataset.parent=String(a.parent_id||0);
    row.draggable=true;
    row.title=isParent?'拖动排序 · 点一下只看这个相册（含子相册），再点取消':(a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
+   if(isParent&&albumKids(a.id).length){
+    const tw=document.createElement('button');tw.type='button';tw.className='atoggle'+(albumCollapsed.has(a.id)?' closed':'');
+    tw.title=albumCollapsed.has(a.id)?'展开二级相册':'折叠二级相册';tw.setAttribute('aria-label',tw.title);tw.draggable=false;
+    tw.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+    tw.onclick=e=>{e.stopPropagation();toggleAlbumCollapsed(a.id)};
+    row.appendChild(tw);
+   }
    if(a.cover&&a.cover_ok){
     const im=document.createElement('img');im.className='acover';im.src=thumbUrl(a.cover);im.draggable=false;im.alt='';
     row.appendChild(im);
@@ -6074,12 +6095,15 @@ function renderAlbums(){
   const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
   tops.forEach(a=>{
    const kids=albumKids(a.id);
-   if(!kids.length&&albumSubFor!==a.id){box.appendChild(mkRow(a,false));return}
+   const creating=albumSubFor===a.id;
+   if(!kids.length&&!creating){box.appendChild(mkRow(a,false));return}
+   /* 有子相册的父相册可以折叠；折叠状态记在本机，下次打开还保持 */
+   if(albumCollapsed.has(a.id)&&!creating){box.appendChild(mkRow(a,true));return}
    const grp=document.createElement('div');grp.className='agroup';
    grp.appendChild(mkRow(a,true));
    const kbox=document.createElement('div');kbox.className='achildren';
    kids.forEach(k=>kbox.appendChild(mkRow(k,false)));
-   if(albumSubFor===a.id){
+   if(creating){
     const line=document.createElement('div');line.className='asubnew';
     line.innerHTML='<input type="text" maxlength="80" placeholder="二级相册名，如 Day 1"><button type="button" class="primary">新建</button><button type="button">取消</button>';
     const inp=line.querySelector('input'),bs=line.querySelectorAll('button');
@@ -10534,15 +10558,22 @@ function syncReviewBar(){
   __rvBarT=setTimeout(()=>bar.classList.add('rvfade'),3000);
  }
 }
-/* 左栏底部「整理模式」入口：先打开打标进度页（原来的整理弹窗就并进这里），
-   从里面的「开始整理未打标」再进灯箱过片。
-   必须 stopPropagation：页面上有全局点击折叠/关弹窗的监听，事件冒上去会立刻把它关掉 */
-$('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();openTools()};
+function syncReviewEntry(){
+ const b=$('btnReviewEntry');if(!b)return;
+ const on=REVIEW||noAlbumOnly;
+ b.classList.toggle('on',on);
+ b.textContent=on?'退出整理':'整理模式';
+ b.title=on?'正在整理中：点一下退出这一批':'打标进度与逐张过片：看还差多少、进灯箱打星打标';
+}
+/* 左栏底部「整理模式」入口：未在整理时打开打标进度页；
+   正在整理（含「未入相册」筛选）时再点一下直接退出，不用非得去点旁边那枚小 × */
+$('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();if(REVIEW||noAlbumOnly){exitReviewState();return}openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  clearTimeout(__rvBarT);__rvBarMode=null;__rvWallDone=false;
  const bar=$('reviewBar');if(bar){bar.style.display='none';bar.classList.remove('rvfade')}
  document.body.classList.remove('rvopen');
+ syncReviewEntry();
 }
 /* 点左栏「整理模式」旁边那枚状态胶囊 = 退出这一批：未入相册/未打标的筛法一起卸掉 */
 function exitReviewState(){
