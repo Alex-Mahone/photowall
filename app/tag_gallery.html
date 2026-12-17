@@ -1139,9 +1139,18 @@ body.notree .panelL{transform:translateX(-105%)!important;box-shadow:none}
 html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .tnode .cnt{margin-left:auto;flex:none;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
 /* 左侧抽屉：文件夹 / 相册 两个页签 */
-.ltabs{display:flex;gap:4px;background:var(--accent-soft);padding:3px;border-radius:9px}
-.ltab{flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
-.ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ltabs{position:relative;display:flex;gap:4px;background:var(--accent-soft);padding:3px;border-radius:9px}
+.ltab{position:relative;z-index:1;flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
+.ltab.on{color:var(--fg);font-weight:600}
+.ltab-ind{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc((100% - 14px) / 3);border-radius:7px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none;transform:translate3d(0,0,0)}
+.ltabs[data-tab="1"] .ltab-ind{transform:translate3d(calc(100% + 4px),0,0)}
+.ltabs[data-tab="2"] .ltab-ind{transform:translate3d(calc(200% + 8px),0,0)}
+.ltabs.anim .ltab-ind{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
+.ltab-stage{position:relative;overflow:hidden;flex:none}
+.ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28,1)}
+.ltab-track{display:flex;align-items:flex-start;width:100%;transform:translate3d(0,0,0);will-change:transform}
+.ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
+.ltab-pane{flex:0 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:10px}
 .smartlist{display:flex;flex-direction:column;gap:6px}
 #smartList .srow{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border:1px solid var(--border);border-radius:17px;background:var(--card);cursor:pointer;user-select:none;font-size:12px;color:var(--fg)}
 #smartList .srow:hover{background:var(--accent-soft)}
@@ -1970,25 +1979,29 @@ body.trashview #reviewBar{display:none!important}
 <div id="splitL" title="拖动调整左栏宽度"></div>
 <aside class="panelL" id="panelL">
   <div class="panel-head"><h2>浏览</h2></div>
-  <div class="ltabs"><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button><button class="ltab" id="tabBtnSmart">智能分类</button></div>
-  <div id="tabFolder" style="display:flex;flex-direction:column;gap:10px">
-    <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
-    <div class="tree" id="tree"></div>
-    <div class="libextra">
-      <button type="button" class="librow" id="btnTrashEntry" title="删除先放这里，标签跟着一起留住">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
-        最近删除<span class="n" id="trashEntryN">0</span>
-      </button>
+  <div class="ltabs" id="ltabs" data-tab="0"><span class="ltab-ind" aria-hidden="true"></span><button class="ltab on" id="tabBtnFolder">文件夹</button><button class="ltab" id="tabBtnAlbum">相册</button><button class="ltab" id="tabBtnSmart">智能分类</button></div>
+  <div class="ltab-stage" id="ltabStage">
+   <div class="ltab-track" id="ltabTrack">
+    <div id="tabFolder" class="ltab-pane">
+      <div class="treehint" id="treeHint">点目录只看这里面的图；再点一次取消筛选。</div>
+      <div class="tree" id="tree"></div>
+      <div class="libextra">
+        <button type="button" class="librow" id="btnTrashEntry" title="删除先放这里，标签跟着一起留住">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+          最近删除<span class="n" id="trashEntryN">0</span>
+        </button>
+      </div>
     </div>
-  </div>
-  <div id="tabAlbum" style="display:none;flex-direction:column;gap:10px">
-    <div class="album-new"><input type="text" id="newAlbumName" placeholder="新相册名，如 2024 京都"><button id="btnNewAlbum" class="primary">新建</button></div>
-    <div class="treehint" id="albumHint">相册是自己归的组：一次旅行、一场婚礼。点相册只看里面的图，再点一次取消。</div>
-    <div class="albumlist" id="albumList"></div>
-  </div>
-  <div id="tabSmart" style="display:none;flex-direction:column;gap:10px">
-    <div class="treehint">按规则自动识别，不移动文件；一次只选一项，再点一次取消。</div>
-        <div class="smartlist" id="smartList"></div>
+    <div id="tabAlbum" class="ltab-pane">
+      <div class="album-new"><input type="text" id="newAlbumName" placeholder="新相册名，如 2024 京都"><button id="btnNewAlbum" class="primary">新建</button></div>
+      <div class="treehint" id="albumHint">相册是自己归的组：一次旅行、一场婚礼。点相册只看里面的图，再点一次取消。</div>
+      <div class="albumlist" id="albumList"></div>
+    </div>
+    <div id="tabSmart" class="ltab-pane">
+      <div class="treehint">按规则自动识别，不移动文件；一次只选一项，再点一次取消。</div>
+      <div class="smartlist" id="smartList"></div>
+    </div>
+   </div>
   </div>
   <div class="pl-foot">
     <div class="pf-row">
@@ -4087,7 +4100,7 @@ function render(opt){
  if(lastScopeKey!==null&&sk!==lastScopeKey&&selected.size){selected.clear();updateBatch()}
  lastScopeKey=sk;
  refreshTagChips();
- if($('smartList')&&$('tabSmart')&&$('tabSmart').style.display!=='none')renderSmart();
+ if($('smartList')&&leftTab==='smart')renderSmart();
  ensureRawPairs();
  const vd=inVideoDirScope();
  const durItem=$('fDurItem');if(durItem)durItem.style.display=vd?'':'none';
@@ -5583,16 +5596,43 @@ function closeTree(){
  $('panelL').classList.remove('show');$('maskL').classList.remove('show');
  applyPin();
 }
+let leftTab='folder',leftTabIdx=0;
+function leftTabPaneEl(){return leftTab==='album'?$('tabAlbum'):leftTab==='smart'?$('tabSmart'):$('tabFolder')}
+function syncLeftTabHeight(){
+ const stage=$('ltabStage'),pane=leftTabPaneEl();
+ if(!stage||!pane)return;
+ const h=Math.ceil(pane.getBoundingClientRect().height);
+ if(h>0&&Math.abs((parseFloat(stage.style.height)||0)-h)>0.5)stage.style.height=h+'px';
+}
+function initLeftTabs(){
+ const tabs=$('ltabs'),track=$('ltabTrack');
+ if(tabs)tabs.dataset.tab='0';
+ if(track)track.style.transform='translate3d(0,0,0)';
+ syncLeftTabHeight();
+ requestAnimationFrame(()=>{
+  if(tabs)tabs.classList.add('anim');
+  if($('ltabStage'))$('ltabStage').classList.add('anim');
+  syncLeftTabHeight();
+ });
+ if(window.ResizeObserver){
+  const ro=new ResizeObserver(()=>syncLeftTabHeight());
+  ['tabFolder','tabAlbum','tabSmart'].forEach(id=>{const p=$(id);if(p)ro.observe(p)});
+ }
+}
 function setLeftTab(which){
- const isAlb=which==='album',isSmart=which==='smart';
- $('tabBtnFolder').classList.toggle('on',!isAlb&&!isSmart);
- $('tabBtnAlbum').classList.toggle('on',isAlb);
- if($('tabBtnSmart'))$('tabBtnSmart').classList.toggle('on',isSmart);
- $('tabFolder').style.display=(isAlb||isSmart)?'none':'flex';
- $('tabAlbum').style.display=isAlb?'flex':'none';
- if($('tabSmart'))$('tabSmart').style.display=isSmart?'flex':'none';
- if(isAlb)renderAlbums();
- if(isSmart)renderSmart();
+ const idx=which==='album'?1:which==='smart'?2:0;
+ leftTab=idx===1?'album':idx===2?'smart':'folder';
+ leftTabIdx=idx;
+ $('tabBtnFolder').classList.toggle('on',idx===0);
+ $('tabBtnAlbum').classList.toggle('on',idx===1);
+ if($('tabBtnSmart'))$('tabBtnSmart').classList.toggle('on',idx===2);
+ const tabs=$('ltabs'),track=$('ltabTrack');
+ if(tabs)tabs.dataset.tab=String(idx);
+ if(track)track.style.transform='translate3d('+(-idx*100)+'%,0,0)';
+ ['tabFolder','tabAlbum','tabSmart'].forEach((id,i)=>{const p=$(id);if(p)p.setAttribute('aria-hidden',i===idx?'false':'true')});
+ syncLeftTabHeight();
+ if(leftTab==='album')renderAlbums();
+ if(leftTab==='smart')renderSmart();
 }
 async function loadTree(){
  if(TREE&&TREE_SCOPE===scope)return TREE;
@@ -5882,7 +5922,7 @@ function renderAlbums(){
   };
   box.appendChild(bar);
  }
- if($('smartList')&&$('tabSmart')&&$('tabSmart').style.display!=='none')renderSmart();
+ if($('smartList')&&leftTab==='smart')renderSmart();
 }
 /* ---------- 智能分类（按元数据规则自动归类，不移动文件） ---------- */
 const SMART_CATS=[
@@ -10315,6 +10355,7 @@ function applyStartFolder(){
  if(TREE)renderTree(TREE);else openTree();
  render();syncTreeSel();updateScopeInfo();
 }
+initLeftTabs();
 bootLoad();
 /* 左栏「最近删除」上的角标：开机先读一次数量（真正进视图才渲染列表） */
 setTimeout(()=>{if(!document.hidden)loadTrash()},1200);
