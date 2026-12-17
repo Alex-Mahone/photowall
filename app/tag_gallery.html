@@ -116,7 +116,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:1px}   /* 按下位移 1px 的余量，写死不让版式跟着动 */
 #tagRow{flex-wrap:nowrap}
 html.tl-rail #tagRow{margin-right:44px}   /* 右侧给时间轴让出与照片墙相同的 44px，标签胶囊不侵入年份区 */
-#tagChips{flex:1 1 0;min-width:0;max-height:58px;overflow:auto;padding-right:4px}
+#tagChips{flex:1 1 0;min-width:0;height:58px;overflow-y:auto;overflow-x:hidden;padding-right:4px}
 .chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -1145,11 +1145,16 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ltab-ind{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc((100% - 14px) / 3);border-radius:7px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none;transform:translate3d(0,0,0)}
 .ltabs[data-tab="1"] .ltab-ind{transform:translate3d(calc(100% + 4px),0,0)}
 .ltabs[data-tab="2"] .ltab-ind{transform:translate3d(calc(200% + 8px),0,0)}
-.ltabs.anim .ltab-ind{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
+html.more-motion .ltabs.anim .ltab-ind{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
 .ltab-stage{position:relative;overflow:hidden;flex:none}
-.ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28,1)}
+html.more-motion .ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28,1)}
 .ltab-track{display:flex;align-items:flex-start;width:100%;transform:translate3d(0,0,0);will-change:transform}
-.ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
+html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
+@media (prefers-reduced-motion:reduce){
+ html.more-motion .ltabs.anim .ltab-ind,
+ html.more-motion .ltab-stage.anim,
+ html.more-motion .ltab-stage.anim .ltab-track{transition:none}
+}
 .ltab-pane{flex:0 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:10px}
 .smartlist{display:flex;flex-direction:column;gap:6px}
 #smartList .srow{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border:1px solid var(--border);border-radius:17px;background:var(--card);cursor:pointer;user-select:none;font-size:12px;color:var(--fg)}
@@ -1767,6 +1772,7 @@ body.trashview #reviewBar{display:none!important}
       <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><span class="filt-txt">设置</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--card)"/><circle cx="15" cy="12" r="2.2" fill="var(--card)"/><circle cx="8" cy="17" r="2.2" fill="var(--card)"/></svg></button>
     </div>
   </div>
+  <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="filters" id="filters">
     <div class="fitem"><span class="fk">评分</span>
     <button type="button" class="ratebtn" id="fRatingBtn" title="按星级筛选" aria-haspopup="true" aria-expanded="false"><span id="fRatingText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -1786,7 +1792,6 @@ body.trashview #reviewBar{display:none!important}
   </div>
   <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
-   <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
 
