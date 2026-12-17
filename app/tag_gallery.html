@@ -3965,10 +3965,19 @@ function updateScopeInfo(){
  const el=$('scopeInfo');if(!el)return;
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
- const where=(noAlbumOnly||albumUnfiled)?'未入相册':(a?a.name:(folderFilter?folderFilter.split('/').pop()
-   :(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
- /* 只写「张数 · 范围」，后面紧跟筛选 chip；库名和「标签存本地 tags.db」不再占地方 */
- el.textContent=shown.length+' 张 · '+where;
+ const used=new Set(),parts=[];
+ if(noAlbumOnly){parts.push('未入相册');used.add('noalbum')}
+ else if(albumUnfiled){parts.push('相册：未入相册');used.add('album')}
+ else if(a){parts.push(a.name);used.add('album')}
+ else if(folderFilter){parts.push(folderFilter.split('/').pop());used.add('folder')}
+ else if(cat){parts.push(cat.split('/').pop());used.add('cat')}
+ else if(kw){parts.push('搜索“'+kw+'”');used.add('q')}
+ else if(TAG_SEL.size){parts.push(tagScopeLabel());used.add('tag')}
+ else parts.push('全部文件夹');
+ /* 顶部范围文字带上所有生效的筛选条件（智能分类、评分、类型、日期等），不再只显示当前目录 */
+ emptyActiveConditions().forEach(c=>{if(!used.has(c.key))parts.push(c.label)});
+ el.textContent=shown.length+' 张 · '+parts.join(' · ');
+ el.title=el.textContent;
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
