@@ -9,6 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
+  --drawer-bg:#e4e9f0; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.34),inset 0 -7px 10px -6px rgba(0,0,0,.34);
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px;
@@ -24,6 +25,7 @@ html.pagewhite{--page-bg:var(--card)}
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
+  --drawer-bg:#1f252c; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.65),inset 0 -7px 10px -6px rgba(0,0,0,.65);
     --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
       }
@@ -31,12 +33,14 @@ html.pagewhite{--page-bg:var(--card)}
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
+  --drawer-bg:#e4e9f0; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.34),inset 0 -7px 10px -6px rgba(0,0,0,.34);
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
+  --drawer-bg:#1f252c; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.65),inset 0 -7px 10px -6px rgba(0,0,0,.65);
   --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
   }
@@ -1161,7 +1165,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ltabs[data-tab="1"] .ltab-ind{transform:translate3d(calc(100% + 4px),0,0)}
 .ltabs[data-tab="2"] .ltab-ind{transform:translate3d(calc(200% + 8px),0,0)}
 html.more-motion .ltabs.anim .ltab-ind{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
-.ltab-stage{position:relative;overflow:hidden;flex:none}
+.ltab-stage{position:relative;overflow:hidden;flex:none;margin:0 -12px}
 html.more-motion .ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28,1)}
 .ltab-track{display:flex;align-items:flex-start;width:100%;transform:translate3d(0,0,0);will-change:transform}
 html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
@@ -1170,7 +1174,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
  html.more-motion .ltab-stage.anim,
  html.more-motion .ltab-stage.anim .ltab-track{transition:none}
 }
-.ltab-pane{flex:0 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:10px}
+.ltab-pane{flex:0 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0 12px}
 .smartlist{display:flex;flex-direction:column;gap:6px}
 #smartList .srow{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border:1px solid var(--border);border-radius:17px;background:var(--card);cursor:pointer;user-select:none;font-size:12px;color:var(--fg)}
 #smartList .srow:hover{background:var(--accent-soft)}
@@ -1217,10 +1221,10 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
-#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative;box-sizing:border-box;margin:0 -8px;padding:8px;border-radius:14px;background:var(--accent-soft)}
-#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--accent-soft);transform:rotate(45deg);border-radius:2px;pointer-events:none}
+#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative;box-sizing:border-box;margin:0 -12px;padding:8px 12px;border-radius:0;background:var(--drawer-bg);box-shadow:var(--drawer-sh)}
+#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--drawer-bg);transform:rotate(45deg);border-radius:2px;pointer-events:none}
 #albumList .achildren[data-col="0"]::before{left:calc(26% - 5px)}
-#albumList .achildren[data-col="1"]::before{left:calc(76% - 5px)}
+#albumList .achildren[data-col="1"]::before{left:calc(73.4% - 5px)}
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
