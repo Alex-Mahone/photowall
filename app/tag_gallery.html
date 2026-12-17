@@ -588,7 +588,10 @@ html.rz-nofx .card img{transition:none!important}
 .empty .etitle{color:var(--fg);font-size:14px;font-weight:600;margin-bottom:8px}
 .empty .esub{font-size:12px;margin-bottom:10px}
 .empty .echips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:560px;margin:0 auto 16px}
-.empty .echip{display:inline-flex;align-items:center;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:12px}
+.empty .echip{display:inline-flex;align-items:center;gap:2px;max-width:220px;padding:3px 4px 3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:12px}
+.empty .echip .ecl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty .echip .ecx{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sub);font:inherit;font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.empty .echip .ecx:hover{background:var(--accent-soft);color:var(--accent)}
 .empty .eacts{display:flex;justify-content:center;gap:8px}
 .numtip{border-bottom:1px dotted var(--sub);cursor:help}
 /* 图库离线提示条 */
@@ -1130,17 +1133,17 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .ltab{flex:1;border:none;background:transparent;color:var(--sub);font-size:12px;padding:6px 0;border-radius:7px;cursor:pointer;font-family:inherit}
 .ltab.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .smartlist{display:flex;flex-direction:column;gap:6px}
-.srow{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);cursor:pointer;user-select:none}
-.srow:hover{background:var(--accent-soft)}
-.srow.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
-.srow .sico{width:30px;height:30px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}
-.srow.on .sico{background:var(--accent);color:#fff}
-.srow .sico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.srow .stx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.srow .st{font-size:12.5px;color:var(--fg);font-weight:600;line-height:1.25}
-.srow .sd{font-size:10.5px;color:var(--sub);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.srow .sc{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
-.srow.on .sc{color:var(--accent);font-weight:600}
+#smartList .srow{display:flex;align-items:center;gap:9px;padding:10px 12px 10px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);cursor:pointer;user-select:none;font-size:12px;color:var(--fg)}
+#smartList .srow:hover{background:var(--accent-soft)}
+#smartList .srow.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+#smartList .srow .sico{width:30px;height:30px;flex:none;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}
+#smartList .srow.on .sico{background:var(--accent);color:#fff}
+#smartList .srow .sico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#smartList .srow .stx{flex:1;min-width:0;height:30px;justify-content:center;display:flex;flex-direction:column;gap:2px}
+#smartList .srow .st{font-size:12.5px;color:var(--fg);font-weight:600;line-height:15px}
+#smartList .srow .sd{font-size:10.5px;color:var(--sub);line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#smartList .srow .sc{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+#smartList .srow.on .sc{color:var(--accent);font-weight:600}
 .smartact{align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:11.5px;font-weight:600}
 .smartact button{margin-left:auto;border:0;background:var(--card);color:var(--accent);border-radius:6px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
 .album-new{display:flex;gap:6px}
@@ -4067,12 +4070,13 @@ function render(opt){
    if(conds.length){
     g.innerHTML='<div class="empty"><div class="etitle">'+esc(baseMsg)+'</div>'
      +'<div class="esub">当前叠加了 '+conds.length+' 个筛选条件：</div>'
-     +'<div class="echips">'+conds.map(c=>'<span class="echip" title="'+esc(c.title||c.label)+'">'+esc(c.label)+'</span>').join('')+'</div>'
+     +'<div class="echips">'+conds.map(c=>'<span class="echip" title="'+esc(c.title||c.label)+'"><span class="ecl">'+esc(c.label)+'</span><button type="button" class="ecx" data-ek="'+esc(c.key||'')+'" title="移除这个筛选条件" aria-label="移除 '+esc(c.label)+'">×</button></span>').join('')+'</div>'
      +'<div class="eacts"><button type="button" class="tp-btn primary" id="emptyClear">清除筛选</button>'
      +'<button type="button" class="tp-btn" id="emptyGlobal">全库搜索</button></div></div>';
     const bc=$('emptyClear'),bg=$('emptyGlobal');
     if(bc)bc.onclick=()=>clearEmptyFilters(false);
     if(bg)bg.onclick=()=>clearEmptyFilters(true);
+    g.querySelectorAll('.echip .ecx').forEach(btn=>btn.onclick=e=>{e.stopPropagation();removeEmptyCondition(btn.dataset.ek)});
    }else{
     g.innerHTML='<div class="empty">'+esc(baseMsg)+'</div>';
    }
@@ -4572,32 +4576,32 @@ function syncFilterState(){
 function emptyActiveConditions(){
  const out=[];
  const qi=$('q'),q=qi?String(qi.value||'').trim():'';
- if(q)out.push({label:'搜索：'+q,title:'搜索关键词：'+q});
- if(folderFilter)out.push({label:'文件夹：'+(folderFilter.split('/').pop()||folderFilter),title:folderFilter});
- else if(cat)out.push({label:'目录：'+(cat.split('/').pop()||cat),title:cat});
- if(albumUnfiled)out.push({label:'相册：未入相册'});
- else if(albumFilter){const a=albums.find(x=>x.id===albumFilter);if(a)out.push({label:'相册：'+a.name})}
- if(smartFilter){const c=smartCat(smartFilter);if(c)out.push({label:'智能分类：'+c.label})}
- if(noAlbumOnly)out.push({label:'范围：只看未入相册'});
- if(groupFilter)out.push({label:'分组：'+(groupFilterLabel||groupFilter)});
+ if(q)out.push({key:'q',label:'搜索：'+q,title:'搜索关键词：'+q});
+ if(folderFilter)out.push({key:'folder',label:'文件夹：'+(folderFilter.split('/').pop()||folderFilter),title:folderFilter});
+ else if(cat)out.push({key:'cat',label:'目录：'+(cat.split('/').pop()||cat),title:cat});
+ if(albumUnfiled)out.push({key:'album',label:'相册：未入相册'});
+ else if(albumFilter){const a=albums.find(x=>x.id===albumFilter);if(a)out.push({key:'album',label:'相册：'+a.name})}
+ if(smartFilter){const c=smartCat(smartFilter);if(c)out.push({key:'smart',label:'智能分类：'+c.label})}
+ if(noAlbumOnly)out.push({key:'noalbum',label:'范围：只看未入相册'});
+ if(groupFilter)out.push({key:'group',label:'分组：'+(groupFilterLabel||groupFilter)});
  const kind=$('fKind')?$('fKind').value:'';
- if(kind){const o=$('fKind').selectedOptions[0];out.push({label:'类型：'+(o?o.textContent:kind)})}
+ if(kind){const o=$('fKind').selectedOptions[0];out.push({key:'kind',label:'类型：'+(o?o.textContent:kind)})}
  const note=$('fNote')?$('fNote').value:'';
- if(note){const o=$('fNote').selectedOptions[0];out.push({label:'备注：'+(o?o.textContent:note)})}
+ if(note){const o=$('fNote').selectedOptions[0];out.push({key:'note',label:'备注：'+(o?o.textContent:note)})}
  const sz=[...multiSet('fSize')];
- if(sz.length){const m={};SIZE_DEFS.forEach(r=>m[r[0]]=r[1]);out.push({label:'大小：'+sz.map(v=>m[v]||v).join('、')})}
+ if(sz.length){const m={};SIZE_DEFS.forEach(r=>m[r[0]]=r[1]);out.push({key:'size',label:'大小：'+sz.map(v=>m[v]||v).join('、')})}
  const ext=[...multiSet('fExt')];
- if(ext.length)out.push({label:'格式：'+ext.join('、')});
+ if(ext.length)out.push({key:'ext',label:'格式：'+ext.join('、')});
  const dv=[...devSelSet()];
- if(dv.length)out.push({label:'设备：'+dv.map(devLabel).join('、')});
+ if(dv.length)out.push({key:'dev',label:'设备：'+dv.map(devLabel).join('、')});
  const lc=[...locSelSet()];
- if(lc.length)out.push({label:'地点：'+lc.map(locLabel).join('、')});
+ if(lc.length)out.push({key:'loc',label:'地点：'+lc.map(locLabel).join('、')});
  const du=[...durSelSet()];
- if(du.length){const m={};DUR_BUCKETS.forEach(r=>m[r[0]]=r[1]);out.push({label:'时长：'+du.map(v=>m[v]||v).join('、')})}
- if(TAG_SEL.size)out.push({label:'标签：'+[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v).join('、')});
- if(DATE_SEL.y)out.push({label:'日期：'+DATE_SEL.y+' 年'+(DATE_SEL.m?' '+DATE_SEL.m+' 月':' 全年')});
- if(RATE_SEL.size<6)out.push({label:'评分：'+[...RATE_SEL].sort().map(r=>RATE_LABEL[r]||r).join('、')});
- if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&SIM_SEL.size)out.push({label:'相似组：'+SIM_SEL.size+' 张'});
+ if(du.length){const m={};DUR_BUCKETS.forEach(r=>m[r[0]]=r[1]);out.push({key:'dur',label:'时长：'+du.map(v=>m[v]||v).join('、')})}
+ if(TAG_SEL.size)out.push({key:'tag',label:'标签：'+[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v).join('、')});
+ if(DATE_SEL.y)out.push({key:'date',label:'日期：'+DATE_SEL.y+' 年'+(DATE_SEL.m?' '+DATE_SEL.m+' 月':' 全年')});
+ if(RATE_SEL.size<6)out.push({key:'rate',label:'评分：'+[...RATE_SEL].sort().map(r=>RATE_LABEL[r]||r).join('、')});
+ if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&SIM_SEL.size)out.push({key:'sim',label:'相似组：'+SIM_SEL.size+' 张'});
  return out;
 }
 function resetFilterConditions(){
@@ -4615,6 +4619,29 @@ function setSearchQuiet(v){
  const qi=$('q');if(!qi)return;
  qi.value=v;
  if($('qbox'))$('qbox').classList.toggle('has-q',!!v);
+}
+function removeEmptyCondition(key){
+ switch(key){
+  case 'q':setSearchQuiet('');break;
+  case 'folder':folderFilter='';break;
+  case 'cat':cat='';break;
+  case 'album':albumExit();renderAlbums();break;
+  case 'smart':smartFilter='';renderSmart();break;
+  case 'noalbum':noAlbumOnly=false;const nac=$('rvState');if(nac)nac.style.display='none';break;
+  case 'group':groupFilter='';groupFilterLabel='';break;
+  case 'kind':if($('fKind'))$('fKind').value='';break;
+  case 'note':if($('fNote'))$('fNote').value='';break;
+  case 'size':case 'ext':{const id=key==='size'?'fSize':'fExt';const s=$(id);if(s)[...s.options].forEach(o=>o.selected=false);renderMultiPop(id);break}
+  case 'dev':case 'loc':case 'dur':{const id=key==='dev'?'fDev':(key==='loc'?'fLoc':'fDur');const s=$(id);if(s)[...s.options].forEach(o=>o.selected=false);if(key==='dev')renderDevPop();else if(key==='loc')renderLocPop();else renderDurPop();break}
+  case 'tag':if($('fTag'))[...$('fTag').options].forEach(o=>o.selected=false);renderTagPop();syncTagLabel();break;
+  case 'date':DATE_SEL={y:0,m:0};renderDatePop();renderMonPop();syncDateLabel();break;
+  case 'rate':RATE_SEL.clear();[0,1,2,3,4,5].forEach(r=>RATE_SEL.add(r));syncRateUI();renderRatePop();break;
+  case 'sim':if(typeof SIM_SEL!=='undefined'&&SIM_SEL){SIM_SEL=null;const sb=$('simBar');if(sb)sb.style.display='none'}break;
+  default:return;
+ }
+ syncSelLabels();syncFilterState();
+ buildChips();syncTreeSel();renderAlbums();renderSmart();
+ render();window.scrollTo(0,0);
 }
 function clearEmptyFilters(wholeLibrary){
  setSearchQuiet(wholeLibrary?String($('q').value||''):'');
