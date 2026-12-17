@@ -2014,6 +2014,11 @@ def init_db():
         PRIMARY KEY (album_id, path)
     )""")
     con.execute("CREATE INDEX IF NOT EXISTS ix_album_items_path ON album_items(path)")
+    # 一张图归到二级相册后，不再同时直接挂在一级相册里：否则侧栏会出现一级+二级两个相册标签
+    con.execute("""DELETE FROM album_items WHERE EXISTS (
+        SELECT 1 FROM albums parent JOIN albums child ON child.parent_id=parent.id
+        JOIN album_items ci ON ci.album_id=child.id
+        WHERE parent.id=album_items.album_id AND ci.path=album_items.path)""")
     # 文件身份：标签/评分/备注的主键是路径，路径一变就成孤儿。这张表记「这个文件是谁」——
     # NTFS 卷序号 + 文件索引（同卷改名/移动都不变）+ 内容指纹（大小 + 头尾各 64KB 的 sha1，
     # 跨卷、换盘符、程序外挪目录都能认回来）。path 只是"它现在在哪"。
@@ -3053,6 +3058,12 @@ def album_action(d):
                             [(aid, p, ts) for p in paths])
             if paths:
                 con.execute("update albums set cover=? where id=?", (paths[0], aid))
+                if pid:
+                    con.executemany("delete from album_items where album_id=? and path=?", [(pid, p) for p in paths])
+                    pc = con.execute("select cover from albums where id=?", (pid,)).fetchone()
+                    if pc and pc[0] in paths:
+                        nxt = con.execute("select path from album_items where album_id=? limit 1", (pid,)).fetchone()
+                        con.execute("update albums set cover=? where id=?", (nxt[0] if nxt else "", pid))
             con.commit()
             return {"ok": True, "id": aid, "added": len(paths), "parent_id": pid}
         if a == "purge_empty":
@@ -3124,9 +3135,17 @@ def album_action(d):
             if a == "add":
                 con.executemany("insert or ignore into album_items(album_id,path,added) values(?,?,?)",
                                 [(aid, p, ts) for p in paths])
-                cur = con.execute("select cover from albums where id=?", (aid,)).fetchone()
+                cur = con.execute("select cover,parent_id from albums where id=?", (aid,)).fetchone()
                 if cur and not cur[0] and paths:
                     con.execute("update albums set cover=? where id=?", (paths[0], aid))
+                # 加到二级相册时，顺手把它从一级相册的直接成员里摘掉，避免出现两个相册标签
+                pid = int(cur[1] or 0) if cur else 0
+                if pid and paths:
+                    con.executemany("delete from album_items where album_id=? and path=?", [(pid, p) for p in paths])
+                    pc = con.execute("select cover from albums where id=?", (pid,)).fetchone()
+                    if pc and pc[0] in paths:
+                        nxt = con.execute("select path from album_items where album_id=? limit 1", (pid,)).fetchone()
+                        con.execute("update albums set cover=? where id=?", (nxt[0] if nxt else "", pid))
             else:
                 con.executemany("delete from album_items where album_id=? and path=?",
                                 [(aid, p) for p in paths])
