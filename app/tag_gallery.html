@@ -681,6 +681,8 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 .zoombar input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .zoombar output{min-width:36px;text-align:right;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .tbtn.danger:hover{background:rgba(196,43,28,.1);color:var(--danger)}
+/* 鼠标点过顶栏图标后，WebView2 会留下黑色焦点框（如大图勾选后取消）；顶栏图标统一不画系统焦点框 */
+.lbtop .tbtn:focus,.zoomseg button:focus{outline:none}
 /* 灯箱实况照片：左上角浮动胶囊（播放图标 + 向下箭头设置播放方式） */
 #liveCtl{display:none;position:absolute;top:62px;left:14px;z-index:30;align-items:center;border-radius:999px;background:rgba(0,0,0,.58);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);user-select:none}
 #liveCtl.show{display:flex}
@@ -7142,8 +7144,9 @@ function exifHtml(d){
   cells.set('mode','<div class="exifk">模式</div><div class="exifv">'+esc(d.mode)+
    (more.length?'<button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button>':'')+'</div>');
  }else if(infoRowOn('mode')&&more.length){
-  /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行，只留 i */
-  cells.set('mode','<div class="exifk">更多</div><div class="exifv"><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
+  /* 没有测光/闪光这些字段（截图、导出的图常见），就不空占「拍摄模式」一行；
+     但也不能只留一颗 i 的空白行，直接标出还有几项，点 i 看明细 */
+  cells.set('mode','<div class="exifk">更多</div><div class="exifv"><span class="exifdim" style="margin:0">'+more.length+' 项</span><button type="button" class="ibtn" title="其他拍摄信息（'+more.length+' 项）" aria-label="其他拍摄信息">'+ICO_INFO+'</button></div>');
  }
  /* GPS 是拍摄地；下面那行「位置」是文件路径，两回事。
     外显中文地点 + 海拔/朝向；经纬度、复制、地图收进后面的 i 信息框（与模式后的 i 同一交互）。 */
