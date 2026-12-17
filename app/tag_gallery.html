@@ -9,7 +9,7 @@
 :root{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --drawer-bg:#e4e9f0; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.34),inset 0 -7px 10px -6px rgba(0,0,0,.34);
+  --drawer-bg:#e4e9f0;
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   --col-w:180px; --gap:16px; --radius:8px;
@@ -25,7 +25,7 @@ html.pagewhite{--page-bg:var(--card)}
   :root:not([data-theme]){
     --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
     --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --drawer-bg:#1f252c; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.65),inset 0 -7px 10px -6px rgba(0,0,0,.65);
+  --drawer-bg:#1f252c;
     --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
     --shadow:0 8px 26px rgba(0,0,0,.45);
       }
@@ -33,14 +33,14 @@ html.pagewhite{--page-bg:var(--card)}
 :root[data-theme="light"]{
   --bg:#f3f3f3; --fg:#1a1a1a; --sub:#6b6b6b; --card:#fff; --border:#e3e3e3;
   --accent:#0067c0; --accent-soft:#e5f1fb; --accent-sel:#d3e6f7; --danger:#c42b1c; --ok:#0f7b0f;
-  --drawer-bg:#e4e9f0; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.34),inset 0 -7px 10px -6px rgba(0,0,0,.34);
+  --drawer-bg:#e4e9f0;
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
   }
 :root[data-theme="dark"]{
   --bg:#202020; --fg:#f0f0f0; --sub:#a0a0a0; --card:#2b2b2b; --border:#3a3a3a;
   --accent:#4cc2ff; --accent-soft:#243a4d; --accent-sel:#2d4a60; --danger:#ff99a4; --ok:#6ccb5f;
-  --drawer-bg:#1f252c; --drawer-sh:inset 0 7px 10px -6px rgba(0,0,0,.65),inset 0 -7px 10px -6px rgba(0,0,0,.65);
+  --drawer-bg:#1f252c;
   --selbg:#49535f; --selbg2:#3c4551; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 8px 26px rgba(0,0,0,.45);
   }
@@ -1221,10 +1221,23 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
-#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative;box-sizing:border-box;margin:0 -12px;padding:8px 12px;border-radius:0;background:var(--drawer-bg);box-shadow:var(--drawer-sh)}
-#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--drawer-bg);transform:rotate(45deg);border-radius:2px;pointer-events:none}
+#albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:8px 12px;border-radius:0;background:var(--drawer-bg)}
+#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--drawer-bg);transform:rotate(45deg);border-radius:2px;pointer-events:none;z-index:2}
+/* 只在内侧顶部/底部压暗，两侧不产生阴影；盖在底色上、卡片下面 */
+#albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px),linear-gradient(to top,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px)}
 #albumList .achildren[data-col="0"]::before{left:calc(26% - 5px)}
 #albumList .achildren[data-col="1"]::before{left:calc(73.4% - 5px)}
+#albumList .achildren>.akkids{position:relative;z-index:1;display:grid;grid-template-rows:1fr}
+#albumList .achildren>.akkids>.akgrid{min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* 「更多动画」开启时：展开像抽屉向下划开，收起也平滑合上 */
+html.more-motion #albumList .achildren{transition:padding-top .26s cubic-bezier(.22,.8,.28,1),padding-bottom .26s cubic-bezier(.22,.8,.28,1)}
+html.more-motion #albumList .achildren>.akkids{transition:grid-template-rows .26s cubic-bezier(.22,.8,.28,1),opacity .2s ease}
+html.more-motion #albumList .achildren.acollapsed{padding-top:0;padding-bottom:0}
+html.more-motion #albumList .achildren.acollapsed>.akkids{grid-template-rows:0fr;opacity:0}
+@media (prefers-reduced-motion:reduce){
+ html.more-motion #albumList .achildren,
+ html.more-motion #albumList .achildren>.akkids{transition:none}
+}
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
@@ -5909,9 +5922,25 @@ function albumExit(){
 let albumExpanded=new Set();
 try{const _ae=JSON.parse(localStorage.getItem('photowall.albumExpanded.v1')||'[]');if(Array.isArray(_ae))albumExpanded=new Set(_ae.map(Number).filter(Boolean))}catch(e){}
 function saveAlbumExpanded(){try{localStorage.setItem('photowall.albumExpanded.v1',JSON.stringify([...albumExpanded]))}catch(e){}}
+let albumOpenAnimId=0;
 function toggleAlbumExpanded(id){
- if(albumExpanded.has(id))albumExpanded.delete(id);else albumExpanded.add(id);
- saveAlbumExpanded();renderAlbums();
+ const wasOpen=albumExpanded.has(id);
+ if(wasOpen)albumExpanded.delete(id);else{albumExpanded.add(id);albumOpenAnimId=id}
+ saveAlbumExpanded();
+ /* 「更多动画」开着：收起时先让抽屉平滑合上，动画完再重绘移掉它 */
+ if(wasOpen&&document.documentElement.classList.contains('more-motion')){
+  const kbox=document.querySelector('#albumList .achildren[data-parent-id="'+id+'"]');
+  if(kbox){
+   kbox.style.pointerEvents='none';
+   kbox.classList.add('acollapsed');
+   let fin=()=>{if(kbox._animDone)return;kbox._animDone=true;renderAlbums()};
+   const inner=kbox.querySelector('.akkids');
+   if(inner)inner.addEventListener('transitionend',e=>{if(e.target===inner&&e.propertyName==='grid-template-rows')fin()});
+   setTimeout(fin,360);
+   return;
+  }
+ }
+ renderAlbums();
 }
 function albumKids(id){return albums.filter(a=>a.parent_id===id)}
 function albumTop(){return albums.filter(a=>!a.parent_id)}
@@ -5950,8 +5979,11 @@ function openAlbumEditPop(a,btn){
 let albumSubFor=0;
 function startSubAlbumCreate(a){
  closeAlbumEditPop();
- if(!albumExpanded.has(a.id)){albumExpanded.add(a.id);saveAlbumExpanded()}
- albumSubFor=a.id;renderAlbums();
+ const wasOpen=albumExpanded.has(a.id);
+ if(!wasOpen){albumExpanded.add(a.id);saveAlbumExpanded()}
+ albumSubFor=a.id;
+ albumOpenAnimId=a.id;
+ renderAlbums();
  const inp=document.querySelector('#albumList .asubnew input');
  if(inp){inp.focus();try{inp.scrollIntoView({block:'nearest'})}catch(e){}}
 }
@@ -6116,8 +6148,10 @@ function renderAlbums(){
   };
   const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
   const mkKidsBox=(a,creating,col)=>{
-   const kbox=document.createElement('div');kbox.className='achildren';kbox.dataset.col=String(Math.min(1,Math.max(0,col||0)));
-   albumKids(a.id).forEach(k=>kbox.appendChild(mkRow(k,false)));
+   const kbox=document.createElement('div');kbox.className='achildren';kbox.dataset.col=String(Math.min(1,Math.max(0,col||0)));kbox.dataset.parentId=a.id;
+   const wrap=document.createElement('div');wrap.className='akkids';
+   const grid=document.createElement('div');grid.className='akgrid';
+   albumKids(a.id).forEach(k=>grid.appendChild(mkRow(k,false)));
    if(creating){
     const line=document.createElement('div');line.className='asubnew';
     line.innerHTML='<input type="text" maxlength="80" placeholder="二级相册名，如 Day 1"><button type="button" class="primary">新建</button><button type="button">取消</button>';
@@ -6132,7 +6166,16 @@ function renderAlbums(){
     bs[1].onclick=e=>{e.stopPropagation();albumSubFor=0;renderAlbums()};
     inp.onclick=e=>e.stopPropagation();
     inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();go()}else if(e.key==='Escape'){e.preventDefault();albumSubFor=0;renderAlbums()}};
-    kbox.appendChild(line);
+    grid.appendChild(line);
+   }
+   wrap.appendChild(grid);kbox.appendChild(wrap);
+   if(albumOpenAnimId===a.id){
+    const anim=!!settings.moreMotion;
+    albumOpenAnimId=0;
+    if(anim){
+     kbox.classList.add('acollapsed');
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(kbox.isConnected)kbox.classList.remove('acollapsed')}));
+    }
    }
    return kbox;
   };
