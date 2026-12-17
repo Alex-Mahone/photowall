@@ -1216,23 +1216,14 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow.on .acover{filter:none}
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
-/* 二级相册：父相册横向卡片 + 缩进的子相册小宫格，整组占满左栏宽度 */
-#albumList .agroup{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;min-width:0}
-#albumList .achildren{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
-#albumList .arow.aparent{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px 7px;aspect-ratio:auto;overflow:visible;border-radius:9px}
-#albumList .arow.aparent .acover{width:36px;height:36px;flex:none;border-radius:7px;font-size:20px}
-#albumList .arow.aparent .an{position:static;display:block;flex:1;min-width:0;padding:0;background:none;color:var(--fg);text-shadow:none;font-size:12.5px;line-height:1.25;pointer-events:none}
-#albumList .arow.aparent .an .at{display:block}
-#albumList .arow.aparent .an .ad{display:inline;color:var(--sub);font-size:10px;font-weight:400}
-#albumList .arow.aparent .ac{position:static;margin:0 0 0 auto;padding:0;background:transparent;color:var(--sub);font-size:10.5px;border-radius:0}
-#albumList .arow.aparent .atoggle{flex:none;width:16px;height:24px;padding:0;border:0;background:transparent;color:var(--sub);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-#albumList .arow.aparent .atoggle:hover{color:var(--accent)}
-#albumList .arow.aparent .atoggle svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
+/* 二级相册：父相册跟普通一级相册一样是方块卡片，展开后子相册缩进排在下面 */
+#albumList .agroup{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;align-items:start;min-width:0}
+#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
+#albumList .arow.aparent .an{padding-right:27px}
+#albumList .arow.aparent .atoggle{position:absolute;right:5px;bottom:6px;z-index:5;width:20px;height:20px;padding:0;border:none;border-radius:50%;background:rgba(0,0,0,.52);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+#albumList .arow.aparent .atoggle:hover{background:var(--accent);color:#fff}
+#albumList .arow.aparent .atoggle svg{width:11px;height:11px;display:block;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
 #albumList .arow.aparent .atoggle.closed svg{transform:rotate(-90deg)}
-#albumList .arow.aparent .aedit{position:static;width:22px;height:22px;flex:none;background:transparent;color:var(--sub);opacity:0}
-#albumList .arow.aparent:hover .aedit,#albumList .arow.aparent.on .aedit{opacity:1}
-#albumList .arow.aparent .aedit:hover{background:var(--accent-soft);color:var(--accent)}
-#albumList .arow.aparent.on::after{border-radius:9px}
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
@@ -5899,12 +5890,12 @@ function albumExit(){
   syncTreeSel();
  }
 }
-let albumCollapsed=new Set();
-try{const _ac=JSON.parse(localStorage.getItem('photowall.albumCollapsed.v1')||'[]');if(Array.isArray(_ac))albumCollapsed=new Set(_ac.map(Number).filter(Boolean))}catch(e){}
-function saveAlbumCollapsed(){try{localStorage.setItem('photowall.albumCollapsed.v1',JSON.stringify([...albumCollapsed]))}catch(e){}}
-function toggleAlbumCollapsed(id){
- if(albumCollapsed.has(id))albumCollapsed.delete(id);else albumCollapsed.add(id);
- saveAlbumCollapsed();renderAlbums();
+let albumExpanded=new Set();
+try{const _ae=JSON.parse(localStorage.getItem('photowall.albumExpanded.v1')||'[]');if(Array.isArray(_ae))albumExpanded=new Set(_ae.map(Number).filter(Boolean))}catch(e){}
+function saveAlbumExpanded(){try{localStorage.setItem('photowall.albumExpanded.v1',JSON.stringify([...albumExpanded]))}catch(e){}}
+function toggleAlbumExpanded(id){
+ if(albumExpanded.has(id))albumExpanded.delete(id);else albumExpanded.add(id);
+ saveAlbumExpanded();renderAlbums();
 }
 function albumKids(id){return albums.filter(a=>a.parent_id===id)}
 function albumTop(){return albums.filter(a=>!a.parent_id)}
@@ -5943,7 +5934,7 @@ function openAlbumEditPop(a,btn){
 let albumSubFor=0;
 function startSubAlbumCreate(a){
  closeAlbumEditPop();
- if(albumCollapsed.has(a.id)){albumCollapsed.delete(a.id);saveAlbumCollapsed()}
+ if(!albumExpanded.has(a.id)){albumExpanded.add(a.id);saveAlbumExpanded()}
  albumSubFor=a.id;renderAlbums();
  const inp=document.querySelector('#albumList .asubnew input');
  if(inp){inp.focus();try{inp.scrollIntoView({block:'nearest'})}catch(e){}}
@@ -6050,18 +6041,22 @@ function renderAlbums(){
   hint.textContent='相册是自己归的组：一次旅行、一场婚礼。';
  }else{
   const tot=DATA.filter(x=>albumMap[x.id]).length;
-  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；卡片右上角编辑可新建二级相册。';
+  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消；有二级相册的点一下展开，右下角箭头可折叠。';
   const mkRow=(a,isParent)=>{
    const row=document.createElement('div');
+   const hasKids=!!(isParent&&albumKids(a.id).length);
+   const closed=hasKids&&!albumExpanded.has(a.id);
    row.className='arow'+(isParent?' aparent':'')+(albumFilter===a.id?' on':'');
    row.dataset.aid=a.id;row.dataset.parent=String(a.parent_id||0);
    row.draggable=true;
-   row.title=isParent?'拖动排序 · 点一下只看这个相册（含子相册），再点取消':(a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
-   if(isParent&&albumKids(a.id).length){
-    const tw=document.createElement('button');tw.type='button';tw.className='atoggle'+(albumCollapsed.has(a.id)?' closed':'');
-    tw.title=albumCollapsed.has(a.id)?'展开二级相册':'折叠二级相册';tw.setAttribute('aria-label',tw.title);tw.draggable=false;
+   row.title=hasKids
+    ? (closed?'拖动排序 · 点一下展开二级相册':'拖动排序 · 点一下查看这个相册（含子相册）；点右下角箭头折叠')
+    : (a.parent_id?'二级相册 · 拖动排序 · 点一下只看这个相册':'拖动排序 · 点一下只看这个相册，再点取消');
+   if(hasKids){
+    const tw=document.createElement('button');tw.type='button';tw.className='atoggle'+(closed?' closed':'');
+    tw.title=closed?'展开二级相册':'折叠二级相册';tw.setAttribute('aria-label',tw.title);tw.draggable=false;
     tw.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-    tw.onclick=e=>{e.stopPropagation();toggleAlbumCollapsed(a.id)};
+    tw.onclick=e=>{e.stopPropagation();toggleAlbumExpanded(a.id)};
     row.appendChild(tw);
    }
    if(a.cover&&a.cover_ok){
@@ -6087,6 +6082,8 @@ function renderAlbums(){
    /* 锁定时左栏是常驻一列，点相册不该把它收走（更不该顺手把锁定关掉，那样「库」按钮就成了死键） */
    row.onclick=()=>{
     if(albDragMoved)return;
+    /* 有二级相册的父相册：默认收起成普通方块，点卡片先展开子相册；展开后点卡片看相册本身（含子相册），点右下角箭头折叠 */
+    if(hasKids&&!albumExpanded.has(a.id)){albumExpanded.add(a.id);saveAlbumExpanded();renderAlbums();return}
     if(albumFilter===a.id)albumExit();else albumEnter(a.id);
     renderAlbums();render();if(albumFilter&&!settings.pinTree)closeTree()
    };
@@ -6097,8 +6094,8 @@ function renderAlbums(){
    const kids=albumKids(a.id);
    const creating=albumSubFor===a.id;
    if(!kids.length&&!creating){box.appendChild(mkRow(a,false));return}
-   /* 有子相册的父相册可以折叠；折叠状态记在本机，下次打开还保持 */
-   if(albumCollapsed.has(a.id)&&!creating){box.appendChild(mkRow(a,true));return}
+   /* 有子相册的父相册默认收起成普通方块卡片；展开状态记在本机，下次打开还保持 */
+   if(!albumExpanded.has(a.id)&&!creating){box.appendChild(mkRow(a,true));return}
    const grp=document.createElement('div');grp.className='agroup';
    grp.appendChild(mkRow(a,true));
    const kbox=document.createElement('div');kbox.className='achildren';
