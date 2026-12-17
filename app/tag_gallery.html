@@ -82,6 +82,9 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 .brand{display:flex;align-items:flex-end;gap:12px;min-width:0;flex:1 1 auto}
 h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif}
 .brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 顶栏范围里的筛选条件可点：外观跟普通文字一样，悬停用主题色提示可改 */
+.brand .sub-info .si-btn{border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;line-height:inherit;cursor:pointer;white-space:nowrap;vertical-align:baseline}
+.brand .sub-info .si-btn:hover,.brand .sub-info .si-btn:focus-visible{color:var(--accent);outline:none;text-decoration:underline;text-underline-offset:2px}
 /* 品牌 + 搜索/筛选 + 右侧图标必须始终同一行：按钮组不换行，搜索框和左侧说明可收缩 */
 .actions{flex:none;min-width:0;margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
 .actions>button{flex:none;white-space:nowrap}   /* 窄窗口下不许把「筛选」挤成上下两行 */
@@ -3732,10 +3735,10 @@ function layoutGridRows(wrapW,gp){
    if(l&&l!==prev){
     const st={j:j,label:l,gkey:g.key,count:cntL[l]||0};
     /* 月组第一天：月和日一行并排（月胶囊在左、日轻标签在右），不叠成两层 */
-    if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd]};
+    if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd],dkey:'day:'+sd};
     starts.push(st);continue;
    }
-   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
+   if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',dkey:'day:'+sd,count:dayCnt[sd]});
   }
   const bandY=y;
   const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
@@ -3747,7 +3750,7 @@ function layoutGridRows(wrapW,gp){
    const x1=(j1<nrow)?xs[j1]-gp:Math.round(xs[nrow-1]+cw);
    const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
    POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-    label:s.label,count:s.count,gkey:s.gkey,extra:s.extra});
+    label:s.label,count:s.count,gkey:s.gkey,dkey:s.dkey,extra:s.extra});
   });
   for(let j=0;j<nrow;j++){
    const idx=i+j,x=seq[idx],g=gs[idx],l=g.label;
@@ -3815,10 +3818,10 @@ function layoutJustified(wrapW,gp){
   if(g.label&&g.label!==prev){
    const st={j:j,label:g.label,gkey:g.key,count:cntL[g.label]||0};
    /* 月组第一天：月和日一行并排，不叠两层 */
-   if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd]};
+   if(dayOK)st.extra={label:dayBandLabel(sd),count:dayCnt[sd],dkey:'day:'+sd};
    starts.push(st);return;
   }
-  if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',count:dayCnt[sd]});
+  if(sd&&sd!==pd&&dayOK)starts.push({j:j,label:dayBandLabel(sd),gkey:'',dkey:'day:'+sd,count:dayCnt[sd]});
  });
  const bandY=y;
  const bandH=(starts.length&&starts.some(s=>s.gkey))?BANDH:DAYH;
@@ -3876,7 +3879,7 @@ function layoutJustified(wrapW,gp){
  /* 胶囊按内容自适应宽度，靠右边那组起头时容易顶出墙外被裁掉，先往左收一点 */
  const bx=x0>wrapW-136?Math.max(0,wrapW-136):x0;
   POS.push({key:'band:'+s.gkey+':'+s.label+':'+bandY,band:1,ov:1,x:bx,y:bandY,w:Math.max(56,x1-bx),h:20,
-   label:s.label,count:s.count,gkey:s.gkey,extra:s.extra});
+   label:s.label,count:s.count,gkey:s.gkey,dkey:s.dkey,extra:s.extra});
  });
  prevRowGroup=groupOf(row[row.length-1]).key;
  prevRowLabel=groupOf(row[row.length-1]).label;
@@ -4019,42 +4022,91 @@ function updateScopeInfo(){
  }
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
- const used=new Set();let baseLabel='';
- if(noAlbumOnly){baseLabel='未入相册';used.add('noalbum')}
- else if(albumUnfiled){baseLabel='相册：未入相册';used.add('album')}
- else if(a){baseLabel=a.name;used.add('album')}
- else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder')}
- else if(cat){baseLabel=cat.split('/').pop();used.add('cat')}
- else if(kw){baseLabel='搜索“'+kw+'”';used.add('q')}
+ const used=new Set();let baseLabel='',baseKey='';
+ if(noAlbumOnly){baseLabel='未入相册';used.add('noalbum');baseKey='noalbum'}
+ else if(albumUnfiled){baseLabel='相册：未入相册';used.add('album');baseKey='album'}
+ else if(a){baseLabel=a.name;used.add('album');baseKey='album'}
+ else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder');baseKey='folder'}
+ else if(cat){baseLabel=cat.split('/').pop();used.add('cat');baseKey='cat'}
+ else if(kw){baseLabel='搜索“'+kw+'”';used.add('q');baseKey='q'}
  /* 顶部范围文字带上所有生效的筛选条件（智能分类、评分、类型、日期等），不再只显示当前目录 */
- const before=[],after=[];let hasTag=false,seenTag=false;
- emptyActiveConditions().forEach(c=>{
-  if(used.has(c.key))return;
-  if(c.key==='tag'){hasTag=true;seenTag=true;return}
-  (seenTag?after:before).push(c.label);
- });
- if(!baseLabel&&!hasTag&&!before.length&&!after.length)baseLabel='全部文件夹';
+ const conds=emptyActiveConditions().filter(c=>!used.has(c.key));
+ const hasTag=conds.some(c=>c.key==='tag');
+ if(!baseLabel&&!conds.length){baseLabel='全部文件夹';baseKey='folder'}
  const tags=[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v);
- const compose=tagLabel=>{
-  const arr=[shown.length+' 张'];
-  if(baseLabel)arr.push(baseLabel);
-  before.forEach(l=>arr.push(l));
-  if(hasTag)arr.push(tagLabel);
-  after.forEach(l=>arr.push(l));
-  return arr.join(' · ');
+ const buildSegs=tagText=>{
+  const segs=[];
+  if(baseLabel)segs.push({key:baseKey,label:baseLabel});
+  conds.forEach(c=>{
+   if(c.key==='tag'){if(tagText)segs.push({key:'tag',label:tagText});return}
+   segs.push({key:c.key,label:c.label});
+  });
+  return segs;
  };
  const fullTag=hasTag?'标签：'+tags.join('、'):'';
- const fullText=compose(fullTag);
+ const fullSegs=buildSegs(hasTag?fullTag:'');
+ const fullText=[shown.length+' 张',...fullSegs.map(s=>s.label)].join(' · ');
  el.title=fullText;
- el.textContent=fullText;
+ const paint=tagText=>{
+  el.replaceChildren();
+  const cnt=document.createElement('span');
+  cnt.textContent=shown.length+' 张';
+  el.appendChild(cnt);
+  buildSegs(tagText).forEach(s=>{
+   el.appendChild(document.createTextNode(' · '));
+   const b=document.createElement('button');
+   b.type='button';b.className='si-btn';b.textContent=s.label;
+   b.title=scopeEditTitle(s.key);
+   b.setAttribute('aria-label',b.title+'：'+s.label);
+   b.onclick=e=>{e.stopPropagation();openScopeEditor(s.key)};
+   el.appendChild(b);
+  });
+ };
+ paint(hasTag?fullTag:'');
  if(!hasTag||el.scrollWidth<=el.clientWidth)return;
  /* 标签多选时按实际可用宽度自适应少显示几个标签名，最少显示 3 个；悬停 title 仍看完整条件 */
  const n=tags.length,minK=Math.min(n,3);let fits=false;
  for(let k=n-1;k>=minK;k--){
-  el.textContent=compose('标签：'+tags.slice(0,k).join('、')+' 等 '+n+' 个');
+  paint('标签：'+tags.slice(0,k).join('、')+' 等 '+n+' 个');
   if(el.scrollWidth<=el.clientWidth){fits=true;break}
  }
- if(!fits&&n>minK)el.textContent=compose('标签：'+tags.slice(0,minK).join('、'));
+ if(!fits&&n>minK)paint('标签：'+tags.slice(0,minK).join('、'));
+}
+function scopeEditTitle(key){
+ const m={q:'点击修改搜索',folder:'点击选择文件夹',cat:'点击选择文件夹',album:'点击切换相册',smart:'点击修改智能分类',noalbum:'点击切换相册',
+  group:'点击取消只看这一组',sim:'点击取消相似组筛选',kind:'点击修改类型',note:'点击修改备注',size:'点击修改大小',ext:'点击修改格式',
+  dev:'点击修改设备',loc:'点击修改地点',dur:'点击修改时长',tag:'点击修改标签',date:'点击修改日期',rate:'点击修改评分'};
+ return m[key]||'点击修改';
+}
+function revealLeftTab(which){
+ const pin=!!settings.pinTree;
+ if(pin){
+  if(typeof treeCollapsed!=='undefined'&&treeCollapsed){treeCollapsed=false;applyTreeVisibility()}
+  $('panelL').classList.add('show');$('maskL').classList.remove('show');
+ }else{
+  if(typeof treeCollapsed!=='undefined')treeCollapsed=false;
+  applyTreeVisibility();
+  if(!$('panelL').classList.contains('show'))openTree();
+ }
+ setLeftTab(which);
+ if(which==='album')renderAlbums();
+ if(which==='smart')renderSmart();
+ if(which==='folder')loadTree().then(t=>renderTree(t));
+}
+function openScopeEditor(key){
+ if(key==='q'){const qi=$('q');if(qi){qi.focus();try{qi.select()}catch(e){}}return}
+ if(key==='folder'||key==='cat'){revealLeftTab('folder');return}
+ if(key==='album'||key==='noalbum'){revealLeftTab('album');return}
+ if(key==='smart'){revealLeftTab('smart');return}
+ if(key==='group'){if(groupFilter)setGroupFilter(groupFilter,groupFilterLabel);return}
+ if(key==='sim'){removeEmptyCondition('sim');return}
+ const map={rate:['fRatingBtn','fRatingPop'],kind:['fKindBtn','fKindPop'],size:['fSizeBtn','fSizePop'],ext:['fExtBtn','fExtPop'],
+  dev:['fDevBtn','fDevPop'],loc:['fLocBtn','fLocPop'],dur:['fDurBtn','fDurPop'],note:['fNoteBtn','fNotePop'],tag:['fTagBtn','fTagPop'],date:['fDateBtn','fDatePop']};
+ const pair=map[key];if(!pair)return;
+ const fl=$('filters');
+ if(fl&&!fl.classList.contains('show')){fl.classList.add('show');syncFilterState();measureLayout()}
+ const btn=$(pair[0]),pop=$(pair[1]);
+ if(btn&&(!pop||!pop.classList.contains('show')))btn.click();
 }
 window.addEventListener('resize',()=>{if($('scopeInfo'))updateScopeInfo()});
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
@@ -4193,14 +4245,16 @@ function clearWall(){
    标签本来就写着这组是什么、多少张，点它去筛是最直接的动作。 */
 function bandEl(p){
  /* 一个胶囊；月组首日两种信息并排时，外层再包一层 .bandpair 横排两个胶囊（不叠行、不加高） */
- const cap=(label,count,gkey,dk)=>{
+ const cap=(label,count,gkey,dk,pickKey)=>{
   const d=document.createElement('div');
-  const on=!!gkey&&gkey===groupFilter;
-  d.className='dayband'+(p.ov?' ov':'')+(dk?' dk':'')+(gkey?' pick':'')+(on?' cur':'');
+  const key=pickKey||gkey;
+  const on=!!key&&key===groupFilter;
+  const isDay=String(key||'').indexOf('day:')===0;
+  d.className='dayband'+(p.ov?' ov':'')+(dk?' dk':'')+(key?' pick':'')+(on?' cur':'');
   d.innerHTML='<b>'+esc(label)+'</b>'+(count?'<span>'+count+' 张</span>':'');
-  if(gkey){
-   d.title=on?'取消「只看这一组」':'只看这一组（'+label+'）';
-   d.onclick=e=>{e.stopPropagation();setGroupFilter(gkey,label)};
+  if(key){
+   d.title=on?(isDay?'取消只看这一天':'取消「只看这一组」'):(isDay?'只看这一天（'+label+'）':'只看这一组（'+label+'）');
+   d.onclick=e=>{e.stopPropagation();setGroupFilter(key,label)};
   }
   return d;
  };
@@ -4210,15 +4264,21 @@ function bandEl(p){
   w.appendChild(cap(p.label,p.count,p.gkey,false));
   /* 并排的日胶囊也带「N 张」，跟月胶囊一致。宽度在 bandBoxW() 里一起算进去了
      （px 量字 + 5px 回退余量），同行的多个带子由 packBands() 依次右推，不会互相压字。 */
-  w.appendChild(cap(p.extra.label,p.extra.count,'',true));
+  w.appendChild(cap(p.extra.label,p.extra.count,'',true,p.extra.dkey));
   return w;
  }
  /* 没有 gkey 的就是「日」标签，一律轻量（月组标签才用胶囊） */
- return cap(p.label,p.count,p.gkey,!p.gkey);
+ return cap(p.label,p.count,p.gkey,!p.gkey,p.dkey);
 }
 /* 组筛选：只保留 groupOf(x).key === groupFilter 的图。空串表示不筛。
    换排序依据等于换了分组维度，旧键就没意义了，setView 里会一并清掉。 */
 var groupFilter='',groupFilterLabel='';
+/* 小日标签的筛选键用 day:YYYY-MM-DD；月组键仍是 groupOf(x).key。 */
+function groupMatch(x){
+ if(!groupFilter)return true;
+ if(groupFilter.indexOf('day:')===0)return shotSd(x)===groupFilter.slice(4);
+ return groupOf(x).key===groupFilter;
+}
 /* 胶囊文案：按名称分组时组的 label 只有一个字母（W / S），单看「只看：W」不知道在说什么，
    这里补一层维度说明（首字 W / 首字 0–9 / 首字 符号）；其他维度 label 本身就带含义，原样用。 */
 function groupDesc(key,label){
@@ -6416,7 +6476,7 @@ function syncRateUI(){
 function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
 function passFilter(x,opt){
  if(!settings.showHidden&&isHidden(x))return false;
- if(groupFilter&&groupOf(x).key!==groupFilter)return false;
+ if(!groupMatch(x))return false;
  if(!(opt&&opt.skipRate)&&RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
  const svs=MULTI_SEL.fSize;
  if(svs.size){const hit=(svs.has('sm')&&x.mb<1)||(svs.has('md')&&x.mb>=1&&x.mb<=5)||
