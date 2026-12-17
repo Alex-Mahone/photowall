@@ -1167,6 +1167,7 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 html.more-motion .ltabs.anim .ltab-ind{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
 .ltab-stage{position:relative;overflow:hidden;flex:none;margin:0 -12px}
 html.more-motion .ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28,1)}
+html.more-motion .ltab-stage.drawer-anim{transition:none}
 .ltab-track{display:flex;align-items:flex-start;width:100%;transform:translate3d(0,0,0);will-change:transform}
 html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
 @media (prefers-reduced-motion:reduce){
@@ -1221,23 +1222,15 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
-#albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:8px 12px;border-radius:0;background:var(--drawer-bg)}
+#albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background:var(--drawer-bg)}
 #albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--drawer-bg);transform:rotate(45deg);border-radius:2px;pointer-events:none;z-index:2}
 /* 只在内侧顶部/底部压暗，两侧不产生阴影；盖在底色上、卡片下面 */
 #albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px),linear-gradient(to top,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px)}
 #albumList .achildren[data-col="0"]::before{left:calc(26% - 5px)}
 #albumList .achildren[data-col="1"]::before{left:calc(73.4% - 5px)}
-#albumList .achildren>.akkids{position:relative;z-index:1;display:grid;grid-template-rows:1fr}
-#albumList .achildren>.akkids>.akgrid{min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-/* 「更多动画」开启时：展开像抽屉向下划开，收起也平滑合上 */
-html.more-motion #albumList .achildren{transition:padding-top .26s cubic-bezier(.22,.8,.28,1),padding-bottom .26s cubic-bezier(.22,.8,.28,1)}
-html.more-motion #albumList .achildren>.akkids{transition:grid-template-rows .26s cubic-bezier(.22,.8,.28,1),opacity .2s ease}
-html.more-motion #albumList .achildren.acollapsed{padding-top:0;padding-bottom:0}
-html.more-motion #albumList .achildren.acollapsed>.akkids{grid-template-rows:0fr;opacity:0}
-@media (prefers-reduced-motion:reduce){
- html.more-motion #albumList .achildren,
- html.more-motion #albumList .achildren>.akkids{transition:none}
-}
+#albumList .achildren>.akkids{position:relative;z-index:1;overflow:hidden;box-sizing:border-box;padding:8px 12px}
+#albumList .achildren>.akkids>.akgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* 展开/收起的划开过渡由 JS 逐帧同步驱动（内层高度 + 左栏舞台高度同一帧更新），避免末尾追赶卡顿 */
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
@@ -5922,25 +5915,83 @@ function albumExit(){
 let albumExpanded=new Set();
 try{const _ae=JSON.parse(localStorage.getItem('photowall.albumExpanded.v1')||'[]');if(Array.isArray(_ae))albumExpanded=new Set(_ae.map(Number).filter(Boolean))}catch(e){}
 function saveAlbumExpanded(){try{localStorage.setItem('photowall.albumExpanded.v1',JSON.stringify([...albumExpanded]))}catch(e){}}
-let albumOpenAnimId=0;
+function albumMotionOn(){return document.documentElement.classList.contains('more-motion')&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)}
+function animateDrawerEl(el,from,to,dur,step,done){
+ if(el._drawerRaf)cancelAnimationFrame(el._drawerRaf);
+ const t0=performance.now();
+ const tick=now=>{
+  const p=Math.min(1,(now-t0)/dur),e=p*p*(3-2*p);
+  step(from+(to-from)*e,p);
+  if(p<1)el._drawerRaf=requestAnimationFrame(tick);
+  else{el._drawerRaf=0;if(done)done()}
+ };
+ el._drawerRaf=requestAnimationFrame(tick);
+}
+function endAlbumDrawerAnim(){
+ const st=$('ltabStage');if(!st)return;
+ syncLeftTabHeight();
+ requestAnimationFrame(()=>st.classList.remove('drawer-anim'));
+}
+function animateAlbumDrawerOpen(id){
+ const kbox=document.querySelector('#albumList .achildren[data-parent-id="'+id+'"]');
+ if(!kbox)return;
+ const wrap=kbox.querySelector('.akkids'),pane=$('tabAlbum'),st=$('ltabStage');
+ if(!wrap||!pane)return;
+ wrap.style.height='';wrap.style.paddingTop='';wrap.style.paddingBottom='';wrap.style.opacity='';
+ const fullWrapH=wrap.getBoundingClientRect().height;
+ const fullPaneH=pane.getBoundingClientRect().height;
+ const basePaneH=Math.max(0,fullPaneH-fullWrapH);
+ if(st){st.classList.add('drawer-anim');st.style.height=basePaneH+'px';}
+ wrap.style.height='0px';wrap.style.paddingTop='0px';wrap.style.paddingBottom='0px';wrap.style.opacity='0';
+ animateDrawerEl(kbox,0,fullWrapH,280,(h,p)=>{
+  wrap.style.height=h+'px';
+  const py=8*(fullWrapH?h/fullWrapH:0);
+  wrap.style.paddingTop=py+'px';wrap.style.paddingBottom=py+'px';
+  wrap.style.opacity=Math.min(1,p*2);
+  if(st)st.style.height=(basePaneH+h)+'px';
+ },()=>{
+  wrap.style.height='';wrap.style.paddingTop='';wrap.style.paddingBottom='';wrap.style.opacity='';
+  if(st)st.style.height=fullPaneH+'px';
+  endAlbumDrawerAnim();
+ });
+}
+function animateAlbumDrawerClose(id,kbox){
+ const wrap=kbox.querySelector('.akkids'),pane=$('tabAlbum'),st=$('ltabStage');
+ if(!wrap||!pane){kbox.remove();return}
+ kbox.style.pointerEvents='none';
+ const curH=wrap.getBoundingClientRect().height;
+ const prev={h:wrap.style.height,pt:wrap.style.paddingTop,pb:wrap.style.paddingBottom,op:wrap.style.opacity};
+ wrap.style.height='';wrap.style.paddingTop='';wrap.style.paddingBottom='';wrap.style.opacity='';
+ const fullWrapH=wrap.getBoundingClientRect().height;
+ const fullPaneH=pane.getBoundingClientRect().height;
+ const basePaneH=Math.max(0,fullPaneH-fullWrapH);
+ wrap.style.height=prev.h;wrap.style.paddingTop=prev.pt;wrap.style.paddingBottom=prev.pb;wrap.style.opacity=prev.op;
+ const startH=Math.min(curH||fullWrapH,fullWrapH);
+ if(st){st.classList.add('drawer-anim');st.style.height=(basePaneH+startH)+'px';}
+ animateDrawerEl(kbox,startH,0,280,(h,p)=>{
+  wrap.style.height=h+'px';
+  const ratio=fullWrapH?h/fullWrapH:0;
+  wrap.style.paddingTop=(8*ratio)+'px';wrap.style.paddingBottom=(8*ratio)+'px';
+  wrap.style.opacity=Math.min(1,p*2);
+  if(st)st.style.height=(basePaneH+h)+'px';
+ },()=>{
+  kbox.remove();
+  const pr=document.querySelector('#albumList .arow[data-aid="'+id+'"]');
+  if(pr)pr.title='拖动排序 · 点一下展开二级相册';
+  if(st){st.style.height=basePaneH+'px';syncLeftTabHeight();requestAnimationFrame(()=>st.classList.remove('drawer-anim'));}
+ });
+}
 function toggleAlbumExpanded(id){
  const wasOpen=albumExpanded.has(id);
- if(wasOpen)albumExpanded.delete(id);else{albumExpanded.add(id);albumOpenAnimId=id}
+ if(wasOpen)albumExpanded.delete(id);else albumExpanded.add(id);
  saveAlbumExpanded();
- /* 「更多动画」开着：收起时先让抽屉平滑合上，动画完再重绘移掉它 */
- if(wasOpen&&document.documentElement.classList.contains('more-motion')){
+ const motion=albumMotionOn();
+ if(wasOpen&&motion){
   const kbox=document.querySelector('#albumList .achildren[data-parent-id="'+id+'"]');
-  if(kbox){
-   kbox.style.pointerEvents='none';
-   kbox.classList.add('acollapsed');
-   let fin=()=>{if(kbox._animDone)return;kbox._animDone=true;renderAlbums()};
-   const inner=kbox.querySelector('.akkids');
-   if(inner)inner.addEventListener('transitionend',e=>{if(e.target===inner&&e.propertyName==='grid-template-rows')fin()});
-   setTimeout(fin,360);
-   return;
-  }
+  if(kbox){animateAlbumDrawerClose(id,kbox);return}
  }
  renderAlbums();
+ if(!wasOpen&&motion)animateAlbumDrawerOpen(id);
 }
 function albumKids(id){return albums.filter(a=>a.parent_id===id)}
 function albumTop(){return albums.filter(a=>!a.parent_id)}
@@ -5982,8 +6033,8 @@ function startSubAlbumCreate(a){
  const wasOpen=albumExpanded.has(a.id);
  if(!wasOpen){albumExpanded.add(a.id);saveAlbumExpanded()}
  albumSubFor=a.id;
- albumOpenAnimId=a.id;
  renderAlbums();
+ if(!wasOpen&&albumMotionOn())animateAlbumDrawerOpen(a.id);
  const inp=document.querySelector('#albumList .asubnew input');
  if(inp){inp.focus();try{inp.scrollIntoView({block:'nearest'})}catch(e){}}
 }
@@ -6169,14 +6220,6 @@ function renderAlbums(){
     grid.appendChild(line);
    }
    wrap.appendChild(grid);kbox.appendChild(wrap);
-   if(albumOpenAnimId===a.id){
-    const anim=!!settings.moreMotion;
-    albumOpenAnimId=0;
-    if(anim){
-     kbox.classList.add('acollapsed');
-     requestAnimationFrame(()=>requestAnimationFrame(()=>{if(kbox.isConnected)kbox.classList.remove('acollapsed')}));
-    }
-   }
    return kbox;
   };
   /* 按两列一排摆顶层相册；展开的二级抽屉插在父相册所在排的下一行，同排其他相册位置不动，只把下面内容往下推 */
