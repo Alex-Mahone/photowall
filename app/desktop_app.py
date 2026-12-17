@@ -1984,6 +1984,7 @@ def acquire_single_instance():
 
 def _main_inner():
     _boot_log("main: begin, build stamp %s" % BUILD_STAMP)
+    _boot_log("main: server tag_server %s" % getattr(core, "VERSION", "?"))
     # 先跨会话查一遍：另一个桌面里开着的实例，命名互斥量看不见，会把这里放过去。
     if os.environ.get("PHOTOWALL_TEST_MODE") != "1":
         other = _find_running_instance()
