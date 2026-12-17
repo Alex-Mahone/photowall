@@ -1216,8 +1216,11 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .arow.on .acover{filter:none}
 #albumList .arow .anedit{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;width:calc(100% - 12px);height:24px;box-sizing:border-box;padding:2px 6px;font-size:11.5px;border-radius:6px;background:var(--card);color:var(--fg);border:1px solid var(--accent);outline:none}
 #albumList .albclean{grid-column:1/-1}
-/* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后子相册整行排在父相册所在行下方，同排其他相册不动，只把下面的内容往下推 */
-#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-left:11px;margin-left:5px;border-left:2px solid var(--accent-soft)}
+/* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
+#albumList .achildren{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;position:relative;box-sizing:border-box;margin:0 -8px;padding:8px;border-radius:14px;background:var(--accent-soft)}
+#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--accent-soft);transform:rotate(45deg);border-radius:2px;pointer-events:none}
+#albumList .achildren[data-col="0"]::before{left:calc(26% - 5px)}
+#albumList .achildren[data-col="1"]::before{left:calc(76% - 5px)}
 #albumList .asubnew{grid-column:1/-1;display:flex;gap:5px;align-items:center;min-width:0}
 #albumList .asubnew input{flex:1;min-width:0;height:26px;box-sizing:border-box;font-size:11.5px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
 #albumList .asubnew input:focus{border-color:var(--accent)}
@@ -6108,8 +6111,8 @@ function renderAlbums(){
    return row;
   };
   const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
-  const mkKidsBox=(a,creating)=>{
-   const kbox=document.createElement('div');kbox.className='achildren';
+  const mkKidsBox=(a,creating,col)=>{
+   const kbox=document.createElement('div');kbox.className='achildren';kbox.dataset.col=String(Math.min(1,Math.max(0,col||0)));
    albumKids(a.id).forEach(k=>kbox.appendChild(mkRow(k,false)));
    if(creating){
     const line=document.createElement('div');line.className='asubnew';
@@ -6132,13 +6135,13 @@ function renderAlbums(){
   /* 按两列一排摆顶层相册；展开的二级抽屉插在父相册所在排的下一行，同排其他相册位置不动，只把下面内容往下推 */
   for(let i=0;i<tops.length;i+=2){
    const pair=tops.slice(i,i+2),opened=[];
-   pair.forEach(a=>{
+   pair.forEach((a,idx)=>{
     const kids=albumKids(a.id),creating=albumSubFor===a.id;
     if(!kids.length&&!creating){box.appendChild(mkRow(a,false));return}
     box.appendChild(mkRow(a,true));
-    if(albumExpanded.has(a.id)||creating)opened.push({a,creating});
+    if(albumExpanded.has(a.id)||creating)opened.push({a,creating,idx});
    });
-   opened.forEach(o=>box.appendChild(mkKidsBox(o.a,o.creating)));
+   opened.forEach(o=>box.appendChild(mkKidsBox(o.a,o.creating,o.idx)));
   }
  }
  /* 固定虚拟相册「未入相册」放在最后：不落盘、不参与拖动排序，点一下只看还没归到任何相册的图 */
