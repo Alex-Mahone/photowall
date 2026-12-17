@@ -615,7 +615,7 @@ html.rz-nofx .card img{transition:none!important}
 .libwarn span{color:var(--sub);word-break:break-all;flex:1;min-width:0}
 .libwarn button{flex:none}
 /* 上次导入失败提醒：常驻在顶栏下方，关软件/重启后仍在，直到补导成功或点「知道了」 */
-.impwarn{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.42);color:var(--fg);border-radius:10px;padding:9px 13px;margin:10px 0 0;font-size:12px}
+.impwarn{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.42);color:var(--fg);border-radius:10px;padding:9px 13px;margin:0;font-size:12px}
 .impwarn.show{display:flex}
 .impwarn b{flex:none;color:#d97706}
 :root[data-theme="dark"] .impwarn b{color:#fbbf24}
@@ -1808,7 +1808,6 @@ body.trashview #reviewBar{display:none!important}
 </header>
 
 <div class="libwarn" id="libWarn"><b>图库未连接</b><span id="libWarnPath"></span><button id="btnLibRetry">重新检测</button></div>
-<div class="impwarn" id="impWarn"><b id="impWarnTitle">上次导入未完成</b><span class="iw-t" id="impWarnText"></span><button type="button" id="impWarnView">去重导</button><button type="button" id="btnImpWarnDismiss">知道了</button></div>
 
 <div class="bar">
   <span id="count"></span>
@@ -2281,6 +2280,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="imp-head"><h3 id="impTitle">导入照片</h3><button type="button" class="imp-x" id="impClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="imp-body">
    <section id="impStep1">
+    <div class="impwarn" id="impWarn"><b id="impWarnTitle">上次导入未完成</b><span class="iw-t" id="impWarnText"></span><button type="button" id="btnImpWarnDismiss">知道了</button></div>
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
@@ -9121,7 +9121,6 @@ $('btnImportPhotos').onclick=openImport;
 if($('btnImportOpen'))$('btnImportOpen').onclick=()=>{closeSettings();openImport()};
 $('impClose').onclick=closeImport;
 if($('btnImpWarnDismiss'))$('btnImpWarnDismiss').onclick=dismissImportIssue;
-if($('impWarnView'))$('impWarnView').onclick=()=>{openImport()};
 /* 「导入后把原文件送入回收站」记住上次的选择：以前每次打开都重置成关，
    于是勾过一次、下次忘了再勾，原件就一直躺在源目录里（一次漏勾 = 几千个文件白留） */
 $('impDelSrc').onchange=e=>localStorage.setItem('impDel',e.target.checked?'1':'0');
