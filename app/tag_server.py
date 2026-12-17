@@ -631,9 +631,9 @@ try {
     if ($script:permErr) { [ErrorWatch]::Stop(); W "error" $PERM_MSG ""; exit }
     if ($got -le 0) { $failed += $it.Name }
     else {
-      if ($script:lastSkipped -gt 0) { $partial += ($it.Name + " 跳过 " + $script:lastSkipped + " 个手机读不出的文件（其余已拷）"); $partialFolders += $it.Name }
-      if ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）"); $partialFolders += $it.Name }
-      elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）"); $partialFolders += $it.Name }
+      if ($script:lastSkipped -gt 0) { $partial += ($it.Name + "（其余已拷，跳过 " + $script:lastSkipped + " 个手机读不出的文件）"); $partialFolders += $it.Name }
+      if ($script:lastTimedOut) { $partial += ($it.Name + "（已拷 " + $got + " 个，重试 3 轮仍超时未拷全）"); $partialFolders += $it.Name }
+      elseif ($script:lastErrored) { $partial += ($it.Name + "（已拷 " + $got + " 个，手机中途报错，重试 3 轮仍未拷全）"); $partialFolders += $it.Name }
     }
     $done++
   }
@@ -645,8 +645,8 @@ try {
 $sigAll = StageSig $Dest
 $noteAll = @()
 if ($spaceStop) { $noteAll += $spaceStop }
-if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（手机那边又断了一次，拔插后再勾这几个）") }
-if ($partial.Count -gt 0) { $noteAll += ("只拷了一部分（手机中途报错或超时未拷全）：" + ($partial -join "、") + "，拔插后单独再勾这几个补") }
+if ($failed.Count -gt 0) { $noteAll += ("完全没拷成的文件夹：" + ($failed -join "、") + "。请重新连接手机后，在「手机 · Internal Storage」里重新勾选补导") }
+if ($partial.Count -gt 0) { $noteAll += ("未拷贝完整的文件夹：" + ($partial -join "、") + "。请重新连接手机后，在「手机 · Internal Storage」里单独勾选该文件夹补导") }
 $extra = @{ selectedFolders = @($picks | ForEach-Object { $_.Name }); failedFolders = @($failed); partialFolders = @($partialFolders) }
 if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") $null $extra } else { W "done" $p $sigAll "" $null $extra }
 """
