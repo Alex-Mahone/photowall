@@ -3299,8 +3299,8 @@ function applySettings(){
  rs.setProperty('--drawer-sh-top',dgrad('bottom'));
  rs.setProperty('--drawer-sh-bottom',dgrad('top'));
  rs.setProperty('--drawer-tri-grad','linear-gradient(to bottom, rgb(0 0 0 / '+(da*0.55*(dr>0?Math.min(1,dr/7):0)).toFixed(3)+') 0, rgb(0 0 0 / '+(da*(dr>0?Math.min(1,dr/7):0)).toFixed(3)+') 100%)');
-  /* 三角直接写死成当前底纹色的明暗值，保证改底纹颜色时三角同步变色（也避开伪元素继承 CSS 变量不重绘）；
-     三角阴影强度同时跟随内阴影范围：范围为 0 时不压暗，直接显示自定义底纹色 */
+  /* 抽屉底色、上下内阴影、顶部小三角都写成当前值的字面 CSS（不靠伪元素继承 CSS 变量），
+     拖动范围/深度滑杆时即时重绘；三角阴影强度同时跟随内阴影范围：范围为 0 时不压暗 */
   const dbase=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
   let dcss=document.getElementById('drawerTriDynCSS');
   if(!dcss){dcss=document.createElement('style');dcss.id='drawerTriDynCSS';document.head.appendChild(dcss);}
@@ -3309,7 +3309,10 @@ function applySettings(){
    const dmix=a=>'rgb('+[_r,_g,_b].map(v=>Math.round(v*(1-a))).join(' ')+')';
    const dk=dr>0?Math.min(1,dr/7):0;
    const dta=Math.max(0,Math.min(1,da*0.55*dk)),dtb=Math.max(0,Math.min(1,da*dk));
-   dcss.textContent='#albumList .achildren::before{background-color:'+dbase+' !important;background-image:linear-gradient(to bottom,'+dmix(dta)+' 0,'+dmix(dtb)+' 100%) !important}';
+   const dlit=dir=>'linear-gradient(to '+dir+', rgba(0,0,0,'+da.toFixed(3)+') 0, rgba(0,0,0,'+dmid.toFixed(3)+') '+dpk.toFixed(2)+'px, rgba(0,0,0,0) '+dr+'px)';
+   dcss.textContent='#albumList .achildren{background-color:'+dbase+' !important}'+
+    '#albumList .achildren::after{background:'+dlit('bottom')+','+dlit('top')+' !important}'+
+    '#albumList .achildren::before{background-color:'+dbase+' !important;background-image:linear-gradient(to bottom,'+dmix(dta)+' 0,'+dmix(dtb)+' 100%) !important}';
   }
  if($('devDrawerColor')){
   const curD=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
