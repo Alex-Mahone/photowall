@@ -161,13 +161,23 @@ def phone_issue_from_state(st):
             for x in re.findall(r"(\d{6}_[A-Za-z0-9]+)", note):
                 if x not in folders:
                     folders.append(x)
-        return {"at": time.time(), "kind": "phone", "note": note or "手机导入中断",
+        at = time.time()
+        try:
+            at = os.path.getmtime(PHONE_PICK)
+        except Exception:
+            pass
+        return {"at": at, "kind": "phone", "note": note or "手机导入中断",
                 "folders": folders, "failed": failed, "partial": partial,
                 "selected": [str(x) for x in (st.get("selectedFolders") or [])],
                 "dismissed": False}
     if stage == "error":
         msg = str(st.get("src") or "手机导入失败")
-        return {"at": time.time(), "kind": "phone", "note": "手机拷贝失败：" + msg,
+        at = time.time()
+        try:
+            at = os.path.getmtime(PHONE_PICK)
+        except Exception:
+            pass
+        return {"at": at, "kind": "phone", "note": "手机拷贝失败：" + msg,
                 "folders": [], "failed": [], "partial": [], "selected": [], "dismissed": False}
     return None
 
