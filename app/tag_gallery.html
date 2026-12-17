@@ -1141,6 +1141,8 @@ html.morecolor .tnode .tico:not(:empty){display:flex;color:var(--c)}
 .srow .sd{font-size:10.5px;color:var(--sub);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .sc{flex:none;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
 .srow.on .sc{color:var(--accent);font-weight:600}
+.smartact{align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:11.5px;font-weight:600}
+.smartact button{margin-left:auto;border:0;background:var(--card);color:var(--accent);border-radius:6px;padding:3px 8px;font:inherit;font-size:11px;cursor:pointer}
 .album-new{display:flex;gap:6px}
 /* 新相册的输入框和旁边「新建」按钮同一套胶囊圆角，别一边方一边圆 */
 .album-new input{flex:1;min-width:0;font-size:12px;padding:6px 11px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-family:inherit;outline:none}
@@ -1975,6 +1977,7 @@ body.trashview #reviewBar{display:none!important}
   </div>
   <div id="tabSmart" style="display:none;flex-direction:column;gap:10px">
     <div class="treehint">按规则自动识别，不移动文件；一次只选一项，再点一次取消。</div>
+    <div class="smartact" id="smartAct" style="display:none"><span id="smartActTxt"></span><button type="button" id="smartClear">取消</button></div>
     <div class="smartlist" id="smartList"></div>
   </div>
   <div class="pl-foot">
@@ -3962,7 +3965,7 @@ function updateScopeInfo(){
  const where=(noAlbumOnly||albumUnfiled)?'未入相册':(a?a.name:(folderFilter?folderFilter.split('/').pop()
    :(kw?'搜索“'+kw+'”':(TAG_SEL.size?tagScopeLabel():'全部文件夹'))));
  /* 只写「张数 · 范围」，后面紧跟筛选 chip；库名和「标签存本地 tags.db」不再占地方 */
- el.textContent=shown.length+' 张 · '+where;
+ el.textContent=shown.length+' 张 · '+where+(smartCat(smartFilter)?' · 智能分类：'+smartCat(smartFilter).label:'');
 }
 /* 当前“定位”状态：目录/相册/标签/搜索/筛选条件。换这些等于换了一批图，
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
@@ -4014,6 +4017,7 @@ function render(opt){
  if(lastScopeKey!==null&&sk!==lastScopeKey&&selected.size){selected.clear();updateBatch()}
  lastScopeKey=sk;
  refreshTagChips();
+ if($('smartList')&&$('tabSmart')&&$('tabSmart').style.display!=='none')renderSmart();
  ensureRawPairs();
  const vd=inVideoDirScope();
  const durItem=$('fDurItem');if(durItem)durItem.style.display=vd?'':'none';
@@ -5799,10 +5803,16 @@ function smartCat(k){return SMART_CATS.find(c=>c.k===k)||null}
 function renderSmart(){
  const box=$('smartList');if(!box)return;
  const cnt={};SMART_CATS.forEach(c=>cnt[c.k]=0);
- (DATA||[]).forEach(x=>{
-  if(isPairedRaw(x))return;
-  const ks=smartKinds(x);for(const k of ks){if(cnt[k]!=null)cnt[k]++}
- });
+ /* 计数按当前范围（文件夹 / 相册 / 搜索 / 日期 / 设备等）算，但不被智能分类自身收窄：
+    看到的是「在当前范围内点这项能出多少张」，切范围或增删图片都会重算 */
+ const savedSmart=smartFilter,q=$('q')?String($('q').value||'').trim().toLowerCase():'';
+ smartFilter='';
+ try{
+  (DATA||[]).forEach(x=>{
+   if(!wallMatch(x,q,false))return;
+   const ks=smartKinds(x);for(const k of ks){if(cnt[k]!=null)cnt[k]++}
+  });
+ }finally{smartFilter=savedSmart}
  box.innerHTML=SMART_CATS.map(c=>'<div class="srow'+(smartFilter===c.k?' on':'')+'" data-k="'+c.k+'" role="button" tabindex="0" title="'+esc(c.desc)+'">'
   +'<span class="sico">'+c.ico+'</span>'
   +'<span class="stx"><span class="st">'+esc(c.label)+'</span><span class="sd">'+esc(c.desc)+'</span></span>'
@@ -5812,6 +5822,11 @@ function renderSmart(){
   el.onclick=go;
   el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
  });
+ const sa=$('smartAct'),sc2=smartCat(smartFilter);
+ if(sa){
+  sa.style.display=sc2?'flex':'none';
+  if(sc2){$('smartActTxt').textContent='当前：'+sc2.label;$('smartClear').onclick=()=>{smartFilter='';renderSmart();render()}}
+ }
 }
 function openAlbumPicker(mode,btn){
  $('movePop').classList.remove('show');   /* 两个弹层是互斥的：开一个先关掉另一个，别叠在一起 */
