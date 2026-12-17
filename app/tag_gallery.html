@@ -1567,11 +1567,6 @@ body.devdrag *{cursor:move!important}
 /* 四类计数排成一行：原来 2×2 每格要拉满半行宽，四个短名字配一条长色带显得拖沓 */
 .imp-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}
 .imp-counts span{display:flex;align-items:center;gap:5px;padding:5px 8px;background:var(--bg);border-radius:8px;color:var(--sub);min-width:0}
-.imp-phone{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:12px;color:var(--sub);line-height:18px}
-.imp-phone .ph-t{color:var(--fg);flex:none}
-.imp-phone .fb-chip{padding:2px 9px;font-size:11.5px}
-.imp-phone .fb-chip:hover{color:var(--fg);border-color:var(--sub)}
-.imp-phone .ph-s{flex:1 1 100%;color:var(--sub);font-variant-numeric:tabular-nums;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:36px}
 .imp-counts .impc-ico{display:none;flex:none}
 .imp-counts .impc-t{flex:1;min-width:0;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-counts b{color:var(--fg);font-variant-numeric:tabular-nums}
@@ -2287,7 +2282,6 @@ body.trashview #reviewBar{display:none!important}
   <div class="imp-body">
    <section id="impStep1">
     <div class="imp-row"><input type="text" id="impPath" placeholder="选择一个文件夹，例如 D:\相机\2026-05" spellcheck="false"><button id="impBrowse">浏览…</button></div>
-<div class="imp-phone"><span class="ph-t">手机相册</span><button type="button" class="fb-chip" id="phPick">从 iPhone 选…</button><span class="ph-s" id="phState">手机可以直接在「浏览…」里点那个「手机 · Internal Storage」按钮，把里面的文件夹列出来勾；也可以点左边按钮用系统框选，选到 Internal Storage 一样会列出文件夹让你勾。</span></div>
     <div class="imp-scan" id="impScan">还没有选择文件夹。</div>
     <div class="imp-scan" id="impPlan"></div>
     <div class="imp-line"><span style="font-size:12px;color:var(--sub)">导入后把原文件送入回收站</span><label class="switch"><input type="checkbox" id="impDelSrc"><span class="slider"></span></label></div>
@@ -8741,23 +8735,14 @@ const IMP_FOLDER_ICON='<svg viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h
    拷完路径框里就是那个临时目录，后面和其它文件夹完全一样 */
 let PH_TIMER=null,PH_PICK=null;
 
-/* 弹系统文件夹选择框：里面能展开「此电脑」选到 iPhone。选到设备就让 Shell 自己拷进暂存区，
-   拷完自动扫描——页面只轮询服务端的 phone_pick.json，不碰 MTP 枚举 */
-async function phPickStart(){
- if(PH_PICK&&PH_PICK.stage==='picking')return;
- try{await fetch('/api/phone/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
- PH_PICK={stage:'picking'};
- $('phState').textContent='请在弹窗里展开「此电脑」→ Apple iPhone：选 Internal Storage 会把里面的文件夹列出来让你勾，进一层选某个月份就只导那一个月';
- setTimeout(phPickPoll,700);
-}
 async function phPickPoll(){
  if(!PH_PICK)return;
  let j={};try{j=await (await fetch('/api/phone/pick_state')).json()}catch(e){}
  const m=String(j.sig||'').split('/'),n=m[0],b=Number(m[1]||0);
  const sz=b>=1073741824?(b/1073741824).toFixed(2)+' GB':Math.max(0,Math.round(b/1048576))+' MB';
  if(j.stage==='picking'){setTimeout(phPickPoll,700);return}
- if(j.stage==='cancelled'){PH_PICK=null;$('phState').textContent='已取消，没选文件夹';return}
- if(j.stage==='error'){PH_PICK=null;$('phState').textContent='手机导入没成功：'+(String(j.src||'').split('|').pop()||'未知原因');loadImportIssue();return}
+ if(j.stage==='cancelled'){PH_PICK=null;$('impScan').textContent='已取消，没选文件夹';return}
+ if(j.stage==='error'){PH_PICK=null;$('impScan').textContent='手机导入没成功：'+(String(j.src||'').split('|').pop()||'未知原因');loadImportIssue();return}
  if(j.stage==='path'){PH_PICK=null;if(j.src)impScan(j.src);return}
  /* 整机全导第一步：脚本把 Internal Storage 里的文件夹名字写进 list，这里弹成勾选清单。
      勾选期间脚本在原地等，页面不再轮询（勾完点按钮才继续） */
@@ -8770,17 +8755,17 @@ async function phPickPoll(){
   const q=String(j.sig).split('|');
   /* 拷贝是阻塞的，脚本写不了进度；「已落盘」是服务端现数暂存区的，用来分辨「在拷」和「卡住」 */
   const gb=Number(j.bytes||0), gs=gb>=1073741824?(gb/1073741824).toFixed(2)+' GB':Math.max(0,Math.round(gb/1048576))+' MB';
-  $('phState').textContent='正在从手机暂存：第 '+q[0]+' 个文件夹（'+q[1]+'）'+(j.got?(' · 已落盘 '+j.got+' 个 / '+gs):' · 正在计算，先等一会儿');
+  $('impScan').textContent='正在从手机暂存：第 '+q[0]+' 个文件夹（'+q[1]+'）'+(j.got?(' · 已落盘 '+j.got+' 个 / '+gs):' · 正在计算，先等一会儿');
   setTimeout(phPickPoll,900);return;
  }
  if(j.stage==='done'){
   PH_PICK=null;
-  $('phState').textContent=(n?('已从 iPhone 暂存 '+n+' 个文件 · '+sz+'，下面按普通文件夹走'):'手机里那个文件夹是空的')+(j.note?('｜'+j.note):'');
+  $('impScan').textContent=(n?('已从 iPhone 暂存 '+n+' 个文件 · '+sz+'，下面按普通文件夹走'):'手机里那个文件夹是空的')+(j.note?('｜'+j.note):'');
   if(j.note)loadImportIssue();   /* 有未拷全/跳过的文件夹：立刻在顶栏留下提醒（也会落盘，下次打开还在） */
   if(j.dest)impScan(j.dest);
   return;
  }
- $('phState').textContent='正在从手机暂存到本地… '+(n?(n+' 个文件 · '+sz):'准备中');
+ $('impScan').textContent='正在从手机暂存到本地… '+(n?(n+' 个文件 · '+sz):'准备中');
  setTimeout(phPickPoll,700);
 }
 function phStart(){if(PH_TIMER)clearInterval(PH_TIMER);PH_TIMER=setInterval(()=>{},2000)}
@@ -8998,7 +8983,7 @@ async function phoneCopyStart(names){
  IMP.phoneMode=false;
  impStep(1);
  const go=$('impGo');go.textContent='正在从手机拷…';go.disabled=true;
- $('phState').textContent='已选 '+names.length+' 个文件夹，正在从手机暂存…';
+ $('impScan').textContent='已选 '+names.length+' 个文件夹，正在从手机暂存…';
  PH_PICK={stage:'copying'};
  try{
   if(IMP.phoneV2){
@@ -9147,7 +9132,7 @@ $('impCancel').onclick=()=>{
    /* 手机这次勾选作废：给脚本送个空名单，它会写 cancelled 退出 */
    try{fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
    IMP.phoneMode=false;IMP.sel=[];
-   impStep(1);$('phState').textContent='已取消，没选文件夹';
+   impStep(1);$('impScan').textContent='已取消，没选文件夹';
    return;
   }
   impStep(1);return;
@@ -9155,7 +9140,6 @@ $('impCancel').onclick=()=>{
  closeImport();
 };
 $('impBrowse').onclick=()=>impFs(($('impPath').value||IMP.path||'').trim());
-$('phPick').onclick=phPickStart;
 $('impPath').onchange=e=>impScan(e.target.value);
 $('impPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();impScan(e.target.value)}};
 $('impGo').onclick=()=>{
