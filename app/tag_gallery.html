@@ -103,7 +103,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .segmented button+button{border-left:1px solid var(--border)}
 .segmented button.primary{color:#fff}
 .tool-sep{width:1px;height:22px;background:var(--border);margin:0 2px}
-.chips-row{display:flex;gap:10px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
+.chips-row{display:flex;gap:6px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
 .tagmode{display:inline-flex;flex:none;align-self:flex-start;height:26px;border:1px solid var(--border);border-radius:99px;overflow:hidden;background:var(--card);user-select:none}
 .tagmode button{border:0;background:transparent;color:var(--sub);font-size:11px;line-height:24px;height:24px;padding:0 10px;cursor:pointer}
 .tagmode button+button{border-left:1px solid var(--border)}
@@ -112,9 +112,10 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .tagmode button.on:hover{color:#fff}
 .tagmode-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;padding:4px 10px 9px;margin-bottom:4px;border-bottom:1px solid var(--border)}
 .tagmode-row .tmn{font-size:11px;color:var(--sub);white-space:nowrap}
-.row-label{flex:none;color:var(--sub);font-size:11px;padding-top:6px;min-width:42px}
+.row-label{flex:none;color:var(--sub);font-size:12px;line-height:16px;padding-top:5px;white-space:nowrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;min-height:26px;padding-bottom:1px}   /* 按下位移 1px 的余量，写死不让版式跟着动 */
 #tagRow{flex-wrap:nowrap}
+html.tl-rail #tagRow{margin-right:44px}   /* 右侧给时间轴让出与照片墙相同的 44px，标签胶囊不侵入年份区 */
 #tagChips{flex:1 1 0;min-width:0;max-height:58px;overflow:auto;padding-right:4px}
 .chip{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--border);cursor:pointer;font-size:11px;color:var(--sub);user-select:none;white-space:nowrap}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
