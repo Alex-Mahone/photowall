@@ -536,8 +536,26 @@ MPV_OPEN_SEQ = [0]
 MPV_OPEN_LOCK = threading.Lock()
 
 
-def to_recycle_bin(path):
-    """把文件送入 Windows 回收站，返回 (ok, message)。"""
+def _recycle_fail_msg(res):
+    reasons = {
+        0x0005: "拒绝访问（文件被占用或磁盘只读）",
+        0x0020: "文件正被其他程序占用",
+        0x004C7: "操作被取消或该磁盘不支持回收站",
+        0x0011: "文件不存在",
+        0x00B7: "文件名不合法",
+        0x00A1: "磁盘空间不足",
+        0x00CC: "磁盘不支持回收站（如网络盘 / 移动盘 / exFAT）",
+    }
+    reason = reasons.get(res, "")
+    return "删除失败(0x%X)%s" % (res, "：" + reason if reason else "")
+
+
+def to_recycle_bin_many(paths):
+    """一次 Shell 操作把多个文件送入 Windows 回收站（清空回收站时批量调用，避免逐文件慢）。
+    返回 (ok, message)。pFrom 用 \0 分隔、双 \0 结尾。"""
+    paths = [os.path.abspath(p) for p in (paths or []) if p]
+    if not paths:
+        return True, ""
     try:
         class SHFILEOPSTRUCTW(ctypes.Structure):
             _fields_ = [
@@ -550,27 +568,25 @@ def to_recycle_bin(path):
         op = SHFILEOPSTRUCTW()
         op.hwnd = None
         op.wFunc = 3  # FO_DELETE
-        op.pFrom = os.path.abspath(path) + "\x00\x00"
+        src = "\x00".join(paths) + "\x00\x00"
+        buf = ctypes.create_unicode_buffer(len(src) + 1)
+        for i, ch in enumerate(src):
+            buf[i] = ch
+        op.pFrom = ctypes.cast(buf, wintypes.LPCWSTR)
         op.pTo = None
         # FOF_ALLOWUNDO=0x40 进回收站, FOF_NOCONFIRMATION=0x10, FOF_SILENT=0x4
         op.fFlags = 0x40 | 0x10 | 0x4
         res = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
         if res == 0 and not op.fAnyOperationsAborted:
             return True, ""
-        # 失败原因要看得懂：SHFileOperation 返回的是 Win32 错误码，转成十六进制 + 常见原因
-        reasons = {
-            0x0005: "拒绝访问（文件被占用或磁盘只读）",
-            0x0020: "文件正被其他程序占用",
-            0x004C7: "操作被取消或该磁盘不支持回收站",
-            0x0011: "文件不存在",
-            0x00B7: "文件名不合法",
-            0x00A1: "磁盘空间不足",
-            0x00CC: "磁盘不支持回收站（如网络盘 / 移动盘 / exFAT）",
-        }
-        reason = reasons.get(res, "")
-        return False, "删除失败(0x%X)%s" % (res, "：" + reason if reason else "")
+        return False, _recycle_fail_msg(res)
     except Exception as e:
         return False, str(e)
+
+
+def to_recycle_bin(path):
+    """把文件送入 Windows 回收站，返回 (ok, message)。"""
+    return to_recycle_bin_many([path])
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".webp", ".bmp", ".tif", ".tiff"} | set(RAW_EXTS)
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".mts", ".m2ts", ".ts",
@@ -3620,7 +3636,14 @@ def build_tree(scope="all"):
             parent = node
 
     def sort_node(n):
-        n["children"].sort(key=lambda c: c["name"])
+        # 年份 / 年月目录（照片、视频下的 2026、2026-12 等）从新到旧排；其它目录仍按名称正序
+        def key(c):
+            nm = c["name"]
+            m = re.match(r"^(\d{4})(?:[-_](\d{1,2}))?$", nm)
+            if m:
+                return (0, -int(m.group(1)), -int(m.group(2) or 0), nm)
+            return (1, nm)
+        n["children"].sort(key=key)
         for c in n["children"]:
             sort_node(c)
 
@@ -6121,36 +6144,56 @@ def trash_restore(ids):
 
 
 def trash_purge(ids):
-    """彻底删除：从内部回收站再送系统回收站（仍可捞回），台账行随之删掉。"""
+    """彻底删除：从内部回收站再送系统回收站（仍可捞回），台账行随之删掉。
+    同一批活文件合并成一次 Shell 操作，避免清空回收站时逐文件调用很慢；
+    合并失败（比如某个文件被占用）再逐个回退，保证其余文件照样清掉。"""
     ids = [int(i) for i in (ids or [])]
     gone, failed = [], []
     con = sqlite3.connect(DB, timeout=20)
     try:
         _trash_init(con)
+        live = []          # (rid, 原路径, 暂存文件)
         for rid in ids:
             row = con.execute("select path,stage from trash where id=?", (rid,)).fetchone()
             if not row:
                 continue
             p, stage = row
             if stage and os.path.isfile(stage):
-                ok, msg = to_recycle_bin(stage)
-                if not ok:
-                    failed.append([p, msg or "送回收站失败"])
-                    continue
-                shutil.rmtree(os.path.dirname(stage), ignore_errors=True)
+                live.append((rid, p, stage))
+            else:
+                # 文件已经不在了（或已进系统回收站）：只需清台账 / 缩略图
+                con.execute("delete from trash where id=?", (rid,))
+                gone.append(p)
+        ok_ids = set()
+        if live:
+            ok, msg = to_recycle_bin_many([s for _, _, s in live])
+            if ok:
+                ok_ids = {rid for rid, _, _ in live}
+            else:
+                for rid, p, stage in live:
+                    ok1, msg1 = to_recycle_bin(stage)
+                    if ok1:
+                        ok_ids.add(rid)
+                    else:
+                        failed.append([p, msg1 or msg or "送回收站失败"])
+        for rid, p, stage in live:
+            if rid not in ok_ids:
+                continue
+            shutil.rmtree(os.path.dirname(stage), ignore_errors=True)
             con.execute("delete from trash where id=?", (rid,))
-            con.commit()
-            for d in (THUMBS, PREVIEWS, GIFTHUMBS):
-                fp = os.path.join(d, fid(p) + ".jpg" if d != GIFTHUMBS else fid(p) + ".webp")
-                if os.path.exists(fp):
-                    try:
-                        os.remove(fp)
-                    except Exception:
-                        pass
-            purge_video_cache(p)
             gone.append(p)
+        con.commit()
     finally:
         con.close()
+    for p in gone:
+        for d in (THUMBS, PREVIEWS, GIFTHUMBS):
+            fp = os.path.join(d, fid(p) + ".jpg" if d != GIFTHUMBS else fid(p) + ".webp")
+            if os.path.exists(fp):
+                try:
+                    os.remove(fp)
+                except Exception:
+                    pass
+        purge_video_cache(p)
     return {"ok": True, "purged": gone, "failed": failed}
 
 

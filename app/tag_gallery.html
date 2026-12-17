@@ -2362,7 +2362,7 @@ let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
    没有自己的窗口，鼠标事件全被网页层吃掉 —— uosc 的 proximity 永远认为光标不在画面上，
    进度条/按钮一直不出现（实测：控制栏 display:none，画面上什么都没有）。
    所以固定用网页这条横栏：播放/暂停、进度、音量、全屏都在，和界面风格也统一。 */
-let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false;
+let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false,mpvPollBusy=false;
 let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
 let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
 function mpvFill(){const s=$('mpvseek');if(!s)return;
@@ -2371,6 +2371,13 @@ function mpvFill(){const s=$('mpvseek');if(!s)return;
 /* 进度条平滑：mpvpos 每 500ms 才回来一次，直接写 value 就是每半秒"蹦一格"。
    这里按上一次的时间戳外推，用 rAF 每帧写一次，拖动/暂停时各自冻结。 */
 let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0};
+function seekNow(){
+ if(!seekA.paused&&seekA.dur>0){
+  const v=seekA.t+(performance.now()-seekA.at)/1000;
+  return Math.max(0,Math.min(seekA.dur,v));
+ }
+ return Math.max(0,seekA.t||0);
+}
 function seekTick(){
  seekA.raf=0;
  const w=$('mpvwrap');
@@ -2543,6 +2550,8 @@ function mpvFit(x){
  b.style.width=availW+'px';b.style.height=availH+'px';
 }
 function mpvPoll(){
+ if(mpvPollBusy)return;
+ mpvPollBusy=true;
  const my=mpvSeq,tk=lbSeq;
  fetch('/api/mpvpos').then(r=>r.json()).then(j=>{
   /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
@@ -2572,12 +2581,22 @@ function mpvPoll(){
   /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内、或切视频后 1.2s 内先别覆盖
      （seekabs 还没生效 / 新片还没真正起播），否则 duration 和 time 会来回跳。 */
   if(performance.now()>=seekA.hold){
-   seekA.dur=Math.max(0.1,Number(j.duration)||0);
-   if(s)s.max=String(seekA.dur);
-   seekA.t=Math.max(0,Number(j.time)||0);
-   seekA.at=performance.now();
-   if(Date.now()-mpvPauseAt>400)seekA.paused=!!j.paused;
-   if(dur)dur.textContent=fmtDur(seekA.dur);
+   const nowP=performance.now();
+   const newDur=Math.max(0.1,Number(j.duration)||0);
+   const realT=Math.max(0,Math.min(newDur,Number(j.time)||0));
+   const oldPaused=seekA.paused,wasDur=seekA.dur;
+   const pred=seekA.t+(oldPaused?0:(nowP-seekA.at)/1000);
+   const pausedNow=(Date.now()-mpvPauseAt>400)?!!j.paused:oldPaused;
+   /* 只有首次拿到数据、暂停/恢复、播放状态切换或偏差超过 0.35s 才重新对齐基准。
+      以前每 500ms 直接把基准改成轮询拿到的 time（响应有延迟、时间戳取的是收包时刻），
+      进度条会每隔半秒往后抽一下；平时继续用 rAF 平滑外推，不重置。 */
+   if(wasDur<=0||oldPaused||pausedNow||pausedNow!==oldPaused||Math.abs(realT-pred)>0.35){
+    seekA.t=realT;seekA.at=nowP;
+   }
+   seekA.dur=newDur;
+   if(s&&Math.abs((parseFloat(s.max)||0)-newDur)>0.001)s.max=String(newDur);
+   if(dur)dur.textContent=fmtDur(newDur);
+   seekA.paused=pausedNow;
   }
   /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
   if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
@@ -2591,7 +2610,7 @@ function mpvPoll(){
   }
   /* 顺手把进度推给原生进度条：每 500ms 一次，和这条轮询同频，不额外开销 */
   progSync();
- }).catch(()=>{})
+ }).catch(()=>{}).finally(()=>{mpvPollBusy=false});
 }
 /* —— 原生控制条（沉浸/全屏时浮在视频画面底部）——
    它是个独立的 WinForms 小窗，压在 mpv 视频之上：播放键、时间、进度拖动、音量、自动隐藏
@@ -2618,7 +2637,7 @@ function progSync(wake){
     w:Math.round(r.width),h:Math.round(r.height),
     vw:window.innerWidth,vh:window.innerHeight,
     paused:!!mpvPauseUI,vol:(mpvMuted?0:(mpvLastVol||100)),
-    pos:seekA.t||0,dur:seekA.dur||0,pal:progPal()})}).catch(()=>{});
+    pos:seekNow(),dur:seekA.dur||0,pal:progPal()})}).catch(()=>{});
  }catch(e){}
 }
 async function mpvOpen(x,tok){
@@ -2628,6 +2647,7 @@ async function mpvOpen(x,tok){
     拿切换过渡态的 duration/time 写回进度条——正是「切视频进度条乱跳」。 */
  clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;
+ mpvPollBusy=false;
  volPopup(false);   /* 切视频先收起原生音量浮层，别留在旧位置 */
  mpvCurrent=x;mpvCurrentTok=tok;mpvDead=false;mpvPauseUI=false;mpvPauseAt=0;
  const cEl=$('mpvcur'),dEl=$('mpvdur'),sEl=$('mpvseek');
@@ -3960,6 +3980,12 @@ function tagScopeLabel(){
 }
 function updateScopeInfo(){
  const el=$('scopeInfo');if(!el)return;
+ if(document.body.classList.contains('trashview')){
+  const n=($('trashEntryN')?$('trashEntryN').textContent.trim():'')||'0';
+  el.textContent=n+' 张 · 最近删除';
+  el.title=el.textContent;
+  return;
+ }
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
  const used=new Set();let baseLabel='';
@@ -9878,6 +9904,7 @@ function trashEnter(){
  TRASH_ON=true;
  document.body.classList.add('trashview');
  const b=$('btnTrashEntry');if(b)b.classList.add('on');
+ updateScopeInfo();
  window.scrollTo(0,0);
  loadTrash();
 }
@@ -9887,6 +9914,7 @@ function trashLeave(){
  if(typeof closeTrashLb==='function')closeTrashLb();
  document.body.classList.remove('trashview');
  const b=$('btnTrashEntry');if(b)b.classList.remove('on');
+ updateScopeInfo();
 }
 function trashToggle(){TRASH_ON?trashLeave():trashEnter()}
 $('btnTrashEntry').onclick=trashToggle;
@@ -9912,6 +9940,7 @@ async function loadTrash(){
   if(!TRASH_ON)return;
   $('tvSub').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)+' · 点开看大图，可还原或彻底删除'):'回收站是空的';
   paintTrashWall();
+  updateScopeInfo();
  }catch(e){}
 }
 function paintTrashWall(){
@@ -9991,15 +10020,16 @@ document.addEventListener('keydown',e=>{
 $('tvRefresh').onclick=()=>loadTrash();
 $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
- b.disabled=true;
+ b.disabled=true;let oldLabel='';
  try{
   if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1,{anchor:$('tvEmpty'),okText:'确认清空'})){
+   oldLabel=b.textContent;b.textContent='清空中…';
    const r=await postJson('/api/trash',{action:'empty'});
    toast('已清空 '+((r.purged||[]).length)+' 个');
    closeTrashLb();
-   loadTrash();
+   await loadTrash();
   }
- }finally{b.disabled=false}
+ }finally{b.disabled=false;if(oldLabel)b.textContent=oldLabel}
 };
 
 let simTimer=null;
