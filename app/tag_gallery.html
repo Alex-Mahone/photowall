@@ -1223,11 +1223,11 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 #albumList .albclean{grid-column:1/-1}
 /* 二级相册：父相册跟普通一级相册一样是方块卡片；展开后像旧 iOS 文件夹抽屉：整块半透明底板 + 顶部小三角指向父相册，子相册和一级相册一样大（两列同尺寸宫格），只把下面的内容往下推 */
 #albumList .achildren{grid-column:1/-1;display:block;position:relative;box-sizing:border-box;margin:0 -12px;padding:0;border-radius:0;background:var(--drawer-bg)}
-#albumList .achildren::before{content:'';position:absolute;top:-5px;width:11px;height:11px;background:var(--drawer-bg);transform:rotate(45deg);border-radius:2px;pointer-events:none;z-index:2}
+#albumList .achildren::before{content:'';position:absolute;top:-7px;width:14px;height:7px;background:var(--drawer-bg);clip-path:polygon(50% 0,100% 100%,0 100%);transform-origin:50% 100%;transform:translateY(var(--tri-y,0px)) scale(var(--tri-sx,1),var(--tri-sy,1));opacity:var(--tri-o,1);pointer-events:none;z-index:2}
 /* 只在内侧顶部/底部压暗，两侧不产生阴影；盖在底色上、卡片下面 */
 #albumList .achildren::after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px),linear-gradient(to top,rgba(0,0,0,.34) 0,rgba(0,0,0,.16) 4px,rgba(0,0,0,0) 12px)}
-#albumList .achildren[data-col="0"]::before{left:calc(26% - 5px)}
-#albumList .achildren[data-col="1"]::before{left:calc(73.4% - 5px)}
+#albumList .achildren[data-col="0"]::before{left:calc(26% - 7px)}
+#albumList .achildren[data-col="1"]::before{left:calc(73.4% - 7px)}
 #albumList .achildren>.akkids{position:relative;z-index:1;overflow:hidden;box-sizing:border-box;padding:8px 12px}
 #albumList .achildren>.akkids>.akgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* 展开/收起的划开过渡由 JS 逐帧同步驱动（内层高度 + 左栏舞台高度同一帧更新），避免末尾追赶卡顿 */
@@ -5932,6 +5932,14 @@ function endAlbumDrawerAnim(){
  syncLeftTabHeight();
  requestAnimationFrame(()=>st.classList.remove('drawer-anim'));
 }
+function setDrawerTri(kbox,ratio,vel){
+ const e=Math.max(0,Math.min(1,ratio)),v=Math.max(0,Math.min(1,vel||0));
+ const sx=(0.3+0.7*e)*(1-0.16*v),sy=(0.15+0.85*e)*(1+0.5*v);
+ kbox.style.setProperty('--tri-sx',sx.toFixed(3));
+ kbox.style.setProperty('--tri-sy',sy.toFixed(3));
+ kbox.style.setProperty('--tri-y',((1-e)*3).toFixed(2)+'px');
+ kbox.style.setProperty('--tri-o',(0.25+0.75*e).toFixed(3));
+}
 function animateAlbumDrawerOpen(id){
  const kbox=document.querySelector('#albumList .achildren[data-parent-id="'+id+'"]');
  if(!kbox)return;
@@ -5943,14 +5951,20 @@ function animateAlbumDrawerOpen(id){
  const basePaneH=Math.max(0,fullPaneH-fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=basePaneH+'px';}
  wrap.style.height='0px';wrap.style.paddingTop='0px';wrap.style.paddingBottom='0px';wrap.style.opacity='0';
+ setDrawerTri(kbox,0,0);
+ let lastH=0;
  animateDrawerEl(kbox,0,fullWrapH,280,(h,p)=>{
+  const ratio=fullWrapH?h/fullWrapH:1;
+  const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
+  lastH=h;setDrawerTri(kbox,ratio,v);
   wrap.style.height=h+'px';
-  const py=8*(fullWrapH?h/fullWrapH:0);
+  const py=8*ratio;
   wrap.style.paddingTop=py+'px';wrap.style.paddingBottom=py+'px';
   wrap.style.opacity=Math.min(1,p*2);
   if(st)st.style.height=(basePaneH+h)+'px';
  },()=>{
   wrap.style.height='';wrap.style.paddingTop='';wrap.style.paddingBottom='';wrap.style.opacity='';
+  ['--tri-sx','--tri-sy','--tri-y','--tri-o'].forEach(k=>kbox.style.removeProperty(k));
   if(st)st.style.height=fullPaneH+'px';
   endAlbumDrawerAnim();
  });
@@ -5968,9 +5982,13 @@ function animateAlbumDrawerClose(id,kbox){
  wrap.style.height=prev.h;wrap.style.paddingTop=prev.pt;wrap.style.paddingBottom=prev.pb;wrap.style.opacity=prev.op;
  const startH=Math.min(curH||fullWrapH,fullWrapH);
  if(st){st.classList.add('drawer-anim');st.style.height=(basePaneH+startH)+'px';}
+ setDrawerTri(kbox,fullWrapH?startH/fullWrapH:0,0);
+ let lastH=startH;
  animateDrawerEl(kbox,startH,0,280,(h,p)=>{
-  wrap.style.height=h+'px';
   const ratio=fullWrapH?h/fullWrapH:0;
+  const v=fullWrapH?Math.min(1,Math.abs(h-lastH)/(fullWrapH*0.07)):0;
+  lastH=h;setDrawerTri(kbox,ratio,v);
+  wrap.style.height=h+'px';
   wrap.style.paddingTop=(8*ratio)+'px';wrap.style.paddingBottom=(8*ratio)+'px';
   wrap.style.opacity=Math.min(1,p*2);
   if(st)st.style.height=(basePaneH+h)+'px';
