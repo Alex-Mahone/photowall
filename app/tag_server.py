@@ -1199,6 +1199,7 @@ VOLUME_OVERLAY = None   # 浮在视频画面上的原生音量条（悬停喇叭
 PROG_OVERLAY = None     # 浮在视频画面底部的原生进度条（沉浸/全屏时显示，可拖动）
 WIN_FULLSCREEN = [None]  # 桌面程序注册：把窗口切成无边框全屏 / 还原
 WIN_TITLEBAR = [None]    # 桌面程序注册：沉浸模式收起 Windows 标题栏 / 还原
+WIN_RADIUS = [None]      # 桌面程序注册：窗口四角圆角（Windows 11 DWM 三档：0 / 4 / 8）
 VOL_FROM_NATIVE = [None, 0]   # 原生音量条拖动后的最新值 (volume, ts)，前端轮询同步图标
 PROG_CMD = [None]             # 原生进度条按钮（沉浸/全屏/esc）的待执行命令，前端轮询取走即清
 
@@ -2703,7 +2704,7 @@ def cat_of(path, root=None):
 DEFAULT_SETTINGS = {
     "thumbSize": 180, "confirmDelete": True, "hiddenTag": "隐藏",
     "showHidden": False, "theme": "system", "pinTree": False, "treeW": 298,
-    "tagMode": "any",
+    "tagMode": "any", "winR": 8,
 }
 
 # 视图状态（布局/密度/日期/排序/信息列）以前只写在 WebView2 的 localStorage 里，
@@ -2768,6 +2769,12 @@ def save_settings(d):
     v["tagMode"] = d.get("tagMode") if d.get("tagMode") in ("any", "all") else "any"
     v["theme"] = d.get("theme") if d.get("theme") in ("system", "light", "dark") else "system"
     v["pinTree"] = bool(d.get("pinTree", False))
+    # 窗口圆角只认 Windows 11 原生三档：0 直角 / 4 小圆角 / 8 标准；坏值回 8
+    try:
+        wr = int(float(d.get("winR", 8)))
+    except Exception:
+        wr = 8
+    v["winR"] = 0 if wr <= 0 else (4 if wr <= 6 else 8)
     try:
         v["treeW"] = min(560, max(220, int(d.get("treeW", 298))))
     except Exception:
@@ -7003,6 +7010,22 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     on = bool(fn(bool(d.get("on"))))
                     self.send_json({"ok": True, "native": True, "on": on})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if u.path == "/api/winradius":
+            # 窗口四角圆角：Windows 11 原生 DWM 三档（0 直角 / 4 小圆角 / 8 标准）。
+            # 浏览器里 native=False，前端静默忽略。
+            try:
+                d = json.loads(body) if body.strip() else {}
+                fn = WIN_RADIUS[0]
+                if fn is None:
+                    self.send_json({"ok": True, "native": False, "applied": False})
+                else:
+                    r = float(d.get("radius", 8))
+                    corner = fn(r)
+                    self.send_json({"ok": True, "native": True, "applied": corner is not None,
+                                    "corner": corner})
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e)})
             return

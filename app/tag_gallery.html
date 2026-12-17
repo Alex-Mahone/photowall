@@ -2163,6 +2163,7 @@ body.trashview #reviewBar{display:none!important}
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
     <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
+    <div class="dv-row" title="四个角统一；Windows 11 原生标题栏只支持 0 / 4 / 8px 三档圆角（系统 DWM 限制）"><span class="dv-k">窗口圆角 <b id="devWinRVal">8px</b></span><div class="segmented" id="devWinRSeg" style="flex:1"><button type="button" data-wr="0">直角</button><button type="button" data-wr="4">4px</button><button type="button" data-wr="8">8px</button></div></div>
 
     <div class="dv-sec">图片墙</div>
     <div class="dv-row"><span class="dv-k">圆角 <b id="devRadVal">8px</b></span><input type="range" id="devRad" min="0" max="28" step="1" value="8"></div>
@@ -2766,12 +2767,13 @@ const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
+ winR:8,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
@@ -3192,6 +3194,12 @@ function applySettings(){
  }else{
   rs.removeProperty('--accent');rs.removeProperty('--accent-soft');rs.removeProperty('--accent-sel');
  }
+ /* 窗口圆角：交给桌面外壳的 DWM；Windows 11 原生只有 0 / 4 / 8px 三档，
+    任意像素会破坏原生标题栏/阴影，所以这里收敛到最近档位 */
+ const wrIn=+settings.winR; const wr=wrIn<=0?0:(wrIn<=6?4:8);
+ if($('devWinRSeg'))[...$('devWinRSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',+b.dataset.wr===wr));
+ if($('devWinRVal'))$('devWinRVal').textContent=wr?wr+'px':'直角';
+ applyWindowCorner(wr);
  /* 图片圆角：--thumb-r 同时喂给卡片、内层 .ph 与选中内圈（内圈自动减掉内缩宽度）
     只认 imgR 一个值，0 就是方角；老设置里 imgRound=false 的等价于半径 0 */
  const ir=Math.max(0,Math.min(28,settings.imgR==null?8:+settings.imgR||0));
@@ -7855,6 +7863,26 @@ function ctlLeave(){dragPollStop();endDrag();ctlPollStop();ctlHide()}
 document.addEventListener('mousemove',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true});
 (function(){const b=document.getElementById('mpvbar');
  if(b)b.addEventListener('pointerdown',()=>{if(immersive&&mpvCurrent)ctlShow()},{passive:true})})();
+/* 窗口四个圆角的半径（桌面外壳 DWM）：0=直角 / 4=小圆角 / 8=标准。
+   只在 WebView2 外壳里调用；浏览器里静默忽略。启动时外壳可能还没注册好，失败自动重试几次。 */
+let __winCornerLast=null;
+function applyWindowCorner(r){
+ if(!(window.chrome&&window.chrome.webview))return;
+ r=+r||0;
+ if(__winCornerLast===r)return;
+ __winCornerLast=r;
+ const send=tries=>{
+  try{
+   fetch('/api/winradius',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({radius:r})})
+    .then(res=>res.json().catch(()=>null))
+    .then(j=>{
+     if(j&&j.native===false&&tries>0&&__winCornerLast===r)setTimeout(()=>send(tries-1),700);
+    }).catch(()=>{});
+  }catch(e){}
+ };
+ send(3);
+}
 /* 沉浸态收掉 Windows 标题栏（清单第37条）。只有 WebView2 外壳能做，浏览器里静默忽略。
    返回 Promise，方便全屏流程里 await 它先还原边框，再让 winfullscreen 去记状态。 */
 function winTitlebar(on){
@@ -9306,6 +9334,10 @@ $('setConfirmDelete').onchange=e=>{settings.confirmDelete=e.target.checked;saveS
 $('setMoreMotion').onchange=e=>{settings.moreMotion=e.target.checked;saveSettings();applySettings();render()};
 /* 开发者面板：两组框线 + 图片圆角，改一下立刻写进内联变量，不重渲染整墙（灯箱里也能看到变化） */
 $('devRad').oninput=e=>{settings.imgR=+e.target.value;saveSettings();applySettings()};
+$('devWinRSeg').onclick=e=>{
+ const b=e.target.closest('button[data-wr]');if(!b)return;
+ settings.winR=+b.dataset.wr;saveSettings();applySettings();
+};
 /* 内联日期要不要外框：只切一个 class，不动排布，所以不用重排 */
 $('devBgSeg').onclick=e=>{
  const b=e.target.closest('button[data-bg]');if(!b)return;
@@ -9474,7 +9506,7 @@ $('devReset').onclick=(ev)=>{
   if(typeof measureLayout==='function')measureLayout();
  }catch(e){}
  clearTimeout(__gapT);__gapT=setTimeout(()=>{try{render()}catch(e){}},200);
- toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）、预览条 78px / 信息栏 300px / 左栏 298px');
+ toast(cd?'已回到你自己设的默认':'已恢复默认：主题色跟随系统、圆角 8px（图片/窗口）、间距 22/7、筛选菜单中间 35px、两组框线都跟随主题色（预览框 2px / 网格框 4px）、预览条 78px / 信息栏 300px / 左栏 298px');
 };
 $('dvClose').onclick=()=>{settings.devMode=false;closeIcoPanel();closeIcoEdit();saveSettings();applySettings()};
 /* 顶栏图标系统：开发者面板里点开独立小窗 */

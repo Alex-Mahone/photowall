@@ -1654,6 +1654,64 @@ def make_titlebar_toggle(form):
     return set_on
 
 
+def make_window_corner(form):
+    """窗口四角圆角：Windows 11 原生 DWM 只提供三档圆角偏好（0 直角 / 4 小圆角 / 8 标准）。
+
+    走 DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE)，保留系统圆角抗锯齿、
+    窗口阴影与原生标题栏；传入逻辑 px，映射到最近一档并返回实际档位，不支持时返回 None。
+    （SetWindowRgn 可做任意像素，但会破坏原生标题栏/阴影，且顶角会被 DWM 非客户区盖住，故不用。）
+    """
+    import ctypes
+    from ctypes import wintypes
+    from System import Action
+
+    dwm = ctypes.windll.dwmapi
+    try:
+        dwm.DwmSetWindowAttribute.restype = ctypes.c_long
+        dwm.DwmSetWindowAttribute.argtypes = [
+            wintypes.HWND, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+    except Exception:
+        pass
+    DWMWA_WINDOW_CORNER_PREFERENCE = 33
+    DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL = 1, 2, 3
+
+    def pick(radius):
+        try:
+            r = float(radius)
+        except Exception:
+            r = 8.0
+        if r <= 0.5:
+            return DWMWCP_DONOTROUND
+        if r <= 6.0:
+            return DWMWCP_ROUNDSMALL
+        return DWMWCP_ROUND
+
+    def set_radius(radius):
+        pref = pick(radius)
+        box = {"ok": False}
+
+        def run():
+            try:
+                hwnd = int(form.Handle.ToInt64())
+                val = ctypes.c_int(pref)
+                hr = dwm.DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE,
+                                               ctypes.byref(val), 4)
+                box["ok"] = (hr == 0)
+            except Exception:
+                box["ok"] = False
+
+        try:
+            if form.InvokeRequired:
+                form.Invoke(Action(run))
+            else:
+                run()
+        except Exception:
+            pass
+        return pref if box["ok"] else None
+
+    return set_radius
+
+
 def make_fullscreen_toggle(form):
     """屏幕全屏：把主窗口临时改成无边框、铺满当前显示器，返回是否已全屏。
 
@@ -2088,6 +2146,7 @@ def _main_inner():
                                                     on_skip)
                 core.WIN_FULLSCREEN[0] = make_fullscreen_toggle(window.native)
                 core.WIN_TITLEBAR[0] = make_titlebar_toggle(window.native)
+                core.WIN_RADIUS[0] = make_window_corner(window.native)
                 core.DRAG_HOST = DragHost(window.native)
             except Exception:
                 import traceback
