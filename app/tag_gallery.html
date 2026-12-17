@@ -4436,8 +4436,12 @@ if(x._rawId&&settings.rawPair){
 var _headH=0,_gridTop=0;
 function measureLayout(){
  const h=$('head'),g=$('grid');
+ const prevHeadH=_headH;
  if(h)_headH=h.offsetHeight;
  if(g)_gridTop=g.getBoundingClientRect().top+window.scrollY;
+ /* 收起/展开标签栏或筛选栏会让顶栏高度变化，右侧时间轴的轨道上沿和刻度位置必须跟着重算，
+    否则「2026」等年份会停在旧位置，等鼠标挪到右缘或下次重画才跳回去 */
+ if(typeof renderRail==='function'&&typeof POS!=='undefined'&&POS&&POS.length&&prevHeadH!==_headH)renderRail();
 }
 function headH(){return _headH||($('head').offsetHeight)}
 let rafPending=false;
