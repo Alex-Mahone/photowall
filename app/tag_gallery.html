@@ -4342,7 +4342,7 @@ if(x._rawId&&settings.rawPair){
  }
  /* 悬停层：没信息行时照旧连名称一起浮；有名称行时只浮标签（名重复就省掉），没标签就不插这层 */
  if(!capName||tags){
-  ph.insertAdjacentHTML('beforeend','<div class="ov"><span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span>'+tags+'</div>');
+  ph.insertAdjacentHTML('beforeend','<div class="ov">'+tags+'<span class="n" title="'+esc(x.path)+'">'+esc(x.name)+'</span></div>');
  }
  if(list){
   LC_DEFS.forEach(([k,label,cls])=>{
