@@ -102,13 +102,104 @@ PHONE_SEL = os.path.join(BASE_DIR, "phone_sel.json")
 _PHONE_START_LOCK = threading.RLock()
 _PHONE_PROC = {"p": None}
 _PHONE_LIST_BUSY = {"v": False}
+# 最近一次导入失败要留盘：软件关掉/闪退后再开也要能看到，直到用户点「知道了」或补导成功才消。
+IMPORT_ISSUE = os.path.join(BASE_DIR, "import_issue.json")
+PHONE_PREV_ISSUE = os.path.join(BASE_DIR, "phone_prev_issue.json")
+_ISSUE_LOCK = threading.Lock()
+
+
+def import_issue_read():
+    try:
+        with io.open(IMPORT_ISSUE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
+def import_issue_write(d):
+    with _ISSUE_LOCK:
+        try:
+            p = IMPORT_ISSUE + ".tmp"
+            with io.open(p, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False)
+            os.replace(p, IMPORT_ISSUE)
+        except Exception:
+            pass
+
+
+def import_issue_clear(only_sig=None):
+    with _ISSUE_LOCK:
+        try:
+            if only_sig:
+                old = import_issue_read()
+                if not old or old.get("sig") != only_sig:
+                    return
+            if os.path.exists(IMPORT_ISSUE):
+                os.remove(IMPORT_ISSUE)
+        except Exception:
+            pass
+
+
+def phone_issue_from_state(st):
+    """把 phone_pick.json 的完成/失败状态转成一条可持久保存的导入问题；没问题返回 None。"""
+    if not isinstance(st, dict):
+        return None
+    stage = st.get("stage")
+    if stage == "done":
+        failed = [str(x) for x in (st.get("failedFolders") or []) if x]
+        partial = [str(x) for x in (st.get("partialFolders") or []) if x]
+        note = str(st.get("note") or "")
+        if not note and not failed and not partial:
+            return None
+        folders = []
+        for x in failed + partial:
+            if x not in folders:
+                folders.append(x)
+        if not folders:
+            # 兼容旧版没写 failedFolders/partialFolders 的 note
+            for x in re.findall(r"(\d{6}_[A-Za-z0-9]+)", note):
+                if x not in folders:
+                    folders.append(x)
+        return {"at": time.time(), "kind": "phone", "note": note or "手机导入中断",
+                "folders": folders, "failed": failed, "partial": partial,
+                "selected": [str(x) for x in (st.get("selectedFolders") or [])],
+                "dismissed": False}
+    if stage == "error":
+        msg = str(st.get("src") or "手机导入失败")
+        return {"at": time.time(), "kind": "phone", "note": "手机拷贝失败：" + msg,
+                "folders": [], "failed": [], "partial": [], "selected": [], "dismissed": False}
+    return None
+
+
+def _phone_issue_sync(st):
+    """手机拷贝完成/失败时自动记到盘里（不看前端轮询是否还活着，闪退也不丢）。
+    同一条问题已经记过（哪怕用户点过「知道了」）就不覆盖，避免关了又冒出来。"""
+    d = phone_issue_from_state(st)
+    if not d:
+        return None
+    sig = "phone|" + str(st.get("stage")) + "|" + d["note"]
+    with _ISSUE_LOCK:
+        old = import_issue_read()
+        if old and old.get("sig") == sig:
+            return old
+        d["sig"] = sig
+        try:
+            p = IMPORT_ISSUE + ".tmp"
+            with io.open(p, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False)
+            os.replace(p, IMPORT_ISSUE)
+        except Exception:
+            pass
+        return d
 PHONE_PICK_PS_TEXT = r"""param([string]$Out, [string]$Dest, [string]$Mode = "pick", [string]$Names = "")
 $ErrorActionPreference = "Stop"
-function W($stage, $src, $sig, $note, $list) {
+function W($stage, $src, $sig, $note, $list, $extra) {
   $o = [ordered]@{ stage = $stage; src = $src; sig = $sig }
   if ($note) { $o["note"] = $note }
   if ($list) { $o["list"] = @($list) }
-  [IO.File]::WriteAllText($Out, ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+  if ($extra) { foreach ($k in $extra.Keys) { $o[$k] = $extra[$k] } }
+  [IO.File]::WriteAllText($Out, ($o | ConvertTo-Json -Compress -Depth 4), (New-Object Text.UTF8Encoding($false)))
 }
 W "picking" "" ""
 Add-Type -AssemblyName System.Windows.Forms
@@ -517,6 +608,7 @@ $done = 0
 $spaceStop = ""
 $failed = @()
 $partial = @()
+$partialFolders = @()
 $root = [IO.Path]::GetPathRoot($Dest)
 try {
   foreach ($it in $picks) {
@@ -529,9 +621,9 @@ try {
     if ($script:permErr) { [ErrorWatch]::Stop(); W "error" $PERM_MSG ""; exit }
     if ($got -le 0) { $failed += $it.Name }
     else {
-      if ($script:lastSkipped -gt 0) { $partial += ($it.Name + " 跳过 " + $script:lastSkipped + " 个手机读不出的文件（其余已拷）") }
-      if ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）") }
-      elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）") }
+      if ($script:lastSkipped -gt 0) { $partial += ($it.Name + " 跳过 " + $script:lastSkipped + " 个手机读不出的文件（其余已拷）"); $partialFolders += $it.Name }
+      if ($script:lastTimedOut) { $partial += ($it.Name + " " + $got + " 个（超时未拷全）"); $partialFolders += $it.Name }
+      elseif ($script:lastErrored) { $partial += ($it.Name + " " + $got + " 个（中途报错）"); $partialFolders += $it.Name }
     }
     $done++
   }
@@ -545,7 +637,8 @@ $noteAll = @()
 if ($spaceStop) { $noteAll += $spaceStop }
 if ($failed.Count -gt 0) { $noteAll += ("没拷成的文件夹：" + ($failed -join "、") + "（手机那边又断了一次，拔插后再勾这几个）") }
 if ($partial.Count -gt 0) { $noteAll += ("只拷了一部分（手机中途报错或超时未拷全）：" + ($partial -join "、") + "，拔插后单独再勾这几个补") }
-if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") } else { W "done" $p $sigAll "" }
+$extra = @{ selectedFolders = @($picks | ForEach-Object { $_.Name }); failedFolders = @($failed); partialFolders = @($partialFolders) }
+if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") $null $extra } else { W "done" $p $sigAll "" $null $extra }
 """
 
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
@@ -5362,7 +5455,7 @@ def _imp_snapshot():
         out = {k: job.get(k) for k in
                ("id", "state", "dir", "total", "done", "current", "counts",
                 "skipped", "dups", "failed", "deleted", "deleted_dups", "dup_mismatch",
-                "only_new", "delete_src", "delete_dup")}
+                "only_new", "delete_src", "delete_dup", "retry_notice")}
         out["errors"] = list(job.get("errors") or [])[-5:]
         out["error_count"] = len(job.get("errors") or [])
         t1 = job.get("t1") or time.time()
@@ -5483,11 +5576,86 @@ def _imp_worker(job):
         except Exception:
             pass
         _invalidate_files()
+        try:
+            rn = _imp_finish_issue(job)
+            if rn:
+                job["retry_notice"] = rn
+        except Exception:
+            pass
         job["t1"] = time.time()
         # 索引建完才置 done：前端一看到 done 就立刻拉 /api/files，
         # 早置会让「导入完成」弹出来而列表里还没有新图。
         if job["state"] == "running":
             job["state"] = "done"
+
+
+def _imp_finish_issue(job):
+    """导入结束时把失败落盘（软件关掉/闪退后再开也能看到），
+    手机补导时对比上一次失败：补齐了返回 resolved，还缺的返回 still / partial_retry。"""
+    now = time.time()
+    errs = job.get("errors") or []
+    failed = int(job.get("failed") or 0)
+    pc = job.get("phone_ctx")
+    if pc:
+        try:
+            st = phone_pick_state()
+            cur = phone_issue_from_state(st) or {}
+        except Exception:
+            st, cur = {}, {}
+        prev = pc.get("prev") or {}
+        try:
+            if os.path.exists(PHONE_PREV_ISSUE):
+                os.remove(PHONE_PREV_ISSUE)
+        except Exception:
+            pass
+        if cur.get("note"):
+            d = dict(cur)
+            d["at"] = now
+            d["sig"] = "phone|done|" + d.get("note", "")
+            d["dismissed"] = False
+            import_issue_write(d)
+            return {"kind": "still", "folders": d.get("folders") or [],
+                    "note": d.get("note", ""), "failed": failed}
+        if failed > 0:
+            note = "导入 %d 个文件失败" % failed
+            if errs:
+                note += "（示例：" + "；".join("%s：%s" % (n, e) for n, e in errs[:3]) + "）"
+            d = {"at": now, "kind": "import", "note": note,
+                 "folders": [str(x) for x in (st.get("selectedFolders") or [])],
+                 "dismissed": False, "sig": "imp|phone|%d" % (now * 1000)}
+            import_issue_write(d)
+            return {"kind": "import_failed", "failed": failed}
+        selected = [str(x) for x in (st.get("selectedFolders") or [])]
+        prev_folders = [str(x) for x in (prev.get("folders") or []) if x]
+        if prev:
+            if not prev_folders:
+                import_issue_clear(only_sig=prev.get("sig"))
+                return {"kind": "resolved", "folders": [], "remaining": []}
+            resolved = [f for f in prev_folders if f in selected]
+            remaining = [f for f in prev_folders if f not in selected]
+            if remaining:
+                d = dict(prev)
+                d["folders"] = remaining
+                d["dismissed"] = False
+                d["sig"] = "phone|remaining|" + ",".join(remaining)
+                import_issue_write(d)
+            else:
+                import_issue_clear(only_sig=prev.get("sig"))
+                old = import_issue_read()
+                if old and old.get("kind") == "phone" and not old.get("dismissed"):
+                    import_issue_clear()
+            return {"kind": "resolved" if not remaining else "partial_retry",
+                    "folders": resolved, "remaining": remaining}
+        return None
+    if failed > 0 or job.get("state") == "error":
+        note = ("导入 %d 个文件失败" % failed) if failed else "导入出错停下"
+        if errs:
+            note += "（示例：" + "；".join("%s：%s" % (n, e) for n, e in errs[:3]) + "）"
+        d = {"at": now, "kind": "import", "note": note, "source": job.get("dir", ""),
+             "folders": [], "dismissed": False, "sig": "imp|%d" % (now * 1000)}
+        import_issue_write(d)
+        return {"kind": "import_failed", "failed": failed}
+    return None
 
 
 def _is_drive_root(p):
@@ -5545,6 +5713,22 @@ def imp_start(src, only_new, delete_src, delete_dup=False):
                "dups_src": dup_src, "deleted_dups": 0, "dup_mismatch": 0,
                "delete_dup": bool(delete_dup),
                "only_new": bool(only_new), "delete_src": bool(delete_src), "t0": time.time()}
+        # 手机暂存区导入：记下这次拷贝有没有报问题，以及上一次要补导的失败记录
+        try:
+            if any(_norm_path(r) == _norm_path(PHONE_STAGE) or _is_under(r, PHONE_STAGE) for r in roots):
+                prev = None
+                try:
+                    with io.open(PHONE_PREV_ISSUE, encoding="utf-8") as f:
+                        prev = (json.load(f) or {}).get("prev")
+                except Exception:
+                    pass
+                if not prev:
+                    old = import_issue_read()
+                    if old and old.get("kind") == "phone" and not old.get("dismissed"):
+                        prev = old
+                job["phone_ctx"] = {"prev": prev}
+        except Exception:
+            pass
         _IMP_STOP[0] = False
         with _IMP_LOCK:
             _IMP["job"] = job
@@ -5897,6 +6081,20 @@ def phone_copy(names):
     names = [str(n) for n in (names or []) if n]
     if not names:
         return {"ok": False, "error": "没有选中文件夹"}
+    # 覆盖 phone_pick.json 之前先把上一次的失败问题存下来，这次补导成功后才好对比提示
+    try:
+        old_st = phone_pick_state()
+        prev = import_issue_read()
+        if not prev:
+            prev = phone_issue_from_state(old_st)
+        with _ISSUE_LOCK:
+            if prev and not prev.get("dismissed") and prev.get("kind") == "phone":
+                with io.open(PHONE_PREV_ISSUE, "w", encoding="utf-8") as f:
+                    json.dump({"prev": prev, "selected": names, "at": time.time()}, f, ensure_ascii=False)
+            elif os.path.exists(PHONE_PREV_ISSUE):
+                os.remove(PHONE_PREV_ISSUE)
+    except Exception:
+        pass
     return phone_pick_start("copy", ",".join(names))
 
 
@@ -5942,6 +6140,10 @@ def phone_pick_state():
         st["bytes"] = b
     st["ok"] = True
     st.setdefault("dest", PHONE_STAGE)
+    try:
+        _phone_issue_sync(st)
+    except Exception:
+        pass
     return st
 
 
@@ -6969,6 +7171,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/phone/state":
             self.send_json(phone_state())
             return
+        if path == "/api/import_issue":
+            try:
+                phone_pick_state()      # 先把 phone_pick.json 里可能还没落盘的问题同步进 import_issue.json
+            except Exception:
+                pass
+            issue = import_issue_read()
+            if issue and issue.get("dismissed"):
+                issue = None
+            self.send_json({"ok": True, "issue": issue})
+            return
         if path == "/api/health":
             self.send_json({"ok": True, "db": DB, "html": HTML, "files": len(FILES),
                             "raw_decode": RAW_OK, "thumb_ver": THUMB_VER,
@@ -7388,6 +7600,22 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d = {}
             self.send_json(phone_select(d.get("names") if isinstance(d, dict) else None))
+            return
+        if u.path == "/api/import_issue":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            act = str((d or {}).get("action") or "") if isinstance(d, dict) else ""
+            if act == "dismiss":
+                old = import_issue_read()
+                if old:
+                    old["dismissed"] = True
+                    old["dismissedAt"] = time.time()
+                    import_issue_write(old)
+                self.send_json({"ok": True})
+            else:
+                self.send_json({"ok": False, "error": "未知操作"})
             return
         if u.path == "/api/phone/stage_clean":
             self.send_json(phone_stage_clean())
