@@ -5317,11 +5317,14 @@ function renderTagPop(){
  wrap.appendChild(mk('','全部',DATA.length,true));
  tagList().forEach(r=>wrap.appendChild(mk(r.v,r.label,r.n,false)));
 }
-/* 日期筛选：借文件日期（导入时 copy2 保留了原 mtime，等于拍摄/下载日期）。
-   两级下拉：先只有一个「年」，选了哪年，年右边才冒出「月」这个下拉；
-   月不选就是整年（按钮写「全年」），选了就只看这一个月。 */
+/* 日期筛选：优先 EXIF 拍摄日（和对照片分组/排序同一口径），没有拍摄日的截图/下载图
+   再退回文件日期（导入时 copy2 保留了原 mtime，也算拍摄/下载日期）。
+   不能只认 mtime：iPhone 相册导出的 JPEG 会把 mtime 改成导出那天，五月拍的 RAW 配对的
+   导出 JPEG 就会跑到十月来。 */
 let DATE_SEL={y:0,m:0};
 function dateParts(x){
+ const sd=shotSd(x);
+ if(sd)return {y:+sd.slice(0,4),m:+sd.slice(5,7)};
  const mt=+x.mt||0;
  if(!mt)return null;
  const d=new Date(mt*1000);
