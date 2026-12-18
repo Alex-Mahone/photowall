@@ -953,6 +953,12 @@ body.sidedrag *{cursor:col-resize!important}
 /* 名字被截断的长相册胶囊：不占位显示 ×，省出空间给名字；鼠标悬停时才浮出来盖住末尾 */
 .spv .tagx.long .txx{position:absolute;right:0;top:0;bottom:0;display:none;align-items:center;margin:0;padding:0 8px 0 12px;background:linear-gradient(90deg,transparent,var(--accent-soft) 35%);border-radius:0 999px 999px 0}
 .spv .tagx.long:hover .txx{display:inline-flex}
+/* 开发者自定义「相册样式 = 纯文字」：去掉胶囊底和圆角，跟「文件夹」那行一样只有文字 */
+html.album-plain #alblist{gap:2px 8px}
+html.album-plain #alblist .tagx{background:none;color:var(--fg);padding:1px 0;border-radius:0}
+html.album-plain #alblist .tagx:hover{filter:none;color:var(--accent)}
+html.album-plain #alblist .tagx .txx{color:var(--sub)}
+html.album-plain #alblist .tagx.long .txx{background:linear-gradient(90deg,transparent,var(--card) 35%)}
 #alblist{gap:4px}
 .tagx{background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:6px;font-size:11px;cursor:pointer}
 .tagx:hover{filter:brightness(.96)}
@@ -2255,6 +2261,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="dv-row"><span class="dv-k">预览条未选中压暗 <b id="devFilmDimVal">72%</b></span><input type="range" id="devFilmDim" min="0" max="100" step="1" value="72"></div>
 
     <div class="dv-sec">侧栏标签</div>
+    <div class="dv-row"><span class="dv-k">相册样式</span><div class="segmented" id="devAlbSeg" style="flex:1"><button type="button" data-ap="1">胶囊</button><button type="button" data-ap="0">纯文字</button></div></div>
     <div class="dv-row"><span class="dv-k">智能排列 <b id="devTagPackVal">开</b></span><label class="switch"><input type="checkbox" id="devTagPack"><span class="slider"></span></label></div>
 
     <div class="dv-sec">顶栏图标</div>
@@ -2846,13 +2853,14 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  devMode:false,accent:'',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
+ albumPill:true,
  imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,winR:8,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
@@ -3378,6 +3386,10 @@ function applySettings(){
  const pill=settings.bandPill!==false;
  document.documentElement.classList.toggle('band-plain',!pill);
  if($('devBandSeg'))[...$('devBandSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.b==='1')===pill));
+ /* 侧栏相册值：胶囊 / 纯文字（像文件夹值那样） */
+ const apill=settings.albumPill!==false;
+ document.documentElement.classList.toggle('album-plain',!apill);
+ if($('devAlbSeg'))[...$('devAlbSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.ap==='1')===apill));
  /* 底纹：灰 = 主题默认底色，白 = 跟浏览侧栏同色 */
  const pwhite=!!settings.pageWhite;
  document.documentElement.classList.toggle('pagewhite',pwhite);
@@ -9791,6 +9803,10 @@ $('devBgSeg').onclick=e=>{
 $('devBandSeg').onclick=e=>{
  const b=e.target.closest('button[data-b]');if(!b)return;
  settings.bandPill=(b.dataset.b==='1');saveSettings();applySettings();
+};
+$('devAlbSeg').onclick=e=>{
+ const b=e.target.closest('button[data-ap]');if(!b)return;
+ settings.albumPill=(b.dataset.ap==='1');saveSettings();applySettings();
 };
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
