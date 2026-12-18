@@ -4063,9 +4063,10 @@ function layoutList(wrapW){
 let lastShownKey='';
 function shownKey(){return shown.length+'|'+(shown[0]?shown[0].id:'')+'|'+(shown[shown.length-1]?shown[shown.length-1].id:'')}
 /* 换缩放/改窗口大小时，把用户正在看的那张留在原位，别让滚动条乱跳 */
-function anchorNow(){
+function anchorNow(skipPaths){
  const hh=headH();
  for(const [id,el] of rendered){
+  if(skipPaths){const x=byId(id);if(x&&skipPaths.has(x.path))continue}
   const r=el.getBoundingClientRect();
   if(r.top>=hh-2&&r.top<window.innerHeight)return{id:id,dy:Math.round(r.top-hh)};
  }
@@ -4307,7 +4308,7 @@ function render(opt){
  const vd=inVideoDirScope();
  const durItem=$('fDurItem');if(durItem)durItem.style.display=vd?'':'none';
  if(!vd){const ds=$('fDur');if(ds&&[...ds.options].some(o=>o.selected)){[...ds.options].forEach(o=>o.selected=false);syncDurLabel()}}
- const anchor=soft?null:anchorNow(), prevKey=lastShownKey;
+ const anchor=soft?null:(opt&&opt.keepPos?anchorNow(opt.skipPaths):anchorNow()), prevKey=lastShownKey, prevY=window.scrollY;
  const q=$('q').value.toLowerCase();
  shown=DATA.filter(x=>wallMatch(x,q,false));
  sortShown();
@@ -4374,7 +4375,9 @@ function render(opt){
  if(soft){measureLayout();lastShownKey=shownKey();syncFloat();return}
  const same=prevKey===shownKey();
  lastShownKey=shownKey();
- if(same)restoreAnchor(anchor); else window.scrollTo(0,0);   /* 换了筛选就回顶部，只换排版才留在原位 */
+ if(opt&&opt.keepPos){
+  if(anchor)restoreAnchor(anchor); else window.scrollTo(0,Math.max(0,prevY));
+ }else if(same)restoreAnchor(anchor); else window.scrollTo(0,0);   /* 换了筛选就回顶部，只换排版才留在原位 */
  measureLayout();
  syncFloat();
 }
@@ -6465,11 +6468,11 @@ function openAlbumPicker(mode,btn){
  $('albumPopTitle').textContent=mode==='batch'?('把所选 '+selected.size+' 张加入相册'):'把这张加入相册';
  const box=$('albumPopList');
  albumPickClosed=new Set();
- const finishPick=()=>{
+ const finishPick=(addedPaths)=>{
   const wasBatch=albumTarget&&albumTarget.mode==='batch';
   $('albumPop').classList.remove('show');
   if(wasBatch){selected.clear();updateBatch()}
-  renderAlbums();render();
+  renderAlbums();render({keepPos:true,skipPaths:addedPaths&&addedPaths.length?new Set(addedPaths):null});
   if($('lb').classList.contains('show'))drawAlbums();
  };
  const mkPick=a=>{
@@ -6499,7 +6502,7 @@ function openAlbumPicker(mode,btn){
      if(r){renderAlbums();render();toast('已撤销新建的二级相册「'+name+'」')}
     }});
     albumExpanded.add(a.id);
-    finishPick();
+    finishPick(paths);
    };
    goBtn.onclick=e=>{e.stopPropagation();go()};
    inp.onclick=e=>e.stopPropagation();
@@ -6606,7 +6609,7 @@ async function addToAlbum(aid){
  const wasBatch=albumTarget&&albumTarget.mode==='batch';
  $('albumPop').classList.remove('show');
  if(wasBatch){selected.clear();updateBatch()}
- renderAlbums();render();
+ renderAlbums();render({keepPos:true,skipPaths:new Set(paths)});
  if($('lb').classList.contains('show')){if(noAlbumOnly||albumUnfiled)syncShownAfterAlbum(prevId);drawAlbums()}
 }
 async function removeFromAlbum(aid){
