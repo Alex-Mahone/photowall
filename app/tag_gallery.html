@@ -4599,9 +4599,15 @@ function card(x,p,defer){
  const pick=document.createElement('button');pick.className='pick';
  pick.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.2l4.5 5L19 6.8"/></svg>';
  pick.onclick=e=>{e.stopPropagation();
-  if(selected.has(x.id)){selected.delete(x.id);d.classList.remove('sel')}
-  else{selected.add(x.id);d.classList.add('sel')}
-  updateBatch();   /* 只改这一张，不再重排整面墙 */
+  if(selected.has(x.id)){
+   selected.delete(x.id);d.classList.remove('sel');
+   if(!selected.size&&MULTI)setMulti(false);   /* 勾掉最后一张就顺手退出多选，别留空选择条 */
+   else updateBatch();
+  }else{
+   selected.add(x.id);d.classList.add('sel');MULTI_ANCHOR=x.id;
+   if(!MULTI)setMulti(true);    /* 点右上角勾选框即直接进入多选，后面点图就是继续勾选 */
+   else updateBatch();
+  }
  };
  ph.appendChild(pick);
  const img=document.createElement('img');
@@ -7007,6 +7013,7 @@ function multiPick(x,e){
  }
  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
  MULTI_ANCHOR=x.id;
+ if(!selected.size&&MULTI){setMulti(false);return}   /* 取消到最后一张就退出多选，不留空选择条 */
  repaintSel();updateBatch();
 }
 /* 不重排整面墙，只把现有卡片和 selected 对齐（连选会一次动很多张） */
