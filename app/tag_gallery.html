@@ -942,10 +942,10 @@ body.sidedrag *{cursor:col-resize!important}
 .spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
 .spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px;padding-bottom:1px}   /* 同上：固定 1px，调滑杆不动侧栏 */
 /* 单行版（相册 / 所属文件夹）：名称与值同一行，省一半高度 */
-.sprow.inl{flex-direction:row;align-items:center;gap:6px;padding:1px 0 3px}
+.sprow.inl{flex-direction:row;align-items:center;gap:6px;padding:0;min-height:25px}
 .sprow:not(.inl)+.sprow.inl{margin-top:3px}   /* 标签那一坨和下面的单行属性之间留一口气 */
 .sprow.inl .spk{flex:0 0 42px;line-height:20px}
-.sprow.inl .spv{width:auto;flex:1 1 auto;min-width:0;padding-right:24px;line-height:20px}
+.sprow.inl .spv{width:auto;flex:1 1 auto;min-width:0;padding-right:24px;padding-bottom:0;line-height:20px;align-items:center}
 .sprow.inl .sedit{top:50%;transform:translateY(-50%)}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
