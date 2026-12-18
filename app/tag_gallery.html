@@ -1701,18 +1701,19 @@ html.morecolor .imp-counts b{color:var(--c)}
 /* ---------- 左栏底部：整理模式入口 ---------- */
 .pl-foot{position:sticky;bottom:-16px;margin:auto -12px -16px;padding:10px 12px 14px;background:var(--card);
   border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px;z-index:3}
-.pl-foot button{height:32px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:9px;
+.pl-foot button{height:30px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:9px;
   font-size:12px;cursor:pointer;font-family:inherit}
 .pl-foot button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .pl-foot .hint{font-size:10.5px;color:var(--sub);line-height:1.45}
 .pl-foot #btnReviewEntry.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-/* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批 */
-.pl-foot .pf-row{display:flex;align-items:center;gap:6px}
+/* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批。
+   和「退出整理」按钮同一套高度/圆角/字号/描边底纹，并排看起来是一对 */
+.pl-foot .pf-row{display:flex;align-items:stretch;gap:6px}
 .pl-foot .pf-row>#btnReviewEntry{flex:1 1 auto;min-width:0}
-.pl-foot .rv-chip{flex:0 0 auto;height:24px;padding:0 9px;border-radius:99px;border:1px solid var(--accent);
-  background:var(--accent);color:#fff;font-size:10.5px;line-height:1;white-space:nowrap;cursor:pointer;
+.pl-foot .rv-chip{flex:0 1 auto;height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--accent);
+  background:var(--accent-soft);color:var(--accent);font-size:12px;line-height:1;white-space:nowrap;cursor:pointer;
   display:inline-flex;align-items:center;gap:4px;margin:0;max-width:60%}
-.pl-foot .rv-chip:hover{filter:brightness(1.06);color:#fff}
+.pl-foot .rv-chip:hover{background:var(--accent);color:#fff}
 /* ---------- 左栏「最近删除」入口 ---------- */
 .libextra{margin-top:2px;padding-top:8px;border-top:1px dashed var(--border)}
 .librow{width:100%;display:flex;align-items:center;gap:7px;padding:6px 8px;border:0;background:transparent;
