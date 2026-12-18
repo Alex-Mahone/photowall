@@ -3470,7 +3470,14 @@ def make_thumb(path):
     os.makedirs(THUMBS, exist_ok=True)
     tp = os.path.join(THUMBS, fid(path) + ".jpg")
     if os.path.exists(tp):
-        return tp
+        # 旧规格的长截图缩略图被 560 长边压成 6~100px 宽的一条，字全糊了：这种旧图重做，其余直接命中
+        try:
+            with Image.open(tp) as _t:
+                _tw, _th = _t.size
+            if not (_th == 560 and _tw < 200):
+                return tp
+        except Exception:
+            return tp
     ext = os.path.splitext(path)[1].lower()
     if ext in VIDEO_EXT:
         return video_thumb(path)
@@ -3487,13 +3494,20 @@ def make_thumb(path):
         else:
             im = Image.open(path)
             try:
-                # JPEG 先让解码器按 1/2、1/4 缩放直出（DCT draft），几十 MP 的写真出小图快几倍
-                if im.format in ("JPEG", "MPO"):
+                # JPEG 先让解码器按 1/2、1/4 缩放直出（DCT draft），几十 MP 的写真出小图快几倍；
+                # 长截图不 draft：按长边缩会把宽度也压到 1/8，后面再想保宽度已经没细节了
+                if im.format in ("JPEG", "MPO") and not (im.size[1] > im.size[0] * 2.8):
                     im.draft("RGB", (1120, 1120))
             except Exception:
                 pass
             im = ImageOps.exif_transpose(im).convert("RGB")
-        im = ImageOps.contain(im, (560, 560))
+        w0, h0 = im.size
+        if h0 > w0 * 2.8:
+            # 长截图 / 长条：不能按 560 长边等比缩（宽度会只剩几像素，瀑布流里字糊成一片）。
+            # 改为优先保宽度（最多 560px，够在 180~300px 的栏宽里看清字），高度封顶 16000px 防解码爆内存。
+            im.thumbnail((560, 16000), Image.LANCZOS)
+        else:
+            im = ImageOps.contain(im, (560, 560))
         tmp = "%s.%d.tmp" % (tp, threading.get_ident())
         im.save(tmp, "JPEG", quality=80)
         os.replace(tmp, tp)
@@ -3532,7 +3546,13 @@ def small_thumb(path, w):
     try:
         im = Image.open(base)
         im = im.convert("RGB")
-        im.thumbnail((w, w), Image.BICUBIC)
+        bw, bh = im.size
+        if bh > bw * 2.8:
+            # 长截图的小图也按宽度缩，不能按长边缩回几像素宽
+            if bw > w:
+                im = im.resize((w, max(1, int(round(w * bh / bw)))), Image.BICUBIC)
+        else:
+            im.thumbnail((w, w), Image.BICUBIC)
         tmp = "%s.%d.tmp" % (tp, threading.get_ident())
         im.save(tmp, "JPEG", quality=78)
         os.replace(tmp, tp)

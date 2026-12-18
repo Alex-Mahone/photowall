@@ -2446,6 +2446,15 @@ let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
 /* 界面侧缓存纪元：磁盘上的缩略图修好了、但服务端版本号没变时，改这一行就能让 WebView
    丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
 const CACHE_EPOCH='20261205a';
+/* 长截图/长条图（高宽比 > 2.8）走专门的高清长图缩略图，URL 多带一个 lr=1 避开旧的模糊缓存 */
+let _tallSrc=null,_tallLen=-1,_tallSet=new Set();
+function isTallId(id){
+ if(_tallSrc!==DATA||_tallLen!==DATA.length){
+  _tallSrc=DATA;_tallLen=DATA.length;_tallSet=new Set();
+  for(const x of DATA){if(+x.w>0&&+x.h>0&&(+x.h/+x.w)>2.8)_tallSet.add(x.id)}
+ }
+ return _tallSet.has(id);
+}
 /* 小格子按需取小一档的缩略图（服务端从 560 主缩略图再缩，解码像素少 3/4）。
    取显示宽度的 2 倍（保住清晰度），按 80 向上取整复用缓存；>=560 不传 w，继续用老 URL 命中旧缓存。 */
 function thumbPx(){
@@ -2454,6 +2463,7 @@ function thumbPx(){
  return Math.min(560,Math.max(160,Math.ceil(px/80)*80));
 }
 function thumbUrl(id,w){
+ if(w===undefined&&isTallId(id))return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+'&lr=1';
  const q=(w===undefined?thumbPx():w);
  return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(q&&q<560?'&w='+q:'');
 }
