@@ -10317,9 +10317,9 @@ function tlMonthBands(){
  return out;
 }
 /* 日刻度：内联日带优先；瀑布流没有日带时，按 POS 里每张卡片的拍摄日（shotSd）合成一条，
-   y 取该日最靠上的那张卡片，保证单月视图里时间轴仍能按日定位 */
+   y 取该日最靠上的那张卡片。年视图也保留日条目——时间轴刻度仍按月份，但悬停/拖动的
+   日期气泡要用「12月13日」这种日刻度，不能只写月份。 */
 function tlDayBands(){
- if(TL_MONTHS.length!==1)return [];
  const re=/^\d{1,2}月\d{1,2}日$/;
  const inline=POS.filter(p=>p.band&&!p.gkey&&re.test(String(p.label||'')));
  if(inline.length)return inline;
