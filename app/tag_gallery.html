@@ -8835,13 +8835,8 @@ document.onkeydown=e=>{
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
-  /* 灯箱里勾选过图时，Esc 先清空选择（勾选框同步复位），再按一次才关灯箱 */
-  if(selected.size){
-   selected.clear();updateBatch();render();
-   const lpk=$('btnLbPick');
-   if(lpk){lpk.classList.remove('on');lpk.title='选中此图（可批量操作）'}
-   return;
-  }
+  /* Esc 只关大图：不清选择、不退出多选，回到墙上保留进大图前的选择状态；
+     墙上再按 Esc 才退出多选并清空选择（见上面 MULTI 分支） */
   if(lbZoom){setZoom(false)}else{closeLb();if(REVIEW)stopReview()}
  }
  if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
