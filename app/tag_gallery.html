@@ -88,8 +88,11 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .brand .sub-info{flex:0 1 auto;min-width:0;color:var(--sub);font-size:12px;line-height:20px;margin-bottom:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 顶栏范围里的筛选条件可点：外观跟普通文字一样，悬停用主题色提示可改。
    行高放到 20px + 负下边距抵消，文字位置不变，但按钮的可点高度从 12px 变成 20px */
-.brand .sub-info .si-btn{border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;vertical-align:top}
+.brand .sub-info .si-btn{border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;vertical-align:top;display:inline-flex;align-items:center;gap:3px}
 .brand .sub-info .si-btn:hover,.brand .sub-info .si-btn:focus-visible{color:var(--accent);outline:none;text-decoration:underline;text-underline-offset:2px}
+.brand .sub-info .si-btn .si-x{display:none;width:14px;height:14px;align-items:center;justify-content:center;border-radius:50%;font-size:12px;line-height:1;text-decoration:none;color:var(--sub)}
+.brand .sub-info .si-btn.rm:hover .si-x,.brand .sub-info .si-btn.rm:focus-visible .si-x{display:inline-flex}
+.brand .sub-info .si-btn .si-x:hover{background:var(--accent-soft);color:var(--accent)}
 /* 品牌 + 搜索/筛选 + 右侧图标必须始终同一行：按钮组不换行，搜索框和左侧说明可收缩 */
 .actions{flex:none;min-width:0;margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
 .actions>button{flex:none;white-space:nowrap}   /* 窄窗口下不许把「筛选」挤成上下两行 */
@@ -4186,13 +4189,13 @@ function updateScopeInfo(){
  }
  const kw=$('q').value.trim();
  const a=albumFilter&&albums.find(x=>x.id===albumFilter);
- const used=new Set();let baseLabel='',baseKey='';
- if(noAlbumOnly){baseLabel='未入相册';used.add('noalbum');baseKey='noalbum'}
- else if(albumUnfiled){baseLabel='相册：未入相册';used.add('album');baseKey='album'}
- else if(a){baseLabel=a.name;used.add('album');baseKey='album'}
- else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder');baseKey='folder'}
- else if(cat){baseLabel=cat.split('/').pop();used.add('cat');baseKey='cat'}
- else if(kw){baseLabel='搜索“'+kw+'”';used.add('q');baseKey='q'}
+ const used=new Set();let baseLabel='',baseKey='',baseActive=false;
+ if(noAlbumOnly){baseLabel='未入相册';used.add('noalbum');baseKey='noalbum';baseActive=true}
+ else if(albumUnfiled){baseLabel='相册：未入相册';used.add('album');baseKey='album';baseActive=true}
+ else if(a){baseLabel=a.name;used.add('album');baseKey='album';baseActive=true}
+ else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder');baseKey='folder';baseActive=true}
+ else if(cat){baseLabel=cat.split('/').pop();used.add('cat');baseKey='cat';baseActive=true}
+ else if(kw){baseLabel='搜索“'+kw+'”';used.add('q');baseKey='q';baseActive=true}
  /* 顶部范围文字带上所有生效的筛选条件（智能分类、评分、类型、日期等），不再只显示当前目录 */
  const conds=emptyActiveConditions().filter(c=>!used.has(c.key));
  const hasTag=conds.some(c=>c.key==='tag');
@@ -4200,10 +4203,10 @@ function updateScopeInfo(){
  const tags=[...TAG_SEL].map(v=>v===TAG_NONE?'无标签':v);
  const buildSegs=tagText=>{
   const segs=[];
-  if(baseLabel)segs.push({key:baseKey,label:baseLabel});
+  if(baseLabel)segs.push({key:baseKey,label:baseLabel,rm:baseActive});
   conds.forEach(c=>{
-   if(c.key==='tag'){if(tagText)segs.push({key:'tag',label:tagText});return}
-   segs.push({key:c.key,label:c.label});
+   if(c.key==='tag'){if(tagText)segs.push({key:'tag',label:tagText,rm:true});return}
+   segs.push({key:c.key,label:c.label,rm:true});
   });
   return segs;
  };
@@ -4219,9 +4222,15 @@ function updateScopeInfo(){
   buildSegs(tagText).forEach(s=>{
    el.appendChild(document.createTextNode(' · '));
    const b=document.createElement('button');
-   b.type='button';b.className='si-btn';b.textContent=s.label;
+   b.type='button';b.className='si-btn'+(s.rm?' rm':'');
+   const lb=document.createElement('span');lb.className='si-l';lb.textContent=s.label;b.appendChild(lb);
    b.title=scopeEditTitle(s.key);
    b.setAttribute('aria-label',b.title+'：'+s.label);
+   if(s.rm){
+    const xx=document.createElement('span');xx.className='si-x';xx.textContent='×';xx.title='移除这个筛选条件';xx.setAttribute('aria-hidden','true');
+    xx.onclick=e=>{e.stopPropagation();removeScopeSeg(s.key)};
+    b.appendChild(xx);
+   }
    b.onclick=e=>{e.stopPropagation();openScopeEditor(s.key)};
    el.appendChild(b);
   });
@@ -4235,6 +4244,10 @@ function updateScopeInfo(){
   if(el.scrollWidth<=el.clientWidth){fits=true;break}
  }
  if(!fits&&n>minK)paint('标签：'+tags.slice(0,minK).join('、'));
+}
+function removeScopeSeg(key){
+ if(key==='noalbum'){noAlbumOnly=false;if(typeof syncReviewEntry==='function')syncReviewEntry();if(typeof syncReviewBar==='function')syncReviewBar()}
+ removeEmptyCondition(key);
 }
 function scopeEditTitle(key){
  const m={q:'点击修改搜索',folder:'点击选择文件夹',cat:'点击选择文件夹',album:'点击切换相册',smart:'点击修改智能分类',noalbum:'点击切换相册',
