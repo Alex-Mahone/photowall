@@ -2093,7 +2093,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="pl-foot">
     <div class="pf-row">
       <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
-      <button type="button" class="rv-chip" id="rvState" style="display:none" title="点一下退出这一批"></button>
+      <button type="button" class="rv-chip" id="rvState" style="display:none" title="点一下取消这个筛选"></button>
     </div>
     <div class="hint" id="rvHint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
   </div>
@@ -10184,7 +10184,7 @@ $('albumChip').onclick=()=>{albumExit();renderAlbums();render()};
  if($('smartChip'))$('smartChip').onclick=()=>{smartFilter='';renderSmart();render()};
 /* 「未入相册」也是一个筛子：点掉标签就回到全部图，不用退出整理模式再重启 */
 /* 整理模式的状态胶囊就在「整理模式」按钮旁边（见 updateScope/hint），点它退出这一批 */
-$('rvState').onclick=()=>exitReviewState();
+$('rvState').onclick=()=>clearReviewFilter();
 $('btnLibAdd').onclick=()=>{const p=$('setLibPath').value.trim();if(!p){toast('请先填写图库目录，例如 D:\\照片\\整理库');return}postLib({action:'add',path:p})};
 $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
@@ -10891,7 +10891,15 @@ function stopReview(){
  document.body.classList.remove('rvopen');
  syncReviewEntry();
 }
-/* 点左栏「整理模式」旁边那枚状态胶囊 = 退出这一批：未入相册/未打标的筛法一起卸掉 */
+/* 点左栏「整理模式」旁边那枚状态胶囊的 × = 只卸掉当前这批筛选（未入相册/未打标），
+   仍留在整理模式；左边「退出整理」才是结束整理模式 */
+function clearReviewFilter(){
+ noAlbumOnly=false;
+ if([...TAG_SEL].includes(TAG_NONE))setTagFilter([]);
+ else render();
+ syncReviewEntry();syncReviewBar();
+ window.scrollTo(0,0);
+}
 function exitReviewState(){
  stopReview();
  noAlbumOnly=false;
