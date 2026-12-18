@@ -418,8 +418,10 @@ html.multi .card{cursor:pointer}
 html.tl-rail .wall{margin-right:44px}
 /* 照片应用没有可见滚动条：开时间轴时把原生滚动条隐掉，别让它夹在年份文字旁边 */
 html.tl-rail{scrollbar-width:none}
-html.tl-rail ::-webkit-scrollbar{width:0;height:0}
-html.tl-rail ::-webkit-scrollbar-thumb{background:transparent}
+/* 带空格的后代选择器遮不住根元素自己的滚动条（老版本 WebView2 还不认 scrollbar-width:none），
+   补上 html.tl-rail::-webkit-scrollbar，别让原生滚动条露在时间轴右边 */
+html.tl-rail::-webkit-scrollbar,html.tl-rail ::-webkit-scrollbar{width:0;height:0}
+html.tl-rail::-webkit-scrollbar-thumb,html.tl-rail ::-webkit-scrollbar-thumb{background:transparent}
 /* wall 与 #grid 是同一元素且高度由 JS 写死，padding 只会压内容区；
    要真正把文档撑高、让最后一行能滚到条带之上，得加 margin-bottom */
 .wall.batch-open{margin-bottom:96px}
@@ -10287,13 +10289,53 @@ function hasRawPair(x){return !!(x&&x._rawId&&settings.rawPair)}
 
 /* ---------- 右侧时间轴：按 Windows 照片的做法，只列年份文字（点一下跳到那一年），
    滚动时在左边浮一个「2026年12月」的小气泡标出当前位置 ---------- */
-let TL_YEARS=[],TL_MONTHS=[],TL_TICKS=[],TL_MODE='y';
+let TL_YEARS=[],TL_MONTHS=[],TL_DAYS=[],TL_TICKS=[],TL_MODE='y';
 /* 刻度跟着「你在哪一层」走：跨着多年 → 年；进了某一年 → 月；进了某一个月 → 日。
    进了年份文件夹还只写一个「2026」等于没写，所以越往里走刻度越细。 */
-/* 月组标签有两种写法：拍摄时间「2026年12月」、导入/修改时间「导入 2026年12月」，
+/* 月组标签有两种写法：拍摄时间「2026年12月」、导入/修改时间「修改 2026年12月」，
    带不带维度词都要能认出年份，否则导入时间视图下月份带全被过滤掉、时间轴退回按日 */
+const TL_MONTH_RE=/^(?:导入 |修改 )?\d{4}年(\d+月)?$/;
 const TL_YEAR_RE=/(\d{4})年/;
 function tlYearOf(label){const m=TL_YEAR_RE.exec(String(label||''));return m?m[1]:''}
+/* 月份刻度来源：网格/自适应会用内联月份带（POS 里的 band）；瀑布流和列表不画内联日期带，
+   POS 里根本没有 band —— 以前只从 POS.band 取，结果默认瀑布流下时间轴一个刻度都没有。
+   所有布局都会把每个组的起点记进 GPOS，没有内联带时就从 GPOS 兜底，张数从 groups 汇总。 */
+function tlMonthBands(){
+ const fromPos=POS.filter(p=>p.band&&p.gkey&&TL_MONTH_RE.test(p.label||''));
+ if(fromPos.length)return fromPos;
+ const out=[],seen=new Set();
+ GPOS.forEach(g=>{
+  const lab=String(g.label||'');
+  if(!TL_MONTH_RE.test(lab)||seen.has(lab))return;
+  seen.add(lab);
+  out.push({label:lab,y:g.y,count:0,gkey:'g_'+lab});
+ });
+ if(!out.length)return out;
+ const cnt={};
+ groups.forEach(gr=>{const lab=String(gr.label||'');if(seen.has(lab))cnt[lab]=(cnt[lab]||0)+(gr.items?gr.items.length:0)});
+ out.forEach(p=>{p.count=cnt[p.label]||0});
+ return out;
+}
+/* 日刻度：内联日带优先；瀑布流没有日带时，按 POS 里每张卡片的拍摄日（shotSd）合成一条，
+   y 取该日最靠上的那张卡片，保证单月视图里时间轴仍能按日定位 */
+function tlDayBands(){
+ if(TL_MONTHS.length!==1)return [];
+ const re=/^\d{1,2}月\d{1,2}日$/;
+ const inline=POS.filter(p=>p.band&&!p.gkey&&re.test(String(p.label||'')));
+ if(inline.length)return inline;
+ const map=new Map();
+ for(let i=0;i<POS.length;i++){
+  const p=POS[i];
+  if(p.band)continue;
+  const x=p.item;if(!x)continue;
+  const sd=shotSd(x);if(!sd)continue;
+  let d=map.get(sd);
+  if(!d){d={key:'day:'+sd,label:dayBandLabel(sd),y:p.y,count:0,dkey:'day:'+sd};map.set(sd,d)}
+  d.count++;
+  if(p.y<d.y)d.y=p.y;
+ }
+ return [...map.values()].sort((a,b)=>a.y-b.y);
+}
 function railTicksNow(){
  const ms=TL_MONTHS||[];
  const yrs=new Set(),mos=new Set();
@@ -10316,10 +10358,10 @@ function railTicksNow(){
   return {mode:'y',ticks:out};
  }
  if(mos.size>1)return {mode:'m',ticks:ms.map(monTick)};
- /* 只有一个月：按日排（日标签是不带 gkey 的那种轻量带） */
- const days=POS.filter(p=>p.band&&!p.gkey&&/^\d{1,2}月\d{1,2}日$/.test(String(p.label||'')));
+ /* 只有一个月：按日排 */
+ const days=TL_DAYS||[];
  if(days.length>1){
-  const y0=ms.length?String(ms[0].label).slice(0,4):'';
+  const y0=ms.length?tlYearOf(ms[0].label):'';
   return {mode:'d',ticks:days.map(p=>{
    const s=String(p.label);
    return {key:s,label:s.replace(/^\d{1,2}月/,'')||s,full:(y0||'')+s,y:p.y,count:p.count||0};
@@ -10331,12 +10373,13 @@ function renderRail(){
  const rail=$('tlRail'),inner=$('tlIn');
  if(!rail||!inner)return;
  if(!settings.tlRail||!POS.length||!(WALLH>0)){
-  rail.classList.remove('on');inner.innerHTML='';TL_YEARS=[];TL_MONTHS=[];TL_TICKS=[];TL_CUR_YEAR='';
+  rail.classList.remove('on');inner.innerHTML='';TL_YEARS=[];TL_MONTHS=[];TL_DAYS=[];TL_TICKS=[];TL_CUR_YEAR='';
   return;
  }
  rail.classList.add('on');
  const gt=gridTopDoc(),H=Math.max(1,WALLH);
- TL_MONTHS=POS.filter(p=>p.band&&p.gkey&&/^(?:导入 |修改 )?\d{4}年(\d+月)?$/.test(p.label||''));
+ TL_MONTHS=tlMonthBands();
+ TL_DAYS=tlDayBands();
  const tk=railTicksNow();
  TL_MODE=tk.mode;
  TL_TICKS=tk.ticks;
@@ -10405,7 +10448,7 @@ function railYFromClient(clientY){
    进了某一年 / 某个月 → 只写「11月12日」，年份在顶栏已经写着，不必重复；
    该目录没有日带（没有拍摄日期）时退回「3月」。 */
 function railDayLabelAt(y){
- const days=POS.filter(p=>p.band&&!p.gkey&&/^\d{1,2}月\d{1,2}日$/.test(String(p.label||'')));
+ const days=TL_DAYS||[];
  if(!days.length)return '';
  let cur=days[0];
  for(const p of days){if(p.y<=y)cur=p;else break}
