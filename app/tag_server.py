@@ -656,7 +656,7 @@ if ($noteAll.Count -gt 0) { W "done" $p $sigAll ($noteAll -join "；") $null $ex
 """
 
 # 缩略图规格版本：改了尺寸/质量/解码方式就 +1，旧缩略图会自动作废重建，用户不用管缓存
-THUMB_VER = "2"
+THUMB_VER = "3"
 _thumb_state = {"running": False, "done": 0, "total": 0, "failed": 0, "stage": "idle", "t0": 0}
 _thumb_lock = threading.Lock()
 _LAST_ACT = [0.0]        # 最近一次「用户真的在动」的请求时间，后台重建时给前台让路
@@ -1029,6 +1029,20 @@ def _video_color_vf(path):
     return "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,"
 
 
+def _video_thumb_vf(path):
+    """视频缩略图（JPEG）的 HDR -> SDR 色调映射。
+    预览转码靠 setparams 改标记、像素不动即可正常显示；但抽帧存 JPEG 会被当普通
+    sRGB 读，10bit HLG/PQ 直接压出来发灰、颜色寡淡。这里按真实 transfer 做 tone map
+    到 bt709。非 HDR 返回空字符串。"""
+    c = video_color_info(path)
+    hdr = c.get("hdr")
+    if not hdr:
+        return ""
+    npl = 100 if hdr == "hlg" else 1000
+    return ("zscale=t=linear:npl=%d,format=gbrpf32le,zscale=p=bt709,"
+            "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p" % npl)
+
+
 def video_meta(path, refresh=False):
     """用 ffmpeg 探测时长/编码/分辨率；ffmpeg 输出的是 stderr，解析后落盘，一次扫描只用一次。"""
     key = fid(path)
@@ -1302,11 +1316,16 @@ def video_thumb(path):
         if ff:
             m = video_meta(path)
             seek = min(2.0, max(0.5, m["dur"] / 10)) if m["dur"] else 1.0
-            for args in (["-ss", str(seek), "-i", path], ["-i", path]):
+            vf = _video_thumb_vf(path)
+            tries = []
+            if vf:
+                tries.append((["-ss", str(seek), "-i", path], ["-vf", vf]))
+            tries += [(["-ss", str(seek), "-i", path], []), (["-i", path], [])]
+            for args, extra in tries:
                 try:
                     with _FFMPEG_LOCK:
                         rc = _win_create_process(
-                            [ff, "-hide_banner", "-loglevel", "error", *args,
+                            [ff, "-hide_banner", "-loglevel", "error", *args, *extra,
                              "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg",
                              "-q:v", "3", "-y", tmp], timeout_ms=90000)
                     if rc == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
@@ -3687,6 +3706,27 @@ def ensure_thumb_version():
         except Exception:
             pass
         return 0
+    # 2 -> 3 只改了视频缩略图的 HDR 色调映射：只清视频的，图片缩略图接着用
+    if old == "2" and THUMB_VER == "3":
+        n = 0
+        for p in list(FILES):
+            if os.path.splitext(p)[1].lower() not in VIDEO_EXT:
+                continue
+            fp = os.path.join(THUMBS, fid(p) + ".jpg")
+            try:
+                if os.path.exists(fp):
+                    os.remove(fp)
+                    n += 1
+            except Exception:
+                pass
+        try:
+            with open(vp, "w", encoding="utf-8") as f:
+                f.write(THUMB_VER)
+        except Exception:
+            pass
+        if n:
+            print("THUMBS video invalidated:", n, flush=True)
+        return n
     n = 0
     for fn in os.listdir(THUMBS):
         if fn.lower().endswith(".jpg"):
