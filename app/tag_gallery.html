@@ -1713,6 +1713,10 @@ html.morecolor .imp-counts b{color:var(--c)}
 .pl-foot #btnReviewEntry{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;line-height:1}
 .pl-foot #btnReviewEntry:focus,.pl-foot #btnReviewEntry:focus-visible,.pl-foot .rv-chip:focus,.pl-foot .rv-chip:focus-visible{outline:none}
 .pl-foot #btnReviewEntry.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.pl-foot #btnFootMulti{flex:0 0 30px;width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.pl-foot #btnFootMulti svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pl-foot #btnFootMulti.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.pl-foot #btnFootMulti:focus,.pl-foot #btnFootMulti:focus-visible{outline:none}
 /* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批。
    和「退出整理」按钮同一套高度/圆角/字号/描边底纹，并排看起来是一对 */
 .pl-foot .pf-row{display:flex;align-items:stretch;gap:6px}
@@ -2098,6 +2102,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="pl-foot">
     <div class="pf-row">
       <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
+      <button type="button" id="btnFootMulti" onclick="event.stopPropagation();trashLeave();setMulti(!MULTI)" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button>
       <button type="button" class="rv-chip" id="rvState" style="display:none" title="点一下取消这个筛选"></button>
     </div>
     <div class="hint" id="rvHint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
@@ -7011,6 +7016,8 @@ function setMulti(on){
  document.documentElement.classList.toggle('multi',MULTI);
  const btn=$('batchMode');
  if(btn){btn.classList.toggle('on',MULTI);btn.setAttribute('aria-pressed',MULTI?'true':'false')}
+ const fb=$('btnFootMulti');
+ if(fb){fb.classList.toggle('on',MULTI);fb.setAttribute('aria-pressed',MULTI?'true':'false')}
  updateBatch();
 }
 function updateBatch(){const b=$('batch'),n=selected.size;
@@ -9089,6 +9096,7 @@ $('batchDel').onclick=async()=>{
   // 只从选择里移除真删掉的，失败的保留选中，方便看清是哪张、重试
   doneIds.forEach(id=>selected.delete(id));
   DATA=DATA.filter(y=>!okSet.has(y.path));
+  if(!selected.size&&MULTI)setMulti(false);   /* 删除执行完没有剩余选中：连多选模式一起退出，别留一条空选择条 */
   updateBatch();
   render({soft:true});
   clearDeletingMarks();
