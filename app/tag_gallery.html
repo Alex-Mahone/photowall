@@ -6321,7 +6321,7 @@ function renderAlbums(){
   hint.textContent='相册是自己归的组：一次旅行、一场婚礼。';
  }else{
   const tot=DATA.filter(x=>albumMap[x.id]).length;
-  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张　点相册只看里面的图，再点一次取消。';
+  hint.textContent=albums.length+' 个相册 · 已归档 '+tot+' 张';
   const mkRow=(a,isParent)=>{
    const row=document.createElement('div');
    const hasKids=!!(isParent&&albumKids(a.id).length);
