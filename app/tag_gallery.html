@@ -946,7 +946,10 @@ body.sidedrag *{cursor:col-resize!important}
 .sprow.inl .sedit{top:50%;transform:translateY(-50%)}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
 .spv .spnone{color:var(--sub)}
-.spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+.spv .spdir{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg);cursor:pointer}
+.spv .spdir:hover{color:var(--accent)}
+#alblist .txn{cursor:pointer}
+#alblist .txn:hover{color:var(--accent)}
 .spv .tagx{position:relative;display:inline-flex;align-items:center;max-width:100%;white-space:nowrap;overflow:hidden;vertical-align:top}
 .spv .tagx .txn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spv .tagx .txx{flex:0 0 auto;margin-left:4px;cursor:pointer}
@@ -957,7 +960,8 @@ body.sidedrag *{cursor:col-resize!important}
 /* 开发者自定义「相册样式 = 纯文字」：去掉胶囊底和圆角，跟「文件夹」那行一样只有文字 */
 html.album-plain #alblist{gap:2px 8px}
 html.album-plain #alblist .tagx{background:none;color:var(--fg);padding:1px 0;border-radius:0}
-html.album-plain #alblist .tagx:hover{filter:none;color:var(--accent)}
+html.album-plain #alblist .tagx:hover{filter:none}
+html.album-plain #alblist .tagx .txn:hover{color:var(--accent)}
 html.album-plain #alblist .tagx .txx{color:var(--sub)}
 html.album-plain #alblist .tagx.long .txx{background:linear-gradient(90deg,transparent,var(--card) 35%)}
 #alblist{gap:4px}
@@ -6803,6 +6807,8 @@ function drawAlbums(){
   const xx=document.createElement('span');xx.className='txx';xx.textContent='×';xx.title='移出相册';
   b.append(nm,xx);
   requestAnimationFrame(()=>{if(nm.scrollWidth>nm.clientWidth+1)b.classList.add('long')});
+  nm.title='进入相册「'+a.name+'」';
+  nm.onclick=async e=>{e.stopPropagation();closeLb();setLeftTab('album');albumEnter(id);renderAlbums();render()};
   xx.onclick=async e=>{e.stopPropagation();await postAlbum({action:'remove',id:id,paths:[x.path]});drawAlbums();renderAlbums();render()};
   el.appendChild(b);
  });
@@ -7482,7 +7488,10 @@ function drawDir(){const x=shown[cur],el=$('dirlist');if(!el||!x)return;el.inner
  const name=parts.length>1?parts[parts.length-2]:'';
  if(!name){el.innerHTML='<span class="spnone">-</span>';return}
  const sp=document.createElement('span');sp.className='spdir';sp.textContent=name;
- sp.title=parts.slice(0,-1).join('\\');el.appendChild(sp);
+ sp.title=parts.slice(0,-1).join('\\')+'（点击进入文件夹）';
+ const relp=String(x.rel||'').split('/').slice(0,-1).join('/');
+ sp.onclick=e=>{e.stopPropagation();closeLb();setLeftTab('folder');setFolder(relp,!relp)};
+ el.appendChild(sp);
 }
 function drawStars(){
  const x=shown[cur],el=$('starpick');if(!el)return;
