@@ -4774,9 +4774,9 @@ def image_bytes(path, full=False):
 
 # ---------- 导入照片：外部文件夹 → 整理库的四个目录 ----------
 # 归类规则（界面上的说明与这里一一对应）：
-#   图片带相机 EXIF（厂商/机型）      -> 01_拍摄照片/<年>
+#   图片带相机 EXIF（厂商/机型）      -> 01_拍摄照片/<年>/<年-月>
 #   图片不带相机 EXIF                -> 03_网络素材/<GIF动图|表情与段子图|网络图片>
-#   视频有拍摄时间（元数据或文件名）   -> 02_拍摄视频/<年>
+#   视频有拍摄时间（元数据或文件名）   -> 02_拍摄视频/<年>/<年-月>
 #   视频没有拍摄时间                 -> 04_其他视频/<年-月>
 # "有没有拍摄时间"取自文件自身，缺了才退回文件修改时间，不猜。
 _IMP = {"job": None}
@@ -5523,12 +5523,20 @@ def _import_target(path):
     if ext in VIDEO_EXT:
         d = _video_shot(path)
         if d:
-            return os.path.join("02_拍摄视频", "%04d" % d.year), "02"
+            return os.path.join("02_拍摄视频", "%04d" % d.year, "%04d-%02d" % (d.year, d.month)), "02"
         return os.path.join("04_其他视频", "%04d-%02d" % (mt.year, mt.month)), "04"
     cam, shot = _image_cam_shot(path)
     if cam:
-        y = shot[:4] if re.match(r"^(?:19|20)\d{2}$", shot[:4] or "") else ""
-        return os.path.join("01_拍摄照片", y or "%04d" % mt.year), "01"
+        m = re.match(r"^((?:19|20)\d{2})[-:/](\d{1,2})", shot or "")
+        d = None
+        if m:
+            try:
+                d = datetime(int(m.group(1)), int(m.group(2)), 1)
+            except ValueError:
+                d = None
+        if d is None:
+            d = mt
+        return os.path.join("01_拍摄照片", "%04d" % d.year, "%04d-%02d" % (d.year, d.month)), "01"
     # 网络素材：动图单独一桶；中文名的图文段子（本库的习惯命名）进「表情与段子图」；
     # 其余（微博/推特这类随机英文名）进「网络图片」。
     if ext in (".gif", ".apng"):
