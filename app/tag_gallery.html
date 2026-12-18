@@ -939,9 +939,9 @@ body.sidedrag *{cursor:col-resize!important}
 .spk{flex:0 0 auto;white-space:nowrap;color:var(--sub);line-height:16px}
 .spv{flex:1 1 auto;width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px;line-height:20px;padding-bottom:1px}   /* 同上：固定 1px，调滑杆不动侧栏 */
 /* 单行版（相册 / 所属文件夹）：名称与值同一行，省一半高度 */
-.sprow.inl{flex-direction:row;align-items:center;gap:8px;padding:1px 0 3px}
+.sprow.inl{flex-direction:row;align-items:center;gap:6px;padding:1px 0 3px}
 .sprow:not(.inl)+.sprow.inl{margin-top:3px}   /* 标签那一坨和下面的单行属性之间留一口气 */
-.sprow.inl .spk{flex:0 0 58px;line-height:20px}
+.sprow.inl .spk{flex:0 0 42px;line-height:20px}
 .sprow.inl .spv{width:auto;flex:1 1 auto;min-width:0;padding-right:24px;line-height:20px}
 .sprow.inl .sedit{top:50%;transform:translateY(-50%)}
 .spv .tagx{padding:1px 8px;border-radius:999px;line-height:18px}
@@ -2027,7 +2027,7 @@ body.trashview #reviewBar{display:none!important}
      </div>
     </div>
     <div class="sprow inl"><span class="spk">相册</span><div class="spv" id="alblist"></div><button type="button" class="sedit" id="btnAddAlbum" title="编辑所属相册" aria-label="编辑所属相册"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
-    <div class="sprow inl"><span class="spk">所属文件夹</span><div class="spv" id="dirlist"></div><button type="button" class="sedit" id="btnMoveFile" title="移动到别的文件夹" aria-label="移动到别的文件夹"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
+    <div class="sprow inl"><span class="spk" title="所属文件夹">文件夹</span><div class="spv" id="dirlist"></div><button type="button" class="sedit" id="btnMoveFile" title="移动到别的文件夹" aria-label="移动到别的文件夹"><svg viewBox="0 0 24 24"><path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/></svg></button></div>
    </div>
    <h3>备注</h3><textarea id="noteInput" placeholder="随手记…"></textarea>
    <button class="close" id="btnUndoMove" style="display:none">撤销上次移动</button>
