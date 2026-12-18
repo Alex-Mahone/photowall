@@ -5814,6 +5814,7 @@ async function refreshAfterDelete(){
   try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
   const ids=new Set(DATA.map(x=>x.id));
   [...selected].forEach(id=>{if(!ids.has(id))selected.delete(id)});
+  await loadAlbums();               /* 相册张数/封面也要跟着重算：删掉封面图或最后几张时不能还显示旧图 */
   TREE=null;                       /* 强制重取 /api/tree，让目录张数跟着减 */
   const t=await loadTree();if(t)renderTree(t);
   /* 也走轻量重排：此时布局已定，服务端回来的列表与本地一致，重建整墙只会让前面的图白闪一次 */

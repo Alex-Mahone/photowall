@@ -2979,7 +2979,20 @@ def album_list():
     rows = con.execute("select id,name,note,cover,created,parent_id from albums order by ord, name, id").fetchall()
     own = {}
     cov = {}
-    items = con.execute("select album_id,path from album_items").fetchall()
+    alive_cache = {}
+
+    def _alive(p):
+        if not p:
+            return False
+        v = alive_cache.get(p)
+        if v is None:
+            v = (p in PATHSET) or os.path.exists(p)
+            alive_cache[p] = v
+        return v
+
+    items_all = con.execute("select album_id,path from album_items").fetchall()
+    # 已删（进回收站/移走）的图不再计入相册张数、也不拿来当封面；album_items 行保留，回收站还原后还能回来
+    items = [(aid, p) for aid, p in items_all if _alive(p)]
     for aid, p in items:
         own.setdefault(aid, set()).add(p)
         cov.setdefault(aid, p)
@@ -3004,15 +3017,21 @@ def album_list():
     rowmap = {r["id"]: r for r in rows}
     for r in rows:
         aid = r["id"]
-        p = r["cover"] if r["cover"] else cov.get(aid, "")
-        # 父相册自己没有图/封面时，封面借用二级相册里的第一张图（文件夹抽屉外观）
-        if (not p or not os.path.exists(p)) and kids.get(aid):
+        p = r["cover"] if (r["cover"] and _alive(r["cover"])) else ""
+        if not p:
+            p = cov.get(aid, "")
+        # 父相册自己没有图/封面（或封面图已删）时，封面借用二级相册里的第一张存活图
+        if (not p or not _alive(p)) and kids.get(aid):
             for kid in kids.get(aid, []):
                 kr = rowmap.get(kid)
-                kp = (kr["cover"] if kr and kr["cover"] else cov.get(kid, ""))
-                if kp and os.path.exists(kp):
+                kp = (kr["cover"] if kr and kr["cover"] else "")
+                if not (kp and _alive(kp)):
+                    kp = cov.get(kid, "")
+                if kp and _alive(kp):
                     p = kp
                     break
+        if not (p and _alive(p)):
+            p = ""
         scope = set(own.get(aid, ()))
         for kid in kids.get(aid, []):
             scope |= own.get(kid, set())
