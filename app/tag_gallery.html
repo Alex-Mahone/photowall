@@ -1839,6 +1839,8 @@ body.trashview #reviewBar{display:none!important}
 .tl-yr.on{color:var(--fg);font-weight:600}
 /* 挤不下（和上一个年份不足 20px）的年份直接不显示，保证数字之间永远留得开 */
 .tl-yr.hid{display:none}
+/* 日刻度最多一个月 31 天，按最小间距顺次挪开后都要显示，行高收紧一点省出空间 */
+#tlRail.tl-day .tl-yr{padding:1px 0}
 /* 小横条压到某个年份上时，那个数字先让位（照片应用也是这样，位置被把手占住就不显示年份了） */
 .tl-yr.off{opacity:0;pointer-events:none}
 .tl-tip{position:fixed;right:58px;padding:4px 9px;border-radius:999px;background:#fff;color:#1b1b1b;font-size:11px;line-height:1.15;
@@ -10322,7 +10324,19 @@ function tlMonthBands(){
 function tlDayBands(){
  const re=/^\d{1,2}月\d{1,2}日$/;
  const inline=POS.filter(p=>p.band&&!p.gkey&&re.test(String(p.label||'')));
- if(inline.length)return inline;
+ if(inline.length){
+  /* 月组带会把当月第一天的日标签捆在 extra 里，它没有单独的 band，别漏掉这一天 */
+  const seen=new Set(inline.map(p=>p.label)),out=inline.slice();
+  POS.forEach(p=>{
+   if(!p.band||!p.extra)return;
+   const lab=String(p.extra.label||'');
+   if(!re.test(lab)||seen.has(lab))return;
+   seen.add(lab);
+   out.push({key:p.extra.dkey||('day:'+lab),label:lab,y:p.y,count:p.extra.count||0});
+  });
+  out.sort((a,b)=>a.y-b.y);
+  return out;
+ }
  const map=new Map();
  for(let i=0;i<POS.length;i++){
   const p=POS[i];
@@ -10364,7 +10378,7 @@ function railTicksNow(){
   const y0=ms.length?tlYearOf(ms[0].label):'';
   return {mode:'d',ticks:days.map(p=>{
    const s=String(p.label);
-   return {key:s,label:s.replace(/^\d{1,2}月/,'')||s,full:(y0||'')+s,y:p.y,count:p.count||0};
+   return {key:s,label:s.replace(/^\d{1,2}月/,'')||s,full:(y0?y0+'年':'')+s,y:p.y,count:p.count||0};
   })};
  }
  return {mode:'m',ticks:ms.map(monTick)};
@@ -10385,20 +10399,36 @@ function renderRail(){
  TL_TICKS=tk.ticks;
  TL_YEARS=TL_TICKS;
  const frag=document.createDocumentFragment();
- /* 刻度按内容比例落位。早年内容少、几个刻度会挤成一坨：挤到小于最小间距的就干脆不显示
-   （照片应用也是这么做的，宁可少几个数字，也不让两行叠在一起） */
+ /* 刻度按内容比例落位。年/月级挤不下（和上一个差了不足 20px）就隐藏，避免叠字。
+    日模式一个月最多 31 天，改为把刻度按最小间距顺次挪开、让每个有照片的日子都能点到；
+    只有窗口极矮、连最小间距都放不下时才退回旧的跳过规则。 */
  railSyncGeom();
  const railH=railTrackH();
- const MIN_GAP=20;
+ const dayMode=TL_MODE==='d';
+ rail.classList.toggle('tl-day',dayMode);
+ const n=TL_TICKS.length;
+ const MIN_GAP=20,PADH=7;
+ const avail=Math.max(0,railH-2*PADH);
+ const gapDay=(dayMode&&n>1)?Math.min(MIN_GAP,avail/(n-1)):MIN_GAP;
+ const relax=dayMode&&n>1&&gapDay>=11;
+ let ys=null;
+ if(relax){
+  ys=TL_TICKS.map(p=>Math.max(PADH,Math.min(railH-PADH,p.y/H*railH)));
+  for(let i=1;i<n;i++){if(ys[i]<ys[i-1]+gapDay)ys[i]=ys[i-1]+gapDay}
+  if(ys[n-1]>railH-PADH){
+   for(let i=n-2;i>=0;i--){if(ys[i]>ys[i+1]-gapDay)ys[i]=ys[i+1]-gapDay}
+   if(ys[0]<PADH){const step=avail/(n-1);for(let i=0;i<n;i++)ys[i]=PADH+i*step}
+  }
+ }
  let prevPx=-1e9;
- TL_TICKS.forEach(p=>{
+ TL_TICKS.forEach((p,i)=>{
   const d=document.createElement('div');
   d.className='tl-yr';
   d.textContent=p.label;
   d.dataset.k=p.key;
   d.dataset.y=p.y;
-  const px=Math.max(0,Math.min(railH,p.y/H*railH));
-  const keep=(px-prevPx)>=MIN_GAP;      /* 和上一个「已显示」的刻度不够 20px，就不显示它 */
+  const px=relax?ys[i]:Math.max(0,Math.min(railH,p.y/H*railH));
+  const keep=relax?true:((px-prevPx)>=MIN_GAP);      /* 和上一个「已显示」的刻度不够 20px，就不显示它 */
   p._px=px;
   p._show=keep;
   if(keep)prevPx=px;
@@ -10415,6 +10445,17 @@ function renderRail(){
   {el:el,py:railTop()+(parseFloat(el.dataset.px)||0),off:false}));
  TL_CUR_YEAR='';
  syncRailNow();
+}
+/* 鼠标正好压在某个露出来的刻度上：返回这个刻度，跳转用它真实的日期位置，
+   而不是屏幕线性换算的内容位置（日刻度密集时会被顺次挪开一点） */
+function railTickAtRailPx(px){
+ let best=null,bd=8.5;
+ for(const t of TL_TICKS){
+  if(t._show===false)continue;
+  const d=Math.abs((+t._px||0)-px);
+  if(d<bd){bd=d;best=t}
+ }
+ return best;
 }
 /* 只跟着滚动把「当前那一格」标深一点，别的什么都不画（对齐照片应用那种极简样子）。
    当前刻度取 syncFloat() 已经算好的那一组，省得再算一遍滚动位置 */
@@ -10461,11 +10502,25 @@ function railLabelAt(y){
   for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
   return String(cur.label||'');
  }
+ if(TL_MODE==='d'){
+  const near=railTickAtRailPx((y/Math.max(1,WALLH))*railTrackH());
+  if(near)return String(near.full||near.label||'');
+ }
  const d=railDayLabelAt(y);
  if(d)return d;
  let cur=TL_MONTHS.length?TL_MONTHS[0]:null;
  for(const p of TL_MONTHS){if(p.y<=y)cur=p;else break}
  return cur?(String(cur.label||'').replace(/^(?:导入 |修改 )?\d{4}年/,'')||String(cur.label||'')):'';
+}
+/* 点/拖时如果鼠标正压在一个刻度上，用该刻度真实的内容位置跳转 */
+function railPickY(clientY){
+ const inner=$('tlIn');
+ if(inner){
+  const r=inner.getBoundingClientRect();
+  const t=railTickAtRailPx(clientY-r.top);
+  if(t)return t.y;
+ }
+ return railYFromClient(clientY);
 }
 /* 轨道最上面那一点点 = 从头开始，最下面那一点点 = 直接到底。
    按比例换算的话，压在最上端只能滚下去几十像素：月份标题被顶栏盖住、第一行还是缺一角，
@@ -10592,7 +10647,7 @@ function railSyncGeom(){
   if(!settings.tlRail||e.button!==0)return;
   e.preventDefault();
   TL_DRAG=true;TL_HOVER_Y=e.clientY;rail.classList.add('hot');syncRailBar(e.clientY);
-  const y=railYFromClient(e.clientY);
+  const y=railPickY(e.clientY);
   railPill(e.clientY,railLabelAt(y));
   railJump(y,e.clientY);
  });
@@ -10601,7 +10656,7 @@ function railSyncGeom(){
   if(!TL_DRAG)return;
   /* 松手可能发生在窗口外，收不到 mouseup：靠「没有按键按下」判定拖拽已经结束，避免气泡卡住 */
   if(e.buttons===0){TL_DRAG=false;setTimeout(()=>{if(!TL_DRAG)railPill(0,'')},400);return}
-  const y=railYFromClient(e.clientY);
+  const y=railPickY(e.clientY);
   railPill(e.clientY,railLabelAt(y));
   railJump(y,e.clientY);syncRailBar(e.clientY);
  });
