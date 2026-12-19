@@ -4599,15 +4599,13 @@ function card(x,p,defer){
  const pick=document.createElement('button');pick.className='pick';
  pick.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.2l4.5 5L19 6.8"/></svg>';
  pick.onclick=e=>{e.stopPropagation();
-  if(selected.has(x.id)){
-   selected.delete(x.id);d.classList.remove('sel');
-   if(!selected.size&&MULTI)setMulti(false);   /* 勾掉最后一张就顺手退出多选，别留空选择条 */
-   else updateBatch();
-  }else{
-   selected.add(x.id);d.classList.add('sel');MULTI_ANCHOR=x.id;
-   if(!MULTI)setMulti(true);    /* 点右上角勾选框即直接进入多选，后面点图就是继续勾选 */
-   else updateBatch();
+  MULTI_ANCHOR=x.id;
+  if(selected.has(x.id))selected.delete(x.id);
+  else{
+   selected.add(x.id);
+   if(!MULTI){setMulti(true);return}   /* 点右上角勾选框即直接进入多选，后面点图就是继续勾选 */
   }
+  syncSelectionUI({exitEmpty:true});   /* 取消到最后一张会连多选模式一起退，卡片选中框由这里统一重画 */
  };
  ph.appendChild(pick);
  const img=document.createElement('img');
@@ -7001,6 +6999,12 @@ const BATCH_EYEOFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.
 const BATCH_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-1.5 4-6 9-6s9 4.5 9 6-4 6-9 6-9-4.5-9-6z"/><circle cx="12" cy="12" r="2.4"/></svg>';
 /* 批量标签「先选中后打标」的待打标集合：在这里先占位声明，updateBatch 里会用到 */
 var batchPick=new Set();
+/* 选择状态改完后统一走这里：卡片选中框、底部操作条、张数一起对齐，避免只改了一半。
+   exitEmpty=true：取消到最后一张就退出多选模式，别留空操作条和残留的选中框。 */
+function syncSelectionUI(opt){
+ if(opt&&opt.exitEmpty&&!selected.size&&MULTI){setMulti(false);return}
+ repaintSel();updateBatch();
+}
 /* 多选：点一下就切换；按住 Shift 点则把「锚点 → 这一张」之间整段都选上（和资源管理器一样） */
 function multiPick(x,e){
  if(e&&e.shiftKey&&MULTI_ANCHOR!=null){
@@ -7009,13 +7013,12 @@ function multiPick(x,e){
    const lo=Math.min(i,a),hi=Math.max(i,a);
    for(let k=lo;k<=hi;k++)selected.add(shown[k].id);
    MULTI_ANCHOR=x.id;
-   repaintSel();updateBatch();return;
+   syncSelectionUI();return;
   }
  }
  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
  MULTI_ANCHOR=x.id;
- if(!selected.size&&MULTI){setMulti(false);return}   /* 取消到最后一张就退出多选，不留空选择条 */
- repaintSel();updateBatch();
+ syncSelectionUI({exitEmpty:true});
 }
 /* 不重排整面墙，只把现有卡片和 selected 对齐（连选会一次动很多张） */
 function repaintSel(){
@@ -7030,6 +7033,7 @@ function setMulti(on){
  if(btn){btn.classList.toggle('on',MULTI);btn.setAttribute('aria-pressed',MULTI?'true':'false')}
  const fb=$('btnFootMulti');
  if(fb){fb.classList.toggle('on',MULTI);fb.setAttribute('aria-pressed',MULTI?'true':'false')}
+ repaintSel();   /* 多选模式影响卡片勾选框/选中框，模式一变连卡片状态一起刷新 */
  updateBatch();
 }
 function updateBatch(){const b=$('batch'),n=selected.size;
@@ -8204,7 +8208,7 @@ $('exifRows').addEventListener('click',e=>{
 /* 大图里勾选当前图：跟卡片左上角勾选框共用 selected 集合，只改这一张不重排整面墙 */
 $('btnLbPick').onclick=()=>{const x=shown[cur];if(!x)return;
  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
- patchCard(x);updateBatch();
+ syncSelectionUI({exitEmpty:true});
  const on=selected.has(x.id);$('btnLbPick').classList.toggle('on',on);
  $('btnLbPick').title=on?'取消选中':'选中此图（可批量操作）';
 };
