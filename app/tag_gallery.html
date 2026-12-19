@@ -7796,13 +7796,24 @@ function openExifMore(btn){
   if(!rows.length){toast('这张没有更多 EXIF 信息');return}
   body.innerHTML=rows.map(r=>'<div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div>').join('');
  }
+ const side=document.querySelector('#lb .side');
+ const sr=side?side.getBoundingClientRect():null;
+ const sl=(sr&&sr.width)?sr.left:null;
+ const isVid=!!(x&&isVideo(x));
+ /* 视频播放时画面是原生窗口，永远压在网页上面：点 i 弹出的信息必须留在信息栏里面，
+    不能再像图片那样浮到画面左侧，否则整块会被视频挡住。 */
+ p.style.maxWidth=isVid&&sl!=null?'calc(var(--side-w,300px) - 16px)':'';
  p.style.visibility='hidden';p.classList.add('show');
  const br=btn.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
- /* 落在信息栏左边、贴着那颗 i：i 本身在侧栏右端，只按它算会整块压在信息栏上 */
- const side=document.querySelector('#lb .side');
- const sl=(side&&side.getBoundingClientRect().width)?side.getBoundingClientRect().left:null;
- let left=sl?sl-pw-10:br.left-pw-8;
- if(left<8)left=Math.max(8,Math.min(innerWidth-pw-8,br.right+8));
+ let left;
+ if(isVid&&sl!=null){
+  left=innerWidth-pw-8;
+  if(left<sl+8)left=sl+8;
+ }else{
+  /* 图片：落在信息栏左边、贴着那颗 i；i 本身在侧栏右端，只按它算会整块压在信息栏上 */
+  left=sl?sl-pw-10:br.left-pw-8;
+  if(left<8)left=Math.max(8,Math.min(innerWidth-pw-8,br.right+8));
+ }
  const top=Math.max(8,Math.min(innerHeight-ph-8,br.top+br.height/2-ph/2));
  p.style.left=Math.round(left)+'px';p.style.right='auto';p.style.top=Math.round(top)+'px';
  p.style.bottom='auto';p.style.transform='none';

@@ -4819,6 +4819,86 @@ def _fill_exif(im, info):
     info["extra"] = _extra_rows(main, exif, gps)
 
 
+def _video_meta_line(txt, *keys):
+    """从 ffmpeg -i 的 Metadata 段里按 key 取第一行非空值。"""
+    for k in keys:
+        m = re.search(r"(?mi)^\s*" + re.escape(k) + r"\s*:\s*([^\r\n]+?)\s*$", txt or "")
+        if m and m.group(1).strip():
+            return m.group(1).strip()
+    return ""
+
+
+def _iso6709_gps(v):
+    """iPhone 视频里的 ISO6709 坐标：+30.2706+120.1983+014.265/ -> GPS 结构。"""
+    m = re.match(r"^\s*([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)(?:([+-]\d+(?:\.\d+)?))?", str(v or ""))
+    if not m:
+        return None
+    try:
+        lat, lon = float(m.group(1)), float(m.group(2))
+    except Exception:
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    out = {"text": "%.6f %s, %.6f %s" % (abs(lat), "S" if lat < 0 else "N",
+                                         abs(lon), "W" if lon < 0 else "E"),
+           "lat": round(lat, 6), "lon": round(lon, 6)}
+    if m.group(3):
+        try:
+            alt = float(m.group(3))
+            if abs(alt) < 20000:
+                out["alt"] = int(round(alt))
+        except Exception:
+            pass
+    return out
+
+
+def _video_exif_info(info, txt):
+    """视频拍摄信息：iPhone MOV 的 QuickTime 元数据（时间、机型、GPS、系统版本）。
+    视频没有照片那套 EXIF 曝光参数，能拿到什么填什么，不编造。"""
+    if not txt:
+        return
+    make = _video_meta_line(txt, "com.apple.quicktime.make", "make")
+    model = _video_meta_line(txt, "com.apple.quicktime.model", "model")
+    if make or model:
+        if make and model and not model.lower().startswith(make.lower()):
+            info["camera"] = (make + " " + model).strip()
+        else:
+            info["camera"] = (model or make).strip()
+    # com.apple.quicktime.creationdate 是拍摄地本地时间且带时区；creation_time 是 UTC，
+    # 只有前者没有时才退回它并转本机时区，避免显示差 8 小时。
+    shot = ""
+    cd = _video_meta_line(txt, "com.apple.quicktime.creationdate")
+    m = re.search(r"((?:19|20)\d{2})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})", cd)
+    if m:
+        shot = "%s-%s-%s %s:%s" % m.groups()
+    if not shot:
+        ct = _video_meta_line(txt, "creation_time")
+        if ct:
+            try:
+                dt = datetime.fromisoformat(ct.replace("Z", "+00:00"))
+                if dt.tzinfo is not None:
+                    dt = dt.astimezone()
+                shot = dt.strftime("%Y-%m-%d %H:%M")
+            except Exception:
+                m = re.search(r"((?:19|20)\d{2})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})", ct)
+                if m:
+                    shot = "%s-%s-%s %s:%s" % m.groups()
+    if not shot:
+        d = _date_from_name(info.get("name") or "")
+        if d:
+            shot = d.strftime("%Y-%m-%d")
+    if shot:
+        info["shot"] = shot
+    g = _iso6709_gps(_video_meta_line(txt, "com.apple.quicktime.location.ISO6709", "location"))
+    if g:
+        info["gps"] = g
+    rows = []
+    sw = _video_meta_line(txt, "com.apple.quicktime.software", "software")
+    if sw:
+        rows.append(["软件", sw])
+    info["extra"] = rows
+
+
 def exif_info(path):
     """拍摄参数：RAW 走 TIFF IFD（内嵌预览常被剥掉 EXIF），普通图走 PIL，尺寸用 LibRaw。"""
     key = (path, os.path.getmtime(path))
@@ -4841,6 +4921,10 @@ def exif_info(path):
         except Exception:
             info["w"], info["h"] = m["w"], m["h"]
         info.update({"video": True, "dur": m["dur"], "vc": m["vc"]})
+        try:
+            _video_exif_info(info, _probe_text_private(path))
+        except Exception:
+            pass
         if len(_EXIF_CACHE) > 4000:
             _EXIF_CACHE.clear()
         _EXIF_CACHE[key] = info

@@ -255,8 +255,16 @@ def _mpv_open(data):
                # 避免等待/淡出期间画面已经往前走，封面切到视频时还是能看出跳了一下。
                "--pause=yes",
                "--loop-file=" + ("inf" if mode == "loop" else "no"),
-               "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
-               "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
+               # 画质链路：手机相册的观感来自广色域/HDR 准确映射 + 高质量缩放。
+               # gpu-next 走 libplacebo，能识别 iPhone 的 HLG/杜比视界并做感知色域映射；
+               # spline36 下采样 + 抖动/消色带，避免 1080p 视频缩到窗口里发软、发灰。
+               "--hwdec=auto-safe", "--vo=gpu-next", "--gpu-api=d3d11",
+               "--tone-mapping=bt.2390", "--hdr-compute-peak=yes",
+               "--gamut-mapping-mode=perceptual",
+               "--scale=spline36", "--cscale=spline36", "--dscale=mitchell",
+               "--correct-downscaling=yes", "--linear-downscaling=yes",
+               "--sigmoid-upscaling=yes", "--dither-depth=auto", "--deband=yes",
+               "--input-ipc-server=" + pipe,
                # 面板给的是整块预览区（比例随窗口变），不再是按视频比例抠出来的框。
                # 以前为了消 1px 竖黑边强制 keepaspect=no，结果竖屏/方图视频被拉变形；
                # 现在保持比例、由 mpv 自己在面板内居中留黑（和播放器一个观感）。
