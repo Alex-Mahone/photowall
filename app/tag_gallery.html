@@ -2550,7 +2550,6 @@ function mpvSetPlayMode(m,silent){
  }
 }
 function mpvModeCycle(){const nxt=MPV_MODE_ORDER[(MPV_MODE_ORDER.indexOf(mpvPlayMode)+1)%3];mpvSetPlayMode(nxt)}
-mpvModeUI();
 let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
 function mpvFill(){const s=$('mpvseek');if(!s)return;
  const max=Math.max(0.1,parseFloat(s.max)||100),v=Math.max(0,(parseFloat(s.value)||0));
@@ -2948,6 +2947,7 @@ let albums=[],albumMap={},albumScopeCache={},albumFilter=0,albumUnfiled=false,no
 let smartFilter='';   /* 智能分类：单选，叠加在当前范围上 */
 let LIBINFO={online:true,items:[],current:0,path:'',name:'',files:0};
 const $=id=>document.getElementById(id);
+mpvModeUI();
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
