@@ -1348,9 +1348,73 @@ def video_thumb(path):
     return tp
 
 
+_VF0_LOCKS = {}
+_VF0_GUARD = threading.Lock()
+
+
+def _vf0_lock(key):
+    with _VF0_GUARD:
+        lk = _VF0_LOCKS.get(key)
+        if lk is None:
+            lk = threading.Lock()
+            _VF0_LOCKS[key] = lk
+        return lk
+
+
+def video_first_frame(path):
+    """视频 0 秒首帧（起播前 PosterOverlay 的封面）。
+    主缩略图按 dur/10 取帧（通常 0.5~2s），而 mpv 从 0s 起播：开头手持移动时
+    缩略图和首帧会差几像素，盖层收起时看起来像"第一帧抽搐/没对准"。
+    这里另缓存一张真正的 0s 帧，颜色仍走同一套 HDR tone map。"""
+    os.makedirs(THUMBS, exist_ok=True)
+    key = fid(path)
+    tp = os.path.join(THUMBS, key + "_f0.jpg")
+    if os.path.exists(tp) and os.path.getsize(tp) > 0:
+        return tp
+    with _vf0_lock(key):
+        if os.path.exists(tp) and os.path.getsize(tp) > 0:
+            return tp
+        ff = ffmpeg_exe()
+        tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+        ok = False
+        if ff:
+            vf = _video_thumb_vf(path)
+            tries = []
+            if vf:
+                tries.append((["-i", path], ["-vf", vf]))
+            tries.append((["-i", path], []))
+            for args, extra in tries:
+                try:
+                    with _FFMPEG_LOCK:
+                        rc = _win_create_process(
+                            [ff, "-hide_banner", "-loglevel", "error", *args, *extra,
+                             "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg",
+                             "-q:v", "3", "-y", tmp], timeout_ms=90000)
+                    if rc == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                        ok = True
+                        break
+                except Exception:
+                    pass
+        try:
+            if ok:
+                os.replace(tmp, tp)
+                return tp
+        except Exception:
+            pass
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+    try:
+        return video_thumb(path)     # 0s 帧提取失败时退回主缩略图，别黑屏
+    except Exception:
+        return ""
+
+
 def purge_video_cache(path):
     key = fid(path)
-    for p in (os.path.join(VIDCACHE, key + ".mp4"),):
+    for p in (os.path.join(VIDCACHE, key + ".mp4"),
+              os.path.join(THUMBS, key + "_f0.jpg")):
         try:
             if os.path.exists(p):
                 os.remove(p)
@@ -7148,6 +7212,17 @@ class Handler(BaseHTTPRequestHandler):
                 w = 0
             self.send_file(small_thumb(p, w) if w else make_thumb(p), "image/jpeg")
             return
+        if path.startswith("/firstframe/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.isfile(p):
+                self.send_error(404)
+                return
+            tp = video_first_frame(p)
+            if not tp or not os.path.exists(tp):
+                self.send_error(404)
+                return
+            self.send_file(tp, "image/jpeg")
+            return
         if path.startswith("/gifthumb/"):
             p = IDMAP.get(path.split("/")[-1])
             if not p or not os.path.exists(p):
@@ -7465,7 +7540,10 @@ class Handler(BaseHTTPRequestHandler):
                             src = IDMAP.get(str(poster))
                             if src:
                                 try:
-                                    poster_path = make_thumb(src)
+                                    if os.path.splitext(src)[1].lower() in VIDEO_EXT:
+                                        poster_path = video_first_frame(src)
+                                    else:
+                                        poster_path = make_thumb(src)
                                 except Exception:
                                     poster_path = ""
                         MPV_HOST.set_rect(float(d.get("x", 0)), float(d.get("y", 0)),

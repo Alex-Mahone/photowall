@@ -2487,6 +2487,8 @@ function thumbUrl(id,w){
  return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(q&&q<560?'&w='+q:'');
 }
 function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(full?'&full=1':'')}
+/* 视频 0s 首帧：起播前盖层和网页占位都用它，跟 mpv 首帧对得上，不再跳位置 */
+function firstFrameUrl(id){return '/firstframe/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
 /* GIF 悬停播放：先用服务端的小动图（快），随后前端换成原图播完整动画 */
 function gifThumbUrl(id){return '/gifthumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
 /* 大图预览：RAW 走内嵌 JPEG（几十毫秒），HEIC 走转码缓存，其它格式就是原图。
@@ -7308,7 +7310,7 @@ function openLb(id){
   $('mpvwrap').style.display='flex';
   $('mpvbarclip').style.display='';
   /* 原生面板出现前先用缩略图占位：web 预览和外壳 PosterOverlay 双保险 */
-  const mv=$('mpvview');if(mv){mv.style.backgroundImage='url("'+thumbUrl(x.id)+'")';mv.style.backgroundSize='contain';mv.style.backgroundPosition='center';mv.style.backgroundRepeat='no-repeat'}
+  const mv=$('mpvview');if(mv){mv.style.backgroundImage='url("'+firstFrameUrl(x.id)+'")';mv.style.backgroundSize='contain';mv.style.backgroundPosition='center';mv.style.backgroundRepeat='no-repeat'}
   ctlEnterVideo();                 /* 全屏里开视频：横栏先收着，鼠标动了再升起 */
   $('lbstat').textContent='正在打开视频…';
  }else{
