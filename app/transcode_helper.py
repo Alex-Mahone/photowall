@@ -188,8 +188,8 @@ def _mpv_stop(proc=None, pipe=None, graceful=True):
 
 
 def _mpv_wait_first_frame(timeout=3.0):
-    """等 mpv 真正解出第一帧（time-pos 可读）。外壳在起播前盖着视频缩略图，
-    等这里返回后再收掉——否则 mpv 原生窗口刚创建还没画面，用户看到的就是黑屏 1~2 秒。"""
+    """等 mpv 真正把第一帧画到视频面板上。外壳在起播前盖着视频缩略图，
+    等这里返回后再收掉——否则 mpv 原生窗口刚创建还没画面，用户会看到黑屏/闪一下。"""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         with MPV_LOCK:
@@ -199,6 +199,16 @@ def _mpv_wait_first_frame(timeout=3.0):
             return False
         j = _mpv_send(["get_property", "time-pos"], timeout=0.35)
         if j and j.get("error") == "success" and j.get("data") is not None:
+            # time-pos 可读只说明开始计时，VO 首帧往往还没呈现（实测早 80ms 左右）。
+            # 再看一帧帧号真正推进，并留一点呈现时间，避免缩略图收起后闪一下黑屏。
+            settle_end = min(end, time.monotonic() + 0.8)
+            while time.monotonic() < settle_end:
+                time.sleep(0.03)
+                k = _mpv_send(["get_property", "estimated-frame-number"], timeout=0.25)
+                if (k and k.get("error") == "success"
+                        and isinstance(k.get("data"), (int, float)) and k.get("data") >= 1):
+                    time.sleep(0.12)   # 帧号先于 VO 呈现推进，多留一拍再收封面
+                    return True
             return True
         time.sleep(0.03)
     return False
