@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>PhotoWall 分享</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--fg:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--accent:#0067c0;--accent2:#0056a3;--shadow:0 2px 8px rgba(0,0,0,.06),0 12px 28px rgba(0,0,0,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#18181a;--card:#242426;--fg:#f2f2f4;--sub:#a1a1a6;--line:#38383c;--accent:#4cc2ff;--accent2:#3ba9e6;--shadow:0 8px 26px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.topin{max-width:1180px;margin:0 auto;padding:12px 16px calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+.brand{min-width:0;flex:1}
+.brand h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:2px 0 0;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.allbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff;text-decoration:none;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,103,192,.22)}
+.allbtn:hover{background:var(--accent2)}
+.allbtn:active{transform:scale(.98)}
+.allbtn svg{width:15px;height:15px;display:block}
+main{max-width:1180px;margin:0 auto;padding:14px 14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+@media(max-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}main{padding:8px 8px 0}.topin{padding-left:12px;padding-right:12px}}
+.tile{position:relative;display:block;width:100%;padding:0;border:0;background:var(--card);border-radius:12px;overflow:hidden;cursor:zoom-in;box-shadow:0 1px 3px rgba(0,0,0,.08);aspect-ratio:1/1}
+@media(max-width:520px){.tile{border-radius:8px}}
+.tile img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .25s ease}
+.tile:hover img{transform:scale(1.035)}
+.tile .dl{position:absolute;right:7px;bottom:7px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.58);color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;opacity:.9}
+.tile .dl:hover{background:rgba(0,0,0,.8);opacity:1}
+.tile .dl svg{width:15px;height:15px;display:block}
+.tile .vbadge{position:absolute;left:7px;top:7px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;line-height:1;padding:4px 6px;border-radius:999px}
+.empty{padding:60px 16px;text-align:center;color:var(--sub)}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(8,8,10,.96);color:#fff;display:none;flex-direction:column}
+.lb.show{display:flex}
+.lbtop{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;min-height:54px}
+.lbname{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ececf0}
+.lbtop a,.lbtop button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font-size:12px;font-weight:600;cursor:pointer}
+.lbtop a:hover,.lbtop button:hover{background:rgba(255,255,255,.24)}
+.lbtop svg{width:15px;height:15px;display:block}
+.lbmain{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 8px 14px}
+.lbmain img,.lbmain video{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;user-select:none;-webkit-user-drag:none}
+.lbnav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:60px;border:0;border-radius:12px;background:rgba(0,0,0,.35);color:#fff;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+.lbnav:hover{background:rgba(0,0,0,.58)}
+.lbnav.prev{left:8px}.lbnav.next{right:8px}
+.lbnav[hidden]{display:none}
+.lbcount{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#c8c8ce;background:rgba(0,0,0,.45);padding:3px 9px;border-radius:999px;pointer-events:none}
+@media(max-width:700px){.lbnav{width:34px;height:48px;font-size:22px}.lbnav.prev{left:4px}.lbnav.next{right:4px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <div class="brand">
+      <h1>PhotoWall 分享</h1>
+      <p id="sub"></p>
+    </div>
+    <a class="allbtn" id="zipBtn" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+      <span>下载全部</span>
+    </a>
+  </div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>这个分享里没有可下载的文件</div>
+</main>
+<div class="lb" id="lb" aria-hidden="true">
+  <div class="lbtop">
+    <span class="lbname" id="lbName"></span>
+    <a id="lbDl" href="#" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+      下载
+    </a>
+    <button type="button" id="lbClose" aria-label="关闭大图">关闭</button>
+  </div>
+  <div class="lbmain" id="lbMain">
+    <button type="button" class="lbnav prev" id="lbPrev" aria-label="上一张">‹</button>
+    <button type="button" class="lbnav next" id="lbNext" aria-label="下一张">›</button>
+    <span class="lbcount" id="lbCount"></span>
+  </div>
+</div>
+<script>
+const SHARE = __SHARE_DATA__;
+const base = '/s/' + encodeURIComponent(SHARE.token) + '/';
+const items = SHARE.items || [];
+let cur = -1;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s);
+const dlIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+
+function fmtTime(ts){
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+$('sub').textContent = '共 ' + items.length + ' 个文件 · 有效期至 ' + fmtTime(SHARE.expires);
+$('zipBtn').href = base + 'zip';
+
+if(!items.length){
+  $('empty').hidden = false;
+}else{
+  const grid = $('grid');
+  items.forEach((it, i) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'tile';
+    tile.title = it.name || '';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = it.name || '';
+    img.src = base + 'thumb/' + i;
+    tile.appendChild(img);
+    if(it.video){
+      const b = document.createElement('span');
+      b.className = 'vbadge';
+      b.textContent = '视频';
+      tile.appendChild(b);
+    }
+    const dl = document.createElement('a');
+    dl.className = 'dl';
+    dl.href = base + 'download/' + i;
+    dl.title = '下载 ' + (it.name || '');
+    dl.setAttribute('download', it.name || '');
+    dl.innerHTML = dlIcon;
+    dl.onclick = e => e.stopPropagation();
+    tile.appendChild(dl);
+    tile.onclick = () => openLb(i);
+    grid.appendChild(tile);
+  });
+}
+
+function renderLb(){
+  const it = items[cur];
+  if(!it) return;
+  const main = $('lbMain');
+  [...main.querySelectorAll('img,video')].forEach(el => {
+    try{ if(el.tagName === 'VIDEO'){el.pause(); el.removeAttribute('src'); el.load();} }catch(_){}
+    el.remove();
+  });
+  let el;
+  if(it.video){
+    el = document.createElement('video');
+    el.controls = true;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.preload = 'metadata';
+    el.src = base + 'video/' + cur;
+  }else{
+    el = document.createElement('img');
+    el.src = base + 'preview/' + cur;
+    el.alt = it.name || '';
+    el.onclick = e => { if(e.target === el) closeLb(); };
+  }
+  main.insertBefore(el, $('lbPrev'));
+  $('lbName').textContent = it.name || ('文件 ' + (cur + 1));
+  $('lbDl').href = base + 'download/' + cur;
+  $('lbDl').setAttribute('download', it.name || '');
+  $('lbCount').textContent = (cur + 1) + ' / ' + items.length;
+  $('lbPrev').hidden = cur <= 0;
+  $('lbNext').hidden = cur >= items.length - 1;
+}
+function openLb(i){
+  cur = i;
+  $('lb').classList.add('show');
+  $('lb').setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  renderLb();
+}
+function closeLb(){
+  $('lb').classList.remove('show');
+  $('lb').setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  const main = $('lbMain');
+  const v = main.querySelector('video'); if(v){try{v.pause();v.removeAttribute('src');v.load();}catch(_){}}
+  const im = main.querySelector('img'); if(im) im.remove();
+  cur = -1;
+}
+function navLb(d){
+  const n = cur + d;
+  if(n < 0 || n >= items.length) return;
+  cur = n;
+  renderLb();
+}
+$('lbClose').onclick = closeLb;
+$('lbPrev').onclick = () => navLb(-1);
+$('lbNext').onclick = () => navLb(1);
+$('lbMain').onclick = e => { if(e.target === $('lbMain')) closeLb(); };
+addEventListener('keydown', e => {
+  if(!$('lb').classList.contains('show')) return;
+  if(e.key === 'Escape') closeLb();
+  else if(e.key === 'ArrowLeft') navLb(-1);
+  else if(e.key === 'ArrowRight') navLb(1);
+});
+let tx = null;
+$('lbMain').addEventListener('touchstart', e => { tx = e.touches[0] ? e.touches[0].clientX : null; }, {passive:true});
+$('lbMain').addEventListener('touchend', e => {
+  if(tx == null || !e.changedTouches[0]) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  tx = null;
+  if(Math.abs(dx) > 50) navLb(dx < 0 ? 1 : -1);
+}, {passive:true});
+</script>
+</body>
+</html>

@@ -387,6 +387,31 @@ html.selecting .card{cursor:pointer}
 /* 打标那颗蓝色圆钮也收到 32px，和三个图标钮等大；图标 17px 略大于其他，圆形轮廓自带留白 */
 .batch #batchAdd{width:32px;height:32px;padding:0;box-sizing:border-box;border-radius:50%}
 .batch #batchAdd svg{width:17px;height:17px}
+.batch #batchShare svg{width:17px;height:17px;stroke-width:1.85}
+/* 局域网分享弹层：生成短链 + 二维码 + 停止分享 */
+.sharemask{position:fixed;inset:0;z-index:230;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.32);backdrop-filter:blur(2px)}
+.sharemask.show{display:flex;animation:shareFadeIn .14s ease-out}
+@keyframes shareFadeIn{from{opacity:0}to{opacity:1}}
+.sharebox{width:368px;max-width:100%;max-height:calc(100vh - 40px);overflow:auto;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:16px 16px 14px}
+.sharehead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sharetit{font-size:14px;font-weight:650;line-height:1.35}
+.sharesub{font-size:11px;color:var(--sub);margin-top:3px;line-height:1.45}
+.shareclose{width:26px;height:26px;flex:0 0 auto;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--sub);font-size:17px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.shareclose:hover{background:var(--accent-soft);color:var(--fg);border-color:var(--accent)}
+.shareqr{width:218px;height:218px;max-width:100%;margin:14px auto 12px;padding:8px;box-sizing:border-box;border-radius:14px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px}
+.shareqr img{width:100%;height:100%;display:block;image-rendering:auto}
+.shareurl{display:flex;gap:6px;align-items:center}
+.shareurl input{flex:1;min-width:0;height:32px;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 9px;font:11px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}
+.shareurl input:focus{border-color:var(--accent)}
+.shareurl button,.sharebtns button{border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:999px;height:32px;padding:0 12px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.shareurl button:hover,.sharebtns button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.sharemeta{font-size:11px;color:var(--sub);margin-top:8px;line-height:1.55}
+.sharebtns{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+.sharebtns #shareStop{color:var(--danger);border-color:var(--danger);background:transparent}
+.sharebtns #shareStop:hover{background:rgba(220,38,38,.08);border-color:var(--danger)}
+.sharebtns #shareDone{background:var(--accent);border-color:var(--accent);color:#fff;padding:0 18px;font-weight:600}
+.sharebtns #shareDone:hover{filter:brightness(1.06);background:var(--accent);border-color:var(--accent)}
+.sharebtns button:disabled{opacity:.55;cursor:default}
 .syncbox{display:none;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-top:9px;font-size:12px;line-height:1.7;box-shadow:var(--shadow)}
 /* 图库体检的结果列表：一行一条，左边状态、中间文件名、右边来源/大小 */
 #identbox{display:block}
@@ -1883,8 +1908,20 @@ body.trashview #reviewBar{display:none!important}
     <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="先选年份；选了年才会出现月份" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="selbtn" id="fMonBtn" style="display:none" title="不选月份就是整年" aria-haspopup="true" aria-expanded="false"><span id="fMonText">全年</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="sl" id="fDateList"></div></div><div class="pop selpop monpop" id="fMonPop"><div class="sl" id="fMonList"></div></div></div>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
+  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><button id="batchShare" class="bico" title="分享所选（生成局域网临时网址）" aria-label="分享所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
+  <div class="sharemask" id="shareMask" aria-hidden="true">
+    <div class="sharebox" id="shareBox" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="sharehead">
+        <div><div class="sharetit" id="shareTitle">局域网分享</div><div class="sharesub" id="shareSub">正在生成临时网址…</div></div>
+        <button type="button" class="shareclose" id="shareClose" title="关闭" aria-label="关闭">×</button>
+      </div>
+      <div class="shareqr" id="shareQr"><span>生成中…</span></div>
+      <div class="shareurl"><input type="text" id="shareUrl" readonly placeholder="生成后显示网址"><button type="button" id="shareCopy">复制链接</button></div>
+      <div class="sharemeta" id="shareMeta">同一局域网设备扫描二维码，或打开链接后即可查看并下载所选图片。链接 24 小时内有效，可随时停止分享。</div>
+      <div class="sharebtns"><button type="button" id="shareStop">停止分享</button><button type="button" id="shareDone">完成</button></div>
+    </div>
+  </div>
    <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
 </header>
@@ -8830,6 +8867,10 @@ document.onkeydown=e=>{
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!_typing){e.preventDefault();const qi=$('q');if(qi){qi.focus();qi.select()}return}
  }
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
+ if($('shareMask').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeShareModal()}
+  return;
+ }
  if($('delConfirm').classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();closeDelConfirm(false)}
   else if(e.key==='Enter'){e.preventDefault();closeDelConfirm(true)}
@@ -9145,6 +9186,75 @@ async function undoDelete(token){
  await refreshAfterDelete();
  toast('已撤销删除 '+back+' 张'+((j.failed||[]).length?('，'+j.failed.length+' 张没回来'):''));
 }
+/* ---------- 局域网临时分享 ---------- */
+let activeShareToken='',shareBusy=false;
+function closeShareModal(){
+ const m=$('shareMask');if(!m)return;
+ m.classList.remove('show');m.setAttribute('aria-hidden','true');
+}
+function resetShareUI(){
+ $('shareSub').textContent='正在生成临时网址…';
+ $('shareQr').innerHTML='<span>生成中…</span>';
+ $('shareUrl').value='';
+ $('shareMeta').textContent='同一局域网设备扫描二维码，或打开链接后即可查看并下载所选图片。链接 24 小时内有效，可随时停止分享。';
+ $('shareStop').disabled=true;
+}
+function postShare(url,body){
+ return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  .then(r=>r.json()).catch(()=>({ok:false,error:'网络请求失败'}));
+}
+async function stopActiveShare(){
+ const tok=activeShareToken;activeShareToken='';
+ if(tok)await postShare('/api/share_stop',{token:tok});
+}
+async function openShareModal(){
+ if(shareBusy)return;
+ const ids=[...selected].filter(id=>byId(id));
+ if(!ids.length){toast('先选中要分享的照片');return}
+ shareBusy=true;
+ const sb=$('batchShare');if(sb)sb.disabled=true;
+ resetShareUI();
+ const mask=$('shareMask');mask.classList.add('show');mask.setAttribute('aria-hidden','false');
+ try{
+  if(activeShareToken)await stopActiveShare();
+  const paths=ids.map(id=>byId(id)).filter(Boolean).map(x=>x.path).filter(Boolean);
+  const j=await postShare('/api/share_create',{paths:paths});
+  if(!j||!j.ok)throw new Error((j&&j.error)||'生成分享链接失败');
+  activeShareToken=j.token||'';
+  $('shareSub').textContent='共 '+j.count+' 张 · 24 小时内有效（至 '+j.expires_text+'）';
+  $('shareUrl').value=j.url||'';
+  const qr=$('shareQr');qr.replaceChildren();
+  if(j.qr){
+   const im=document.createElement('img');im.alt='局域网分享二维码';im.src=j.qr;qr.appendChild(im);
+  }else{
+   qr.textContent='二维码生成失败，请复制链接';
+  }
+  $('shareMeta').textContent='同一局域网设备扫描二维码，或打开链接后即可查看并下载所选图片。链接 24 小时内有效，可随时停止分享。';
+  $('shareStop').disabled=false;
+ }catch(err){
+  $('shareSub').textContent='生成失败';
+  $('shareQr').replaceChildren(document.createTextNode('—'));
+  $('shareMeta').textContent='原因：'+String((err&&err.message)||err||'未知错误')+'。请确认电脑已连接局域网后重试。';
+  $('shareStop').disabled=true;
+ }finally{
+  shareBusy=false;if(sb)sb.disabled=false;
+ }
+}
+$('batchShare').onclick=()=>{if(!selected.size){toast('先选中要分享的照片');return}openShareModal()};
+$('shareClose').onclick=closeShareModal;
+$('shareDone').onclick=closeShareModal;
+$('shareMask').onclick=e=>{if(e.target===$('shareMask'))closeShareModal()};
+$('shareCopy').onclick=async()=>{
+ const u=$('shareUrl').value;if(!u)return;
+ try{await navigator.clipboard.writeText(u);toast('分享链接已复制')}
+ catch(_){try{$('shareUrl').select();document.execCommand('copy');toast('分享链接已复制')}catch(__){toast('复制失败，请手动复制链接')}}
+};
+$('shareStop').onclick=async()=>{
+ if(!activeShareToken){toast('当前没有进行中的分享');return}
+ await stopActiveShare();
+ closeShareModal();
+ toast('已停止分享，链接已失效');
+};
 $('batchDel').onclick=async()=>{
  if(!selected.size||delBusy)return;
  if(!await confirmDelete('删除所选图片？',selected.size))return;

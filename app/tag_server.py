@@ -15,6 +15,10 @@ import mimetypes
 import subprocess
 import tempfile
 import random
+import base64
+import secrets
+import zipfile
+import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +41,10 @@ try:
 except Exception:
     pass
 from PIL import Image, ImageOps, ImageDraw, ImageFile, ExifTags
+try:
+    import segno
+except Exception:
+    segno = None
 
 # 有些照片文件传输中断被截断，默认会整张拒收；允许加载已下载的部分，至少能看到画面
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -7030,6 +7038,395 @@ def sim_start():
     return sim_status()
 
 
+# ---------- 局域网临时分享（只读） ----------
+# 选中一批照片 → 生成带随机 token 的只读网址，独立端口监听 0.0.0.0：
+# 只提供页面、缩略图、预览、单文件下载和打包下载，不暴露本机任何写接口/本机操作。
+SHARE_TTL = 24 * 3600
+_SHARE_MAX_FILES = 500
+_SHARE_MAX_TOKENS = 16
+_SHARE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_shares = {}
+_shares_lock = threading.Lock()
+_share_srv = None
+_share_port = None
+SHARE_TMP = os.path.join(BASE_DIR, "share_tmp")
+
+
+def lan_ip():
+    """选一个局域网可访问的本机 IPv4：优先按出网路由，再退网卡枚举。"""
+    ip = ""
+    s = None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.5)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0] or ""
+    except Exception:
+        ip = ""
+    finally:
+        try:
+            if s:
+                s.close()
+        except Exception:
+            pass
+    if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
+        return ip
+    cand = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            a = info[4][0]
+            if a and not a.startswith("127.") and not a.startswith("169.254.") and a not in cand:
+                cand.append(a)
+    except Exception:
+        pass
+    cand.sort(key=lambda a: (0 if a.startswith("192.168.") else 1 if a.startswith("10.") else 2))
+    return cand[0] if cand else ""
+
+
+def _share_qr(url):
+    """生成二维码 SVG 的 data URI；前端直接 <img> 显示，不依赖外网。"""
+    try:
+        if segno is None:
+            return ""
+        q = segno.make(url, error="m")
+        buf = io.BytesIO()
+        q.save(buf, kind="svg", scale=6, border=2, xmldecl=False)
+        return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:
+        return ""
+
+
+def _prune_shares():
+    now = time.time()
+    dead = [k for k, v in _shares.items() if v.get("expires", 0) <= now]
+    for k in dead:
+        _shares.pop(k, None)
+
+
+def _get_share(token):
+    if not token or not _SHARE_TOKEN_RE.match(token):
+        return None
+    now = time.time()
+    with _shares_lock:
+        sh = _shares.get(token)
+        if not sh:
+            return None
+        if sh.get("expires", 0) <= now:
+            _shares.pop(token, None)
+            return None
+        return sh
+
+
+class _ShareHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    block_on_close = False
+
+
+def _share_ensure_server():
+    global _share_srv, _share_port
+    if _share_srv is not None:
+        return True
+    with _shares_lock:
+        if _share_srv is not None:
+            return True
+        for port in range(8766, 8786):
+            try:
+                srv = _ShareHTTPServer(("0.0.0.0", port), ShareHandler)
+            except OSError:
+                continue
+            _share_srv = srv
+            _share_port = port
+            threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.4},
+                             daemon=True, name="pw-share").start()
+            return True
+    return False
+
+
+def share_create(paths):
+    if not isinstance(paths, list) or not paths:
+        return {"ok": False, "error": "没有选中可分享的文件"}
+    if len(paths) > _SHARE_MAX_FILES:
+        return {"ok": False, "error": "一次最多分享 %d 个文件" % _SHARE_MAX_FILES}
+    files, _root = snapshot()
+    allowed = {os.path.normcase(os.path.abspath(p)): p for p in files}
+    picked, seen = [], set()
+    for p in paths:
+        if not isinstance(p, str) or not p:
+            continue
+        k = os.path.normcase(os.path.abspath(p))
+        if k in seen or k not in allowed:
+            continue
+        real = allowed[k]
+        if os.path.isfile(real):
+            seen.add(k)
+            picked.append(real)
+    if not picked:
+        return {"ok": False, "error": "所选文件不在当前图库里，或已经被移走"}
+    ip = lan_ip()
+    if not ip:
+        return {"ok": False, "error": "没有检测到局域网 IP，请确认电脑已连上 Wi‑Fi 或网线"}
+    if not _share_ensure_server() or _share_port is None:
+        return {"ok": False, "error": "局域网分享端口 8766–8785 都被占用了"}
+    now = time.time()
+    token = secrets.token_urlsafe(12)
+    with _shares_lock:
+        _prune_shares()
+        while token in _shares:
+            token = secrets.token_urlsafe(12)
+        if len(_shares) >= _SHARE_MAX_TOKENS:
+            oldest = min(_shares.items(), key=lambda kv: kv[1].get("created", 0))[0]
+            _shares.pop(oldest, None)
+        sh = {"token": token, "paths": picked, "created": now, "expires": now + SHARE_TTL}
+        _shares[token] = sh
+    url = "http://%s:%d/s/%s" % (ip, _share_port, token)
+    return {"ok": True, "token": token, "url": url, "qr": _share_qr(url),
+            "count": len(picked), "expires": int(sh["expires"]),
+            "expires_text": time.strftime("%m-%d %H:%M", time.localtime(sh["expires"])),
+            "ip": ip, "port": _share_port}
+
+
+def share_stop(token):
+    if isinstance(token, str) and token:
+        with _shares_lock:
+            _shares.pop(token, None)
+    return {"ok": True}
+
+
+def share_page_source():
+    cands = [os.path.join(os.path.dirname(HTML), "share_page.html"),
+             os.path.join(HERE, "share_page.html"),
+             os.path.join(WS, "app", "share_page.html")]
+    for p in cands:
+        try:
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    return f.read()
+        except Exception:
+            pass
+    return ""
+
+
+_SHARE_410 = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分享已失效</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f5f7;color:#1d1d1f;font:15px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}.b{text-align:center;padding:24px}.b h1{font-size:19px;margin:0 0 8px}.b p{margin:0;color:#6e6e73;font-size:13px}</style></head><body><div class="b"><h1>分享链接已失效</h1><p>链接已过期，或分享者已停止分享。</p></div></body></html>"""
+
+
+class ShareHandler(BaseHTTPRequestHandler):
+    server_version = "PhotoWallShare/1.0"
+
+    def log_message(self, *args):
+        pass
+
+    def _headers(self, code, ctype, length, extra=None, cache="no-store, no-cache, must-revalidate"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if extra:
+            for k, v in extra.items():
+                self.send_header(k, v)
+        self.end_headers()
+
+    def _send_bytes(self, code, body, ctype, extra=None, cache="no-store, no-cache, must-revalidate"):
+        try:
+            self._headers(code, ctype, len(body), extra, cache)
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _gone(self):
+        self._send_bytes(410, _SHARE_410.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _notfound(self):
+        self._send_bytes(404, b"Not Found", "text/plain; charset=utf-8")
+
+    def _serve_file(self, p, ctype, cache, extra=None):
+        try:
+            size = os.path.getsize(p)
+            self._headers(200, ctype, size, extra, cache)
+            if self.command == "HEAD":
+                return
+            with open(p, "rb") as f:
+                while True:
+                    b = f.read(1 << 20)
+                    if not b:
+                        break
+                    self.wfile.write(b)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            self._notfound()
+
+    def _serve_range(self, p, ctype):
+        size = os.path.getsize(p)
+        start, end, status = 0, size - 1, 200
+        m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "") or "")
+        if m:
+            s, e = m.group(1), m.group(2)
+            if s:
+                start = int(s)
+                end = int(e) if e else size - 1
+            elif e:
+                start = max(0, size - int(e))
+            if start >= size or end < start:
+                self._headers(416, "text/plain", 0, {"Content-Range": "bytes */%d" % size})
+                return
+            end = min(end, size - 1)
+            status = 206
+        length = end - start + 1
+        extra = {"Accept-Ranges": "bytes"}
+        if status == 206:
+            extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
+        try:
+            self._headers(status, ctype, length, extra, "private, max-age=3600")
+            if self.command == "HEAD":
+                return
+            with open(p, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    b = f.read(min(1 << 20, left))
+                    if not b:
+                        break
+                    self.wfile.write(b)
+                    left -= len(b)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _serve_zip(self, sh):
+        os.makedirs(SHARE_TMP, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix="pwshare_", suffix=".zip", dir=SHARE_TMP)
+        os.close(fd)
+        try:
+            n = 0
+            used = set()
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+                for p in sh["paths"]:
+                    if not os.path.isfile(p):
+                        continue
+                    name = os.path.basename(p) or ("file_%d" % (n + 1))
+                    base, ext = os.path.splitext(name)
+                    cand, k = name, 2
+                    while cand.lower() in used:
+                        cand = "%s (%d)%s" % (base, k, ext)
+                        k += 1
+                    used.add(cand.lower())
+                    try:
+                        z.write(p, cand)
+                        n += 1
+                    except Exception:
+                        pass
+            if not n:
+                self._send_bytes(404, b"No files", "text/plain; charset=utf-8")
+                return
+            size = os.path.getsize(tmp)
+            extra = {"Content-Disposition": 'attachment; filename="PhotoWall_share.zip"'}
+            try:
+                self._headers(200, "application/zip", size, extra, "private, max-age=0")
+                if self.command != "HEAD":
+                    with open(tmp, "rb") as f:
+                        while True:
+                            b = f.read(1 << 20)
+                            if not b:
+                                break
+                            self.wfile.write(b)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+        finally:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        try:
+            path = urlparse(self.path).path
+            m = re.match(r"^/s/([A-Za-z0-9_-]{8,64})(/.*)?$", path)
+            if not m:
+                self._notfound()
+                return
+            sh = _get_share(m.group(1))
+            if not sh:
+                self._gone()
+                return
+            sub = m.group(2) or "/"
+            tok = sh["token"]
+            if sub == "/" or sub == "":
+                page = share_page_source()
+                if not page:
+                    self._send_bytes(500, b"share page missing", "text/plain; charset=utf-8")
+                    return
+                files = sh["paths"]
+                items = [{"name": os.path.basename(p),
+                          "video": os.path.splitext(p)[1].lower() in VIDEO_EXT} for p in files]
+                data = {"token": tok, "expires": int(sh["expires"]), "items": items}
+                js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+                html = page.replace("__SHARE_DATA__", js).encode("utf-8")
+                extra = {"Content-Security-Policy":
+                         "default-src 'self' data: blob:; img-src 'self' data: blob:; "
+                         "media-src 'self' blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                         "base-uri 'none'; form-action 'none'"}
+                self._send_bytes(200, html, "text/html; charset=utf-8", extra)
+                return
+            if sub == "/favicon.ico":
+                self._send_bytes(204, b"", "image/x-icon")
+                return
+            if sub == "/zip":
+                self._serve_zip(sh)
+                return
+            m2 = re.match(r"^/(thumb|preview|video|download)/(\d+)$", sub)
+            if not m2:
+                self._notfound()
+                return
+            action, idx = m2.group(1), int(m2.group(2))
+            if idx < 0 or idx >= len(sh["paths"]):
+                self._notfound()
+                return
+            p = sh["paths"][idx]
+            if not os.path.isfile(p):
+                self._notfound()
+                return
+            if action == "thumb":
+                tp = make_thumb(p)
+                if not tp or not os.path.exists(tp):
+                    self._notfound()
+                    return
+                self._serve_file(tp, "image/jpeg", "private, max-age=3600")
+                return
+            if action == "preview":
+                r = preview_bytes(p)
+                if not r:
+                    self._notfound()
+                    return
+                b, ctype = r
+                self._send_bytes(200, b, ctype, cache="private, max-age=600")
+                return
+            if action == "video":
+                ctype = mimetypes.guess_type(p)[0] or "video/mp4"
+                self._serve_range(p, ctype)
+                return
+            if action == "download":
+                name = os.path.basename(p)
+                ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+                fallback = re.sub(r'[^\x20-\x7e]', "_", name).replace('"', "_") or "file"
+                disp = "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (fallback, quote(name))
+                self._serve_file(p, ctype, "private, max-age=0", {"Content-Disposition": disp})
+                return
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            traceback.print_exc()
+            try:
+                self._send_bytes(500, b"Server Error", "text/plain; charset=utf-8")
+            except Exception:
+                pass
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -8124,6 +8521,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(r)
             else:
                 self.send_json(trash_list())
+            return
+        if u.path == "/api/share_create":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(share_create((d or {}).get("paths") or []))
+            return
+        if u.path == "/api/share_stop":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            self.send_json(share_stop((d or {}).get("token") or ""))
             return
         if u.path == "/api/similar":
             try:

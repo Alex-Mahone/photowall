@@ -9,6 +9,7 @@ HELPER = os.path.join(ROOT, 'build', 'helper_dist', 'transcode_helper')
 
 datas = [
     (os.path.join(APP, 'tag_gallery.html'), '.'),
+    (os.path.join(APP, 'share_page.html'), '.'),
     (os.path.join(APP, 'photowall.ico'), '.'),
     (os.path.join(APP, 'mpv'), 'mpv'),
     (HELPER, 'transcode_helper'),

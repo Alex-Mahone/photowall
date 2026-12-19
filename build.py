@@ -100,6 +100,9 @@ def main():
     if os.path.isdir(internal):
         shutil.copy2(os.path.join(APP, "tag_gallery.html"),
                      os.path.join(internal, "tag_gallery.html"))
+        share_html = os.path.join(APP, "share_page.html")
+        if os.path.isfile(share_html):
+            shutil.copy2(share_html, os.path.join(internal, "share_page.html"))
 
     total = sum(os.path.getsize(os.path.join(r, f))
                 for r, _, fs in os.walk(out) for f in fs)

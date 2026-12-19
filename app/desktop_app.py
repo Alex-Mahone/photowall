@@ -43,6 +43,13 @@ if not os.path.exists(HTML_PATH):
         src_html = os.path.join(HERE, "tag_gallery.html")
     if os.path.exists(src_html):
         shutil.copy2(src_html, HTML_PATH)
+SHARE_HTML_PATH = os.path.join(BASE, "share_page.html")
+if not os.path.exists(SHARE_HTML_PATH):
+    src_share = os.path.join(RES, "share_page.html")
+    if not os.path.exists(src_share):
+        src_share = os.path.join(HERE, "share_page.html")
+    if os.path.exists(src_share):
+        shutil.copy2(src_share, SHARE_HTML_PATH)
 os.environ["PHOTOWALL_DATA_DIR"] = DATA_DIR
 
 import tag_server as core
