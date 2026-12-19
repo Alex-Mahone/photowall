@@ -355,11 +355,9 @@ html.notagbar .chips-row{display:none}
 .batch .tagquick .tq.more:hover{background:var(--card);color:var(--fg)}
 .batch #batchAdd{display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;font-size:12px;white-space:nowrap;line-height:1}
 .batch #batchAdd svg{display:block;width:14px;height:14px}
-#batchMode.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-#batchMode.on:hover{background:var(--accent);color:#fff}
-/* 多选模式：卡片右上角的复选框收起来，左键点图即选中 */
-html.multi .card .pick{display:none}
-html.multi .card{cursor:pointer}
+/* 选择状态由 selected.size>0 自动决定：有选中时卡片右上角复选框收起，左键点图即选中/取消 */
+html.selecting .card .pick{display:none}
+html.selecting .card{cursor:pointer}
 .batch #batchDel{border-color:var(--danger);color:var(--danger);background:transparent}
 .batch #batchDel:hover{background:rgba(220,38,38,.07)}
 /* 清空选择：从条带里拆出来，独立一枚胶囊贴在批量条右侧（位置由 JS 按条带实际宽度算） */
@@ -1715,10 +1713,6 @@ html.morecolor .imp-counts b{color:var(--c)}
 .pl-foot #btnReviewEntry{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;line-height:1}
 .pl-foot #btnReviewEntry:focus,.pl-foot #btnReviewEntry:focus-visible,.pl-foot .rv-chip:focus,.pl-foot .rv-chip:focus-visible{outline:none}
 .pl-foot #btnReviewEntry.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.pl-foot #btnFootMulti{flex:0 0 30px;width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:0}
-.pl-foot #btnFootMulti svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pl-foot #btnFootMulti.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.pl-foot #btnFootMulti:focus,.pl-foot #btnFootMulti:focus-visible{outline:none}
 /* 整理模式旁边那枚状态胶囊：表示现在正筛着「未入相册 / 未打标」，点它退出这一批。
    和「退出整理」按钮同一套高度/圆角/字号/描边底纹，并排看起来是一对 */
 .pl-foot .pf-row{display:flex;align-items:stretch;gap:6px}
@@ -1884,7 +1878,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="fitem"><span class="fk">日期</span><button type="button" class="selbtn" id="fDateBtn" title="先选年份；选了年才会出现月份" aria-haspopup="true" aria-expanded="false"><span id="fDateText">全部</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="selbtn" id="fMonBtn" style="display:none" title="不选月份就是整年" aria-haspopup="true" aria-expanded="false"><span id="fMonText">全年</span><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop datepop" id="fDatePop"><div class="sl" id="fDateList"></div></div><div class="pop selpop monpop" id="fMonPop"><div class="sl" id="fMonList"></div></div></div>
     <button id="fReset" class="freset">重置筛选</button>
   </div>
-  <div class="batch" id="batch"><button id="batchMode" class="bico" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
+  <div class="batch" id="batch"><span class="bcount" id="batchCount"></span><span class="btagfield"><span class="tagline"><input type="text" id="batchTag" placeholder="批量标签名，空格分隔，回车打标" title="批量标签名，空格分隔，回车打标；再点一次图标是取消；也可以先点下面的常用标签"><button type="button" id="batchTagGo" class="taggo" title="打标（回车）" aria-label="打标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H5"/><path d="m9 10-4.5 5 4.5 5"/></svg></button></span><div class="tagquick" id="batchTagQuick"></div></span><button id="batchAdd" class="bico" title="打标" aria-label="打标"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button id="batchAlbum" class="bico" title="加入相册" aria-label="加入相册"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 4v7l2-2l2 2V4"/></svg></button><button id="batchMove" class="bico" title="移动到文件夹" aria-label="移动到文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1m0-4h10"/><path d="m9 16l3-3l-3-3"/></svg></button><button id="batchHide" class="bico" title="隐藏所选" aria-label="隐藏所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 20.8 20.8"/><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 4.5 9 6 0 .8-.9 2.2-2.4 3.5M6.3 7.4C4.2 8.8 3 10.4 3 12c0 1.5 4 6 9 6 1.4 0 2.7-.35 3.8-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button><span class="bgrow"></span><button id="batchDel" class="danger bico" title="删除所选（送入回收站）" aria-label="删除所选"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 10.5v6M14 10.5v6"/></svg></button></div>
   <button id="batchClear" class="batchclear" type="button" title="清空选择（Esc）">清空选择</button>
    <div class="chips-row" id="tagRow"><span class="row-label">标签</span><div class="chips" id="tagChips"></div></div>
   <div class="date-float" id="dateFloat"><span></span></div>
@@ -2106,7 +2100,6 @@ body.trashview #reviewBar{display:none!important}
   <div class="pl-foot">
     <div class="pf-row">
       <button type="button" id="btnReviewEntry" onclick="event.stopPropagation();trashLeave();openTools()" title="打标进度与逐张过片：看还差多少、进灯箱打星打标">整理模式</button>
-      <button type="button" id="btnFootMulti" onclick="event.stopPropagation();trashLeave();setMulti(!MULTI)" title="多选模式：左键点图即选中，右键看大图，Shift 连选一段" aria-label="多选模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="m13.8 17 2 2 3.7-4.2"/></svg></button>
       <button type="button" class="rv-chip" id="rvState" style="display:none" title="点一下取消这个筛选"></button>
     </div>
     <div class="hint" id="rvHint">进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）</div>
@@ -2456,8 +2449,8 @@ body.trashview #reviewBar{display:none!important}
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
 const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
 let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
-/* 多选模式：左键点图即选中、右键看大图、Shift 点首尾连选一段（复选框收起） */
-let MULTI=false,MULTI_ANCHOR=null;
+/* 选择状态不是独立模式：selected 里有图就自动进入，清空自动退出。SEL_ANCHOR 用于 Shift 连选 */
+let SEL_ANCHOR=null;
 let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
 /* 界面侧缓存纪元：磁盘上的缩略图修好了、但服务端版本号没变时，改这一行就能让 WebView
    丢掉旧的灰底/半截 JPEG（长缓存 max-age=86400 只会按 URL 命中，不会自己失效） */
@@ -4578,12 +4571,12 @@ function card(x,p,defer){
  d.dataset.id=x.id;
  d.onclick=e=>{
   if(Date.now()-DRAG.firedAt<700)return;   /* 刚拖过一张，别顺手把灯箱也打开 */
-  if(MULTI){multiPick(x,e);return}          /* 多选模式：左键就是勾选，Shift 连选 */
+  if(selected.size){multiPick(x,e);return}   /* 选择态：左键就是选中/取消，Shift 连选 */
   openLb(x.id);
  };
- /* 多选模式下右键看大图（其余情况右键什么也不做，和以前一样） */
+ /* 选择态下右键看大图（浏览态右键什么也不做，和以前一样） */
  d.oncontextmenu=e=>{
-  if(!MULTI)return;
+  if(!selected.size)return;
   e.preventDefault();e.stopPropagation();
   openLb(x.id);
  };
@@ -4591,21 +4584,17 @@ function card(x,p,defer){
  d.onpointerdown=e=>{
   if(e.button!==0)return;
   if(e.target.closest&&e.target.closest('button,a,input,textarea'))return;
-  /* 多选模式下只有「已经选中」的卡片能起拖，否则一按就走选中逻辑 */
-  if(MULTI&&!selected.has(x.id))return;
+  /* 选择态下只有「已经选中」的卡片能起拖，否则一按就走选中逻辑 */
+  if(selected.size&&!selected.has(x.id))return;
   DRAG.armed=true;DRAG.x=e.clientX;DRAG.y=e.clientY;DRAG.ids=dragIdsFor(x);
  };
  const ph=document.createElement('div');ph.className='ph';
  const pick=document.createElement('button');pick.className='pick';
  pick.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.2l4.5 5L19 6.8"/></svg>';
  pick.onclick=e=>{e.stopPropagation();
-  MULTI_ANCHOR=x.id;
-  if(selected.has(x.id))selected.delete(x.id);
-  else{
-   selected.add(x.id);
-   if(!MULTI){setMulti(true);return}   /* 点右上角勾选框即直接进入多选，后面点图就是继续勾选 */
-  }
-  syncSelectionUI({exitEmpty:true});   /* 取消到最后一张会连多选模式一起退，卡片选中框由这里统一重画 */
+  SEL_ANCHOR=x.id;
+  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
+  syncSelectionUI();   /* 第一张点勾选框选中后自动进入选择态，后续直接点照片继续选 */
  };
  ph.appendChild(pick);
  const img=document.createElement('img');
@@ -6999,47 +6988,36 @@ const BATCH_EYEOFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.
 const BATCH_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c0-1.5 4-6 9-6s9 4.5 9 6-4 6-9 6-9-4.5-9-6z"/><circle cx="12" cy="12" r="2.4"/></svg>';
 /* 批量标签「先选中后打标」的待打标集合：在这里先占位声明，updateBatch 里会用到 */
 var batchPick=new Set();
-/* 选择状态改完后统一走这里：卡片选中框、底部操作条、张数一起对齐，避免只改了一半。
-   exitEmpty=true：取消到最后一张就退出多选模式，别留空操作条和残留的选中框。 */
-function syncSelectionUI(opt){
- if(opt&&opt.exitEmpty&&!selected.size&&MULTI){setMulti(false);return}
+/* 选择状态改完后统一走这里：卡片选中框、底部操作条、已选张数一起对齐，避免只改了一半 */
+function syncSelectionUI(){
  repaintSel();updateBatch();
 }
-/* 多选：点一下就切换；按住 Shift 点则把「锚点 → 这一张」之间整段都选上（和资源管理器一样） */
+/* 选择态：点一下就切换；按住 Shift 点则把「锚点 → 这一张」之间整段都选上（和资源管理器一样） */
 function multiPick(x,e){
- if(e&&e.shiftKey&&MULTI_ANCHOR!=null){
-  const i=shown.findIndex(y=>y.id===x.id),a=shown.findIndex(y=>y.id===MULTI_ANCHOR);
+ if(e&&e.shiftKey&&SEL_ANCHOR!=null){
+  const i=shown.findIndex(y=>y.id===x.id),a=shown.findIndex(y=>y.id===SEL_ANCHOR);
   if(i>=0&&a>=0){
    const lo=Math.min(i,a),hi=Math.max(i,a);
    for(let k=lo;k<=hi;k++)selected.add(shown[k].id);
-   MULTI_ANCHOR=x.id;
+   SEL_ANCHOR=x.id;
    syncSelectionUI();return;
   }
  }
  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
- MULTI_ANCHOR=x.id;
- syncSelectionUI({exitEmpty:true});
+ SEL_ANCHOR=x.id;
+ syncSelectionUI();
 }
 /* 不重排整面墙，只把现有卡片和 selected 对齐（连选会一次动很多张） */
 function repaintSel(){
  /* id 是十六进制串（不是数字），必须按字符串比对，别 Number() */
  document.querySelectorAll('#grid .card').forEach(c=>c.classList.toggle('sel',selected.has(c.dataset.id)));
 }
-function setMulti(on){
- MULTI=!!on;
- if(!MULTI)MULTI_ANCHOR=null;
- document.documentElement.classList.toggle('multi',MULTI);
- const btn=$('batchMode');
- if(btn){btn.classList.toggle('on',MULTI);btn.setAttribute('aria-pressed',MULTI?'true':'false')}
- const fb=$('btnFootMulti');
- if(fb){fb.classList.toggle('on',MULTI);fb.setAttribute('aria-pressed',MULTI?'true':'false')}
- repaintSel();   /* 多选模式影响卡片勾选框/选中框，模式一变连卡片状态一起刷新 */
- updateBatch();
-}
 function updateBatch(){const b=$('batch'),n=selected.size;
- b.classList.toggle('show',n>0||MULTI);   /* 多选模式开着就常驻，不然没选中时找不到开关 */
- b.setAttribute('aria-hidden',(n>0||MULTI)?'false':'true');
- $('batchCount').textContent=n?('已选 '+n+' 张'):(MULTI?'多选模式':'已选 0 张');
+ if(!n)SEL_ANCHOR=null;
+ document.documentElement.classList.toggle('selecting',n>0);   /* 有选中 = 选择态，勾选框收起 */
+ b.classList.toggle('show',n>0);
+ b.setAttribute('aria-hidden',n>0?'false':'true');
+ $('batchCount').textContent='已选 '+n+' 张';
  /* 选择清空时，还没落盘的待打标词也一起清掉，别留到下一批选图里 */
  if(!n){batchPick.clear();$('batchTag').value='';renderBatchChips();hideBatchTagQuick();const bw=$('batch');if(bw)bw.classList.remove('tagopen')}
  /* 隐藏钮：选中项全都已隐藏时，图标和提示切成「取消隐藏所选」 */
@@ -7061,7 +7039,6 @@ function updateBatch(){const b=$('batch'),n=selected.size;
  $('batchClear').classList.toggle('show',n>0);
  placeBatchClear();
 }
-$('batchMode').onclick=e=>{e.stopPropagation();setMulti(!MULTI)};
 /* 「点开才亮」：打标浮层 / 相册弹层 / 移动弹层各自开着时，对应那颗圆钮才填主题色。
    不逐个改开合逻辑，直接盯这三个容器的 class 变化，任何关闭路径（Esc、点外部、选完自动关）都能跟上 */
 function syncBatchBtnOn(){
@@ -8208,7 +8185,7 @@ $('exifRows').addEventListener('click',e=>{
 /* 大图里勾选当前图：跟卡片左上角勾选框共用 selected 集合，只改这一张不重排整面墙 */
 $('btnLbPick').onclick=()=>{const x=shown[cur];if(!x)return;
  if(selected.has(x.id))selected.delete(x.id);else selected.add(x.id);
- syncSelectionUI({exitEmpty:true});
+ syncSelectionUI();
  const on=selected.has(x.id);$('btnLbPick').classList.toggle('on',on);
  $('btnLbPick').title=on?'取消选中':'选中此图（可批量操作）';
 };
@@ -8806,11 +8783,7 @@ document.onkeydown=e=>{
  /* 整理模式不再响应墙上 Esc 退出：必须主动点左下角「退出整理」/状态胶囊 × 才结束这一批（用户 2026-12-17 明确要求） */
  if(e.key==='Escape'){
   closeAllPops();
-  /* 多选模式下 Esc = 一步退出：连选择带模式一起收掉（用户 2026-12-12：不要先清选择再按一次） */
-  if(MULTI&&!$('lb').classList.contains('show')){
-   selected.clear();setMulti(false);render();return;
-  }
-  /* 普通复选态下 Esc = 清空选择：列表里勾了几张想退出去，不用再去点底部的"清除。
+  /* 选择态下 Esc = 清空选择并自动回到浏览态，不用再去点底部的清空。
      先于灯箱判定，但只在真正有选中时生效，没选中时行为完全不变。 */
   if(selected.size&&!$('lb').classList.contains('show')){
    selected.clear();updateBatch();render();return;
@@ -8840,8 +8813,8 @@ document.onkeydown=e=>{
  if(e.key==='Escape'){
   if(scrFull){toggleScreenFull(false);return}
   if(immersive){setImmersive(false);return}
-  /* Esc 只关大图：不清选择、不退出多选，回到墙上保留进大图前的选择状态；
-     墙上再按 Esc 才退出多选并清空选择（见上面 MULTI 分支） */
+  /* Esc 只关大图：不清选择，回到墙上保留进大图前的选择状态；
+     墙上再按 Esc 才清空选择并回到浏览态 */
   if(lbZoom){setZoom(false)}else{closeLb();if(REVIEW)stopReview()}
  }
  if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
@@ -8960,10 +8933,9 @@ $('batchTag').onkeydown=e=>{
  if(e.key==='Escape'){e.preventDefault();closeBatchTagPanel();return}
  if(e.key==='Enter'){e.preventDefault();applyBatchTagFromPanel();return}
 };
-/* 清空选择：多选模式下点它当作「退出多选」，跟 Esc 一致，一次做完 */
+/* 清空选择：清空后选中数为 0，自动退出选择态 */
 $('batchClear').onclick=()=>{
  selected.clear();
- if(MULTI)setMulti(false);
  updateBatch();render();
 };
 /* 加入相册：跟打标按钮同一套逻辑——点开弹层，弹层开着再点就是取消 */
@@ -9107,8 +9079,7 @@ $('batchDel').onclick=async()=>{
   // 只从选择里移除真删掉的，失败的保留选中，方便看清是哪张、重试
   doneIds.forEach(id=>selected.delete(id));
   DATA=DATA.filter(y=>!okSet.has(y.path));
-  if(!selected.size&&MULTI)setMulti(false);   /* 删除执行完没有剩余选中：连多选模式一起退出，别留一条空选择条 */
-  updateBatch();
+  updateBatch();   /* 没有剩余选中时自动退出选择态，别留空操作条 */
   render({soft:true});
   clearDeletingMarks();
   if(fails.length){
@@ -10946,7 +10917,7 @@ async function loadSimilar(){
    b2.onclick=()=>{
     setSimFilter(g.ids);selected.clear();
     (g.ids||[]).slice(1).forEach(id=>selected.add(id));
-    setMulti(true);updateBatch();closeDup();
+    syncSelectionUI();closeDup();
    };
    row.appendChild(th);row.appendChild(b1);row.appendChild(b2);
    box.appendChild(row);
