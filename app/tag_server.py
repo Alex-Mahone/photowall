@@ -3570,7 +3570,13 @@ def small_thumb(path, w):
     os.makedirs(SMALLTHUMBS, exist_ok=True)
     tp = os.path.join(SMALLTHUMBS, fid(path) + "_" + str(w) + ".jpg")
     if os.path.exists(tp):
-        return tp
+        try:
+            # 小图是从主缩略图缩出来的：主图重建过（如 HDR 缩略图升级）后旧小图必须跟着作废，
+            # 否则墙上看到的还是旧颜色，点开视频却是新颜色。
+            if os.path.getmtime(tp) >= os.path.getmtime(base):
+                return tp
+        except OSError:
+            pass
     key = tp
     with _small_lock:
         ev = _small_inflight.get(key)
