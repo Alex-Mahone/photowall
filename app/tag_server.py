@@ -1949,8 +1949,9 @@ def devices_json():
 # 01_拍摄照片/2026/ 这种只有年份的平铺目录里没有月份，以前只能拿 mtime 的月份补，
 # 于是「2026年10月 2790 张」其实是导出/拷贝那天算出来的月份（光 10-08 一天就有 1412 张）。
 # 机型那趟本来就要解 EXIF，这里把 DateTimeOriginal 一起留下；视频退容器 creation_time，
-# 再退文件名里的日期（本库手改的命名都是 2026_10_03_... 这种）。只扫「路径里没有月份」
-# 的文件，已经在 年-月 目录里的那些不用白读一遍盘。
+# 再退文件名里的日期（本库手改的命名都是 2026_10_03_... 这种）。
+# 月内排序要精确到日、墙上日标签也按真实拍摄日，所以年月目录里的新文件同样要读 EXIF/容器时间；
+# 已在 shots.json 缓存的不会重复读盘。
 SHOTS = os.path.join(BASE_DIR, "shots.json")
 _shots = {}
 _shots_lock = threading.Lock()
@@ -2035,8 +2036,6 @@ def start_shots_worker():
             files, _ = snapshot()
             n = 0
             for p in files:
-                if has_month_dir(p):
-                    continue
                 k = fid(p)
                 with _shots_lock:
                     if k in _shots:
@@ -2855,8 +2854,8 @@ def _build_files_json(scope):
             mt = ct = sz = 0
         add_ts = _iso_ts(seen.get(p, "")) or ct
         sd = _shots.get(fk)
-        if sd is None and not has_month_dir(p):
-            miss_sd += 1               # 路径里没有月份、又还没读 EXIF：分组只能先拿 mtime 兜
+        if sd is None:
+            miss_sd += 1               # 还没读 EXIF/容器拍摄日：排序/日分组先拿 mtime 兜
         items.append({
             "id": fk,
             "name": os.path.basename(p),

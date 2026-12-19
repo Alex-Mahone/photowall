@@ -3783,6 +3783,17 @@ function shotSd(x){
  const yy=+s.slice(0,4);if(yy<1900||yy>2099)return '';
  return s;
 }
+/* 没有 EXIF 拍摄日时，年月/年目录里的文件退文件修改日兜底—与月份兜底同一口径。
+   不这样兜的话 sortVal 会落成 YYYY-MM-00，整月没 EXIF 的照片全挤在 1 日之后成一团。
+   只在带年月/年目录的拍摄库里兜；网络素材等无日期目录继续算未标日期。 */
+function shotFallbackSd(x){
+ const s=String((x&&(x.rel||x.path))||'');
+ if(!R_MONDIR.test(s)&&!R_YRDIR.test(s))return '';
+ const t=+((x&&x.mt)||0);if(!t)return '';
+ const d=new Date(t*1000);if(isNaN(d.getTime()))return '';
+ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
+function shotDay(x){return shotSd(x)||shotFallbackSd(x);}
 function shotMo(x){
  const sd=shotSd(x);
  if(sd){const mm=sd.slice(5,7);if(+mm>0&&+mm<13)return mm}
@@ -3965,7 +3976,7 @@ function layoutGridRows(wrapW,gp){
  const cw=(wrapW-gp*(cols-1))/cols;
  const xs=[];for(let i=0;i<cols;i++)xs.push(i*(cw+gp));
  const seq=[],gs=[],sds=[],cntL={},dayCnt={};
- groups.forEach(g=>{for(const x of g.items){const gg=groupOf(x),sd=shotSd(x);seq.push(x);gs.push(gg);sds.push(sd);
+ groups.forEach(g=>{for(const x of g.items){const gg=groupOf(x),sd=shotDay(x);seq.push(x);gs.push(gg);sds.push(sd);
   if(gg.label)cntL[gg.label]=(cntL[gg.label]||0)+1;
   if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1}});
  const indate=view.dateMode==='inline';
@@ -4043,7 +4054,7 @@ function layoutJustified(wrapW,gp){
   /* 同一个月里，照片和视频分属两个组（key 不同、label 一样），按 key 数会把一个月拆成两条
      相同的「2025年1月」；日期只认 label，张数也按 label 合计 */
   if(g.label)cntL[g.label]=(cntL[g.label]||0)+1;
-  const sd=shotSd(x);if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1});
+  const sd=shotDay(x);if(sd)dayCnt[sd]=(dayCnt[sd]||0)+1});
  let y=0,i=0,lastLabel=null,prevRowGroup=null,prevRowLabel=null,prevRowDay=null;
  while(i<shown.length){
   const row=[],rs=[];let sum=0;
@@ -4059,7 +4070,7 @@ function layoutJustified(wrapW,gp){
  const starts=[];
  if(indate)row.forEach((it,j)=>{
   const g=groupOf(it),prev=j?groupOf(row[j-1]).label:prevRowLabel;
-  const sd=shotSd(it),pd=j?shotSd(row[j-1]):prevRowDay;
+  const sd=shotDay(it),pd=j?shotDay(row[j-1]):prevRowDay;
   /* 有拍摄日就标到日，不再按张数门槛；日标签用轻量样式，天天都有也不刺眼 */
   const dayOK=!!sd;
   if(g.label&&g.label!==prev){
@@ -4130,7 +4141,7 @@ function layoutJustified(wrapW,gp){
  });
  prevRowGroup=groupOf(row[row.length-1]).key;
  prevRowLabel=groupOf(row[row.length-1]).label;
- prevRowDay=shotSd(row[row.length-1])||null;
+ prevRowDay=shotDay(row[row.length-1])||null;
  y+=hRow+ch+gp;
  }
  WALLH=Math.max(0,y-gp);
@@ -4191,7 +4202,7 @@ function restoreAnchor(a){
    路径和文件名在同一个 DATA 对象里不会变，按对象缓存，每种排序键各存一份。 */
 const _skCache=new WeakMap();
 function shotKey(x){
- const sd=shotSd(x);
+ const sd=shotDay(x);
  const c=x&&_skCache.get(x);
  /* 缓存要连 sd/mt 一起验：拍摄日、修改时间都是后台补出来的，补上之后旧键必须失效 */
  if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.mt===(+x.mt||0))return c.v;
@@ -4540,7 +4551,7 @@ var groupFilter='',groupFilterLabel='';
 /* 小日标签的筛选键用 day:YYYY-MM-DD；月组键仍是 groupOf(x).key。 */
 function groupMatch(x){
  if(!groupFilter)return true;
- if(groupFilter.indexOf('day:')===0)return shotSd(x)===groupFilter.slice(4);
+ if(groupFilter.indexOf('day:')===0)return shotDay(x)===groupFilter.slice(4);
  return groupOf(x).key===groupFilter;
 }
 /* 胶囊文案：按名称分组时组的 label 只有一个字母（W / S），单看「只看：W」不知道在说什么，
@@ -5572,7 +5583,7 @@ function renderTagPop(){
    导出 JPEG 就会跑到十月来。 */
 let DATE_SEL={y:0,m:0};
 function dateParts(x){
- const sd=shotSd(x);
+ const sd=shotDay(x);
  if(sd)return {y:+sd.slice(0,4),m:+sd.slice(5,7)};
  const mt=+x.mt||0;
  if(!mt)return null;
@@ -10402,7 +10413,7 @@ function tlDayBands(){
   const p=POS[i];
   if(p.band)continue;
   const x=p.item;if(!x)continue;
-  const sd=shotSd(x);if(!sd)continue;
+  const sd=shotDay(x);if(!sd)continue;
   let d=map.get(sd);
   if(!d){d={key:'day:'+sd,label:dayBandLabel(sd),y:p.y,count:0,dkey:'day:'+sd};map.set(sd,d)}
   d.count++;
