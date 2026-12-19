@@ -7526,7 +7526,7 @@ class Handler(BaseHTTPRequestHandler):
                             MPV_HOST.poster_done()
 
                             def _resume_after_poster(open_seq=seq):
-                                time.sleep(0.18)
+                                time.sleep(0.26)   # 等封面淡出彻底跑完再恢复播放
                                 if open_seq and MPV_OPEN_SEQ[0] != open_seq:
                                     return
                                 try:
