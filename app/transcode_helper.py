@@ -187,9 +187,11 @@ def _mpv_stop(proc=None, pipe=None, graceful=True):
             pass
 
 
-def _mpv_wait_first_frame(timeout=3.0):
+def _mpv_wait_first_frame(timeout=3.0, paused=False):
     """等 mpv 真正把第一帧画到视频面板上。外壳在起播前盖着视频缩略图，
-    等这里返回后再收掉——否则 mpv 原生窗口刚创建还没画面，用户会看到黑屏/闪一下。"""
+    等这里返回后再收掉——否则 mpv 原生窗口刚创建还没画面，用户会看到黑屏/闪一下。
+    paused=True 时 mpv 起播即暂停：时间/帧号不会推进，改等首帧已解码（video-frame-info）
+    再留呈现时间；暂停保证封面收起前画面不会先走掉，首帧能严丝合缝对上。"""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         with MPV_LOCK:
@@ -199,6 +201,16 @@ def _mpv_wait_first_frame(timeout=3.0):
             return False
         j = _mpv_send(["get_property", "time-pos"], timeout=0.35)
         if j and j.get("error") == "success" and j.get("data") is not None:
+            if paused:
+                settle_end = min(end, time.monotonic() + 0.8)
+                while time.monotonic() < settle_end:
+                    time.sleep(0.03)
+                    k = _mpv_send(["get_property", "video-frame-info"], timeout=0.25)
+                    info = k.get("data") if (k and k.get("error") == "success") else None
+                    if isinstance(info, dict) and info.get("picture-type"):
+                        time.sleep(0.18)   # 解码完成到 VO 真正呈现留一拍
+                        return True
+                return True
             # time-pos 可读只说明开始计时，VO 首帧往往还没呈现（实测早 80ms 左右）。
             # 再看一帧帧号真正推进，并留一点呈现时间，避免缩略图收起后闪一下黑屏。
             settle_end = min(end, time.monotonic() + 0.8)
@@ -239,6 +251,9 @@ def _mpv_open(data):
         if mode not in ("stop", "loop", "next"):
             mode = "stop"
         cmd = [exe, "--config-dir=" + cfg_dir, "--force-window=yes", "--keep-open=yes",
+               # 起播先暂停在 0s 首帧：等外层封面淡出后再由服务端发 play 恢复，
+               # 避免等待/淡出期间画面已经往前走，封面切到视频时还是能看出跳了一下。
+               "--pause=yes",
                "--loop-file=" + ("inf" if mode == "loop" else "no"),
                "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
                "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
@@ -277,7 +292,7 @@ def _mpv_open(data):
     ready = False
     try:
         if MPV.get("proc") and MPV["proc"].poll() is None:
-            ready = _mpv_wait_first_frame(3.0)
+            ready = _mpv_wait_first_frame(3.0, paused=True)
     except Exception:
         ready = False
     st = _mpv_status()
@@ -382,6 +397,8 @@ class Handler(BaseHTTPRequestHandler):
             c = data.get("cmd")
             if c == "pause":
                 r = _mpv_send(["cycle", "pause"])
+            elif c == "play":
+                r = _mpv_send(["set_property", "pause", False])
             elif c == "seek":
                 r = _mpv_send(["seek", float(data.get("seconds", 5)), "relative"])
             elif c == "seekabs":

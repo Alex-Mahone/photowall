@@ -531,6 +531,8 @@ class PosterOverlay:
         self._path = ""
         self._shown = False
         self._ever = False
+        self._fading = False
+        self._fade_gen = 0
         try:
             _ = self._win.Handle
         except Exception:
@@ -559,14 +561,17 @@ class PosterOverlay:
         except Exception:
             pass
 
-    def _alpha(self, on):
+    def _set_alpha(self, a):
         try:
             import ctypes
             u = ctypes.windll.user32
             h = int(self._win.Handle.ToInt64())
-            u.SetLayeredWindowAttributes(h, 0, 255 if on else 0, 2)
+            u.SetLayeredWindowAttributes(h, 0, max(0, min(255, int(a))), 2)
         except Exception:
             pass
+
+    def _alpha(self, on):
+        self._set_alpha(255 if on else 0)
 
     def _raise(self):
         try:
@@ -603,16 +608,47 @@ class PosterOverlay:
             return False
 
     def _hide_now(self):
-        if not self._shown:
+        """淡出封面：mpv 首帧已暂停在下面，140ms 透明过渡能吃掉两张图之间
+        残余的色调/缩放微差，不会看到硬切一下。"""
+        if not self._shown or self._fading:
             return
-        self._shown = False
-        self._alpha(False)
+        self._fading = True
+        self._fade_gen += 1
+        gen = self._fade_gen
+
+        def run():
+            import time as _t
+            steps = 8
+            try:
+                for i in range(1, steps + 1):
+                    _t.sleep(0.018)
+                    if gen != self._fade_gen:
+                        return
+                    a = int(255 * (steps - i) / steps)
+                    self._ui(lambda v=a, g=gen: self._set_alpha(v) if g == self._fade_gen else None)
+            finally:
+                if gen == self._fade_gen:
+                    self._fading = False
+                    self._shown = False
+                    self._ui(lambda g=gen: self._set_alpha(0) if g == self._fade_gen else None)
+
+        import threading as _th
+        _th.Thread(target=run, daemon=True).start()
+
+    def _hide_now_instant(self):
+        self._fade_gen += 1
+        self._fading = False
+        if self._shown:
+            self._shown = False
+            self._alpha(False)
 
     def hide_now(self):
         self._hide_now()
 
     def show_now(self, path, px, py, pw, ph):
         try:
+            self._fade_gen += 1
+            self._fading = False
             if path != self._path:
                 self._path = path
                 if not self._load(path):
@@ -635,7 +671,7 @@ class PosterOverlay:
                 except Exception:
                     pass
             if not self._shown:
-                self._alpha(True)
+                self._set_alpha(255)
                 self._shown = True
             self._raise()
         except Exception:
@@ -648,7 +684,7 @@ class PosterOverlay:
         self._ui(apply)
 
     def hide(self):
-        self._ui(self._hide_now)
+        self._ui(self._hide_now_instant)
 
 
 class VolumeOverlay:

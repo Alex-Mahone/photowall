@@ -2517,7 +2517,7 @@ let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
    进度条/按钮一直不出现（实测：控制栏 display:none，画面上什么都没有）。
    所以固定用网页这条横栏：播放/暂停、进度、音量、全屏都在，和界面风格也统一。 */
 let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false,mpvPollBusy=false;
-let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
+let mpvPauseUI=false,mpvPauseAt=0,mpvOpenAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
 let mpvPlayMode='stop',mpvEofSeen=false,mpvEofAdvancing=false;
 try{const _pm=localStorage.getItem('photowall.mpvPlayMode');if(_pm==='stop'||_pm==='loop'||_pm==='next')mpvPlayMode=_pm}catch(e){}
 const MPV_MODE_ORDER=['stop','loop','next'];
@@ -2819,7 +2819,8 @@ function mpvPoll(){
    seekA.paused=pausedNow;
   }
   /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
-  if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=eofNow?true:!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
+  /* 起播时 mpv 会先暂停在 0s 首帧等封面淡出，别把这段启动暂停当成用户暂停显示成播放键 */
+  if(bar&&Date.now()-mpvPauseAt>400&&Date.now()-mpvOpenAt>600){mpvPauseUI=eofNow?true:!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
   /* 音量也一起收：原生控制条上拖过音量后，网页这条滑块的图标/数值要跟着变，
      不然退出全屏看到的是旧值。读的是 mpv 真实 volume，不依赖谁转发。 */
   if(j.volume!==null&&j.volume!==undefined){
@@ -2892,6 +2893,7 @@ async function mpvOpen(x,tok){
   const j=await r.json();
   if(tok!==lbSeq||my!==mpvSeq)return;
   if(!j.ok){const msg=j.error||'mpv 启动失败';$('lbstat').textContent='mpv 启动失败';toast(msg);mpvClose();return}
+  mpvOpenAt=Date.now();
   $('lbstat').textContent='视频播放中 · 空格暂停';
   clearInterval(mpvSyncTimer);mpvSyncTimer=setInterval(mpvRect,400);
   const seekEl=$('mpvseek');

@@ -7521,9 +7521,24 @@ class Handler(BaseHTTPRequestHandler):
                     r = _helper_json("/mpvopen", payload, timeout=10)
                     if MPV_HOST is not None:
                         if r.get("ok"):
-                            MPV_HOST.poster_done()   # helper 已等到首帧可读，收掉缩略图盖层
+                            # helper 已暂停在 0s 首帧：先让封面淡出，再恢复播放，
+                            # 淡出期间画面不动，不会出现"切了一下"。
+                            MPV_HOST.poster_done()
+
+                            def _resume_after_poster(open_seq=seq):
+                                time.sleep(0.18)
+                                if open_seq and MPV_OPEN_SEQ[0] != open_seq:
+                                    return
+                                try:
+                                    _helper_json("/mpvcmd", {"cmd": "play"}, timeout=2)
+                                except Exception:
+                                    pass
+                            threading.Thread(target=_resume_after_poster,
+                                             daemon=True).start()
                         else:
                             MPV_HOST.hide()
+                    elif r.get("ok"):
+                        _helper_json("/mpvcmd", {"cmd": "play"}, timeout=2)
                     self.send_json(r)
                 return
             if u.path == "/api/mpvclose":
