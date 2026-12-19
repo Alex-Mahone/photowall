@@ -235,7 +235,11 @@ def _mpv_open(data):
         # 自带配置目录（uosc 皮肤、键位白名单都在里面）：
         # 用 --config-dir 而不是 --no-config，既不读用户全局配置，又能加载随程序走的皮肤
         cfg_dir = os.path.join(os.path.dirname(exe), "portable_config")
+        mode = str(data.get("mode") or "stop")
+        if mode not in ("stop", "loop", "next"):
+            mode = "stop"
         cmd = [exe, "--config-dir=" + cfg_dir, "--force-window=yes", "--keep-open=yes",
+               "--loop-file=" + ("inf" if mode == "loop" else "no"),
                "--hwdec=auto-safe", "--vo=gpu", "--tone-mapping=bt.2390",
                "--hdr-compute-peak=yes", "--input-ipc-server=" + pipe,
                # 面板给的是整块预览区（比例随窗口变），不再是按视频比例抠出来的框。
@@ -262,7 +266,7 @@ def _mpv_open(data):
         except Exception as e:
             _mpv_log("Popen failed: %s" % e)
             return {"ok": False, "error": "启动 mpv 失败：%s" % e}
-        MPV.update({"proc": proc, "pipe": pipe, "src": src, "title": title})
+        MPV.update({"proc": proc, "pipe": pipe, "src": src, "title": title, "mode": mode})
     for _ in range(40):
         try:
             f = open(pipe, "r+b", buffering=0)
@@ -336,7 +340,8 @@ class Handler(BaseHTTPRequestHandler):
             out = {"ok": True, "running": st.get("running", False)}
             if out["running"]:
                 for prop, key in (("time-pos", "time"), ("duration", "duration"),
-                                  ("pause", "paused"), ("volume", "volume")):
+                                  ("pause", "paused"), ("volume", "volume"),
+                                  ("eof-reached", "eof")):
                     j = _mpv_send(["get_property", prop])
                     if j and j.get("error") == "success":
                         out[key] = j.get("data")
@@ -383,6 +388,19 @@ class Handler(BaseHTTPRequestHandler):
                 r = _mpv_send(["seek", float(data.get("seconds", 0)), "absolute"])
             elif c == "volume":
                 r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
+            elif c == "playmode":
+                mode = str(data.get("mode") or "stop")
+                if mode not in ("stop", "loop", "next"):
+                    mode = "stop"
+                r = _mpv_send(["set_property", "loop-file",
+                               "inf" if mode == "loop" else "no"])
+                with MPV_LOCK:
+                    if MPV.get("proc"):
+                        MPV["mode"] = mode
+            elif c == "replay":
+                r1 = _mpv_send(["seek", 0.0, "absolute"])
+                r2 = _mpv_send(["set_property", "pause", False])
+                r = r2 if (r2 and r2.get("error") == "success") else r1
             elif c == "uosc":
                 # 名字沿用前端的老命令（页面不用改）。实际由自绘脚本 pw_progress.lua 画：
                 #   on=True        → 展开（加厚 + 时间），3 秒后自己回落成常态细线

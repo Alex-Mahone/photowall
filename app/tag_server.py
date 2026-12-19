@@ -7436,7 +7436,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     payload = {"src": p, "mpv": exe,
                                "title": d.get("name") or os.path.basename(p),
-                               "volume": d.get("volume", 100)}
+                               "volume": d.get("volume", 100),
+                               "mode": d.get("mode") or "stop"}
                     if MPV_HOST is not None:
                         try:
                             payload["wid"] = int(MPV_HOST.hwnd)
@@ -7500,7 +7501,8 @@ class Handler(BaseHTTPRequestHandler):
                                             float(d.get("vw", 1)), float(d.get("vh", 1)),
                                             float(d.get("pos", 0)), float(d.get("dur", 0)),
                                             bool(d.get("paused")), d.get("vol"),
-                                            bool(d.get("wake")), d.get("pal"))
+                                            bool(d.get("wake")), d.get("pal"),
+                                            d.get("mode") or "stop")
                     elif PROG_OVERLAY is not None:
                         PROG_OVERLAY.hide()
                     self.send_json({"ok": True, "native": PROG_OVERLAY is not None})
@@ -7510,7 +7512,7 @@ class Handler(BaseHTTPRequestHandler):
             # 原生进度条上的模式按钮：只入队，等页面轮询 /api/mpvpos 时取走执行
             if u.path == "/api/progcmd":
                 c = str(d.get("cmd") or "")
-                if c in ("immersive", "fullscreen", "esc"):
+                if c in ("immersive", "fullscreen", "esc") or c.startswith("playmode:"):
                     PROG_CMD[0] = c
                 self.send_json({"ok": True, "queued": PROG_CMD[0]})
                 return

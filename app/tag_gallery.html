@@ -780,6 +780,11 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 #mpvbar .mbtn.play{width:38px;height:38px;background:var(--accent);color:#fff}
 #mpvbar .mbtn.play:hover{background:var(--accent);filter:brightness(1.08);color:#fff}
 #mpvbar .mbtn.play svg{width:16px;height:16px}
+/* 播放方式：一个按钮切三种状态（播放完停止 / 循环播放 / 顺序播放） */
+#mpvbar .mbtn svg.ic-mode-stop,#mpvbar .mbtn svg.ic-mode-loop,#mpvbar .mbtn svg.ic-mode-next{display:none}
+#mpvbar #mpvmode[data-mode="stop"] svg.ic-mode-stop,
+#mpvbar #mpvmode[data-mode="loop"] svg.ic-mode-loop,
+#mpvbar #mpvmode[data-mode="next"] svg.ic-mode-next{display:block}
 /* 播放/暂停、静音/有声图标随状态切换（选择器要盖过 .mbtn svg{display:block}） */
 #mpvbar .mbtn svg.ic-play,#mpvbar .mbtn svg.ic-muted{display:none}
 #mpvbar.paused .mbtn svg.ic-play{display:block}
@@ -2028,6 +2033,11 @@ body.trashview #reviewBar{display:none!important}
     <span class="mtime" id="mpvcur">00:00</span>
     <input id="mpvseek" type="range" min="0" max="100" value="0" step="0.01" aria-label="播放进度">
     <span class="mtime" id="mpvdur">00:00</span>
+    <button class="mbtn" id="mpvmode" data-mode="stop" title="播放方式：播放完停止（点击切换）" aria-label="播放方式" onclick="mpvModeCycle()">
+     <svg class="ic-line ic-mode-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2 13.4 12 5 17.8V6.2z"/><path d="M17.5 6v12"/></svg>
+     <svg class="ic-line ic-mode-loop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h11l-2.6-2.6"/><path d="M18 16H7l2.6 2.6"/></svg>
+     <svg class="ic-line ic-mode-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 11.5h7M4 16.5h5"/><path d="M15 10.5 21 14l-6 3.5z" fill="currentColor" stroke="none"/></svg>
+    </button>
     <div class="volwrap" id="volwrap">
      <button class="mbtn" id="mpvvol" title="静音/取消静音（滚轮也可调）" aria-label="静音" onclick="mpvVolToggle()"><svg class="ic-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><svg class="ic-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm11.6 3 2.4-2.4-1.2-1.2-2.4 2.4-2.4-2.4-1.2 1.2 2.4 2.4-2.4 2.4 1.2 1.2 2.4-2.4 2.4 2.4 1.2-1.2z"/></svg></button>
      <input id="mpvvolbar" type="range" min="0" max="100" step="1" value="100" aria-label="音量">
@@ -2506,6 +2516,41 @@ let mpvSeq=0,mpvSyncTimer=null,mpvPollTimer=null,mpvMuted=false,mpvLastVol=100;
    所以固定用网页这条横栏：播放/暂停、进度、音量、全屏都在，和界面风格也统一。 */
 let mpvCurrent=null,mpvCurrentTok=0,mpvDead=false,mpvDragging=false,mpvPollBusy=false;
 let mpvPauseUI=false,mpvPauseAt=0;   /* 乐观状态由点击独占，500ms 轮询不抢快速连点 */
+let mpvPlayMode='stop',mpvEofSeen=false,mpvEofAdvancing=false;
+try{const _pm=localStorage.getItem('photowall.mpvPlayMode');if(_pm==='stop'||_pm==='loop'||_pm==='next')mpvPlayMode=_pm}catch(e){}
+const MPV_MODE_ORDER=['stop','loop','next'];
+const MPV_MODE_LABEL={stop:'播放完停止',loop:'循环播放',next:'顺序播放'};
+function mpvModeUI(){
+ const b=$('mpvmode'),bar=$('mpvbar');
+ if(b){b.dataset.mode=mpvPlayMode;const lab=MPV_MODE_LABEL[mpvPlayMode];
+  const nxt=MPV_MODE_LABEL[MPV_MODE_ORDER[(MPV_MODE_ORDER.indexOf(mpvPlayMode)+1)%3]];
+  b.title='播放方式：'+lab+'（点击切换为'+nxt+'）';b.setAttribute('aria-label','播放方式：'+lab)}
+ if(bar)bar.dataset.mode=mpvPlayMode;
+}
+function mpvNextVideoIdx(from){
+ for(let i=from+1;i<shown.length;i++)if(isVideo(shown[i]))return i;
+ return -1;
+}
+function mpvEndedUI(){
+ mpvPauseUI=true;mpvPauseAt=Date.now();
+ const b0=$('mpvbar');if(b0)b0.classList.add('paused');
+ const st0=$('lbstat');if(st0)st0.textContent='播放已结束 · 点播放键重播';
+}
+function mpvSetPlayMode(m,silent){
+ if(!MPV_MODE_LABEL[m])return;
+ mpvPlayMode=m;
+ try{localStorage.setItem('photowall.mpvPlayMode',m)}catch(e){}
+ mpvModeUI();
+ if(mpvCurrent&&!mpvDead)mpvCmd('playmode',{mode:m});
+ if(!silent)toast('播放方式：'+MPV_MODE_LABEL[m]);
+ /* 已经停在片尾时切到顺序播放：直接接着放当前列表的下一部视频 */
+ if(m==='next'&&mpvEofSeen){
+  const ni=mpvNextVideoIdx(cur);
+  if(ni>=0){mpvEofSeen=false;mpvEofAdvancing=true;openLb(shown[ni].id)}
+ }
+}
+function mpvModeCycle(){const nxt=MPV_MODE_ORDER[(MPV_MODE_ORDER.indexOf(mpvPlayMode)+1)%3];mpvSetPlayMode(nxt)}
+mpvModeUI();
 let mpvOpenChain=Promise.resolve();   /* mpvopen 串行化：旧视频晚到也不能盖掉新视频 */
 function mpvFill(){const s=$('mpvseek');if(!s)return;
  const max=Math.max(0.1,parseFloat(s.max)||100),v=Math.max(0,(parseFloat(s.value)||0));
@@ -2562,6 +2607,7 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  const c=$('mpvcur'),d=$('mpvdur');
  if(c)c.textContent='00:00';if(d)d.textContent='00:00';
  mpvMuted=false;mpvLastVol=100;mpvCurrent=null;mpvDead=false;
+ mpvEofSeen=false;mpvEofAdvancing=false;
  try{fetch('/api/mpvclose',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}}
 function mpvCmd(c,extra){try{fetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify(Object.assign({cmd:c},extra||{}))}).catch(()=>{})}catch(e){}}
@@ -2624,6 +2670,14 @@ function bindVolSlider(){
    点下立刻翻转图标（乐观更新），不等 500ms 轮询回填，消除点击延迟感。 */
 function mpvPlayToggle(){
  if(mpvDead&&mpvCurrent){mpvDead=false;mpvOpen(mpvCurrent,mpvCurrentTok);return}
+ /* 播到片尾停住时点播放：从头重播（keep-open 下进程还在，单发 pause 翻不动） */
+ if(mpvEofSeen&&mpvCurrent){
+  mpvEofSeen=false;mpvPauseUI=false;mpvPauseAt=Date.now();
+  const bar0=$('mpvbar');if(bar0)bar0.classList.remove('paused');
+  seekA.t=0;seekA.at=performance.now();seekA.paused=false;seekA.hold=performance.now()+500;
+  const st0=$('lbstat');if(st0)st0.textContent='视频播放中 · 空格暂停';
+  mpvCmd('replay');return;
+ }
  const bar=$('mpvbar'),s=$('mpvseek');
  mpvPauseUI=!mpvPauseUI;mpvPauseAt=Date.now();
  /* 暂停瞬间按当前显示值冻结，恢复瞬间从这个值继续外推——不要让进度条倒回上一次轮询 */
@@ -2721,6 +2775,26 @@ function mpvPoll(){
     if(scrFull)toggleScreenFull(false);
     else if(immersive)setImmersive(false);
    }
+   else if(String(c).startsWith('playmode:'))mpvSetPlayMode(String(c).slice(9),true);
+  }
+  if(my!==mpvSeq||tk!==lbSeq)return;
+  /* 播到片尾：停止态留在最后一帧提示重播；顺序态按当前列表顺序切下一张；
+     循环播放由 mpv loop-file=inf 接管，不会走到 eof-reached。 */
+  const eofNow=!!j.eof;
+  if(eofNow){
+   if(!mpvEofSeen){
+    mpvEofSeen=true;
+    if(mpvPlayMode==='next'){
+     const ni=mpvNextVideoIdx(cur);
+     if(ni>=0&&!mpvEofAdvancing){mpvEofAdvancing=true;openLb(shown[ni].id);return}
+     if(ni<0)mpvEndedUI();
+    }else if(mpvPlayMode==='stop'){
+     mpvEndedUI();
+    }
+   }
+  }else if(mpvEofSeen){
+   mpvEofSeen=false;
+   const st1=$('lbstat');if(st1&&st1.textContent.indexOf('播放已结束')>=0)st1.textContent='视频播放中 · 空格暂停';
   }
   const s=$('mpvseek'),dur=$('mpvdur'),bar=$('mpvbar');
   /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内、或切视频后 1.2s 内先别覆盖
@@ -2744,7 +2818,7 @@ function mpvPoll(){
    seekA.paused=pausedNow;
   }
   /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
-  if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
+  if(bar&&Date.now()-mpvPauseAt>400){mpvPauseUI=eofNow?true:!!j.paused;bar.classList.toggle('paused',mpvPauseUI)}
   /* 音量也一起收：原生控制条上拖过音量后，网页这条滑块的图标/数值要跟着变，
      不然退出全屏看到的是旧值。读的是 mpv 真实 volume，不依赖谁转发。 */
   if(j.volume!==null&&j.volume!==undefined){
@@ -2782,7 +2856,7 @@ function progSync(wake){
     w:Math.round(r.width),h:Math.round(r.height),
     vw:window.innerWidth,vh:window.innerHeight,
     paused:!!mpvPauseUI,vol:(mpvMuted?0:(mpvLastVol||100)),
-    pos:seekNow(),dur:seekA.dur||0,pal:progPal()})}).catch(()=>{});
+    pos:seekNow(),dur:seekA.dur||0,pal:progPal(),mode:mpvPlayMode})}).catch(()=>{});
  }catch(e){}
 }
 async function mpvOpen(x,tok){
@@ -2795,6 +2869,7 @@ async function mpvOpen(x,tok){
  mpvPollBusy=false;
  volPopup(false);   /* 切视频先收起原生音量浮层，别留在旧位置 */
  mpvCurrent=x;mpvCurrentTok=tok;mpvDead=false;mpvPauseUI=false;mpvPauseAt=0;
+ mpvEofSeen=false;mpvEofAdvancing=false;
  const cEl=$('mpvcur'),dEl=$('mpvdur'),sEl=$('mpvseek');
  if(cEl)cEl.textContent='00:00';if(dEl)dEl.textContent='00:00';
  if(sEl){sEl.value=0;sEl.max=100;sEl.style.setProperty('--fill','0%')}
@@ -2811,7 +2886,7 @@ async function mpvOpen(x,tok){
   const r=await fetch('/api/mpvopen',{method:'POST',headers:{'Content-Type':'application/json'},
    /* 静音是 volume=0 实现的：新 mpv 进程默认 volume=100，不带过去就会
       "UI 还显示静音、下一个视频却有声"。把当前音量随 open 请求一起下发。 */
-   body:JSON.stringify({id:x.id,name:x.name,seq:my,volume:mpvMuted?0:mpvLastVol})});
+   body:JSON.stringify({id:x.id,name:x.name,seq:my,volume:mpvMuted?0:mpvLastVol,mode:mpvPlayMode})});
   if(tok!==lbSeq||my!==mpvSeq)return;
   const j=await r.json();
   if(tok!==lbSeq||my!==mpvSeq)return;

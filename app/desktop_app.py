@@ -875,6 +875,8 @@ class ProgressOverlay:
         self._vol = 100.0
         self._lastvol = 100.0     # 静音前的音量，点喇叭回来用
         self._paused = False
+        self._playmode = "stop"     # stop / loop / next：播放完停止、循环播放、顺序播放
+        self._lastPlaymode = None
         self._mode = None          # None / 'seek' / 'vol'
         self._pending = None       # 'play' / 'mute'：按下时记着，松手没移动才算点击
         self._shown = False
@@ -993,6 +995,12 @@ class ProgressOverlay:
         self._btnVol.ForeColor = Color.FromArgb(255, 240, 240, 240)
         win.Controls.Add(self._btnVol)
 
+        # 播放方式：一个按钮循环切换 播放完停止 / 循环播放 / 顺序播放，
+        # 位置和窗口进度条一致：总时长之后、音量图标之前。
+        self._btnMode = self._mkbtn("mode", 18, "sub")
+        self._btnMode.BackColor = bg
+        win.Controls.Add(self._btnMode)
+
         # 模式按钮：左「四角框」= 窗口满屏（沉浸）开关，右「显示器」= 屏幕全屏开关。
         # 清单第27条：两种模式各一个键，进入和退出用同一个图标（不做图标随状态切换），
         # 点一下由页面 toggle 状态，和网页顶栏那两个按钮走同一条路，避免两套状态。
@@ -1032,7 +1040,7 @@ class ProgressOverlay:
         # 一律先藏起来，等 _parts() 排好位置再放出来，任何情况下都不会露出生尺寸。
         for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._btnVol,
-                  self._btnImm, self._btnFull, self._vhit):
+                  self._btnMode, self._btnImm, self._btnFull, self._vhit):
             try:
                 c.Visible = False
             except Exception:
@@ -1040,7 +1048,8 @@ class ProgressOverlay:
 
         for c in (win, self._btnPrev, self._btnPlay, self._btnNext,
                   self._lblCur, self._lblDur, self._phit, self._track,
-                  self._fill, self._thumb, self._thumbIn, self._btnVol, self._vhit,
+                  self._fill, self._thumb, self._thumbIn, self._btnVol,
+                  self._btnMode, self._vhit,
                   self._vtrack, self._vfill, self._vthumb, self._vthumbIn,
                   self._btnImm, self._btnFull):
             try:
@@ -1274,6 +1283,26 @@ class ProgressOverlay:
                 g.DrawLine(pen, pt(7, 7), pt(17, 17))
                 g.DrawLine(pen, pt(17, 7), pt(7, 17))
                 pen.Dispose()
+            elif kind == "mode":
+                pen = Pen(col, Single(max(1.3, 1.9 * k)))
+                pen.StartCap = LineCap.Round
+                pen.EndCap = LineCap.Round
+                pen.LineJoin = LineJoin.Round
+                if self._playmode == "loop":
+                    # 循环播放：上下两条回环箭头
+                    g.DrawLines(pen, Array[PointF]([pt(7, 8), pt(17, 8), pt(14.5, 5.5)]))
+                    g.DrawLines(pen, Array[PointF]([pt(17, 16), pt(7, 16), pt(9.5, 18.5)]))
+                elif self._playmode == "next":
+                    # 顺序播放：列表 + 下一段三角
+                    g.DrawLine(pen, pt(4, 6.5), pt(13, 6.5))
+                    g.DrawLine(pen, pt(4, 11.5), pt(11, 11.5))
+                    g.DrawLine(pen, pt(4, 16.5), pt(9, 16.5))
+                    poly([(15, 10.5), (21, 14), (15, 17.5)])
+                else:
+                    # 播放完停止：播放三角 + 终止竖线
+                    g.DrawLines(pen, Array[PointF]([pt(5, 6), pt(13.5, 12), pt(5, 18), pt(5, 6)]))
+                    g.DrawLine(pen, pt(17.5, 6), pt(17.5, 18))
+                pen.Dispose()
         except Exception as e:
             self._log("glyph-fail %s %r" % (kind, e))
 
@@ -1300,7 +1329,7 @@ class ProgressOverlay:
             self._btnVol.BackColor = card
             self._btnVol.ForeColor = sub
             for b in (self._btnPrev, self._btnNext, self._btnImm, self._btnFull,
-                      ):
+                      self._btnMode):
                 b.BackColor = card
                 try:
                     b.Invalidate()
@@ -1378,7 +1407,8 @@ class ProgressOverlay:
             imm_x = full_x - b34 - gap          # 窗口满屏（四角框）
             vox = imm_x - gap - vw              # 音量条左端
             vbx = vox - vgap - b34              # 音量图标左端
-            dur_x = vbx - gap - tm              # 总时长左端
+            mbx = vbx - gap - b34               # 播放方式图标（总时长之后、音量之前）
+            dur_x = mbx - gap - tm              # 总时长左端
             track_w = max(40, dur_x - gap - x)
 
             self._phit.Location = self._point(x, 0)
@@ -1402,6 +1432,15 @@ class ProgressOverlay:
 
             self._lblDur.Location = self._point(dur_x, 0)
             self._lblDur.Size = self._size(tm, hgt)
+
+            self._btnMode.Location = self._point(mbx, mid(b34))
+            self._btnMode.Size = self._size(b34, b34)
+            if self._lastPlaymode is None or self._lastPlaymode != self._playmode:
+                self._lastPlaymode = self._playmode
+                try:
+                    self._btnMode.Invalidate()
+                except Exception:
+                    pass
 
             # 音量：34 的图标热区（视觉仍是裸图标）、音量条 76
             self._btnVol.Location = self._point(vbx, mid(b34))
@@ -1446,7 +1485,7 @@ class ProgressOverlay:
             # 排版完成，放行（构造时先藏起来，见 _build 里的说明）
             for c in (self._topline, self._btnPrev, self._btnPlay, self._btnNext,
                       self._lblCur, self._lblDur, self._phit, self._btnVol,
-                      self._btnImm, self._btnFull, self._vhit):
+                      self._btnMode, self._btnImm, self._btnFull, self._vhit):
                 if not c.Visible:
                     c.Visible = True
         except Exception as e:
@@ -1469,6 +1508,8 @@ class ProgressOverlay:
                 self._pending = "play"
             elif self._btnVol.Bounds.Contains(p):
                 self._pending = "mute"
+            elif getattr(self, "_btnMode", None) is not None and self._btnMode.Bounds.Contains(p):
+                self._pending = "mode"
             elif getattr(self, "_btnImm", None) is not None and self._btnImm.Bounds.Contains(p):
                 self._pending = "immersive"
             elif getattr(self, "_btnFull", None) is not None and self._btnFull.Bounds.Contains(p):
@@ -1516,6 +1557,24 @@ class ProgressOverlay:
                 self._parts(self._scale())
                 try:
                     self._on_volume(self._vol)
+                except Exception:
+                    pass
+            elif self._pending == "mode":
+                # 播放方式：本地先切图标，把目标状态交给页面统一保存并同步回 mpv
+                order = ("stop", "loop", "next")
+                try:
+                    nxt = order[(order.index(self._playmode) + 1) % 3]
+                except Exception:
+                    nxt = "loop"
+                self._playmode = nxt
+                self._lastPlaymode = nxt
+                try:
+                    self._btnMode.Invalidate()
+                except Exception:
+                    pass
+                try:
+                    if self._on_cmd:
+                        self._on_cmd("playmode:" + nxt)
                 except Exception:
                     pass
             elif self._pending == "immersive":
@@ -1731,10 +1790,13 @@ class ProgressOverlay:
             self._log("tick-fail %r" % (e,))
 
     # ---- 外部接口 ----
-    def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False, pal=None):
+    def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False, pal=None,
+               playmode="stop"):
         """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量 + 主题色。
         wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。
         pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。"""
+        if playmode in ("stop", "loop", "next"):
+            self._playmode = playmode
         self._vw = max(1.0, vw)
         self._dur = float(dur or 0)
         if self._mode != "seek":
