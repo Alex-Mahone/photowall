@@ -8634,12 +8634,20 @@ async function delCurrent(){const x=shown[cur];if(!x)return;
  if(delBusy)return;
  if(!await confirmDelete('删除这张图？\n\n'+x.name,1))return;
  delBusy=true;
+ const wasSim=!!SIM_SEL;
  try{
   const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:x.path})});
   const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
   toast('已送入回收站：'+x.name);
   DATA=DATA.filter(y=>y.id!==x.id);
   selected.delete(x.id);
+  if(wasSim){
+   /* 从相似组进来删的：删完回相似列表继续处理下一组，不留在只剩几张的空筛选里 */
+   clearSimFilter();
+   render({soft:true});updateBatch();filmSig='';
+   await refreshAfterDelete();
+   closeLb();openSimDup();return;
+  }
   /* 大图页删除：不退回预览页、也不播那张卡的删除动画，原地删掉并直接显示下一张。
      轻量重排只让后面的图挪位，不等 /api/files 回来；删光了才关灯箱。 */
   render({soft:true});
@@ -9200,6 +9208,7 @@ async function undoDelete(token){
  if(!j||!j.ok){toast('撤销失败：'+((j&&j.error)||'这笔删除已经结束'));refreshAfterDelete();return}
  const back=(j.back||[]).length;
  await refreshAfterDelete();
+ if($('dupDlg').classList.contains('show')&&$('dupSim').style.display!=='none')loadSimilar();
  toast('已撤销删除 '+back+' 张'+((j.failed||[]).length?('，'+j.failed.length+' 张没回来'):''));
 }
 /* ---------- 局域网临时分享 ---------- */
@@ -9275,6 +9284,7 @@ $('batchDel').onclick=async()=>{
  if(!selected.size||delBusy)return;
  if(!await confirmDelete('删除所选图片？',selected.size))return;
  delBusy=true;
+ const wasSim=!!SIM_SEL;
  try{
   const ids=[...selected].filter(id=>byId(id));
   const paths=ids.map(id=>byId(id).path).filter(Boolean);
@@ -9305,7 +9315,9 @@ $('batchDel').onclick=async()=>{
    toast('已删除 '+doneIds.length+' 张到回收站',{label:'撤销',keep:8000,fn:()=>undoDelete(j.token)});
   }
   schedulePurge(j.token);
-  refreshAfterDelete();
+  if(wasSim)clearSimFilter();
+  await refreshAfterDelete();
+  if(wasSim)openSimDup();
  }finally{delBusy=false}
 };
 /* 关窗口/刷新前把还没归档的那笔收尾（撤不回来了，但别留在暂存目录里） */
@@ -10884,6 +10896,17 @@ function setSimFilter(ids){
  const b=simChip();
  if(SIM_SEL){b.style.display='';b.textContent='🔍 相似组 '+SIM_SEL.size+' 张 ×'}else{b.style.display='none'}
  render();window.scrollTo(0,0);
+}
+function clearSimFilter(){
+ SIM_SEL=null;
+ const b=$('simChip');if(b)b.style.display='none';
+}
+/* 相似组里处理完（删掉多余那份）后回「重复文件 → 相似 / 连拍」列表继续看下一组；
+   sim_status 会按当前库过滤已删掉的图，只剩 1 张的组自动消失。 */
+function openSimDup(){
+ const dlg=$('dupDlg');dlg.classList.add('show');dlg.setAttribute('aria-hidden','false');
+ DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';
+ setDupTab('sim');
 }
 
 /* ---------- 整理页（独立弹窗，只放打标进度） ---------- */
