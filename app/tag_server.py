@@ -86,6 +86,7 @@ THUMBS = os.path.join(BASE_DIR, "thumbs")
 SMALLTHUMBS = os.path.join(BASE_DIR, "thumbs_small")
 RAWCACHE = os.path.join(BASE_DIR, "rawcache")
 PREVIEWS = os.path.join(BASE_DIR, "previews")   # 大图“能立刻显示”的预览缓存（长边 2200）
+EDIT_BACKUP_DIR = os.path.join(BASE_DIR, "edit_backups")   # 图片编辑前自动留的原件副本
 GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # 动图缩略（限尺寸/限帧数，WebP），悬停播放用，可删
 VIDCACHE = os.path.join(BASE_DIR, "vidcache")  # 视频转码预览缓存（H.264 MP4），可删，会按需重建
 VIDMETA = os.path.join(BASE_DIR, "videometa.json")  # 视频时长/编码/分辨率缓存
@@ -4992,6 +4993,195 @@ def image_bytes(path, full=False):
         return f.read(), mimetypes.guess_type(path)[0] or "application/octet-stream"
 
 
+# ---------- 基础图片编辑：裁剪 / 校正（拉直 + 旋转 + 翻转） ----------
+# 前端编排参数，后端按同一顺序在原始分辨率上重做：
+#   EXIF 摆正 -> 顺时针旋转 (rot + angle)°（expand 画布）-> 水平/垂直翻转 -> 按归一化裁剪框裁切
+# 写回原文件（先备份到 BASE_DIR/edit_backups），再清掉缩略图/预览缓存让界面刷新。
+EDIT_EXT_FMT = {
+    ".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP",
+    ".bmp": "BMP", ".tif": "TIFF", ".tiff": "TIFF", ".heic": "HEIF", ".heif": "HEIF",
+}
+
+
+def _edit_remove_file(fp):
+    try:
+        if os.path.exists(fp):
+            os.remove(fp)
+    except Exception:
+        pass
+
+
+def edit_image_file(path, d):
+    """按前端参数裁剪/校正图片并写回原文件。返回 {ok, id, w, h, mb, mt} 或 {ok:False, error}。"""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT:
+        return {"ok": False, "error": "视频不支持图片编辑"}
+    if ext in RAW_EXTS:
+        return {"ok": False, "error": "RAW 原片暂不支持直接编辑，请切到同名 JPEG（按 W）后再编辑"}
+    if ext == ".gif":
+        return {"ok": False, "error": "动图暂不支持裁剪/校正"}
+    if ext not in EDIT_EXT_FMT:
+        return {"ok": False, "error": "这种图片格式暂不支持编辑"}
+    tmp = None
+    try:
+        try:
+            rot = (int(round(float(d.get("rot") or 0) / 90.0)) * 90) % 360
+        except Exception:
+            rot = 0
+        try:
+            angle = max(-15.0, min(15.0, float(d.get("angle") or 0)))
+        except Exception:
+            angle = 0.0
+        flip_h = bool(d.get("flipH"))
+        flip_v = bool(d.get("flipV"))
+        crop = d.get("crop") or {}
+        try:
+            cx = max(0.0, min(1.0, float(crop.get("x", 0))))
+            cy = max(0.0, min(1.0, float(crop.get("y", 0))))
+            cw = max(0.001, min(1.0, float(crop.get("w", 1))))
+            ch = max(0.001, min(1.0, float(crop.get("h", 1))))
+        except Exception:
+            return {"ok": False, "error": "裁剪参数无效"}
+        cx = min(cx, 1.0 - 0.001)
+        cy = min(cy, 1.0 - 0.001)
+        cw = min(cw, 1.0 - cx)
+        ch = min(ch, 1.0 - cy)
+
+        src = Image.open(path)
+        try:
+            try:
+                exif = src.getexif()
+            except Exception:
+                exif = None
+            try:
+                icc = src.info.get("icc_profile")
+            except Exception:
+                icc = None
+            im = ImageOps.exif_transpose(src)
+            im.load()
+            has_alpha = "A" in im.getbands() or (im.mode == "P" and "transparency" in im.info)
+            im = im.convert("RGBA" if (has_alpha and ext in (".png", ".webp")) else "RGB")
+        finally:
+            try:
+                src.close()
+            except Exception:
+                pass
+
+        # 1) 旋转（顺时针 deg，Pillow 正角为逆时针）
+        deg = (rot + angle) % 360.0
+        if abs(angle) < 1e-6 and rot % 90 == 0:
+            if rot == 90:
+                im = im.transpose(Image.Transpose.ROTATE_270)
+            elif rot == 180:
+                im = im.transpose(Image.Transpose.ROTATE_180)
+            elif rot == 270:
+                im = im.transpose(Image.Transpose.ROTATE_90)
+        elif abs(deg) > 1e-6:
+            fill = (0, 0, 0, 0) if im.mode == "RGBA" else (0, 0, 0)
+            im = im.rotate(-deg, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=fill)
+
+        # 2) 翻转（作用在旋转后的整张扩展画布上，和前端一致）
+        if flip_h:
+            im = ImageOps.mirror(im)
+        if flip_v:
+            im = ImageOps.flip(im)
+
+        # 3) 按归一化坐标裁剪（相对校正后的扩展画布）
+        wc, hc = im.size
+        left = max(0, min(wc - 1, int(round(cx * wc))))
+        top = max(0, min(hc - 1, int(round(cy * hc))))
+        right = max(left + 1, min(wc, int(round((cx + cw) * wc))))
+        bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
+        if (left, top, right, bottom) != (0, 0, wc, hc):
+            im = im.crop((left, top, right, bottom))
+
+        fmt = EDIT_EXT_FMT[ext]
+        fmt_kw = {}
+        if fmt == "JPEG":
+            if im.mode != "RGB":
+                im = im.convert("RGB")
+            fmt_kw = {"quality": 95, "subsampling": 0, "optimize": True}
+        elif fmt == "PNG":
+            fmt_kw = {"compress_level": 6}
+        elif fmt == "WEBP":
+            fmt_kw = {"quality": 95, "method": 4}
+        elif fmt == "HEIF":
+            if im.mode not in ("RGB", "RGBA"):
+                im = im.convert("RGB")
+            fmt_kw = {"quality": 92}
+        elif fmt == "TIFF":
+            fmt_kw = {"compression": "tiff_lzw"}
+
+        save_kw = dict(fmt_kw)
+        if exif is not None:
+            try:
+                exif[274] = 1           # 像素已摆正，Orientation 必须重置，否则会被再转一次
+                save_kw["exif"] = exif.tobytes()
+            except Exception:
+                pass
+        if icc:
+            save_kw["icc_profile"] = icc
+
+        # 写前备份原件（放程序数据目录，不进图库）
+        try:
+            os.makedirs(EDIT_BACKUP_DIR, exist_ok=True)
+            bk = os.path.join(EDIT_BACKUP_DIR, "%s_%s%s" % (
+                fid(path), time.strftime("%Y%m%d-%H%M%S"), ext))
+            if not os.path.exists(bk):
+                shutil.copy2(path, bk)
+        except Exception:
+            pass
+
+        tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+        try:
+            im.save(tmp, fmt, **save_kw)
+        except Exception:
+            # 个别格式不接受 exif/icc，退回不带元数据保存
+            im.save(tmp, fmt, **fmt_kw)
+        os.replace(tmp, path)
+        tmp = None
+
+        fk = fid(path)
+        # 清缓存：缩略图、HEIC 预览、尺寸/原图尺寸缓存、文件列表 JSON 缓存
+        try:
+            _edit_remove_file(os.path.join(THUMBS, fk + ".jpg"))
+            make_thumb(path)
+            with _dims_lock:
+                _dims.pop(fk, None)
+            dim_of(path)
+            save_dims()
+        except Exception:
+            pass
+        try:
+            _origd[fk] = (int(im.size[0]), int(im.size[1]))
+            save_origd()
+        except Exception:
+            pass
+        try:
+            for fp in glob.glob(os.path.join(PREVIEWS, fk + "_v*.jpg")):
+                _edit_remove_file(fp)
+        except Exception:
+            pass
+        try:
+            stale = [k for k in list(_EXIF_CACHE.keys()) if k and k[0] == path]
+            for k in stale:
+                _EXIF_CACHE.pop(k, None)
+        except Exception:
+            pass
+        try:
+            _invalidate_files()
+        except Exception:
+            pass
+        return {"ok": True, "id": fk, "w": int(im.size[0]), "h": int(im.size[1]),
+                "mb": round(os.path.getsize(path) / 1048576, 2),
+                "mt": int(os.path.getmtime(path))}
+    except Exception as e:
+        if tmp:
+            _edit_remove_file(tmp)
+        traceback.print_exc()
+        return {"ok": False, "error": "保存失败：%s" % e}
+
+
 # ---------- 导入照片：外部文件夹 → 整理库的四个目录 ----------
 # 归类规则（界面上的说明与这里一一对应）：
 #   图片带相机 EXIF（厂商/机型）      -> 01_拍摄照片/<年>/<年-月>
@@ -8329,6 +8519,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "bad json"}, code=400)
                 return
             self.send_json(move_back(d.get("pairs") or []))
+            return
+        if u.path == "/api/edit_image":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            p = IDMAP.get(str(d.get("id") or ""))
+            if not p or p not in PATHSET or not os.path.isfile(p):
+                self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
+                return
+            self.send_json(edit_image_file(p, d))
             return
         if u.path == "/api/delete":
             d = json.loads(body)
