@@ -11691,7 +11691,10 @@ async function edSave(){
    await refreshAfterDelete();
    render();
    const it=byId(id);
-   if($('lb').classList.contains('show')&&it){filmSig='';openLb(id)}
+   if($('lb').classList.contains('show')&&it){
+    try{EXIF_CACHE.delete(id);EXIF_MORE.delete(id)}catch(_){}
+    filmSig='';openLb(id);
+   }
   }catch(e2){console.warn('refresh after edit failed',e2)}
  }catch(err){
   ED.busy=false; btn.disabled=false; btn.textContent='保存'; cancel.disabled=false; reset.disabled=false;
