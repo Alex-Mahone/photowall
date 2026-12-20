@@ -1710,7 +1710,9 @@ html.morecolor .imp-counts b{color:var(--c)}
    以前整页一起滚，翻到 2016 那几年就看不到自己还差多少张了 */
 .toolspage{width:min(660px,94vw);max-height:86vh;display:flex;flex-direction:column}
 .toolspage .imp-body{flex:1;min-height:0;padding:0;overflow:hidden;display:flex;flex-direction:column;gap:0}
-#dupDlg .imp-body{flex:1;min-height:0}
+#dupDlg .imp-body{flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.3) transparent}
+/* WebView2 新版默认用悬浮滚动条：不滚就完全看不见；这里用标准 scrollbar-width/color 强制常显一条细滚动条 */
+:root[data-theme="dark"] #dupDlg .imp-body{scrollbar-color:rgba(255,255,255,.34) transparent}
 .tp-top{padding:15px 18px 0}
 .tp-num{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
 .tp-num .pg-big{font-size:38px;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
