@@ -931,6 +931,7 @@ class ProgressOverlay:
         self._lastActive = 0.0
         self._insideSince = None   # 光标一直停在条上的起点，用来做"挂着不动也收"
         self._lastUpd = 0.0        # 上一次收到页面 update 的时间：页面不推了就说明不该显示
+        self._localPauseAt = 0.0   # 原生条上刚按过播放/暂停的时间：这段时间不让页面旧状态回盖
         self._pal = None           # 页面推来的主题色 {'card','fg','sub','border','accent'}
         self._geom = (0, 0, 0, 0)
         self._last = None
@@ -1596,11 +1597,17 @@ class ProgressOverlay:
                 except Exception:
                     pass
             elif self._pending == "play":
+                now = time.time()
                 was_paused = self._paused
-                self._paused = not self._paused
-                if was_paused:
-                    # 从暂停恢复：以当前画面进度为新的外推起点
-                    self._lastUpd = time.time()
+                if not was_paused:
+                    # 暂停瞬间先按当前显示值冻结，别倒回上一次页面推送的 _pos（会回跳一下）
+                    if self._mode != "seek" and self._dur > 0:
+                        self._pos = min(self._dur, self._pos + max(0.0, now - self._lastUpd))
+                    self._paused = True
+                else:
+                    self._paused = False
+                self._lastUpd = now
+                self._localPauseAt = now
                 self._parts(self._scale())
                 try:
                     self._on_play()
@@ -1854,11 +1861,20 @@ class ProgressOverlay:
         pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。"""
         if playmode in ("stop", "loop", "next"):
             self._playmode = playmode
+        now = time.time()
+        local_hold = (now - self._localPauseAt) <= 1.2
         self._vw = max(1.0, vw)
         self._dur = float(dur or 0)
         if self._mode != "seek":
-            self._pos = float(pos or 0)
-        self._paused = bool(paused)
+            npos = float(pos or 0)
+            # 原生条刚切过播放/暂停，页面要等下一次 /api/mpvpos 才追上新状态：
+            # 这段窗口里别让页面旧状态把进度拉回去或让暂停条继续往前跑。
+            if not local_hold:
+                self._pos = npos
+            elif (not self._paused) and npos > self._pos:
+                self._pos = npos
+        if not local_hold:
+            self._paused = bool(paused)
         if self._mode != "vol":
             try:
                 v = float(vol if vol is not None else 100)
