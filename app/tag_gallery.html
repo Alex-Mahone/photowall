@@ -1541,7 +1541,7 @@ body.devdrag *{cursor:move!important}
    批量栏的「删除所选」→ 落在它正上方；都没有时回退到屏幕底部中间。
    位置由 confirmDelete 量按钮后写进 --dcx / --dcy（或 --dctop）；遮罩保留但全透明，
    仍能点空白处取消、Esc 取消。 */
-.dlgmask{position:fixed;inset:0;z-index:210;display:none;background:transparent}
+.dlgmask{position:fixed;inset:0;z-index:400;display:none;background:transparent}   /* 必须压在重复文件/对比等弹窗（z-index 215/260）之上，否则确认条被挡住像点了没反应 */
 .dlgmask.show{display:block}
 .dlgbox{position:absolute;left:var(--dcx,50%);bottom:var(--dcy,76px);transform:translateX(-50%);
   display:flex;gap:7px;align-items:center;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;
@@ -5868,7 +5868,7 @@ function closeCmp(){
 async function cmpDelete(side){
  if(!CMP||CMP_BUSY)return;
  const it=side==='A'?CMP.a:CMP.b;
- if(!await confirmDelete('把这一份送进回收站？\n\n'+it.name,1))return;
+ if(!await confirmDelete('把这一份送进回收站？\n\n'+it.name,1,{anchor:$(side==='A'?'cmpADel':'cmpBDel')}))return;
  CMP_BUSY=true;
  try{
   const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:it.path})});
@@ -5888,7 +5888,7 @@ async function cmpDelete(side){
 async function dupDelete(){
  if(DUP_TAB!=='same')return;   /* 相似 tab 下这一栏不干活：勾选属于「完全相同」 */
  if(!DUP_SEL.size||DUP_BUSY)return;
- if(!await confirmDelete('把勾选的 '+DUP_SEL.size+' 个重复文件送进回收站？',DUP_SEL.size))return;
+ if(!await confirmDelete('把勾选的 '+DUP_SEL.size+' 个重复文件送进回收站？',DUP_SEL.size,{anchor:$('dupDel')}))return;
  DUP_BUSY=true;syncDupFoot();
  const paths=[...DUP_SEL];let okN=0,failN=0,firstErr='';
  try{
