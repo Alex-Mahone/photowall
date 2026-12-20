@@ -10892,6 +10892,14 @@ function simChip(){
  return b;
 }
 function setSimFilter(ids){
+ /* 相似组经常跨文件夹（比如 01_拍摄照片 里两张 + 03_网络素材 里一张代理图）。
+    进组前先清掉原有文件夹/相册/标签/评分/搜索等筛选，否则组里不在当前目录的图会被筛掉，
+    顶部写着 3 张、墙上却只有 2 张。 */
+ resetFilterConditions();setSearchQuiet('');
+ folderFilter='';cat='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;
+ noAlbumOnly=false;smartFilter='';groupFilter='';groupFilterLabel='';tagFilter='';
+ const nac=$('rvState');if(nac)nac.style.display='none';
+ syncSelLabels();syncFilterState();buildChips();syncTreeSel();renderAlbums();renderSmart();
  SIM_SEL=(ids&&ids.length)?new Set(ids):null;
  const b=simChip();
  if(SIM_SEL){b.style.display='';b.textContent='🔍 相似组 '+SIM_SEL.size+' 张 ×'}else{b.style.display='none'}
