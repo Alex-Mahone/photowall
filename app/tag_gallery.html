@@ -2789,7 +2789,7 @@ function mpvFit(x){
 function mpvPoll(){
  if(mpvPollBusy)return;
  mpvPollBusy=true;
- const my=mpvSeq,tk=lbSeq;
+ const my=mpvSeq,tk=lbSeq,sentAt=performance.now();
  fetch('/api/mpvpos').then(r=>r.json()).then(j=>{
   /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
   if(my!==mpvSeq||tk!==lbSeq)return;
@@ -2848,7 +2848,10 @@ function mpvPoll(){
       以前每 500ms 直接把基准改成轮询拿到的 time（响应有延迟、时间戳取的是收包时刻），
       进度条会每隔半秒往后抽一下；平时继续用 rAF 平滑外推，不重置。 */
    if(wasDur<=0||oldPaused||pausedNow||pausedNow!==oldPaused||Math.abs(realT-pred)>0.35){
-    seekA.t=realT;seekA.at=nowP;
+    /* 后端返回的是请求处理期间采到的 time-pos；用请求中点而不是收包时刻做锚点，
+       避免每次轮询都把进度条的基准往后拖半个延迟，造成回跳/抽搐。 */
+    const rtt=Math.min(0.25,Math.max(0,nowP-sentAt)/1000);
+    seekA.t=realT;seekA.at=nowP-rtt*500;
    }
    seekA.dur=newDur;
    if(s&&Math.abs((parseFloat(s.max)||0)-newDur)>0.001)s.max=String(newDur);

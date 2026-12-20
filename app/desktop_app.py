@@ -1117,7 +1117,9 @@ class ProgressOverlay:
         # 自动隐藏靠全局光标轮询：鼠标事件在 mpv 画面里根本到不了这边，
         # 只能自己看光标位置有没有在动。
         self._timer = Timer()
-        self._timer.Interval = 120
+        # 30fps：原生进度条要在两次 500ms 页面更新之间按时间外推，
+        # 120ms 一跳仍然能看出"一抽一抽"；33ms 才能连续走。
+        self._timer.Interval = 33
         self._timer.Tick += self._tick
         try:
             self._timer.Start()
@@ -1459,7 +1461,12 @@ class ProgressOverlay:
             cy = (hgt - bar) // 2
             self._track.Location = self._point(0, cy)
             self._track.Size = self._size(track_w, bar)
-            frac = 0.0 if self._dur <= 0 else max(0.0, min(1.0, self._pos / self._dur))
+            # 页面每 500ms 推一次 pos；两次推送之间按真实时间外推，否则进度条只会
+            # 每半秒往前跳一格（看着像抽搐）。拖动进度条/暂停时不外推。
+            pos = float(self._pos)
+            if self._mode != "seek" and not self._paused and self._dur > 0:
+                pos = min(self._dur, max(0.0, pos + max(0.0, time.time() - self._lastUpd)))
+            frac = 0.0 if self._dur <= 0 else max(0.0, min(1.0, pos / self._dur))
             fw = max(0, int(round(track_w * frac)))
             self._fill.Location = self._point(0, cy)
             self._fill.Size = self._size(fw, bar)
@@ -1513,7 +1520,7 @@ class ProgressOverlay:
             self._btnFull.Location = self._point(full_x, mid(b34))
             self._btnFull.Size = self._size(b34, b34)
 
-            self._lblCur.Text = self._fmt(self._pos)
+            self._lblCur.Text = self._fmt(pos)
             self._lblDur.Text = self._fmt(self._dur)
             self._btnVol.Text = self.IC_MUTE if self._vol <= 0.5 else self.IC_VOL
             # 播放键的三角/双竖只在状态真变了时重画，避免每秒无谓重绘
@@ -1589,7 +1596,11 @@ class ProgressOverlay:
                 except Exception:
                     pass
             elif self._pending == "play":
+                was_paused = self._paused
                 self._paused = not self._paused
+                if was_paused:
+                    # 从暂停恢复：以当前画面进度为新的外推起点
+                    self._lastUpd = time.time()
                 self._parts(self._scale())
                 try:
                     self._on_play()
@@ -1649,6 +1660,9 @@ class ProgressOverlay:
     def _seek_at(self, px):
         try:
             self._pos = self._frac(px, self._phit) * max(0.0, self._dur)
+            # 拖动/松手后从当前位置重新起算外推，否则会拿松手前旧的 _lastUpd
+            # 一路外推到片尾（或倒回旧位置）。
+            self._lastUpd = time.time()
             self._parts(self._scale())
             self._on_seek(self._frac(px, self._phit), self._dur)
         except Exception:
