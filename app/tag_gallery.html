@@ -11505,7 +11505,7 @@ function edAutoCrop(){
 }
 function edCanvasDims(){
  const th=((ED.rot+ED.angle)*Math.PI)/180, c=Math.abs(Math.cos(th)), s=Math.abs(Math.sin(th));
- return [Math.max(1,Math.ceil(ED.bw*c+ED.bh*s)), Math.max(1,Math.ceil(ED.bw*s+ED.bh*c))];
+ return [Math.max(1,Math.ceil(ED.bw*c+ED.bh*s-1e-6)), Math.max(1,Math.ceil(ED.bw*s+ED.bh*c-1e-6))];
 }
 function edRender(){
  if(!ED.open||!ED.img)return;
@@ -11656,7 +11656,7 @@ function openEditor(x){
   if(!img.naturalWidth||!img.naturalHeight){$('emLoading').textContent='图片载入失败';return}
   ED.img=img; ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
   $('emLoading').style.display='none';
-  $('emCanvasWrap').style.display='';
+  $('emCanvasWrap').style.display='block';
   edRender(); edPaintCrop();
  };
  img.onerror=()=>{if(!ED.open||tok!==ED.loadTok)return; $('emLoading').textContent='图片载入失败，请关闭后重试'};
