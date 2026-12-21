@@ -2870,8 +2870,9 @@ def _build_files_json(scope):
         _eh = _EDIT_HIST.get(fk) or []
         _edn = 0
         for _v in _eh:
-            if _v.get("kind") != "original":
+            if (_v.get("kind") or "edit") == "edit":
                 _edn += 1
+        _erev = len(_eh)
         items.append({
             "id": fk,
             "name": os.path.basename(p),
@@ -2897,6 +2898,7 @@ def _build_files_json(scope):
             "near": (gv.get("near", "") if isinstance(gv, dict) else ""),
             "edited": _edn > 0,
             "editN": _edn,
+            "rev": _erev,
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
@@ -5326,6 +5328,24 @@ def migrate_legacy_edit_backups():
             traceback.print_exc()
 
 
+def _hist_current_state(hist, idx=None):
+    """返回当前生效的历史状态索引：末尾若是恢复记录，沿 from 链追到它恢复到的版本。"""
+    hist = hist or []
+    if not hist:
+        return -1
+    cur = len(hist) - 1 if idx is None else int(idx)
+    seen = set()
+    while 0 <= cur < len(hist) and (hist[cur].get("kind") or "edit") == "restore":
+        if cur in seen:
+            break
+        seen.add(cur)
+        fi = hist[cur].get("from")
+        if not isinstance(fi, int) or not (0 <= fi < cur):
+            break
+        cur = fi
+    return cur
+
+
 def edit_history_payload(fk):
     _hist_ensure_loaded()
     p = IDMAP.get(fk)
@@ -5337,25 +5357,26 @@ def edit_history_payload(fk):
     if not hist:
         return {"ok": True, "id": fk, "name": os.path.basename(p),
                 "edited": False, "editN": 0, "versions": []}
-    last = len(hist) - 1
+    cur_idx = _hist_current_state(hist, len(hist) - 1)
     out = []
     editn = 0
     for i, v in enumerate(hist):
         kind = v.get("kind") or "edit"
-        if kind != "original":
+        # 恢复记录只作为内部链节点保留（用于继续反向恢复和重算），不在版本列表里显示成重复版本
+        if kind == "restore":
+            continue
+        if kind == "edit":
             editn += 1
         ts = int(v.get("ts") or 0)
         lbl = v.get("label") or ("原始版本" if kind == "original" else "第%d次编辑" % i)
         summ = v.get("summary") or ("原始版本" if kind == "original" else "编辑")
-        if kind == "restore" and summ == lbl:
-            summ = "恢复为「%s」的内容" % (v.get("fromLabel") or "历史版本")
         out.append({
             "i": i, "kind": kind,
             "seq": int(v.get("seq") or (0 if kind == "original" else i)),
             "label": lbl,
             "summary": summ,
             "ts": ts, "w": int(v.get("w") or 0), "h": int(v.get("h") or 0),
-            "mb": float(v.get("mb") or 0), "current": i == last,
+            "mb": float(v.get("mb") or 0), "current": i == cur_idx,
             "from": v.get("from"), "ops": v.get("ops"),
             "url": "/editver/%s/%d?t=%d" % (fk, i, ts),
             "thumb": "/editver/%s/%d?t=%d&w=260" % (fk, i, ts),
@@ -5704,7 +5725,7 @@ def edit_image_file(path, d):
         # 新架构：编辑过程只记参数；中间版本不再存整张图副本，当前版本就是整理库里的文件
         out_w, out_h = int(im.size[0]), int(im.size[1])
         mb = _hist_file_mb(path)
-        seq = _hist_next_seq(hist)
+        seq = sum(1 for v in hist if (v.get("kind") or "edit") == "edit") + 1
         summary = _hist_summary(ops)
         hist.append({"kind": "edit", "seq": seq, "label": "第%d次编辑" % seq,
                      "ts": int(time.time()), "w": out_w, "h": out_h, "mb": mb,
@@ -5715,10 +5736,11 @@ def edit_image_file(path, d):
             save_edit_history()
 
         _edit_refresh_caches(path, fk, out_w, out_h)
-        editn = sum(1 for v in hist if (v.get("kind") or "edit") != "original")
+        editn = sum(1 for v in hist if (v.get("kind") or "edit") == "edit")
+        vcnt = sum(1 for v in hist if (v.get("kind") or "edit") != "restore")
         return {"ok": True, "id": fk, "w": out_w, "h": out_h, "mb": mb,
                 "mt": int(os.path.getmtime(path)), "edited": True, "editN": editn,
-                "versions": len(hist)}
+                "versions": vcnt}
     except Exception as e:
         if tmp:
             _edit_remove_file(tmp)
@@ -5743,7 +5765,7 @@ def edit_restore_version(path, index):
         return {"ok": False, "error": "版本参数无效"}
     if idx < 0 or idx >= len(hist):
         return {"ok": False, "error": "版本不存在"}
-    if idx == len(hist) - 1:
+    if _hist_current_state(hist, len(hist) - 1) == _hist_current_state(hist, idx):
         return {"ok": False, "error": "已经是当前版本"}
     v = hist[idx]
     src = _hist_abs(v.get("file")) if v.get("file") else ""
@@ -5779,10 +5801,11 @@ def edit_restore_version(path, index):
             _EDIT_HIST[fk] = hist
             save_edit_history()
         _edit_refresh_caches(path, fk, w, h)
-        editn = sum(1 for x in hist if (x.get("kind") or "edit") != "original")
+        editn = sum(1 for x in hist if (x.get("kind") or "edit") == "edit")
+        vcnt = sum(1 for x in hist if (x.get("kind") or "edit") != "restore")
         return {"ok": True, "id": fk, "w": w, "h": h, "mb": mb,
                 "mt": int(os.path.getmtime(path)), "edited": True, "editN": editn,
-                "from": idx, "versions": len(hist)}
+                "from": idx, "versions": vcnt}
     except Exception as e:
         if tmp:
             _edit_remove_file(tmp)

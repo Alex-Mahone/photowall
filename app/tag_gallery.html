@@ -2043,7 +2043,7 @@ body.trashview #reviewBar{display:none!important}
         <div class="eh-stage"><img id="ehImg" alt=""></div>
         <div class="eh-meta" id="ehMeta"></div>
         <div class="eh-foot">
-          <div class="eh-note">恢复会新增一条恢复记录；中间过程按编辑参数即时重算，原始版本始终保留。</div>
+          <div class="eh-note">恢复到历史版本后当前状态切到该版本，不会新增重复版本；中间过程按编辑参数即时重算，原始版本始终保留。</div>
           <button type="button" class="eh-btn" id="ehRestore" disabled>恢复到此版本</button>
         </div>
       </div>
@@ -2698,7 +2698,11 @@ function editRevQuery(id){
  if(_revSrc!==DATA||_revLen!==DATA.length){
   _revSrc=DATA;_revLen=DATA.length;_revMap=new Map();
   for(const x of DATA){
-   if(x&&x.edited)_revMap.set(x.id,'&m='+(+x.mt||+x.ct||0)+'-'+(+x.editN||0));
+   if(x&&x.edited){
+   let q='&m='+(+x.mt||+x.ct||0)+'-'+(+x.editN||0);
+   if(x.rev!==undefined&&x.rev!==null)q+='-'+x.rev;
+   _revMap.set(x.id,q);
+  }
   }
  }
  return _revMap.get(id)||'';
@@ -12041,13 +12045,13 @@ async function ehRestore(){
   return;
  }
  ehClearArm();
- const id=EH.id,idx=EH.sel,tok=EH.tok;
+ const id=EH.id,idx=(v.i!==undefined?v.i:EH.sel),tok=EH.tok;
  EH.busy=true;btn.disabled=true;btn.textContent='正在恢复…';
  try{
   const r=await fetch('/api/edit_restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,index:idx})});
   const j=await r.json().catch(()=>null);
   if(!j||!j.ok)throw new Error((j&&j.error)||'恢复失败');
-  toast('已恢复到「'+(v.label||('版本 '+(idx+1)))+'」');
+  toast('已恢复到「'+(v.label||('版本 '+(EH.sel+1)))+'」');
   CACHE_EPOCH=String(Date.now());
   try{
    await refreshAfterDelete();
