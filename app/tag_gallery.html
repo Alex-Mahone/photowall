@@ -1836,6 +1836,7 @@ body.trashview #reviewBar{display:none!important}
 .tp-btn{height:26px;padding:0 10px;border:1px solid var(--border);background:transparent;color:var(--fg);border-radius:8px;font-size:11.5px;cursor:pointer}
 .tp-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .tp-btn.danger{color:var(--danger);border-color:var(--danger)}
+.tp-btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .tp-btn[disabled]{opacity:.45;cursor:default}
 .tr-batch{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--sub);margin:6px 0 0}
 .sim-group{display:flex;gap:7px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:7px}
@@ -2355,14 +2356,15 @@ body.trashview #reviewBar{display:none!important}
     </div>
    </div>
    <div class="tp-acts">
-    <button id="pgRate" class="tp-btn">只看未评分</button>
-    <button id="pgReviewNoAlbum" class="tp-btn">只看未入相册</button>
+    <button id="pgRate" class="tp-btn" type="button" aria-pressed="false">只看未评分</button>
+    <button id="pgReviewNoAlbum" class="tp-btn" type="button" aria-pressed="false">只看未入相册</button>
+    <button id="pgNoTag" class="tp-btn" type="button" aria-pressed="false">只看未打标签</button>
     <span class="grow"></span>
-    <button id="pgReview" class="tp-btn primary">开始整理未打标</button>
+    <button id="pgReview" class="tp-btn primary" type="button">开始整理未打标</button>
    </div>
-   <div class="tp-tip">点下面的年份直接筛到那一年。进大图后：<kbd>1</kbd>–<kbd>5</kbd> 打星并自动下一张 ·
-    <kbd>T</kbd> 打标签 · <kbd>空格</kbd> 下一张 · <kbd>Esc</kbd> 退出。<br>
-    「只看未入相册」不跳大图，只把墙筛成还没归到任何相册的图，<kbd>Esc</kbd> 退出筛选。</div>
+   <div class="tp-tip">三个条件可以叠加：未评分、未入相册、未打标签；已打标签即视为整理好。点条件后可继续多选，按 <kbd>Esc</kbd> 或右上角 × 回照片墙查看。<br>
+    点下面的年份直接筛到那一年。进大图后：<kbd>1</kbd>–<kbd>5</kbd> 打星并自动下一张 ·
+    <kbd>T</kbd> 打标签 · <kbd>空格</kbd> 下一张 · <kbd>Esc</kbd> 只关大图；点左下角「退出整理」结束。</div>
    <div class="tp-yh"><span>年份</span><span>已打标 / 文件数</span></div>
    <div id="pgYears" class="tp-years"></div>
   </div>
@@ -4517,8 +4519,8 @@ window.addEventListener('resize',()=>{if($('scopeInfo'))updateScopeInfo()});
    之前选中的图已经不在眼前，保留下来只会让批量条的数字莫名其妙。 */
 function scopeStateKey(){
  const q=($('q')?.value||'').trim();
- const rates=[...document.querySelectorAll('#fRatingPop [data-rate]')].filter(b=>b.checked).map(b=>b.dataset.rate).sort().join(',');
- return [folderFilter,albumFilter,albumUnfiled?1:0,smartFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),TAG_MODE,DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
+ const rates=[...RATE_SEL].sort().join(',');
+ return [folderFilter,albumFilter,albumUnfiled?1:0,noAlbumOnly?1:0,smartFilter,cat,q,[...multiSet('fSize')].sort().join(','),[...multiSet('fExt')].sort().join(','),[...DEV_SEL].sort().join(','),[...LOC_SEL].sort().join(','),$('fNote').value,[...TAG_SEL].sort().join(','),TAG_MODE,DATE_SEL.y+'~'+DATE_SEL.m,rates,groupFilter].join('|');
 }
 let lastScopeKey=null;
 /* 首屏加载中：后端第一次 /api/files 要把整库 7000 多个文件逐个 stat 一遍（约 1.5 秒），
@@ -4541,7 +4543,7 @@ function wallMatch(x,q,albumNone,opt){
   if(!(albumMap[x.id]||[]).some(id=>aset.has(id)))return false;
  }
  if(albumUnfiled&&(albumMap[x.id]||[]).length)return false;
- if((albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
+ if(!(opt&&opt.skipNoAlbum)&&(albumNone||noAlbumOnly)&&(albumMap[x.id]||[]).length)return false;
  if(!passFilter(x,opt))return false;
  if(isPairedRaw(x))return false;
  if(smartFilter&&!smartKinds(x).includes(smartFilter))return false;
@@ -4592,17 +4594,22 @@ function render(opt){
  const sc=$('smartChip'),smc=smartCat(smartFilter);
  if(smc){sc.style.display='';sc.textContent='✦ 智能分类：'+smc.label+' ×'}else sc.style.display='none';
  const nac=$('rvState');
- const untagged=[...TAG_SEL].includes(TAG_NONE);
+ const quickLabels=reviewQuickLabels();
  if(nac){
-  if(noAlbumOnly)      {nac.style.display='';nac.textContent='🖼 未入相册 '+shown.length.toLocaleString()+' ×'}
-  else if(REVIEW&&untagged){nac.style.display='';nac.textContent='🏷 未打标 '+shown.length.toLocaleString()+' ×'}
-  else{nac.style.display='none'}
+  if(quickLabels.length){
+   const label=quickLabels.length>1?('整理筛选 '+quickLabels.length+' 项'):quickLabels[0];
+   nac.style.display='';
+   nac.textContent=label+' '+shown.length.toLocaleString()+' ×';
+   nac.title='当前叠加：'+quickLabels.join('、')+'（点击清除这些整理筛选）';
+  }else{nac.style.display='none';nac.removeAttribute('title')}
  }
  syncReviewEntry();
+ if(typeof syncReviewBar==='function')syncReviewBar();
  const rh=$('rvHint');
  if(rh){
-  rh.textContent=noAlbumOnly?'这批只过还没归到相册的图 · 点一张开始过片'
-   :((REVIEW&&untagged)?'这批只过还没打标签的图 · 空格 下一张':PROGRESS_HINT);
+  rh.textContent=quickLabels.length
+   ? ('当前叠加：'+quickLabels.join(' + ')+' · 点一张开始过片')
+   : PROGRESS_HINT;
  }
  const g=$('grid');
  if(!shown.length){
@@ -7186,7 +7193,7 @@ function passFilter(x,opt){
  const nv=$('fNote').value;
  if(nv==='yes'&&!x.note)return false;
  if(nv==='no'&&x.note)return false;
- if(TAG_SEL.size){
+ if(TAG_SEL.size&&!(opt&&opt.skipTag)){
   const tg=(x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
   let hit;
   if(TAG_MODE==='all'){
@@ -11072,10 +11079,8 @@ async function loadProgress(){
   $('pgTagged').textContent=gTagged.toLocaleString();
   $('pgTotal').innerHTML=hasData?(gTotal.toLocaleString()+'<small>（文件 '+j.total.toLocaleString()+'）</small>'):j.total.toLocaleString();
   $('pgRated').textContent=gRated.toLocaleString();
-  /* 未进相册的张数标在按钮上：相册是前端拿 albumMap 记的，这里直接数一遍内存里的图 */
-  const bn=$('pgReviewNoAlbum');
-  if(bn){let nb=0;try{nb=wallCount(true)}catch(e){}
-   bn.textContent='只看未入相册（'+nb.toLocaleString()+'）';}
+  /* 三个整理快捷筛选的选中态和交叉计数，统一由 reviewQuick 模块按当前范围计算 */
+  try{refreshReviewQuickUI()}catch(e){}
   const box=$('pgYears');box.replaceChildren();
   (j.years||[]).filter(y=>/^\d{4}$/.test(y.year)).slice(0,14).forEach(y=>{
    const gy=gs&&gs.by.get(y.year);
@@ -11101,9 +11106,14 @@ function applyYearFilter(y){
  try{renderDatePop();syncDateLabel();renderMonPop()}catch(e){}
  render();window.scrollTo(0,0);
 }
-$('pgReview').onclick=()=>{closeTools();startReview()};
-$('pgReviewNoAlbum').onclick=()=>{closeTools();startReview('noalbum')};
-$('pgRate').onclick=()=>{closeTools();try{setRates([0])}catch(e){}render();window.scrollTo(0,0);toast('已筛成未评分的图')};
+$('pgReview').onclick=()=>{
+ closeTools();
+ if(hasReviewQuickFilter())startReviewCurrent();
+ else startReview();
+};
+$('pgReviewNoAlbum').onclick=()=>toggleReviewQuick('noalbum');
+$('pgRate').onclick=()=>toggleReviewQuick('unrated');
+$('pgNoTag').onclick=()=>toggleReviewQuick('untagged');
 
 /* ---------- 最近删除（左栏「最近删除」→ 占主区的回收站视图） ---------- */
 let TRASH_ON=false;
@@ -11305,18 +11315,104 @@ function setTagFilter(vals){
  [...s.options].forEach(o=>{o.selected=want.has(o.value)});
  syncTagLabel();renderTagPop();render();
 }
-/* 整理模式的两种筛法：未打标（按标签空白筛）、未入相册（按 albumMap 里没有记录筛）。
-   未入相册只把墙筛出来、留在墙上自己挑着看，不主动弹大图；未打标还是直接进大图过片。 */
-function startReview(mode){
- if(typeof trashLeave==='function')trashLeave();
- if(mode==='noalbum'){
-  noAlbumOnly=true;albumFilter=0;albumUnfiled=false;albumPrevScope=null;if($('albumChip'))$('albumChip').style.display='none';renderAlbums();setTagFilter([]);   /* 这一句里面已经 render 过墙 */
-  REVIEW=true;
-  syncReviewBar();
-  window.scrollTo(0,0);
-  if(!shown.length)toast('每张图都已经归到相册了');
-  return;
+/* 整理快捷筛选：未评分 / 未入相册 / 未打标签。三者是 AND 交集，状态仍复用评分、
+   标签和 noAlbumOnly 三套既有筛选，保证顶部条件 chip、空态和照片墙计数同源。 */
+function reviewQuickState(){
+ return {
+  noalbum:!!noAlbumOnly,
+  unrated:RATE_SEL.size===1&&RATE_SEL.has(0),
+  untagged:TAG_SEL.size===1&&TAG_SEL.has(TAG_NONE)
+ };
+}
+function reviewQuickLabels(st){
+ st=st||reviewQuickState();
+ const labels=[];
+ if(st.noalbum)labels.push('未入相册');
+ if(st.unrated)labels.push('未评分');
+ if(st.untagged)labels.push('未打标签');
+ return labels;
+}
+function hasReviewQuickFilter(st){return reviewQuickLabels(st).length>0}
+function reviewVisibleTags(x){
+ return (x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
+}
+/* 单个条件的计数：计算这一项时临时忽略它自身的旧选择，另外两项和目录/搜索等条件仍叠加。 */
+function reviewFacetCount(key){
+ const q=$('q').value.toLowerCase();
+ let n=0;
+ for(const x of DATA){
+  const opt={
+   skipRate:key==='unrated',
+   skipNoAlbum:key==='noalbum',
+   skipTag:key==='untagged'
+  };
+  if(!wallMatch(x,q,false,opt))continue;
+  if(key==='unrated'){
+   const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));
+   if(r!==0)continue;
+  }else if(key==='noalbum'){
+   if((albumMap[x.id]||[]).length)continue;
+  }else if(key==='untagged'){
+   if(reviewVisibleTags(x).length)continue;
+  }
+  n++;
  }
+ return n;
+}
+function refreshReviewQuickUI(){
+ const dlg=$('toolsPage');
+ if(!dlg)return;
+ const st=reviewQuickState();
+ const defs=[
+  ['pgRate','unrated','只看未评分'],
+  ['pgReviewNoAlbum','noalbum','只看未入相册'],
+  ['pgNoTag','untagged','只看未打标签']
+ ];
+ defs.forEach(([id,key,label])=>{
+  const b=$(id);if(!b)return;
+  const on=!!st[key];
+  b.classList.toggle('on',on);
+  b.setAttribute('aria-pressed',on?'true':'false');
+  if(dlg.classList.contains('show'))b.textContent=label+'（'+reviewFacetCount(key).toLocaleString()+'）';
+ });
+ const go=$('pgReview');
+ if(go&&dlg.classList.contains('show')){
+  const n=(typeof shown!=='undefined'&&shown)?shown.length:wallCount(false);
+  go.textContent=hasReviewQuickFilter(st)?('开始整理当前结果（'+n.toLocaleString()+'）'):'开始整理未打标';
+ }
+}
+function toggleReviewQuick(key){
+ if(typeof trashLeave==='function')trashLeave();
+ const turnOn=!reviewQuickState()[key];
+ if(key==='noalbum'){
+  noAlbumOnly=turnOn;
+  if(turnOn){
+   albumFilter=0;albumUnfiled=false;albumPrevScope=null;
+   const ac=$('albumChip');if(ac)ac.style.display='none';
+   renderAlbums();
+  }
+  render();
+ }else if(key==='unrated'){
+  if(turnOn)setRates([0]);else setRates([0,1,2,3,4,5]);
+ }else if(key==='untagged'){
+  if(turnOn)setTagFilter([TAG_NONE]);else setTagFilter([]);
+ }
+ REVIEW=true;
+ syncReviewEntry();syncReviewBar();refreshReviewQuickUI();
+ window.scrollTo(0,0);
+}
+function startReviewCurrent(){
+ if(typeof trashLeave==='function')trashLeave();
+ REVIEW=true;
+ const bar=$('reviewBar');if(bar)bar.style.display='block';
+ render();
+ syncReviewBar();
+ window.scrollTo(0,0);
+ if(shown.length){cur=0;openLb(shown[0].id)}
+ else toast('当前筛选没有可整理的图片');
+}
+/* 没有叠加快捷条件时，主按钮保留原来的“从未打标开始过片”流程。 */
+function startReview(){
  noAlbumOnly=false;setTagFilter([TAG_NONE]);
  REVIEW=true;
  $('reviewBar').style.display='block';syncReviewBar();
@@ -11328,15 +11424,16 @@ function startReview(mode){
 let __rvBarT=null,__rvBarMode=null,__rvWallDone=false;
 function syncReviewBar(){
  const bar=$('reviewBar');if(!bar)return;
- if(!REVIEW){bar.style.display='none';document.body.classList.remove('rvopen');clearTimeout(__rvBarT);bar.classList.remove('rvfade');__rvBarMode=null;__rvWallDone=false;return}
+ const labels=reviewQuickLabels();
+ if(!REVIEW&&!labels.length){bar.style.display='none';document.body.classList.remove('rvopen');clearTimeout(__rvBarT);bar.classList.remove('rvfade');__rvBarMode=null;__rvWallDone=false;return}
  bar.style.display='block';
  document.body.classList.add('rvopen');   /* 墙底部给提示条让位，见 CSS body.rvopen .wall */
  const inLb=$('lb').classList.contains('show');
  bar.innerHTML=inLb
   ? '整理模式：<b>1–5</b> 打星 · <b>T</b> 打标 · <b>空格</b> 下一张 · <b>Esc</b> 关大图 · 点左下角「退出整理」结束'
-  : (noAlbumOnly
-      ? '未入相册：<b>'+shown.length+'</b> 张还没归组 · 点一张开始过片 · 点左下角「退出整理」结束'
-      : '未打标：<b>'+shown.length+'</b> 张 · 点一张开始过片 · 点左下角「退出整理」结束');
+  : (labels.length
+      ? labels.join(' + ')+'：<b>'+shown.length+'</b> 张 · 点一张开始过片 · 点左下角「退出整理」结束'
+      : '整理模式：<b>'+shown.length+'</b> 张 · 点一张开始过片 · 点左下角「退出整理」结束');
  /* 墙上第一次显示浮 3 秒淡出；进灯箱再浮 3 秒淡出；
     从灯箱退回墙上不再弹（墙上已经提醒过了）。翻页内容没变也不重新计时 */
  const mode=inLb?'lb':'wall';
@@ -11351,14 +11448,14 @@ function syncReviewBar(){
 }
 function syncReviewEntry(){
  const b=$('btnReviewEntry');if(!b)return;
- const on=REVIEW||noAlbumOnly;
+ const on=REVIEW||hasReviewQuickFilter();
  b.classList.toggle('on',on);
  b.textContent=on?'退出整理':'整理模式';
  b.title=on?'正在整理中：点一下退出这一批':'打标进度与逐张过片：看还差多少、进灯箱打星打标';
 }
 /* 左栏底部「整理模式」入口：未在整理时打开打标进度页；
    正在整理（含「未入相册」筛选）时再点一下直接退出，不用非得去点旁边那枚小 × */
-$('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();if(REVIEW||noAlbumOnly){exitReviewState();return}openTools()};
+$('btnReviewEntry').onclick=e=>{e.stopPropagation();trashLeave();if(REVIEW||hasReviewQuickFilter()){exitReviewState();return}openTools()};
 function stopReview(){
  REVIEW=false;clearTimeout(reviewAdvTimer);
  clearTimeout(__rvBarT);__rvBarMode=null;__rvWallDone=false;
@@ -11369,17 +11466,22 @@ function stopReview(){
 /* 点左栏「整理模式」旁边那枚状态胶囊的 × = 只卸掉当前这批筛选（未入相册/未打标），
    仍留在整理模式；左边「退出整理」才是结束整理模式 */
 function clearReviewFilter(){
+ const st=reviewQuickState();
  noAlbumOnly=false;
- if([...TAG_SEL].includes(TAG_NONE))setTagFilter([]);
- else render();
- syncReviewEntry();syncReviewBar();
+ if(st.untagged)setTagFilter([]);
+ if(st.unrated)setRates([0,1,2,3,4,5]);
+ if(!st.untagged&&!st.unrated)render();
+ syncReviewEntry();syncReviewBar();refreshReviewQuickUI();
  window.scrollTo(0,0);
 }
 function exitReviewState(){
  stopReview();
+ const st=reviewQuickState();
  noAlbumOnly=false;
- if([...TAG_SEL].includes(TAG_NONE))setTagFilter([]);
- else render();
+ if(st.untagged)setTagFilter([]);
+ if(st.unrated)setRates([0,1,2,3,4,5]);
+ if(!st.untagged&&!st.unrated)render();
+ syncReviewEntry();syncReviewBar();refreshReviewQuickUI();
  window.scrollTo(0,0);
 }
 async function reviewRate(n){
