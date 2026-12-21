@@ -7556,7 +7556,7 @@ function openLb(id){
  const lb=$('lb'),im=$('big'),vid=$('bigvid');
  im.style.transform='';               /* 视频不跑 fitBig，这里顺手清掉上一张留下的角度 */
  lb.classList.remove('bad','loading');
- clearTimeout(lbTimer);
+ clearTimeout(lbTimer);clearTimeout(lbRawTimer);lbSrcSeq++;
  im.onload=null;im.onerror=null;
  vid.onplaying=null;vid.onloadeddata=null;vid.onerror=null;
  try{vid.pause()}catch(e){}
@@ -8361,7 +8361,7 @@ new ResizeObserver(()=>{if(!lbZoom)requestAnimationFrame(fitBig)}).observe(docum
 /* ---------- 100% 原图：点图片 / 按 1 在「适应窗口」和「1:1」之间切 ---------- */
 let lbZoom=false,lbScale=0,lbMode='fit',zoomDrag=false,zoomPending=null,panSt=null;
 /* 大图里当前看的是不是 RAW 原片（lbRawId = 那张 .ARW 的 id；只换画面，不改标签归属） */
-let lbRawOn=false,lbRawId=null;
+let lbRawOn=false,lbRawId=null,lbRawTimer=0,lbSrcSeq=0;
 /* 以某个屏幕点为锚改缩放：改完让同一个「图内相对位置」仍停在该点下面 */
 function withAnchor(clientX,clientY,fn){
  const m=$('lbmain'),box=$('bigbox'),r=box.getBoundingClientRect();
@@ -8462,33 +8462,40 @@ window.addEventListener('mousemove',e=>{
 window.addEventListener('mouseup',()=>{if(panSt){panSt=null;$('lbmain').classList.remove('pan');syncLBCursor()}});
 $('btnFit').onclick=()=>setFitMode();
 $('btnRaw').onclick=()=>{lbMode='raw';setZoom(true,null,1)};
-/* 大图切 RAW 原片：/preview 走后端 rawpy 真解码（长边 2600），不是拿内嵌小图糊上去。
+/* 大图切 RAW 原片：走 /image/<rawId> 的 rawpy 真解码（长边 2600，落盘缓存），不用 ARW 内嵌预览
+   （内嵌 JPEG 自带机内畸变校正，跟同名 JPG 几乎同图，看不出 RAW 真实几何）。
    只换画面，当前这张的标签/评分/备注仍写在 JPEG 上；翻页自动回 JPEG。 */
 function switchLbSrc(){
  const x=shown[cur];if(!x||!lbRawId)return;
  const raw=byId(lbRawId);if(!raw)return;
  const im=$('big');if(!im)return;
+ const seq=++lbSrcSeq;
  lbRawOn=!lbRawOn;
  if(lbZoom)setZoom(false);
  lbMode='fit';syncViewBtns();
  syncFilmRaw();
+ clearTimeout(lbRawTimer);$('lb').classList.remove('loading');
  $('lbcats').textContent=x.cat+' · '+(lbRawOn?raw.ext+' 原片 · '+raw.mb+'MB':x.ext+' · '+x.mb+'MB');
- $('lbstat').textContent='';
+ $('lbstat').textContent=lbRawOn?'RAW 解码中…':'';
  /* 右侧「信息」也跟画面走：切到 RAW 就换成 .arw 的格式/大小/尺寸/路径与拍摄参数，
     标签、评分、相册、备注、所属文件夹不动——那些仍记在 JPEG 上 */
  drawExif(lbRawOn?raw:x);
  im.style.visibility='hidden';
- im.onload=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
+ im.onload=()=>{if(seq!==lbSrcSeq)return;clearTimeout(lbRawTimer);im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
  im.onerror=()=>{
+  if(seq!==lbSrcSeq)return;
+  clearTimeout(lbRawTimer);
   if(lbRawOn){
    lbRawOn=false;syncFilmRaw();
    $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB';
+   $('lbstat').textContent='';
    drawExif(x);
-   im.onerror=()=>{im.style.visibility='';$('lb').classList.remove('loading');fitBig()};
+   im.onerror=()=>{im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
    im.src=imageUrl(x.id);
-  }else{im.style.visibility='';$('lb').classList.remove('loading');fitBig()}
+  }else{im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()}
  };
- im.src=lbRawOn?previewUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
+ if(lbRawOn)lbRawTimer=setTimeout(()=>{if(seq===lbSrcSeq)lb.classList.add('loading')},250);
+ im.src=lbRawOn?imageUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
 }
 /* 胶片格上的 J&R 按钮跟着状态换高亮：当前这张看的是原片时按钮亮蓝，再点回 JPEG */
 function syncFilmRaw(){
@@ -8559,7 +8566,7 @@ document.querySelectorAll('#liveMenu .lmopt').forEach(b=>b.onclick=e=>{
 document.addEventListener('click',e=>{if($('liveMenu')&&$('liveMenu').classList.contains('show')&&!e.target.closest('#liveCtl'))closeLiveMenu()});
 /* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
 let lbTempId=null;
-function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;clearTimeout(lbTimer);const l=$('lb');
+function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;lbSrcSeq++;clearTimeout(lbTimer);clearTimeout(lbRawTimer);const l=$('lb');
  mpvClose();
  stopLive();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
