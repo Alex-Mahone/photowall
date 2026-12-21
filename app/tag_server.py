@@ -1957,6 +1957,120 @@ def devices_json():
             "devices": lst}
 
 
+# ---------- 镜头缓存：搜索框「镜头」用 ----------
+# 和机型一样，镜头只在 EXIF 里；单独存一份 lenses.json，按文件 id 记镜头型号（空串=确实没有）。
+# 后台首次补齐后 /api/files 带 lens 字段，前端搜索就能直接匹配。
+LENSES = os.path.join(BASE_DIR, "lenses.json")
+_lenses = {}
+_lenses_lock = threading.Lock()
+_lenses_busy = [False]
+
+
+def load_lenses():
+    global _lenses
+    try:
+        with open(LENSES, encoding="utf-8") as f:
+            raw = json.load(f)
+        _lenses = {k: str(v or "") for k, v in raw.items() if isinstance(k, str)}
+    except Exception:
+        _lenses = {}
+
+
+def save_lenses():
+    try:
+        tmp = LENSES + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_lenses, f, ensure_ascii=False)
+        os.replace(tmp, LENSES)
+    except Exception:
+        pass
+
+
+def lenses_remap(pairs):
+    if not pairs:
+        return
+    hit = 0
+    with _lenses_lock:
+        for old, new in pairs:
+            k1, k2 = fid(old), fid(new)
+            if k1 in _lenses:
+                _lenses[k2] = _lenses.pop(k1)
+                hit += 1
+    if hit:
+        save_lenses()
+
+
+def _probe_lens(path):
+    """单张文件的镜头型号；视频/动图不参与，取不到也写空串避免反复读盘。"""
+    try:
+        ext = os.path.splitext(path)[1].lower()
+        if ext in VIDEO_EXT or ext in (".gif", ".apng"):
+            return ""
+        info = {}
+        if ext in RAW_EXTS:
+            g = _tiff_exif_dict(path)
+            if g:
+                _apply_exif(g, info)
+            else:
+                b = arw_preview_bytes(path)
+                if b:
+                    with Image.open(io.BytesIO(b)) as im:
+                        _fill_exif(im, info)
+        else:
+            with Image.open(path) as im:
+                _fill_exif(im, info)
+        return (info.get("lens") or "").strip()
+    except Exception:
+        return ""
+
+
+def start_lens_worker():
+    """后台补齐镜头缓存；扫完让 /api/files 重算一次，前端轮询到 done 后重拉搜索数据。"""
+    with _lenses_lock:
+        if _lenses_busy[0]:
+            return
+        _lenses_busy[0] = True
+
+    def run():
+        changed = False
+        try:
+            for _round in range(4):
+                files, _ = snapshot()
+                todo = [p for p in files if fid(p) not in _lenses]
+                if not todo:
+                    break
+                n = 0
+                for p in todo:
+                    k = fid(p)
+                    with _lenses_lock:
+                        if k in _lenses:
+                            continue
+                    lens = _probe_lens(p)
+                    with _lenses_lock:
+                        _lenses[k] = lens
+                    changed = True
+                    n += 1
+                    if n % 200 == 0:
+                        save_lenses()
+                save_lenses()
+        finally:
+            _lenses_busy[0] = False
+            if changed:
+                _invalidate_files()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def lenses_json():
+    files, _ = snapshot()
+    with _lenses_lock:
+        known = _lenses
+        miss = sum(1 for p in files if fid(p) not in known)
+    if miss:
+        start_lens_worker()
+    return {"ok": True, "total": len(files), "missing": miss,
+            "busy": bool(_lenses_busy[0]), "done": miss == 0 and not _lenses_busy[0]}
+
+
 # ---------- 拍摄时间缓存：分组用「真实拍摄日」，不是文件修改时间 ----------
 # 01_拍摄照片/2026/ 这种只有年份的平铺目录里没有月份，以前只能拿 mtime 的月份补，
 # 于是「2026年10月 2790 张」其实是导出/拷贝那天算出来的月份（光 10-08 一天就有 1412 张）。
@@ -2074,6 +2188,7 @@ def init_db():
     load_dims()
     load_origd()
     load_devs()
+    load_lenses()
     load_shots()
     load_gps()
     load_videometa()
@@ -2535,6 +2650,7 @@ def move_files(paths, target):
         except Exception:
             pass
         devs_remap(moved)     # 机型缓存跟着新路径走，搬完不用重扫
+        lenses_remap(moved)   # 镜头缓存同理
         shots_remap(moved)    # 拍摄日同理，别让搬过的图重新读一遍 EXIF
         _invalidate_files()   # 路径变了，/api/files 的缓存必须重算
     return {"ok": True, "moved": moved, "failed": failed,
@@ -2625,6 +2741,7 @@ def move_back(pairs):
         except Exception:
             pass
         devs_remap(moved)     # 搬回去也一样，机型缓存跟着路径换键
+        lenses_remap(moved)   # 镜头缓存也换键
         shots_remap(moved)    # 拍摄日也换键
         _invalidate_files()
     return {"ok": True, "moved": moved, "failed": failed}
@@ -2822,6 +2939,7 @@ def _build_files_json(scope):
     miss = 0
     miss_o = 0
     miss_cam = 0
+    miss_lens = 0
     miss_sd = 0
     miss_geo = 0
     miss_live = 0
@@ -2840,6 +2958,8 @@ def _build_files_json(scope):
             miss_geo += 1
         if fk not in _devs:
             miss_cam += 1
+        if fk not in _lenses:
+            miss_lens += 1
         dw, dh = _dims.get(fk, (0, 0))   # 只读缓存，不在这里读文件，列表要快
         vm = _VMETA.get(fk) or {}
         is_vid = os.path.splitext(p)[1].lower() in VIDEO_EXT
@@ -2894,6 +3014,7 @@ def _build_files_json(scope):
             "liveId": live_id,
             "liveDur": ((_VMETA.get(live_id) or {}).get("dur", 0) if live_id else 0),
             "cam": _devs.get(fk, ""),
+            "lens": _lenses.get(fk, ""),
             "sd": sd or "",
             "place": (gv.get("area", "") if isinstance(gv, dict) else ""),
             "near": (gv.get("near", "") if isinstance(gv, dict) else ""),
@@ -2907,6 +3028,8 @@ def _build_files_json(scope):
         start_origd_worker()     # 有文件还没量过原图像素，后台补（排序/分组要按真实尺寸）
     if miss_cam:
         start_devs_worker()      # 有机型没扫到就补（导入/移动后的新路径全靠这条兜住）
+    if miss_lens:
+        start_lens_worker()      # 镜头同样后台补，供搜索框匹配
     if miss_sd:
         start_shots_worker()     # 有文件还没读拍摄日就补（拍摄时间分组全靠它准）
     if miss_geo:
@@ -8697,6 +8820,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/devices":
             self.send_json(devices_json())
+            return
+        if path == "/api/lens":
+            self.send_json(lenses_json())
             return
         if path == "/api/live":
             self.send_json(live_json())

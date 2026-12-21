@@ -1994,7 +1994,7 @@ body.trashview #reviewBar{display:none!important}
   <div class="title-row">
     <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
     <div class="actions">
-      <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、分类、标签、备注…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、相机、镜头、标签…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <button id="btnFilter" title="筛选" aria-label="筛选"><span class="filt-txt">筛选</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
       <button id="btnTagBar" title="隐藏标签栏" aria-label="标签栏" aria-pressed="true"><span class="filt-txt">标签</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
@@ -4663,7 +4663,7 @@ function wallMatch(x,q,albumNone,opt){
  if(isPairedRaw(x))return false;
  if(smartFilter&&!smartKinds(x).includes(smartFilter))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
- if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[]),x.place||'',x.near||''].join(' ').toLowerCase().includes(q))return false;
+ if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[]),x.place||'',x.near||'',x.cam||'',x.lens||''].join(' ').toLowerCase().includes(q))return false;
  return true;
 }
 function wallCount(albumNone){
@@ -5650,6 +5650,23 @@ async function pollDevices(){
  };
  devPollTimer=setTimeout(tick,1000);
 }
+let lensPollTimer=null,lensPollDone=false;
+async function pollLens(){
+ if(lensPollTimer||lensPollDone)return;
+ const tick=async()=>{
+  lensPollTimer=null;
+  let j=null;
+  try{j=await (await fetch('/api/lens')).json()}catch(e){}
+  if(!j){lensPollTimer=setTimeout(tick,5000);return}
+  if(!j.done){lensPollTimer=setTimeout(tick,2500);return}
+  lensPollDone=true;
+  try{
+   const r=await fetch('/api/files?scope='+scope);
+   if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
+  }catch(e){}
+ };
+ lensPollTimer=setTimeout(tick,1200);
+}
 /* 顶部文件夹条已移除：文件夹筛选统一走左侧目录树（树根＝全部），
    两处并存只会让同一件事有两个入口。保留这个空函数，免得改动所有调用点。 */
 function buildChips(){
@@ -6141,7 +6158,7 @@ async function load(){
  cat='';tagFilter='';folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;noAlbumOnly=false;smartFilter='';TREE=null;treeOpen=new Set(['']);selected.clear();
  TAG_SEL.clear();DATE_SEL={y:0,m:0};
  await loadAlbums();
- updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();locPollDone=false;pollLocations();livePollDone=false;pollLive();renderAlbums();render();
+ updateBatch();buildChips();buildExts();buildDevs();buildLocs();buildTags();devPollDone=false;pollDevices();lensPollDone=false;pollLens();locPollDone=false;pollLocations();livePollDone=false;pollLive();renderAlbums();render();
  updateScopeInfo();
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
@@ -6164,6 +6181,7 @@ async function refreshAfterDelete(){
   /* 导入/移动/删除都走这里：机型是后台按路径哈希扫的，这一轮可能有新路径没扫到，
      重开一次轮询（服务端见缺就补），补完再把 cam 带回来重算设备下拉。 */
   devPollDone=false;pollDevices();
+  lensPollDone=false;pollLens();
   locPollDone=false;pollLocations();
   livePollDone=false;pollLive();
   /* 删除/导入/移动之后顺带把左栏「最近删除」的张数对齐，不用点进回收站才变 */
@@ -10023,6 +10041,7 @@ async function refreshAfterImport(scrollTop){
   /* 导入完成后重置机型轮询：服务端发现新路径没扫机型会自动开启后台扫描，
      前端必须重新盯 /api/devices，扫完把带 cam 的文件列表重拉一遍，否则设备筛选一直用旧的 cam。 */
   devPollDone=false;pollDevices();
+  lensPollDone=false;pollLens();
   locPollDone=false;pollLocations();
   livePollDone=false;pollLive();
  }catch(e){console.error('refreshAfterImport',e)}
