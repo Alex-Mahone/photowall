@@ -7,6 +7,7 @@ import io
 import re
 import glob
 import json
+import math
 import shutil
 import struct
 import sqlite3
@@ -5115,6 +5116,8 @@ def _hist_summary(ops):
     if not isinstance(ops, dict):
         return "编辑"
     parts = []
+    if ops.get("dist") and isinstance(ops.get("dist"), dict):
+        parts.append("镜头畸变校正")
     try:
         rot = int(ops.get("rot") or 0) % 360
     except Exception:
@@ -5385,9 +5388,214 @@ def edit_history_payload(fk):
             "edited": editn > 0, "editN": editn, "versions": out}
 
 
+# Lensfun 官方数据库的 ptlens 畸变系数（Sony E 卡口，35mm 全画幅）
+LENS_PROFILES = [
+    {"id": "tamron-28-200-a071", "name": "Tamron E 28-200mm F2.8-5.6 A071",
+     "short": "Tamron 28–200mm", "kind": "zoom",
+     "distortion": [
+         (28.0, 0.00611142, -0.0180555, 0.00453851),
+         (35.0, 0.00655527, -0.00664331, 0.00522778),
+         (39.0, 0.00422728, 0.00322713, 0.00262266),
+         (44.0, 0.00325735, 0.00841372, 0.000754529),
+         (49.0, 0.00304066, 0.0097271, 0.00210334),
+         (55.0, 0.00235919, 0.00995872, 0.00666616),
+         (62.0, 0.00596533, -0.00125404, 0.0155999),
+         (69.0, 0.00187538, 0.0106945, 0.00679627),
+         (78.0, 0.0017016, 0.00989289, 0.00712686),
+         (88.0, -0.00456898, 0.0372156, -0.0327783),
+         (99.0, -0.00528264, 0.0326967, -0.0199605),
+         (101.0, -0.00172726, 0.0207933, -0.00734779),
+         (112.0, 0.00123386, 0.00587924, 0.0117576),
+         (124.0, 0.00341514, 0.00650555, -0.00255335),
+         (136.0, 0.00837061, -0.0107138, 0.014659),
+         (148.0, 0.00582862, -0.000773847, 0.00144583),
+         (160.0, -0.00627941, 0.0247027, -0.00487697),
+         (176.0, 0.00296199, -0.00200734, 0.0175149),
+         (200.0, 0.00959217, -0.0226824, 0.0320856),
+     ]},
+    {"id": "sony-fe-35-f18", "name": "Sony FE 35mm F1.8",
+     "short": "Sony FE 35mm F1.8", "kind": "prime",
+     "distortion": [(35.0, 0.0115112, -0.0238786, 0.0132066)]},
+]
+
+
+def _match_lens_profile(lens):
+    s = re.sub(r"\s+", "", str(lens or "")).lower()
+    if not s:
+        return None
+    if "28-200" in s and ("a071" in s or "tamron" in s or "f2.8-5.6" in s):
+        return LENS_PROFILES[0]
+    if "35mm" in s and "f1.8" in s and ("fe" in s or "sel35f18" in s or "sony" in s):
+        return LENS_PROFILES[1]
+    return None
+
+
+def _lens_interp(pts, focal):
+    if not pts:
+        return None
+    if not focal or focal <= 0:
+        return pts[0] if len(pts) == 1 else None
+    if focal <= pts[0][0]:
+        return pts[0]
+    if focal >= pts[-1][0]:
+        return pts[-1]
+    for i in range(len(pts) - 1):
+        f0, a0, b0, c0 = pts[i]
+        f1, a1, b1, c1 = pts[i + 1]
+        if f0 <= focal <= f1:
+            t = (focal - f0) / max(1e-9, f1 - f0)
+            return (focal, a0 + (a1 - a0) * t, b0 + (b1 - b0) * t, c0 + (c1 - c0) * t)
+    return pts[-1]
+
+
+def _lens_raw_exif(path):
+    lens, focal = "", 0.0
+    try:
+        with Image.open(path) as im:
+            g = _exif_dict(im)
+            lens = str(g.get("lens") or "").strip()
+            try:
+                focal = float(g.get("focal") or 0)
+            except Exception:
+                focal = 0.0
+    except Exception:
+        pass
+    if not lens or not focal:
+        try:
+            info = exif_info(path)
+            if not lens:
+                lens = str(info.get("lens") or "").strip()
+            if not focal:
+                m = re.search(r"(\d+(?:\.\d+)?)", str(info.get("focal") or ""))
+                if m:
+                    focal = float(m.group(1))
+        except Exception:
+            pass
+    return lens, focal
+
+
+def _lens_autoscale(w, h, a, b, c):
+    """透镜畸变校正自动缩放：让输出四边/四角采样点刚好落在原图内，避免黑边。"""
+    if not w or not h:
+        return 1.0
+    d0 = 1.0 - a - b - c
+    half = min(w, h) / 2.0
+    rx, ry = (w / 2.0) / half, (h / 2.0) / half
+    radii = {rx, ry, math.hypot(rx, ry)}
+    mx = 0.0
+    for R in radii:
+        ru = R
+        for _ in range(14):
+            r2 = ru * ru
+            fv = ru * (a * r2 * ru + b * r2 + c * ru + d0)
+            der = 4.0 * a * ru * ru * ru + 3.0 * b * r2 + 2.0 * c * ru + d0
+            if abs(der) < 1e-9:
+                break
+            step = (fv - R) / der
+            ru -= step
+            if abs(step) < 1e-11:
+                break
+        if ru > 1e-6 and math.isfinite(ru):
+            mx = max(mx, R / ru)
+    if mx <= 0 or not math.isfinite(mx):
+        return 1.0
+    return 1.0 / (mx * 1.001)
+
+
+def lens_profile_for_path(path):
+    lens, focal = _lens_raw_exif(path)
+    prof = _match_lens_profile(lens)
+    if not prof:
+        return {"ok": True, "supported": False, "lens": lens,
+                "reason": ("未识别到支持畸变校正的镜头" if lens else "照片缺少镜头 EXIF")}
+    pt = _lens_interp(prof["distortion"], focal)
+    if not pt:
+        return {"ok": True, "supported": False, "lens": lens, "reason": "缺少焦距信息"}
+    fu, a, b, c = pt
+    w = h = 0
+    try:
+        info = exif_info(path)
+        w, h = int(info.get("w") or 0), int(info.get("h") or 0)
+    except Exception:
+        pass
+    if not (w and h):
+        try:
+            with Image.open(path) as im:
+                w, h = ImageOps.exif_transpose(im).size
+        except Exception:
+            w = h = 0
+    scale = _lens_autoscale(w, h, a, b, c) if (w and h) else 1.0
+    return {"ok": True, "supported": True, "lens": prof["name"], "short": prof["short"],
+            "kind": prof["kind"], "focal": round(fu, 2), "a": a, "b": b, "c": c,
+            "scale": round(scale, 8)}
+
+
+def _apply_lens_distortion(im, dist):
+    """按 ptlens 模型（Lensfun 同款）校正镜头桶形/枕形畸变。"""
+    if not isinstance(dist, dict):
+        return im
+    try:
+        a = float(dist.get("a") or 0)
+        b = float(dist.get("b") or 0)
+        c = float(dist.get("c") or 0)
+    except Exception:
+        return im
+    if not all(math.isfinite(v) for v in (a, b, c)):
+        return im
+    if max(abs(a), abs(b), abs(c)) < 1e-9:
+        return im
+    try:
+        import numpy as np
+        w, h = im.size
+        if w < 2 or h < 2:
+            return im
+        scale = _lens_autoscale(w, h, a, b, c)
+        d0 = 1.0 - a - b - c
+        arr = np.asarray(im)
+        if arr.ndim == 2:
+            arr = arr[:, :, None]
+            squeeze = True
+        else:
+            squeeze = False
+        out = np.empty_like(arr)
+        half = min(w, h) / 2.0
+        cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+        xs = (np.arange(w, dtype=np.float32) - cx) / half * scale
+        tile = 128
+        for y0 in range(0, h, tile):
+            y1 = min(h, y0 + tile)
+            ys = (np.arange(y0, y1, dtype=np.float32) - cy) / half * scale
+            X = xs[None, :]
+            Y = ys[:, None]
+            R2 = X * X + Y * Y
+            R = np.sqrt(R2)
+            fac = a * R2 * R + b * R2 + c * R + d0
+            sx = np.clip(cx + X * fac * half, 0, w - 1)
+            sy = np.clip(cy + Y * fac * half, 0, h - 1)
+            xi = np.floor(sx).astype(np.int32)
+            yi = np.floor(sy).astype(np.int32)
+            xi = np.minimum(xi, w - 1)
+            yi = np.minimum(yi, h - 1)
+            xj = np.minimum(xi + 1, w - 1)
+            yj = np.minimum(yi + 1, h - 1)
+            fx = (sx - xi).astype(np.float32)[..., None]
+            fy = (sy - yi).astype(np.float32)[..., None]
+            top = arr[yi, xi].astype(np.float32) * (1.0 - fx) + arr[yi, xj].astype(np.float32) * fx
+            bot = arr[yj, xi].astype(np.float32) * (1.0 - fx) + arr[yj, xj].astype(np.float32) * fx
+            out[y0:y1] = np.clip(top * (1.0 - fy) + bot * fy + 0.5, 0, 255).astype(arr.dtype)
+        if squeeze:
+            out = out[:, :, 0]
+        return Image.fromarray(out, im.mode)
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
 def _apply_edit_ops(im, ops):
     """把一组归一化编辑参数作用到已摆正、已转成 RGB/RGBA 的图片上。"""
     ops = ops if isinstance(ops, dict) else {}
+    if isinstance(ops.get("dist"), dict):
+        im = _apply_lens_distortion(im, ops.get("dist"))
     try:
         rot = (int(round(float(ops.get("rot") or 0) / 90.0)) * 90) % 360
     except Exception:
@@ -5704,6 +5912,24 @@ def edit_image_file(path, d):
         orig_w, orig_h = int(im.size[0]), int(im.size[1])
         ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
                "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
+        dd = d.get("dist")
+        if isinstance(dd, dict):
+            try:
+                da, db, dc = float(dd.get("a") or 0), float(dd.get("b") or 0), float(dd.get("c") or 0)
+                if all(math.isfinite(v) for v in (da, db, dc)) and 1e-8 < max(abs(da), abs(db), abs(dc)) < 0.2:
+                    dist_ops = {"a": round(da, 8), "b": round(db, 8), "c": round(dc, 8)}
+                    for k in ("lens", "short", "label"):
+                        if dd.get(k):
+                            dist_ops[k] = str(dd.get(k))[:120]
+                    try:
+                        df = float(dd.get("focal") or 0)
+                        if math.isfinite(df) and df > 0:
+                            dist_ops["focal"] = round(df, 2)
+                    except Exception:
+                        pass
+                    ops["dist"] = dist_ops
+            except Exception:
+                pass
         im = _apply_edit_ops(im, ops)
 
         # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」
@@ -8724,6 +8950,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(exif_info(p))
             except Exception as e:
                 self.send_json({"error": str(e)})
+            return
+        if path.startswith("/api/lens_profile/"):
+            p = IDMAP.get(path.split("/")[-1])
+            if not p or not os.path.exists(p):
+                self.send_error(404)
+                return
+            try:
+                self.send_json(lens_profile_for_path(p))
+            except Exception as e:
+                self.send_json({"ok": False, "supported": False, "error": str(e)})
             return
         if path == "/api/tree":
             scope = q.get("scope", ["all"])[0]

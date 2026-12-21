@@ -1919,6 +1919,8 @@ body.trashview #reviewBar{display:none!important}
 .em-btn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff}
 .em-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .em-slwrap{display:inline-flex;align-items:center;gap:7px;margin-left:4px}
+.em-lensinfo{font-size:11px;color:#8f939e;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.em-lensbtn:disabled{opacity:.42;cursor:not-allowed}
 #emAngle{width:150px;accent-color:#3aa8ff;cursor:pointer}
 #emAngleVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#cfd3dc}
 .em-zero{height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#aeb2bd;font-size:11px;cursor:pointer}
@@ -2283,6 +2285,12 @@ body.trashview #reviewBar{display:none!important}
     <output id="emAngleVal">0.0°</output>
     <button type="button" class="em-zero" id="emAngle0" title="角度归零">归零</button>
    </span>
+  </div>
+  <span class="em-div"></span>
+  <div class="em-group">
+   <span class="em-label">镜头</span>
+   <button type="button" class="em-chip em-lensbtn" id="emLens" disabled title="镜头畸变校正">畸变校正</button>
+   <span class="em-lensinfo" id="emLensInfo">识别镜头中…</span>
   </div>
  </div>
 </div>
@@ -11690,7 +11698,7 @@ function applyStartFolder(){
  render();syncTreeSel();updateScopeInfo();
 }
 /* ================= 基础图片编辑：裁剪 + 校正（旋转 / 翻转 / 拉直） ================= */
-const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0};
+const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null};
 function edRatioValue(){
  if(ED.ratio==='free')return 0;
  if(ED.ratio==='orig'){
@@ -11716,6 +11724,60 @@ function edCanvasDims(){
  const th=((ED.rot+ED.angle)*Math.PI)/180, c=Math.abs(Math.cos(th)), s=Math.abs(Math.sin(th));
  return [Math.max(1,Math.ceil(ED.bw*c+ED.bh*s-1e-6)), Math.max(1,Math.ceil(ED.bw*s+ED.bh*c-1e-6))];
 }
+/* 按后端给出的 ptlens 系数在预览分辨率上重采样，输出无黑边的校正图 */
+function edBuildCorrected(){
+ if(!ED.open||!ED.img||!ED.lens)return;
+ const li=ED.lens;
+ const a=+li.a||0,b=+li.b||0,c=+li.c||0,sc=+li.scale||1,d0=1-a-b-c;
+ const bw=ED.bw,bh=ED.bh;
+ if(!bw||!bh)return;
+ const tmp=document.createElement('canvas'); tmp.width=bw; tmp.height=bh;
+ const tctx=tmp.getContext('2d',{willReadFrequently:true});
+ tctx.imageSmoothingEnabled=true; tctx.imageSmoothingQuality='high';
+ tctx.drawImage(ED.img,0,0,bw,bh);
+ const src=tctx.getImageData(0,0,bw,bh), sd=src.data;
+ const out=tctx.createImageData(bw,bh), dd=out.data;
+ const cx=(bw-1)/2, cy=(bh-1)/2, half=Math.min(bw,bh)/2;
+ for(let y=0;y<bh;y++){
+  const Y=(y-cy)/half*sc, Y2=Y*Y;
+  let di=(y*bw)*4;
+  for(let x=0;x<bw;x++,di+=4){
+   const X=(x-cx)/half*sc, r2=X*X+Y2, r=Math.sqrt(r2);
+   const fac=a*r2*r+b*r2+c*r+d0;
+   let sx=cx+X*fac*half, sy=cy+Y*fac*half;
+   if(sx<0)sx=0;else if(sx>bw-1)sx=bw-1;
+   if(sy<0)sy=0;else if(sy>bh-1)sy=bh-1;
+   const x0=sx|0, y0=sy|0;
+   const x1=x0+1<bw?x0+1:x0, y1=y0+1<bh?y0+1:y0;
+   const fx=sx-x0, fy=sy-y0, w00=(1-fx)*(1-fy), w10=fx*(1-fy), w01=(1-fx)*fy, w11=fx*fy;
+   const i00=(y0*bw+x0)*4, i10=(y0*bw+x1)*4, i01=(y1*bw+x0)*4, i11=(y1*bw+x1)*4;
+   dd[di]  =sd[i00]*w00+sd[i10]*w10+sd[i01]*w01+sd[i11]*w11;
+   dd[di+1]=sd[i00+1]*w00+sd[i10+1]*w10+sd[i01+1]*w01+sd[i11+1]*w11;
+   dd[di+2]=sd[i00+2]*w00+sd[i10+2]*w10+sd[i01+2]*w01+sd[i11+2]*w11;
+   dd[di+3]=sd[i00+3]*w00+sd[i10+3]*w10+sd[i01+3]*w01+sd[i11+3]*w11;
+  }
+ }
+ const cv=document.createElement('canvas'); cv.width=bw; cv.height=bh;
+ cv.getContext('2d').putImageData(out,0,0);
+ ED.corrCanvas=cv;
+}
+function edToggleLens(){
+ if(!ED.open||!ED.img||ED.lensBusy)return;
+ if(!ED.lens){toast('镜头畸变校正：'+(ED.lensReason||'未识别到支持的镜头'));return}
+ ED.dist=!ED.dist;
+ if(ED.dist&&!ED.corrCanvas){
+  ED.lensBusy=true;
+  edSyncControls();
+  setTimeout(()=>{
+   if(!ED.open||!ED.img)return;
+   try{edBuildCorrected();}catch(err){console.warn('lens correct failed',err);ED.dist=false;toast('镜头畸变校正失败')}
+   ED.lensBusy=false;
+   edRender(); edPaintCrop();
+  },20);
+  return;
+ }
+ edRender(); edPaintCrop();
+}
 function edRender(){
  if(!ED.open||!ED.img)return;
  const W=ED.img.naturalWidth||ED.img.width, H=ED.img.naturalHeight||ED.img.height;
@@ -11734,7 +11796,8 @@ function edRender(){
  if(ED.flipV)ctx.scale(1,-1);
  ctx.rotate((ED.rot+ED.angle)*Math.PI/180);
  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
- ctx.drawImage(ED.img,-ED.bw/2,-ED.bh/2,ED.bw,ED.bh);
+ const src=(ED.dist&&ED.corrCanvas&&ED.corrCanvas.width===ED.bw&&ED.corrCanvas.height===ED.bh)?ED.corrCanvas:ED.img;
+ ctx.drawImage(src,-ED.bw/2,-ED.bh/2,ED.bw,ED.bh);
  ctx.restore();
  edLayout();
 }
@@ -11761,14 +11824,34 @@ function edSyncControls(){
  const ang=$('emAngle');
  if(ang && Math.abs(parseFloat(ang.value)-ED.angle)>1e-6)ang.value=String(ED.angle.toFixed(1));
  const av=$('emAngleVal'); if(av)av.textContent=(ED.angle>0?'+':'')+ED.angle.toFixed(1)+'°';
- document.querySelectorAll('#editModal .em-chip').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
+ document.querySelectorAll('#editModal .em-chip[data-ratio]').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
  const fh=$('emFlipH'), fv=$('emFlipV');
  if(fh)fh.classList.toggle('on',!!ED.flipH);
  if(fv)fv.classList.toggle('on',!!ED.flipV);
+ const lb=$('emLens'), li=$('emLensInfo');
+ if(lb){
+  const has=!!ED.lens;
+  lb.disabled=!has||ED.lensBusy;
+  lb.textContent=ED.lensBusy?'处理中…':'畸变校正';
+  lb.classList.toggle('on',!!(ED.dist&&has&&!ED.lensBusy));
+  lb.title=has?('按 EXIF 识别：'+(ED.lens.lens||'')+(ED.dist?'（点击关闭）':'（点击应用镜头畸变校正）')):
+   ('镜头畸变校正不可用'+(ED.lensReason?'：'+ED.lensReason:''));
+ }
+ if(li){
+  if(ED.lens){
+   const f=+ED.lens.focal||0;
+   li.textContent=(ED.lens.short||ED.lens.lens||'')+((/28-200/.test(String(ED.lens.lens||''))&&f)?(' · '+Math.round(f)+'mm'):'');
+   li.title=String(ED.lens.lens||'');
+  }else{
+   li.textContent=ED.lensLoading?'识别镜头中…':'未识别镜头';
+   li.title=ED.lensReason||'';
+  }
+ }
 }
 function edResetAll(){
  if(!ED.open||!ED.img)return;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
+ ED.dist=false; ED.corrCanvas=null;
  edRender(); edPaintCrop();
 }
 function edRotate(dir){
@@ -11851,7 +11934,18 @@ function openEditor(x){
  ED.open=true; ED.id=x.id; ED.x=x; ED.img=null; ED.cw=ED.ch=ED.bw=ED.bh=0;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
  ED.busy=false; ED.drag=null;
+ ED.lens=null; ED.lensLoading=true; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
  const tok=++ED.loadTok;
+ fetch('/api/lens_profile/'+encodeURIComponent(x.id)).then(r=>r.json()).then(j=>{
+  if(!ED.open||tok!==ED.loadTok)return;
+  ED.lensLoading=false;
+  if(j&&j.ok&&j.supported&&j.a!==undefined){ED.lens=j;ED.lensReason='';}
+  else{ED.lens=null;ED.lensReason=(j&&(j.reason||j.error))||'未识别到支持的镜头';}
+  edSyncControls();
+ }).catch(()=>{
+  if(!ED.open||tok!==ED.loadTok)return;
+  ED.lensLoading=false; ED.lens=null; ED.lensReason='读取镜头配置失败'; edSyncControls();
+ });
  const m=$('editModal'); m.classList.add('show'); m.setAttribute('aria-hidden','false');
  $('emName').textContent=x.name||'';
  $('emLoading').style.display=''; $('emLoading').textContent='正在载入图片…';
@@ -11875,6 +11969,7 @@ function closeEditor(){
  if(!ED.open||ED.busy)return;
  ED.loadTok++;
  ED.open=false; ED.drag=null; ED.img=null; ED.busy=false;
+ ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
  $('emCanvasWrap').style.display='none';
 }
@@ -11888,6 +11983,10 @@ async function edSave(){
   flipH:!!ED.flipH, flipV:!!ED.flipV,
   crop:{x:+ED.crop.x.toFixed(6),y:+ED.crop.y.toFixed(6),w:+ED.crop.w.toFixed(6),h:+ED.crop.h.toFixed(6)}
  };
+ if(ED.dist&&ED.lens){
+  payload.dist={a:ED.lens.a,b:ED.lens.b,c:ED.lens.c,focal:ED.lens.focal,
+   lens:ED.lens.lens,short:ED.lens.short,label:ED.lens.short||ED.lens.lens};
+ }
  try{
   const resp=await fetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const j=await resp.json().catch(()=>null);
@@ -12093,6 +12192,7 @@ async function ehRestore(){
  $('emCancel').onclick=()=>closeEditor();
  $('emReset').onclick=()=>edResetAll();
  $('emSave').onclick=()=>edSave();
+ $('emLens').onclick=()=>edToggleLens();
  $('emRotL').onclick=()=>edRotate(-1);
  $('emRotR').onclick=()=>edRotate(1);
  $('emFlipH').onclick=()=>{
@@ -12105,7 +12205,7 @@ async function ehRestore(){
   ED.flipV=!ED.flipV; ED.crop.y=1-ED.crop.y-ED.crop.h;
   edRender(); edPaintCrop();
  };
- document.querySelectorAll('#editModal .em-chip').forEach(b=>{
+ document.querySelectorAll('#editModal .em-chip[data-ratio]').forEach(b=>{
   b.onclick=()=>edSetRatio(b.dataset.ratio||'free');
  });
  $('emAngle').addEventListener('input',()=>{
