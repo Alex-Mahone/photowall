@@ -5227,6 +5227,63 @@ def _hist_migrate_one(fk, path):
     return None
 
 
+def _hist_keep_file(v):
+    """只有「原始版本」和旧版没有参数（ops=None）的快照需要独立落盘；
+    其余编辑/恢复都能按参数链从原始版本重算，不再保留完整版本副本。"""
+    kind = v.get("kind") or "edit"
+    if kind == "original":
+        return True
+    if kind == "restore":
+        fi = v.get("from")
+        return not (isinstance(fi, int) and fi >= 0)
+    if isinstance(v.get("ops"), dict):
+        return False
+    return bool(v.get("file"))
+
+
+def _hist_prune_files(fk, hist):
+    """删掉不再需要的版本副本，只保留原始版本（以及无参数的旧版快照），返回是否有改动。"""
+    changed = False
+    keep = set()
+    for v in hist or []:
+        rel = v.get("file") or ""
+        if _hist_keep_file(v) and rel:
+            keep.add(os.path.basename(rel))
+        elif rel:
+            v["file"] = ""
+            changed = True
+    base = _hist_abs("edit_versions/%s" % fk)
+    if base and os.path.isdir(base):
+        try:
+            for name in os.listdir(base):
+                fp = os.path.join(base, name)
+                if os.path.isfile(fp) and name not in keep:
+                    try:
+                        os.remove(fp)
+                        changed = True
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+    return changed
+
+
+def compact_edit_history():
+    """启动时压缩历史：删掉可由参数重算的过程副本，只留原始版本和旧版必需快照。"""
+    _hist_ensure_loaded()
+    with _EDIT_HIST_LOCK:
+        items = list(_EDIT_HIST.items())
+    any_changed = False
+    for fk, hist in items:
+        try:
+            if _hist_prune_files(fk, hist):
+                any_changed = True
+        except Exception:
+            traceback.print_exc()
+    if any_changed:
+        save_edit_history()
+
+
 def migrate_legacy_edit_backups():
     _hist_ensure_loaded()
     if not os.path.isdir(EDIT_BACKUP_DIR):
@@ -5243,14 +5300,30 @@ def migrate_legacy_edit_backups():
     except Exception:
         pass
     for fk in fids:
-        if _EDIT_HIST.get(fk):
-            continue
         p = IDMAP.get(fk)
-        if p and os.path.isfile(p):
-            try:
-                _hist_migrate_one(fk, p)
-            except Exception:
-                traceback.print_exc()
+        if not p or not os.path.isfile(p):
+            continue
+        try:
+            hist = _EDIT_HIST.get(fk)
+            if not hist:
+                hist = _hist_migrate_one(fk, p)
+            if not hist:
+                continue
+            # 迁移完成后 edit_versions 里已有原始/旧版副本，扁平 edit_backups 就是重复文件，清掉省空间
+            has_copy = False
+            for v in hist:
+                fp = _hist_abs(v.get("file")) if v.get("file") else ""
+                if fp and os.path.isfile(fp):
+                    has_copy = True
+                    break
+            if has_copy:
+                for bp in _hist_legacy_files(fk):
+                    try:
+                        os.remove(bp)
+                    except Exception:
+                        pass
+        except Exception:
+            traceback.print_exc()
 
 
 def edit_history_payload(fk):
@@ -5285,25 +5358,204 @@ def edit_history_payload(fk):
             "mb": float(v.get("mb") or 0), "current": i == last,
             "from": v.get("from"), "ops": v.get("ops"),
             "url": "/editver/%s/%d?t=%d" % (fk, i, ts),
+            "thumb": "/editver/%s/%d?t=%d&w=260" % (fk, i, ts),
         })
     return {"ok": True, "id": fk, "name": os.path.basename(p),
             "edited": editn > 0, "editN": editn, "versions": out}
 
 
-def version_media_bytes(rel):
-    """编辑历史版本图片字节；HEIC/TIFF 这类浏览器不好直接显示的转成 JPEG 预览。"""
-    fp = _hist_abs(rel)
+def _apply_edit_ops(im, ops):
+    """把一组归一化编辑参数作用到已摆正、已转成 RGB/RGBA 的图片上。"""
+    ops = ops if isinstance(ops, dict) else {}
+    try:
+        rot = (int(round(float(ops.get("rot") or 0) / 90.0)) * 90) % 360
+    except Exception:
+        rot = 0
+    try:
+        angle = max(-15.0, min(15.0, float(ops.get("angle") or 0)))
+    except Exception:
+        angle = 0.0
+    flip_h = bool(ops.get("flipH"))
+    flip_v = bool(ops.get("flipV"))
+    crop = ops.get("crop") or {}
+    try:
+        cx = max(0.0, min(1.0, float(crop.get("x", 0))))
+        cy = max(0.0, min(1.0, float(crop.get("y", 0))))
+        cw = max(0.001, min(1.0, float(crop.get("w", 1))))
+        ch = max(0.001, min(1.0, float(crop.get("h", 1))))
+    except Exception:
+        cx, cy, cw, ch = 0.0, 0.0, 1.0, 1.0
+    cx = min(cx, 1.0 - 0.001)
+    cy = min(cy, 1.0 - 0.001)
+    cw = min(cw, 1.0 - cx)
+    ch = min(ch, 1.0 - cy)
+
+    # 1) 旋转（顺时针 deg，Pillow 正角为逆时针）
+    deg = (rot + angle) % 360.0
+    if abs(angle) < 1e-6 and rot % 90 == 0:
+        if rot == 90:
+            im = im.transpose(Image.Transpose.ROTATE_270)
+        elif rot == 180:
+            im = im.transpose(Image.Transpose.ROTATE_180)
+        elif rot == 270:
+            im = im.transpose(Image.Transpose.ROTATE_90)
+    elif abs(deg) > 1e-6:
+        fill = (0, 0, 0, 0) if im.mode == "RGBA" else (0, 0, 0)
+        im = im.rotate(-deg, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=fill)
+
+    # 2) 翻转（作用在旋转后的整张扩展画布上，和前端一致）
+    if flip_h:
+        im = ImageOps.mirror(im)
+    if flip_v:
+        im = ImageOps.flip(im)
+
+    # 3) 按归一化坐标裁剪（相对校正后的扩展画布）
+    wc, hc = im.size
+    left = max(0, min(wc - 1, int(round(cx * wc))))
+    top = max(0, min(hc - 1, int(round(cy * hc))))
+    right = max(left + 1, min(wc, int(round((cx + cw) * wc))))
+    bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
+    if (left, top, right, bottom) != (0, 0, wc, hc):
+        im = im.crop((left, top, right, bottom))
+    return im
+
+
+def _save_edit_pil(im, ext, tmp, exif=None, icc=None):
+    """按原文件格式把图片写到临时文件（JPEG 高质量保存，EXIF Orientation 重置为 1）。"""
+    fmt = EDIT_EXT_FMT.get(ext)
+    if not fmt:
+        raise ValueError("unsupported ext: %s" % ext)
+    fmt_kw = {}
+    if fmt == "JPEG":
+        if im.mode != "RGB":
+            im = im.convert("RGB")
+        fmt_kw = {"quality": 95, "subsampling": 0, "optimize": True}
+    elif fmt == "PNG":
+        fmt_kw = {"compress_level": 6}
+    elif fmt == "WEBP":
+        fmt_kw = {"quality": 95, "method": 4}
+    elif fmt == "HEIF":
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGB")
+        fmt_kw = {"quality": 92}
+    elif fmt == "TIFF":
+        fmt_kw = {"compression": "tiff_lzw"}
+    save_kw = dict(fmt_kw)
+    if exif is not None:
+        try:
+            exif[274] = 1           # 像素已摆正，Orientation 必须重置，否则会被再转一次
+            save_kw["exif"] = exif.tobytes()
+        except Exception:
+            pass
+    if icc:
+        save_kw["icc_profile"] = icc
+    try:
+        im.save(tmp, fmt, **save_kw)
+    except Exception:
+        # 个别格式不接受 exif/icc，退回不带元数据保存
+        im.save(tmp, fmt, **fmt_kw)
+
+
+def _load_hist_source(path, max_side=None):
+    """读一个原始/旧版快照文件：EXIF 摆正、统一色彩模式，可顺便缩到预览尺寸。"""
+    src = Image.open(path)
+    try:
+        try:
+            exif = src.getexif()
+        except Exception:
+            exif = None
+        try:
+            icc = src.info.get("icc_profile")
+        except Exception:
+            icc = None
+        im = ImageOps.exif_transpose(src)
+        im.load()
+        has_alpha = "A" in im.getbands() or (im.mode == "P" and "transparency" in im.info)
+        ext = os.path.splitext(path)[1].lower()
+        im = im.convert("RGBA" if (has_alpha and ext in (".png", ".webp")) else "RGB")
+    finally:
+        try:
+            src.close()
+        except Exception:
+            pass
+    if max_side and max(im.size) > max_side:
+        im.thumbnail((max_side, max_side), Image.LANCZOS)
+    return im, exif, icc
+
+
+def _render_history_state(fk, idx, max_side=None):
+    """按历史记录和 ops 参数链，从原始版本重算出第 idx 个版本的状态。
+    返回 (PIL.Image, exif, icc) 或 None；max_side 用于预览，不改变原文件分辨率。"""
+    _hist_ensure_loaded()
+    hist = _EDIT_HIST.get(fk) or []
+    if idx < 0 or idx >= len(hist):
+        return None
+    prefix = hist[:idx + 1]
+    needed = set()
+    for j, v in enumerate(prefix):
+        if (v.get("kind") or "edit") == "restore":
+            fi = v.get("from")
+            if isinstance(fi, int) and 0 <= fi < j:
+                needed.add(fi)
+    snapshots = {}
+    cur = None
+    exif = None
+    icc = None
+    for i, v in enumerate(prefix):
+        kind = v.get("kind") or "edit"
+        if kind == "original":
+            src = _hist_abs(v.get("file")) if v.get("file") else ""
+            if not src or not os.path.isfile(src):
+                return None
+            cur, exif, icc = _load_hist_source(src, max_side)
+        elif kind == "restore":
+            fi = v.get("from")
+            if isinstance(fi, int) and fi in snapshots:
+                cur, exif, icc = snapshots[fi]
+            else:
+                src = _hist_abs(v.get("file")) if v.get("file") else ""
+                if not (src and os.path.isfile(src)):
+                    return None
+                cur, exif, icc = _load_hist_source(src, max_side)
+        else:
+            ops = v.get("ops")
+            if isinstance(ops, dict):
+                if cur is None:
+                    return None
+                cur = _apply_edit_ops(cur, ops)
+            else:
+                src = _hist_abs(v.get("file")) if v.get("file") else ""
+                if not (src and os.path.isfile(src)):
+                    return None
+                cur, exif, icc = _load_hist_source(src, max_side)
+        if i in needed:
+            snapshots[i] = (cur, exif, icc)
+    if cur is None:
+        return None
+    return cur, exif, icc
+
+
+def _encode_preview_jpeg(im, quality=86):
+    if im.mode == "RGBA":
+        bg = Image.new("RGB", im.size, (255, 255, 255))
+        bg.paste(im, mask=im.split()[3])
+        im = bg
+    elif im.mode != "RGB":
+        im = im.convert("RGB")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=quality)
+    return buf.getvalue(), "image/jpeg"
+
+
+def _path_media_bytes(fp):
+    """磁盘上的图片文件给浏览器的字节流；HEIC/TIFF 这类浏览器不好直接显示的转成 JPEG。"""
     if not fp or not os.path.isfile(fp):
         return None
     ext = os.path.splitext(fp)[1].lower()
     if ext in (".heic", ".heif", ".tif", ".tiff"):
         try:
-            with Image.open(fp) as im:
-                im = ImageOps.exif_transpose(im).convert("RGB")
-                im.thumbnail((1400, 1400), Image.LANCZOS)
-                buf = io.BytesIO()
-                im.save(buf, "JPEG", quality=86)
-                return buf.getvalue(), "image/jpeg"
+            im, _, _ = _load_hist_source(fp, 1400)
+            return _encode_preview_jpeg(im, 86)
         except Exception:
             return None
     try:
@@ -5311,6 +5563,49 @@ def version_media_bytes(rel):
             b = f.read()
         return b, mimetypes.guess_type(fp)[0] or "application/octet-stream"
     except Exception:
+        return None
+
+
+def _scaled_preview_bytes(fp, max_side):
+    try:
+        im, _, _ = _load_hist_source(fp, max_side)
+        return _encode_preview_jpeg(im, 82)
+    except Exception:
+        return None
+
+
+def version_media_bytes(rel):
+    return _path_media_bytes(_hist_abs(rel))
+
+
+def edit_version_media(fk, idx, max_side=0):
+    """取第 idx 个历史版本的展示图片：
+    原始/旧版快照直接读盘；当前版本读整理库里的当前文件；中间版本按 ops 参数链从原始版本即时重算。"""
+    _hist_ensure_loaded()
+    hist = _EDIT_HIST.get(fk) or []
+    if idx < 0 or idx >= len(hist):
+        return None
+    v = hist[idx]
+    src = _hist_abs(v.get("file")) if v.get("file") else ""
+    if src and os.path.isfile(src):
+        if max_side:
+            return _scaled_preview_bytes(src, max_side)
+        return _path_media_bytes(src)
+    # 当前版本就是整理库里正在用的文件，不用再存副本
+    if idx == len(hist) - 1:
+        p = IDMAP.get(fk)
+        if p and os.path.isfile(p):
+            if max_side:
+                return _scaled_preview_bytes(p, max_side)
+            return _path_media_bytes(p)
+    try:
+        lim = int(max_side) if max_side else 1400
+        r = _render_history_state(fk, idx, max_side=lim)
+        if not r:
+            return None
+        return _encode_preview_jpeg(r[0], 82 if max_side else 88)
+    except Exception:
+        traceback.print_exc()
         return None
 
 
@@ -5384,81 +5679,11 @@ def edit_image_file(path, d):
         cw = min(cw, 1.0 - cx)
         ch = min(ch, 1.0 - cy)
 
-        src = Image.open(path)
-        try:
-            try:
-                exif = src.getexif()
-            except Exception:
-                exif = None
-            try:
-                icc = src.info.get("icc_profile")
-            except Exception:
-                icc = None
-            im = ImageOps.exif_transpose(src)
-            im.load()
-            has_alpha = "A" in im.getbands() or (im.mode == "P" and "transparency" in im.info)
-            im = im.convert("RGBA" if (has_alpha and ext in (".png", ".webp")) else "RGB")
-        finally:
-            try:
-                src.close()
-            except Exception:
-                pass
+        im, exif, icc = _load_hist_source(path)
         orig_w, orig_h = int(im.size[0]), int(im.size[1])
-
-        # 1) 旋转（顺时针 deg，Pillow 正角为逆时针）
-        deg = (rot + angle) % 360.0
-        if abs(angle) < 1e-6 and rot % 90 == 0:
-            if rot == 90:
-                im = im.transpose(Image.Transpose.ROTATE_270)
-            elif rot == 180:
-                im = im.transpose(Image.Transpose.ROTATE_180)
-            elif rot == 270:
-                im = im.transpose(Image.Transpose.ROTATE_90)
-        elif abs(deg) > 1e-6:
-            fill = (0, 0, 0, 0) if im.mode == "RGBA" else (0, 0, 0)
-            im = im.rotate(-deg, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=fill)
-
-        # 2) 翻转（作用在旋转后的整张扩展画布上，和前端一致）
-        if flip_h:
-            im = ImageOps.mirror(im)
-        if flip_v:
-            im = ImageOps.flip(im)
-
-        # 3) 按归一化坐标裁剪（相对校正后的扩展画布）
-        wc, hc = im.size
-        left = max(0, min(wc - 1, int(round(cx * wc))))
-        top = max(0, min(hc - 1, int(round(cy * hc))))
-        right = max(left + 1, min(wc, int(round((cx + cw) * wc))))
-        bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
-        if (left, top, right, bottom) != (0, 0, wc, hc):
-            im = im.crop((left, top, right, bottom))
-
-        fmt = EDIT_EXT_FMT[ext]
-        fmt_kw = {}
-        if fmt == "JPEG":
-            if im.mode != "RGB":
-                im = im.convert("RGB")
-            fmt_kw = {"quality": 95, "subsampling": 0, "optimize": True}
-        elif fmt == "PNG":
-            fmt_kw = {"compress_level": 6}
-        elif fmt == "WEBP":
-            fmt_kw = {"quality": 95, "method": 4}
-        elif fmt == "HEIF":
-            if im.mode not in ("RGB", "RGBA"):
-                im = im.convert("RGB")
-            fmt_kw = {"quality": 92}
-        elif fmt == "TIFF":
-            fmt_kw = {"compression": "tiff_lzw"}
-
-        save_kw = dict(fmt_kw)
-        if exif is not None:
-            try:
-                exif[274] = 1           # 像素已摆正，Orientation 必须重置，否则会被再转一次
-                save_kw["exif"] = exif.tobytes()
-            except Exception:
-                pass
-        if icc:
-            save_kw["icc_profile"] = icc
+        ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
+               "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
+        im = _apply_edit_ops(im, ops)
 
         # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」
         _hist_ensure_loaded()
@@ -5472,26 +5697,19 @@ def edit_image_file(path, d):
                      "mb": _hist_file_mb(path), "summary": "原始版本", "file": rel0}]
 
         tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
-        try:
-            im.save(tmp, fmt, **save_kw)
-        except Exception:
-            # 个别格式不接受 exif/icc，退回不带元数据保存
-            im.save(tmp, fmt, **fmt_kw)
+        _save_edit_pil(im, ext, tmp, exif, icc)
         os.replace(tmp, path)
         tmp = None
 
-        # 成功后把这次结果也留一份作为最新版本
+        # 新架构：编辑过程只记参数；中间版本不再存整张图副本，当前版本就是整理库里的文件
         out_w, out_h = int(im.size[0]), int(im.size[1])
         mb = _hist_file_mb(path)
-        new_idx = len(hist)
-        rel = _hist_store_copy(fk, new_idx, path)
         seq = _hist_next_seq(hist)
-        ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
-               "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
         summary = _hist_summary(ops)
         hist.append({"kind": "edit", "seq": seq, "label": "第%d次编辑" % seq,
                      "ts": int(time.time()), "w": out_w, "h": out_h, "mb": mb,
-                     "summary": summary, "ops": ops, "file": rel})
+                     "summary": summary, "ops": ops, "file": ""})
+        _hist_prune_files(fk, hist)
         with _EDIT_HIST_LOCK:
             _EDIT_HIST[fk] = hist
             save_edit_history()
@@ -5525,18 +5743,27 @@ def edit_restore_version(path, index):
         return {"ok": False, "error": "版本参数无效"}
     if idx < 0 or idx >= len(hist):
         return {"ok": False, "error": "版本不存在"}
+    if idx == len(hist) - 1:
+        return {"ok": False, "error": "已经是当前版本"}
     v = hist[idx]
-    src = _hist_abs(v.get("file"))
-    if not src or not os.path.isfile(src):
-        return {"ok": False, "error": "该历史版本文件已丢失"}
+    src = _hist_abs(v.get("file")) if v.get("file") else ""
     tmp = None
     try:
         tmp = "%s.pwrestore.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
-        shutil.copy2(src, tmp)
+        if src and os.path.isfile(src):
+            shutil.copy2(src, tmp)
+        else:
+            # 中间版本没有独立副本：按编辑参数链从原始版本重算到全分辨率
+            r = _render_history_state(fk, idx, max_side=None)
+            if not r:
+                return {"ok": False, "error": "这个历史版本无法重算，可能原始版本缺失"}
+            im, exif, icc = r
+            ext = os.path.splitext(path)[1].lower()
+            if ext not in EDIT_EXT_FMT:
+                return {"ok": False, "error": "这种图片格式暂不支持恢复"}
+            _save_edit_pil(im, ext, tmp, exif, icc)
         os.replace(tmp, path)
         tmp = None
-        new_idx = len(hist)
-        rel = _hist_store_copy(fk, new_idx, path)
         seq = _hist_next_seq(hist)
         from_label = v.get("label") or ("原始版本" if v.get("kind") == "original" else "第%d次编辑" % idx)
         w, h = _hist_file_dims(path)
@@ -5546,7 +5773,8 @@ def edit_restore_version(path, index):
         summary = "恢复为「%s」的内容" % from_label
         hist.append({"kind": "restore", "seq": seq, "from": idx, "fromLabel": from_label,
                      "label": "恢复到「%s」" % from_label, "ts": int(time.time()), "w": w, "h": h, "mb": mb,
-                     "summary": summary, "file": rel})
+                     "summary": summary, "file": ""})
+        _hist_prune_files(fk, hist)
         with _EDIT_HIST_LOCK:
             _EDIT_HIST[fk] = hist
             save_edit_history()
@@ -8428,7 +8656,12 @@ class Handler(BaseHTTPRequestHandler):
             if idx < 0 or idx >= len(hist):
                 self.send_error(404)
                 return
-            r = version_media_bytes(hist[idx].get("file"))
+            try:
+                wq = int(q.get("w", ["0"])[0] or 0)
+            except Exception:
+                wq = 0
+            wq = max(0, min(2000, wq))
+            r = edit_version_media(fk, idx, wq)
             if not r:
                 self.send_error(404)
                 return
@@ -9262,6 +9495,7 @@ class Handler(BaseHTTPRequestHandler):
 try:
     load_edit_history()
     migrate_legacy_edit_backups()
+    compact_edit_history()
 except Exception:
     traceback.print_exc()
 

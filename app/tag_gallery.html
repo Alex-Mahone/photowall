@@ -2043,7 +2043,7 @@ body.trashview #reviewBar{display:none!important}
         <div class="eh-stage"><img id="ehImg" alt=""></div>
         <div class="eh-meta" id="ehMeta"></div>
         <div class="eh-foot">
-          <div class="eh-note">恢复会新增一条恢复记录，旧版本始终保留，可再切回任意版本。</div>
+          <div class="eh-note">恢复会新增一条恢复记录；中间过程按编辑参数即时重算，原始版本始终保留。</div>
           <button type="button" class="eh-btn" id="ehRestore" disabled>恢复到此版本</button>
         </div>
       </div>
@@ -11986,7 +11986,7 @@ function renderEditHistory(keepScroll){
   b.className='eh-item'+(idx===EH.sel?' on':'');
   b.dataset.i=String(idx);
   const th=document.createElement('div');th.className='eh-thumb';
-  const ti=document.createElement('img');ti.src=v.url;ti.alt='';ti.loading='lazy';ti.draggable=false;
+  const ti=document.createElement('img');ti.src=v.thumb||v.url;ti.alt='';ti.loading='lazy';ti.draggable=false;
   ti.onerror=()=>{th.textContent='预览失败'};
   th.appendChild(ti);
   const info=document.createElement('div');info.className='eh-info';
