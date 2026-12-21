@@ -5430,7 +5430,19 @@ def _match_lens_profile(lens):
     return None
 
 
+def _hermite(y1, y2, y3, y4, t):
+    """Lensfun _lf_interpolate 同款 Hermite 插值（缺失的邻点传 None）。"""
+    t2 = t * t
+    t3 = t2 * t
+    tg2 = (y3 - y2) if y1 is None else (y3 - y1) * 0.5
+    tg3 = (y3 - y2) if y4 is None else (y4 - y2) * 0.5
+    return ((2 * t3 - 3 * t2 + 1) * y2 + (t3 - 2 * t2 + t) * tg2 +
+            (-2 * t3 + 3 * t2) * y3 + (t3 - t2) * tg3)
+
+
 def _lens_interp(pts, focal):
+    """与 Lensfun InterpolateDistortion 一致：焦距区间内对 a/b/c 做 Hermite 插值。"""
+    pts = sorted(pts or [], key=lambda p: p[0])
     if not pts:
         return None
     if not focal or focal <= 0:
@@ -5440,11 +5452,20 @@ def _lens_interp(pts, focal):
     if focal >= pts[-1][0]:
         return pts[-1]
     for i in range(len(pts) - 1):
-        f0, a0, b0, c0 = pts[i]
-        f1, a1, b1, c1 = pts[i + 1]
-        if f0 <= focal <= f1:
-            t = (focal - f0) / max(1e-9, f1 - f0)
-            return (focal, a0 + (a1 - a0) * t, b0 + (b1 - b0) * t, c0 + (c1 - c0) * t)
+        f1, a1, b1, c1 = pts[i]
+        f2, a2, b2, c2 = pts[i + 1]
+        if abs(focal - f1) < 1e-9:
+            return pts[i]
+        if abs(focal - f2) < 1e-9:
+            return pts[i + 1]
+        if f1 < focal < f2:
+            prev = pts[i - 1] if i > 0 else None
+            nxt = pts[i + 2] if i + 2 < len(pts) else None
+            t = (focal - f1) / max(1e-9, f2 - f1)
+            return (focal,
+                    _hermite(prev[1] if prev else None, a1, a2, nxt[1] if nxt else None, t),
+                    _hermite(prev[2] if prev else None, b1, b2, nxt[2] if nxt else None, t),
+                    _hermite(prev[3] if prev else None, c1, c2, nxt[3] if nxt else None, t))
     return pts[-1]
 
 
@@ -5474,28 +5495,51 @@ def _lens_raw_exif(path):
     return lens, focal
 
 
-def _lens_autoscale(w, h, a, b, c):
-    """透镜畸变校正自动缩放：让输出四边/四角采样点刚好落在原图内，避免黑边。"""
-    if not w or not h:
+# 与 Lensfun lfModifier 一致的全画幅（crop=1、3:2）归一化参数
+_LENS_DIAG = math.hypot(36.0, 24.0)
+_LENS_CROP = 1.0
+_LENS_ASPECT = 1.5
+
+
+def _lens_terms(focal, a, b, c):
+    """把 ptlens 标定系数换算到 Lensfun 自然坐标（与 rescale_polynomial_coefficients 一致）。"""
+    focal = max(1e-6, float(focal or 0))
+    hugin_scale_mm = _LENS_DIAG / _LENS_CROP / math.hypot(_LENS_ASPECT, 1.0) / 2.0
+    hs = focal / hugin_scale_mm
+    d = 1.0 - a - b - c
+    if abs(d) < 1e-12:
+        return a, b, c
+    return (a * hs ** 3 / d ** 4,
+            b * hs ** 2 / d ** 3,
+            c * hs / d ** 2)
+
+
+def _lens_norm_scale(w, h, focal):
+    return _LENS_DIAG / _LENS_CROP / math.hypot(float(w), float(h)) / max(1e-6, float(focal or 0))
+
+
+def _lens_autoscale(w, h, focal, a, b, c):
+    """Lensfun GetAutoScale 同款自动缩放：让四边/四角采样刚好贴住原图边界，不留黑边。"""
+    if not w or not h or w < 2 or h < 2:
         return 1.0
-    d0 = 1.0 - a - b - c
-    half = min(w, h) / 2.0
-    rx, ry = (w / 2.0) / half, (h / 2.0) / half
-    radii = {rx, ry, math.hypot(rx, ry)}
+    W, H = float(w - 1), float(h - 1)
+    ns = _lens_norm_scale(w, h, focal)
+    a_, b_, c_ = _lens_terms(focal, a, b, c)
+    radii = {W / 2.0 * ns, H / 2.0 * ns, math.hypot(W, H) / 2.0 * ns}
     mx = 0.0
     for R in radii:
         ru = R
-        for _ in range(14):
+        for _ in range(20):
             r2 = ru * ru
-            fv = ru * (a * r2 * ru + b * r2 + c * ru + d0)
-            der = 4.0 * a * ru * ru * ru + 3.0 * b * r2 + 2.0 * c * ru + d0
-            if abs(der) < 1e-9:
+            fv = ru * (1.0 + c_ * ru + b_ * r2 + a_ * r2 * ru) - R
+            der = 1.0 + 2.0 * c_ * ru + 3.0 * b_ * r2 + 4.0 * a_ * ru * r2
+            if abs(der) < 1e-12:
                 break
-            step = (fv - R) / der
+            step = fv / der
             ru -= step
-            if abs(step) < 1e-11:
+            if abs(step) < 1e-13:
                 break
-        if ru > 1e-6 and math.isfinite(ru):
+        if ru > 1e-9 and math.isfinite(ru):
             mx = max(mx, R / ru)
     if mx <= 0 or not math.isfinite(mx):
         return 1.0
@@ -5524,23 +5568,26 @@ def lens_profile_for_path(path):
                 w, h = ImageOps.exif_transpose(im).size
         except Exception:
             w = h = 0
-    scale = _lens_autoscale(w, h, a, b, c) if (w and h) else 1.0
+    scale = _lens_autoscale(w, h, fu, a, b, c) if (w and h) else 1.0
+    na, nb, nc = _lens_terms(fu, a, b, c)
     return {"ok": True, "supported": True, "lens": prof["name"], "short": prof["short"],
-            "kind": prof["kind"], "focal": round(fu, 2), "a": a, "b": b, "c": c,
-            "scale": round(scale, 8)}
+            "kind": prof["kind"], "focal": round(fu, 4), "a": a, "b": b, "c": c,
+            "na": na, "nb": nb, "nc": nc, "crop": _LENS_CROP,
+            "scale": round(scale, 10)}
 
 
 def _apply_lens_distortion(im, dist):
-    """按 ptlens 模型（Lensfun 同款）校正镜头桶形/枕形畸变。"""
+    """按 Lensfun lfModifier 的 ptlens 流程校正镜头桶形/枕形畸变。"""
     if not isinstance(dist, dict):
         return im
     try:
         a = float(dist.get("a") or 0)
         b = float(dist.get("b") or 0)
         c = float(dist.get("c") or 0)
+        focal = float(dist.get("focal") or 0)
     except Exception:
         return im
-    if not all(math.isfinite(v) for v in (a, b, c)):
+    if not all(math.isfinite(v) for v in (a, b, c, focal)) or focal <= 0:
         return im
     if max(abs(a), abs(b), abs(c)) < 1e-9:
         return im
@@ -5549,8 +5596,10 @@ def _apply_lens_distortion(im, dist):
         w, h = im.size
         if w < 2 or h < 2:
             return im
-        scale = _lens_autoscale(w, h, a, b, c)
-        d0 = 1.0 - a - b - c
+        a_, b_, c_ = _lens_terms(focal, a, b, c)
+        factor = _lens_autoscale(w, h, focal, a, b, c)
+        ns = _lens_norm_scale(w, h, focal)
+        k = ns * factor
         arr = np.asarray(im)
         if arr.ndim == 2:
             arr = arr[:, :, None]
@@ -5558,20 +5607,19 @@ def _apply_lens_distortion(im, dist):
         else:
             squeeze = False
         out = np.empty_like(arr)
-        half = min(w, h) / 2.0
         cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
-        xs = (np.arange(w, dtype=np.float32) - cx) / half * scale
+        xs = (np.arange(w, dtype=np.float32) - cx) * k
         tile = 128
         for y0 in range(0, h, tile):
             y1 = min(h, y0 + tile)
-            ys = (np.arange(y0, y1, dtype=np.float32) - cy) / half * scale
+            ys = (np.arange(y0, y1, dtype=np.float32) - cy) * k
             X = xs[None, :]
             Y = ys[:, None]
             R2 = X * X + Y * Y
             R = np.sqrt(R2)
-            fac = a * R2 * R + b * R2 + c * R + d0
-            sx = np.clip(cx + X * fac * half, 0, w - 1)
-            sy = np.clip(cy + Y * fac * half, 0, h - 1)
+            fac = 1.0 + c_ * R + b_ * R2 + a_ * R2 * R
+            sx = np.clip(X * fac / ns + cx, 0, w - 1)
+            sy = np.clip(Y * fac / ns + cy, 0, h - 1)
             xi = np.floor(sx).astype(np.int32)
             yi = np.floor(sy).astype(np.int32)
             xi = np.minimum(xi, w - 1)
@@ -5924,7 +5972,7 @@ def edit_image_file(path, d):
                     try:
                         df = float(dd.get("focal") or 0)
                         if math.isfinite(df) and df > 0:
-                            dist_ops["focal"] = round(df, 2)
+                            dist_ops["focal"] = round(df, 4)
                     except Exception:
                         pass
                     ops["dist"] = dist_ops

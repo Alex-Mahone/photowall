@@ -11724,11 +11724,13 @@ function edCanvasDims(){
  const th=((ED.rot+ED.angle)*Math.PI)/180, c=Math.abs(Math.cos(th)), s=Math.abs(Math.sin(th));
  return [Math.max(1,Math.ceil(ED.bw*c+ED.bh*s-1e-6)), Math.max(1,Math.ceil(ED.bw*s+ED.bh*c-1e-6))];
 }
-/* 按后端给出的 ptlens 系数在预览分辨率上重采样，输出无黑边的校正图 */
+/* 按后端换算好的 Lensfun 自然坐标系数，在预览分辨率上重采样，输出无黑边的校正图 */
 function edBuildCorrected(){
  if(!ED.open||!ED.img||!ED.lens)return;
  const li=ED.lens;
- const a=+li.a||0,b=+li.b||0,c=+li.c||0,sc=+li.scale||1,d0=1-a-b-c;
+ const a=+li.na||0,b=+li.nb||0,c=+li.nc||0,sc=+li.scale||1;
+ const focal=+li.focal||0, crop=+li.crop||1;
+ if(!(focal>0))return;
  const bw=ED.bw,bh=ED.bh;
  if(!bw||!bh)return;
  const tmp=document.createElement('canvas'); tmp.width=bw; tmp.height=bh;
@@ -11737,14 +11739,15 @@ function edBuildCorrected(){
  tctx.drawImage(ED.img,0,0,bw,bh);
  const src=tctx.getImageData(0,0,bw,bh), sd=src.data;
  const out=tctx.createImageData(bw,bh), dd=out.data;
- const cx=(bw-1)/2, cy=(bh-1)/2, half=Math.min(bw,bh)/2;
+ const ns=Math.hypot(36,24)/crop/Math.hypot(bw,bh)/focal;
+ const k=ns*sc, cx=(bw-1)/2, cy=(bh-1)/2;
  for(let y=0;y<bh;y++){
-  const Y=(y-cy)/half*sc, Y2=Y*Y;
+  const Y=(y-cy)*k, Y2=Y*Y;
   let di=(y*bw)*4;
   for(let x=0;x<bw;x++,di+=4){
-   const X=(x-cx)/half*sc, r2=X*X+Y2, r=Math.sqrt(r2);
-   const fac=a*r2*r+b*r2+c*r+d0;
-   let sx=cx+X*fac*half, sy=cy+Y*fac*half;
+   const X=(x-cx)*k, r2=X*X+Y2, r=Math.sqrt(r2);
+   const fac=1+c*r+b*r2+a*r2*r;
+   let sx=X*fac/ns+cx, sy=Y*fac/ns+cy;
    if(sx<0)sx=0;else if(sx>bw-1)sx=bw-1;
    if(sy<0)sy=0;else if(sy>bh-1)sy=bh-1;
    const x0=sx|0, y0=sy|0;
