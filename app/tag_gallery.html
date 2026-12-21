@@ -1726,9 +1726,9 @@ html.morecolor .imp-counts b{color:var(--c)}
 .tp-stats>div+div{border-left:1px solid var(--border);padding-left:14px}
 .tp-stats>b,.tp-stats b{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
 .tp-stats span{font-size:11px;color:var(--sub)}
-.tp-acts{display:flex;align-items:center;gap:8px;padding:12px 18px;border-bottom:1px solid var(--border)}
-.tp-acts .tp-btn{height:28px;padding:0 12px;font-size:12px}
-.tp-acts .grow{flex:1 1 auto}
+.tp-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--border)}
+.tp-acts .tp-btn{height:28px;padding:0 12px;font-size:12px;white-space:nowrap;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.tp-acts .grow{flex:1 1 0;min-width:0}
 .tp-tip{padding:10px 18px 2px;font-size:11.5px;color:var(--sub);line-height:1.75}
 .tp-tip kbd{display:inline-block;min-width:17px;padding:0 5px;margin:0 1px;border:1px solid var(--border);
   border-bottom-width:2px;border-radius:5px;background:var(--card);font:inherit;font-size:11px;
