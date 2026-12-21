@@ -2691,12 +2691,25 @@ function thumbPx(){
  const px=colW()*2;
  return Math.min(560,Math.max(160,Math.ceil(px/80)*80));
 }
-function thumbUrl(id,w){
- if(w===undefined&&isTallId(id))return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+'&lr=1';
- const q=(w===undefined?thumbPx():w);
- return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(q&&q<560?'&w='+q:'');
+/* 编辑过的图片把源文件 mtime + 编辑次数拼进 URL：图片接口按 URL 长缓存，
+   CACHE_EPOCH 重启后会回到常量，不换 URL 就会从浏览器缓存里拿回编辑前的旧图。 */
+let _revSrc=null,_revLen=-1,_revMap=new Map();
+function editRevQuery(id){
+ if(_revSrc!==DATA||_revLen!==DATA.length){
+  _revSrc=DATA;_revLen=DATA.length;_revMap=new Map();
+  for(const x of DATA){
+   if(x&&x.edited)_revMap.set(x.id,'&m='+(+x.mt||+x.ct||0)+'-'+(+x.editN||0));
+  }
+ }
+ return _revMap.get(id)||'';
 }
-function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+(full?'&full=1':'')}
+function thumbUrl(id,w){
+ const rv=editRevQuery(id);
+ if(w===undefined&&isTallId(id))return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+rv+'&lr=1';
+ const q=(w===undefined?thumbPx():w);
+ return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+rv+(q&&q<560?'&w='+q:'');
+}
+function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+editRevQuery(id)+(full?'&full=1':'')}
 /* 视频 0s 首帧：起播前盖层和网页占位都用它，跟 mpv 首帧对得上，不再跳位置 */
 function firstFrameUrl(id){return '/firstframe/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH}
 /* GIF 悬停播放：先用服务端的小动图（快），随后前端换成原图播完整动画 */
@@ -2704,7 +2717,7 @@ function gifThumbUrl(id){return '/gifthumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOC
 /* 大图预览：RAW 走内嵌 JPEG（几十毫秒），HEIC 走转码缓存，其它格式就是原图。
    服务端会落盘缓存，所以第二次打开基本是磁盘直读。 */
 const PREVIEW_VER='2';
-function previewUrl(id){return '/preview/'+id+'?v='+PREVIEW_VER+'&e='+CACHE_EPOCH}
+function previewUrl(id){return '/preview/'+id+'?v='+PREVIEW_VER+'&e='+CACHE_EPOCH+editRevQuery(id)}
 /* 这些格式“打开要等”，其余（jpg/png/gif/webp）浏览器本来就能秒开 */
 const SLOW_EXT=new Set(['arw','cr2','cr3','nef','dng','orf','raf','rw2','pef','srw','heic','heif']);
 /* 视频：卡片显示时长，大图内直接播；浏览器解不了的编码（HEVC/MTS/AVI…）后台转成 H.264 再播 */
