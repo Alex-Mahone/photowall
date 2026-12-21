@@ -897,7 +897,20 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
   transition:background .15s}
 .lbfilm .fitem .fraw:hover{background:rgba(0,0,0,.85)}
 .lbfilm .fitem .fraw.on{background:rgba(0,103,192,.95)}
-#lb.loading::after{content:"正在准备大图…";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:101;color:var(--sub);font-size:13px;letter-spacing:.4px}
+/* 大图加载中：圆环常驻在预览区正中（不含右侧信息栏与底部胶片条），
+   淡入淡出；不再用 #lb::after 拼文字——那个中心是整窗中心，右侧有信息栏时会偏左。 */
+.lbbody{position:relative}
+#lbLoad{position:absolute;left:0;top:0;bottom:0;right:var(--side-w,300px);z-index:3;
+  display:grid;place-items:center;pointer-events:none;opacity:0;visibility:hidden;
+  transition:opacity .24s ease,visibility 0s linear .24s}
+#lb.noside #lbLoad,#lb.immersive #lbLoad{right:0}
+#lb.loading #lbLoad{opacity:1;visibility:visible;transition:opacity .24s ease,visibility 0s}
+.lbRing{width:34px;height:34px;box-sizing:border-box;border-radius:50%;
+  border:2.5px solid color-mix(in srgb,var(--accent) 18%,transparent);
+  border-top-color:var(--accent);border-right-color:color-mix(in srgb,var(--accent) 55%,transparent);
+  animation:lbspin .8s linear infinite;filter:drop-shadow(0 2px 6px rgba(0,0,0,.12))}
+@keyframes lbspin{to{transform:rotate(360deg)}}
+#big,#bigvid{transition:opacity .24s ease}
 #lb.loading #big,#lb.loading #bigvid{opacity:.22}
 #lb.bad::after{content:"这张读不出来";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:101;color:var(--danger);font-size:13px}
 /* 大图打开时锁住整页滚动：否则窗口右侧会多出一条贯穿全高的滚动条 */
@@ -2188,6 +2201,7 @@ body.trashview #reviewBar{display:none!important}
   <button class="tbtn on" id="btnSide" title="显示/隐藏信息栏" aria-label="显示/隐藏信息栏"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M15 4.5v15"/></svg></button>
  </div>
  <div class="lbbody">
+  <div id="lbLoad" aria-hidden="true"><span class="lbRing"></span></div>
   <div class="lbmain" id="lbmain">
    <div id="bigbox"><img id="big" src=""><video id="livevid" playsinline preload="metadata"></video></div>
    <video id="bigvid" playsinline controls preload="metadata"></video>
@@ -7583,8 +7597,8 @@ function openLb(id){
   vid.removeAttribute('src');vid.style.display='none';im.style.display='';
   /* 大图解码要先铺满才露：渐进式 JPEG 边解边画，先出现的只是顶上一窄条，
      用户看到的就是"打开大图只有顶上一条、下面是白的"。所以 onload 前先藏着。 */
-  im.style.visibility='hidden';
-  im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');im.style.visibility='';fitBig();
+  im.style.opacity='0';
+  im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');im.style.opacity='';fitBig();
    if(x.liveId&&settings.liveAuto&&!isVid){clearTimeout(liveAutoTimer);liveAutoTimer=setTimeout(()=>{if(tok!==lbSeq||!lb.classList.contains('show'))return;const cx=shown[cur];if(!cx||cx.id!==x.id||livePlaying)return;toggleLive()},120)}
   };
   im.onerror=()=>{
@@ -8480,8 +8494,8 @@ function switchLbSrc(){
  /* 右侧「信息」也跟画面走：切到 RAW 就换成 .arw 的格式/大小/尺寸/路径与拍摄参数，
     标签、评分、相册、备注、所属文件夹不动——那些仍记在 JPEG 上 */
  drawExif(lbRawOn?raw:x);
- im.style.visibility='hidden';
- im.onload=()=>{if(seq!==lbSrcSeq)return;clearTimeout(lbRawTimer);im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
+ im.style.opacity='0';
+ im.onload=()=>{if(seq!==lbSrcSeq)return;clearTimeout(lbRawTimer);im.style.opacity='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
  im.onerror=()=>{
   if(seq!==lbSrcSeq)return;
   clearTimeout(lbRawTimer);
@@ -8490,9 +8504,9 @@ function switchLbSrc(){
    $('lbcats').textContent=x.cat+' · '+x.ext+' · '+x.mb+'MB';
    $('lbstat').textContent='';
    drawExif(x);
-   im.onerror=()=>{im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
+   im.onerror=()=>{im.style.opacity='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()};
    im.src=imageUrl(x.id);
-  }else{im.style.visibility='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()}
+  }else{im.style.opacity='';$('lb').classList.remove('loading');$('lbstat').textContent='';fitBig()}
  };
  if(lbRawOn)lbRawTimer=setTimeout(()=>{if(seq===lbSrcSeq)lb.classList.add('loading')},250);
  im.src=lbRawOn?imageUrl(raw.id):(SLOW_EXT.has(String(x.ext||'').toLowerCase())?previewUrl(x.id):imageUrl(x.id));
