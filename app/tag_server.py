@@ -5241,6 +5241,17 @@ def _hist_summary(ops):
     parts = []
     if ops.get("dist") and isinstance(ops.get("dist"), dict):
         parts.append("镜头畸变校正")
+    persp = ops.get("persp")
+    if isinstance(persp, dict) and isinstance(persp.get("lines"), list):
+        nv = sum(1 for x in persp["lines"] if isinstance(x, dict) and x.get("kind") == "v")
+        nh = sum(1 for x in persp["lines"] if isinstance(x, dict) and x.get("kind") == "h")
+        bits = []
+        if nv >= 2:
+            bits.append("%d 竖线" % nv)
+        if nh >= 2:
+            bits.append("%d 横线" % nh)
+        if bits:
+            parts.append("透视校正（" + " + ".join(bits) + "）")
     try:
         rot = int(ops.get("rot") or 0) % 360
     except Exception:
@@ -5762,6 +5773,188 @@ def _apply_lens_distortion(im, dist):
         return im
 
 
+def _mat3_inv(m):
+    a, b, c = m[0]
+    d, e, f = m[1]
+    g, h, i = m[2]
+    A = e * i - f * h
+    B = -(d * i - f * g)
+    C = d * h - e * g
+    det = a * A + b * B + c * C
+    if not math.isfinite(det) or abs(det) < 1e-12:
+        return None
+    return [[A / det, (c * h - b * i) / det, (b * f - c * e) / det],
+            [B / det, (a * i - c * g) / det, (c * d - a * f) / det],
+            [C / det, (b * g - a * h) / det, (a * e - b * d) / det]]
+
+
+def _persp_geom(lines, w, h):
+    """由引导线算透视校正单应矩阵和自动裁切矩形。
+    引导线坐标是旋转/翻转/拉直后画布上的归一化 0..1 坐标；竖线求竖直消失点，
+    横线求水平消失点，把两个消失点分别送到竖直/水平无穷远，再把结果缩放到
+    同宽高比的最大居中内接矩形（避免黑边）。与前端 edPerspGeom 保持同一套算法。"""
+    if not isinstance(lines, list) or w < 2 or h < 2:
+        return None
+    s = 0.5 * math.hypot(float(w), float(h))
+    vs, hs = [], []
+    for ln in lines[:4]:
+        if not isinstance(ln, dict):
+            continue
+        try:
+            x1 = max(0.0, min(1.0, float(ln.get("x1"))))
+            y1 = max(0.0, min(1.0, float(ln.get("y1"))))
+            x2 = max(0.0, min(1.0, float(ln.get("x2"))))
+            y2 = max(0.0, min(1.0, float(ln.get("y2"))))
+        except Exception:
+            continue
+        if abs(x2 - x1) + abs(y2 - y1) < 1e-4:
+            continue
+        u1, v1 = (x1 - 0.5) * w / s, (y1 - 0.5) * h / s
+        u2, v2 = (x2 - 0.5) * w / s, (y2 - 0.5) * h / s
+        a, b, c = v1 - v2, u2 - u1, u1 * v2 - v1 * u2
+        n = math.sqrt(a * a + b * b + c * c)
+        if n < 1e-9:
+            continue
+        a, b, c = a / n, b / n, c / n
+        if str(ln.get("kind") or "").lower() == "v":
+            vs.append((a, b, c))
+        else:
+            hs.append((a, b, c))
+    if len(vs) < 2 and len(hs) < 2:
+        return None
+
+    def cross(x, y):
+        return (x[1] * y[2] - x[2] * y[1],
+                x[2] * y[0] - x[0] * y[2],
+                x[0] * y[1] - x[1] * y[0])
+
+    def unit(v):
+        n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        return (v[0] / n, v[1] / n, v[2] / n) if n > 1e-12 else None
+
+    vv = unit(cross(vs[0], vs[1])) if len(vs) >= 2 else (0.0, 1.0, 0.0)
+    vh = unit(cross(hs[0], hs[1])) if len(hs) >= 2 else (1.0, 0.0, 0.0)
+    if not vv or not vh:
+        return None
+    a, b, c = vv
+    d, e, f = vh
+    r1 = [b, -a]
+    r2 = [e, -d]
+    det0 = r1[0] * r2[1] - r1[1] * r2[0]
+    if abs(det0) < 1e-9:
+        return None
+    if det0 < 0:
+        r2 = [-r2[0], -r2[1]]
+    det = a * e - b * d
+    if abs(det) < 1e-9:
+        return None
+    h31 = (f * b - c * e) / det
+    h32 = (c * d - a * f) / det
+    mat = [[r1[0], r1[1], 0.0], [r2[0], r2[1], 0.0], [h31, h32, 1.0]]
+    if mat[0][0] < 0 or (abs(mat[0][0]) < 1e-9 and mat[0][1] < 0):
+        mat = [[-t for t in row] for row in mat]
+
+    ax, ay = w / (2.0 * s), h / (2.0 * s)
+    quad = []
+    for u, v in ((-ax, -ay), (ax, -ay), (ax, ay), (-ax, ay)):
+        U = mat[0][0] * u + mat[0][1] * v + mat[0][2]
+        V = mat[1][0] * u + mat[1][1] * v + mat[1][2]
+        Wd = mat[2][0] * u + mat[2][1] * v + mat[2][2]
+        if Wd <= 1e-6:
+            return None
+        quad.append((U / Wd, V / Wd))
+    cx = sum(p[0] for p in quad) / 4.0
+    cy = sum(p[1] for p in quad) / 4.0
+    ratio = float(w) / float(h)
+    wmax = 1e100
+    for i in range(4):
+        p, q = quad[i], quad[(i + 1) % 4]
+        nx, ny = -(q[1] - p[1]), q[0] - p[0]
+        ln = math.hypot(nx, ny)
+        if ln < 1e-9:
+            return None
+        nx, ny = nx / ln, ny / ln
+        cc = -(nx * p[0] + ny * p[1])
+        if nx * cx + ny * cy + cc < 0:
+            nx, ny, cc = -nx, -ny, -cc
+        if cc < 0:
+            if cc > -1e-7:
+                cc = 0.0
+            else:
+                return None
+        den = abs(nx) + abs(ny) / ratio
+        if den > 1e-9:
+            wmax = min(wmax, 2.0 * cc / den)
+    if not (wmax > 1e-6) or wmax < 0.06 * (w / s):
+        return None
+    inv = _mat3_inv(mat)
+    if not inv:
+        return None
+    return {"mat": mat, "inv": inv, "s": s, "wmax": wmax, "r": ratio,
+            "fit": max(0.0, min(1.0, wmax * s / float(w) * 0.995))}
+
+
+def _apply_perspective_correction(im, persp):
+    """把画好的垂直/水平引导线校正回平行（仰拍/俯拍的透视汇聚）。"""
+    if not isinstance(persp, dict):
+        return im
+    lines = persp.get("lines")
+    if not isinstance(lines, list):
+        return im
+    try:
+        import numpy as np
+        w, h = im.size
+        if w < 2 or h < 2:
+            return im
+        g = _persp_geom(lines, w, h)
+        if not g:
+            return im
+        inv = g["inv"]
+        s = g["s"]
+        # 输出画布用同一套居中坐标（像素中心在 (i+0.5)/W）；校正后画布外区域留黑，再由 crop 裁掉（前端会自动把 crop 设成无黑边矩形）
+        xs = (np.arange(w, dtype=np.float32) + 0.5 - w / 2.0) / s
+        ys = (np.arange(h, dtype=np.float32) + 0.5 - h / 2.0) / s
+        arr = np.asarray(im)
+        if arr.ndim == 2:
+            arr = arr[:, :, None]
+            squeeze = True
+        else:
+            squeeze = False
+        out = np.zeros_like(arr)
+        cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+        tile = 128
+        for y0 in range(0, h, tile):
+            y1 = min(h, y0 + tile)
+            X = xs[None, :]
+            Y = ys[y0:y1, None]
+            wd = inv[2][0] * X + inv[2][1] * Y + inv[2][2]
+            wd = np.where(np.abs(wd) < 1e-9, 1e-9, wd)
+            sx0 = (inv[0][0] * X + inv[0][1] * Y + inv[0][2]) / wd * s + cx
+            sy0 = (inv[1][0] * X + inv[1][1] * Y + inv[1][2]) / wd * s + cy
+            inside = (sx0 >= 0) & (sx0 <= w - 1) & (sy0 >= 0) & (sy0 <= h - 1)
+            sx = np.clip(sx0, 0, w - 1)
+            sy = np.clip(sy0, 0, h - 1)
+            xi = np.minimum(np.floor(sx).astype(np.int32), w - 1)
+            yi = np.minimum(np.floor(sy).astype(np.int32), h - 1)
+            xj = np.minimum(xi + 1, w - 1)
+            yj = np.minimum(yi + 1, h - 1)
+            fx = (sx - xi).astype(np.float32)[..., None]
+            fy = (sy - yi).astype(np.float32)[..., None]
+            top = arr[yi, xi].astype(np.float32) * (1.0 - fx) + arr[yi, xj].astype(np.float32) * fx
+            bot = arr[yj, xi].astype(np.float32) * (1.0 - fx) + arr[yj, xj].astype(np.float32) * fx
+            tile_out = np.clip(top * (1.0 - fy) + bot * fy + 0.5, 0, 255).astype(arr.dtype)
+            tile_out[~inside] = 0
+            if arr.shape[2] >= 4:
+                tile_out[~inside, 3] = 255
+            out[y0:y1] = tile_out
+        if squeeze:
+            out = out[:, :, 0]
+        return Image.fromarray(out, im.mode)
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
 def _apply_edit_ops(im, ops):
     """把一组归一化编辑参数作用到已摆正、已转成 RGB/RGBA 的图片上。"""
     ops = ops if isinstance(ops, dict) else {}
@@ -5808,6 +6001,10 @@ def _apply_edit_ops(im, ops):
         im = ImageOps.mirror(im)
     if flip_v:
         im = ImageOps.flip(im)
+
+    # 2.5) 引导线透视校正（镜头畸变后、裁剪前；与前端预览顺序一致）
+    if isinstance(ops.get("persp"), dict):
+        im = _apply_perspective_correction(im, ops.get("persp"))
 
     # 3) 按归一化坐标裁剪（相对校正后的扩展画布）
     wc, hc = im.size
@@ -6101,6 +6298,28 @@ def edit_image_file(path, d):
                     ops["dist"] = dist_ops
             except Exception:
                 pass
+        pp = d.get("persp")
+        if isinstance(pp, dict) and isinstance(pp.get("lines"), list):
+            plines = []
+            for ln in pp["lines"][:4]:
+                if not isinstance(ln, dict):
+                    continue
+                try:
+                    x1 = max(0.0, min(1.0, float(ln.get("x1"))))
+                    y1 = max(0.0, min(1.0, float(ln.get("y1"))))
+                    x2 = max(0.0, min(1.0, float(ln.get("x2"))))
+                    y2 = max(0.0, min(1.0, float(ln.get("y2"))))
+                except Exception:
+                    continue
+                if abs(x2 - x1) + abs(y2 - y1) < 1e-4:
+                    continue
+                plines.append({"x1": round(x1, 5), "y1": round(y1, 5),
+                               "x2": round(x2, 5), "y2": round(y2, 5),
+                               "kind": "v" if str(ln.get("kind") or "").lower() == "v" else "h"})
+            nv = sum(1 for ln in plines if ln["kind"] == "v")
+            nh = sum(1 for ln in plines if ln["kind"] == "h")
+            if nv >= 2 or nh >= 2:
+                ops["persp"] = {"lines": plines}
         im = _apply_edit_ops(im, ops)
 
         # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」

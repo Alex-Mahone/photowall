@@ -1934,10 +1934,16 @@ body.trashview #reviewBar{display:none!important}
 .em-slwrap{display:inline-flex;align-items:center;gap:7px;margin-left:4px}
 .em-lensinfo{font-size:11px;color:#8f939e;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
 .em-lensbtn:disabled{opacity:.42;cursor:not-allowed}
+#emPerspBtn{min-width:88px;text-align:center}
+#emPerspInfo{width:205px;min-width:205px;max-width:205px}
 #emAngle{width:150px;accent-color:#3aa8ff;cursor:pointer}
 #emAngleVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#cfd3dc}
 .em-zero{height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#aeb2bd;font-size:11px;cursor:pointer}
 .em-zero:hover{background:rgba(255,255,255,.09);color:#fff}
+/* 引导线透视校正：覆盖在画布上的拖线层 */
+.em-guide{position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:6;cursor:crosshair;touch-action:none}
+.em-guide svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.em-guide-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 12px;border-radius:999px;background:rgba(13,14,17,.8);border:1px solid rgba(255,255,255,.16);color:#f0f2f6;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;backdrop-filter:blur(8px)}
 /* ---------- 已编辑标注 + 编辑历史弹层 ---------- */
 .card .badge-edited{position:absolute;left:7px;bottom:7px;z-index:4;display:inline-flex;align-items:center;gap:4px;line-height:1.5;font-size:10px;font-weight:600;color:#fff;background:rgba(58,168,255,.9);border:0;border-radius:4px;padding:1px 6px;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s}
 .card .badge-edited:hover{background:#3aa8ff}
@@ -2274,6 +2280,10 @@ body.trashview #reviewBar{display:none!important}
     <div class="em-grid"></div>
     <span class="em-h em-h-nw" data-h="nw"></span><span class="em-h em-h-n" data-h="n"></span><span class="em-h em-h-ne" data-h="ne"></span><span class="em-h em-h-e" data-h="e"></span><span class="em-h em-h-se" data-h="se"></span><span class="em-h em-h-s" data-h="s"></span><span class="em-h em-h-sw" data-h="sw"></span><span class="em-h em-h-w" data-h="w"></span>
    </div>
+   <div class="em-guide" id="emGuide">
+    <svg id="emGuideSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="em-guide-hint" id="emGuideHint">拖画 2 条竖线（或 2 条横线）· 拖端点微调 · 点「完成」应用</div>
+   </div>
   </div>
  </div>
  <div class="em-bottom">
@@ -2305,6 +2315,13 @@ body.trashview #reviewBar{display:none!important}
    <span class="em-label">镜头</span>
    <button type="button" class="em-chip em-lensbtn" id="emLens" disabled title="镜头畸变校正">畸变校正</button>
    <span class="em-lensinfo" id="emLensInfo">识别镜头中…</span>
+  </div>
+  <span class="em-div"></span>
+  <div class="em-group">
+   <span class="em-label">透视</span>
+   <button type="button" class="em-chip em-lensbtn" id="emPerspBtn" title="画引导线校正仰拍/俯拍透视">引导线校正</button>
+   <button type="button" class="em-zero" id="emPerspClear" style="visibility:hidden" title="清除透视引导线">清除</button>
+   <span class="em-lensinfo" id="emPerspInfo"></span>
   </div>
  </div>
 </div>
@@ -9140,9 +9157,9 @@ document.onkeydown=e=>{
   if(_mod&&(e.key==='f'||e.key==='F')){e.preventDefault();const qi=$('q');if(qi){qi.focus();qi.select()}return}
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!_typing){e.preventDefault();const qi=$('q');if(qi){qi.focus();qi.select()}return}
  }
- /* 图片编辑弹层打开时，键盘只服务于它：Esc 取消，其它底层灯箱快捷键一律不响应 */
+ /* 图片编辑弹层打开时，键盘只服务于它：Esc 取消（引导线模式下先退出引导线），其它底层灯箱快捷键一律不响应 */
  if($('editModal').classList.contains('show')){
-  if(e.key==='Escape'){e.preventDefault();closeEditor()}
+  if(e.key==='Escape'){e.preventDefault(); if(ED.pmode)edPerspCancel(); else closeEditor()}
   return;
  }
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
@@ -11738,7 +11755,7 @@ function applyStartFolder(){
  render();syncTreeSel();updateScopeInfo();
 }
 /* ================= 基础图片编辑：裁剪 + 校正（旋转 / 翻转 / 拉直） ================= */
-const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null};
+const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null};
 function edRatioValue(){
  if(ED.ratio==='free')return 0;
  if(ED.ratio==='orig'){
@@ -11807,6 +11824,7 @@ function edBuildCorrected(){
 function edToggleLens(){
  if(!ED.open||!ED.img||ED.lensBusy)return;
  if(!ED.lens){toast('镜头畸变校正：'+(ED.lensReason||'未识别到支持的镜头'));return}
+ edPerspDrop();
  ED.dist=!ED.dist;
  if(ED.dist&&!ED.corrCanvas){
   ED.lensBusy=true;
@@ -11820,6 +11838,200 @@ function edToggleLens(){
   return;
  }
  edRender(); edPaintCrop();
+}
+/* ===== 引导线透视校正：竖线求竖直消失点、横线求水平消失点，再做单应变换 ===== */
+function edPerspCloneLines(lines){
+ return (lines||[]).map(l=>({x1:l.x1,y1:l.y1,x2:l.x2,y2:l.y2,kind:l.kind}));
+}
+function edPerspCounts(lines){
+ let nv=0,nh=0;
+ (lines||[]).forEach(l=>{if(l.kind==='v')nv++;else if(l.kind==='h')nh++});
+ return {nv:nv,nh:nh};
+}
+function edPerspSummary(lines){
+ const c=edPerspCounts(lines), bits=[];
+ if(c.nv>=2)bits.push(c.nv+' 竖线');
+ if(c.nh>=2)bits.push(c.nh+' 横线');
+ return bits.join(' + ');
+}
+function edPerspDrop(){
+ ED.plines=[]; ED.persp=null; ED.pmode=false; ED.pdrag=null;
+}
+function edMatInv3(m){
+ const a=m[0],b=m[1],c=m[2],d=m[3],e=m[4],f=m[5],g=m[6],h=m[7],i=m[8];
+ const A=e*i-f*h, B=-(d*i-f*g), C=d*h-e*g;
+ const det=a*A+b*B+c*C;
+ if(!isFinite(det)||Math.abs(det)<1e-12)return null;
+ return [A/det,(c*h-b*i)/det,(b*f-c*e)/det,
+         B/det,(a*i-c*g)/det,(c*d-a*f)/det,
+         C/det,(b*g-a*h)/det,(a*e-b*d)/det];
+}
+/* 与后端 _persp_geom 同一套算法；返回 fit=自动裁掉黑边后的居中矩形占比 */
+function edPerspGeom(lines){
+ const W=ED.cw,H=ED.ch;
+ if(!(W>1&&H>1)||!Array.isArray(lines))return null;
+ const s=0.5*Math.hypot(W,H), vs=[], hs=[];
+ lines.slice(0,4).forEach(l=>{
+  if(!l)return;
+  const x1=Math.max(0,Math.min(1,+l.x1||0)), y1=Math.max(0,Math.min(1,+l.y1||0));
+  const x2=Math.max(0,Math.min(1,+l.x2||0)), y2=Math.max(0,Math.min(1,+l.y2||0));
+  if(Math.abs(x2-x1)+Math.abs(y2-y1)<1e-4)return;
+  const u1=(x1-0.5)*W/s, v1=(y1-0.5)*H/s, u2=(x2-0.5)*W/s, v2=(y2-0.5)*H/s;
+  let a=v1-v2,b=u2-u1,c=u1*v2-v1*u2;
+  const n=Math.hypot(a,b,c);
+  if(n<1e-9)return;
+  a/=n;b/=n;c/=n;
+  (l.kind==='v'?vs:hs).push([a,b,c]);
+ });
+ if(vs.length<2&&hs.length<2)return null;
+ const cross=(x,y)=>[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
+ const unit=v=>{const n=Math.hypot(v[0],v[1],v[2]);return n>1e-12?[v[0]/n,v[1]/n,v[2]/n]:null};
+ const vv=vs.length>=2?unit(cross(vs[0],vs[1])):[0,1,0];
+ const vh=hs.length>=2?unit(cross(hs[0],hs[1])):[1,0,0];
+ if(!vv||!vh)return null;
+ const a=vv[0],b=vv[1],c=vv[2], d=vh[0],e=vh[1],f=vh[2];
+ let r1=[b,-a], r2=[e,-d];
+ const det0=r1[0]*r2[1]-r1[1]*r2[0];
+ if(Math.abs(det0)<1e-9)return null;
+ if(det0<0)r2=[-r2[0],-r2[1]];
+ const det=a*e-b*d;
+ if(Math.abs(det)<1e-9)return null;
+ const h31=(f*b-c*e)/det, h32=(c*d-a*f)/det;
+ const mat=[r1[0],r1[1],0, r2[0],r2[1],0, h31,h32,1];
+ if(mat[0]<0||(Math.abs(mat[0])<1e-9&&mat[1]<0))for(let i=0;i<9;i++)mat[i]=-mat[i];
+ const ax=W/(2*s), ay=H/(2*s);
+ const src=[[-ax,-ay],[ax,-ay],[ax,ay],[-ax,ay]], quad=[];
+ for(const p of src){
+  const u=p[0],v=p[1];
+  const U=mat[0]*u+mat[1]*v+mat[2], V=mat[3]*u+mat[4]*v+mat[5];
+  const wd=mat[6]*u+mat[7]*v+mat[8];
+  if(wd<=1e-6)return null;
+  quad.push([U/wd,V/wd]);
+ }
+ const cx=(quad[0][0]+quad[1][0]+quad[2][0]+quad[3][0])/4;
+ const cy=(quad[0][1]+quad[1][1]+quad[2][1]+quad[3][1])/4;
+ const ratio=W/H;
+ let wmax=1e100;
+ for(let i=0;i<4;i++){
+  const p=quad[i], q=quad[(i+1)%4];
+  let nx=-(q[1]-p[1]), ny=q[0]-p[0];
+  const ln=Math.hypot(nx,ny);
+  if(ln<1e-9)return null;
+  nx/=ln; ny/=ln;
+  let cc=-(nx*p[0]+ny*p[1]);
+  if(nx*cx+ny*cy+cc<0){nx=-nx;ny=-ny;cc=-cc}
+  if(cc<0){if(cc>-1e-7)cc=0;else return null}
+  const den=Math.abs(nx)+Math.abs(ny)/ratio;
+  if(den>1e-9)wmax=Math.min(wmax,2*cc/den);
+ }
+ if(!(wmax>1e-6)||wmax<0.06*(W/s))return null;
+ const inv=edMatInv3(mat);
+ if(!inv)return null;
+ return {mat:mat,inv:inv,s:s,wmax:wmax,r:ratio,fit:Math.max(0,Math.min(1,wmax*s/W*0.995))};
+}
+function edWarpPersp(cv, lines){
+ const g=edPerspGeom(lines);
+ if(!g)return false;
+ const W=cv.width,H=cv.height, ctx=cv.getContext('2d');
+ const img=ctx.getImageData(0,0,W,H), sd=img.data;
+ const out=ctx.createImageData(W,H), dd=out.data;
+ const inv=g.inv, s=g.s;
+ const xs=new Float32Array(W), ys=new Float32Array(H);
+ for(let x=0;x<W;x++)xs[x]=(x+0.5-W/2)/s;
+ for(let y=0;y<H;y++)ys[y]=(y+0.5-H/2)/s;
+ const cx=W/2-0.5, cy=H/2-0.5;
+ const i0=inv[0],i1=inv[1],i2=inv[2],i3=inv[3],i4=inv[4],i5=inv[5],i6=inv[6],i7=inv[7],i8=inv[8];
+ for(let y=0;y<H;y++){
+  const V=ys[y];
+  const b0=i7*V+i8, b1=i1*V+i2, b2=i4*V+i5;
+  let di=y*W*4;
+  for(let x=0;x<W;x++,di+=4){
+   const U=xs[x];
+   const sw=i6*U+b0;
+   let sx=(i0*U+b1)/sw, sy=(i3*U+b2)/sw;
+   sx=sx*s+cx; sy=sy*s+cy;
+   if(!(sx>=0&&sx<=W-1&&sy>=0&&sy<=H-1)){
+    dd[di]=0;dd[di+1]=0;dd[di+2]=0;dd[di+3]=255;
+    continue;
+   }
+   const x0=sx|0, y0=sy|0;
+   const x1=x0+1<W?x0+1:x0, y1=y0+1<H?y0+1:y0;
+   const fx=sx-x0, fy=sy-y0, w00=(1-fx)*(1-fy), w10=fx*(1-fy), w01=(1-fx)*fy, w11=fx*fy;
+   const p00=(y0*W+x0)*4, p10=(y0*W+x1)*4, p01=(y1*W+x0)*4, p11=(y1*W+x1)*4;
+   dd[di]  =sd[p00]*w00+sd[p10]*w10+sd[p01]*w01+sd[p11]*w11;
+   dd[di+1]=sd[p00+1]*w00+sd[p10+1]*w10+sd[p01+1]*w01+sd[p11+1]*w11;
+   dd[di+2]=sd[p00+2]*w00+sd[p10+2]*w10+sd[p01+2]*w01+sd[p11+2]*w11;
+   dd[di+3]=sd[p00+3]*w00+sd[p10+3]*w10+sd[p01+3]*w01+sd[p11+3]*w11;
+  }
+ }
+ ctx.putImageData(out,0,0);
+ return true;
+}
+function edPaintGuide(){
+ const box=$('emGuide'), svg=$('emGuideSvg');
+ if(!box||!svg)return;
+ const on=!!(ED.open&&ED.pmode&&ED.img);
+ box.style.display=on?'block':'none';
+ if(!on){svg.innerHTML='';return}
+ const dw=Math.max(1,ED.dw||1), dh=Math.max(1,ED.dh||1);
+ svg.setAttribute('viewBox','0 0 '+dw.toFixed(2)+' '+dh.toFixed(2));
+ let out='';
+ (ED.plines||[]).forEach(l=>{
+  const x1=l.x1*dw,y1=l.y1*dh,x2=l.x2*dw,y2=l.y2*dh;
+  const col=l.kind==='v'?'#52b1ff':(l.kind==='h'?'#ffb454':'#ffffff');
+  out+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="rgba(0,0,0,.72)" stroke-width="6" stroke-linecap="round"/>';
+  out+='<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+col+'" stroke-width="2.5" stroke-linecap="round"/>';
+  if(l.kind&&(Math.abs(x2-x1)>1||Math.abs(y2-y1)>1)){
+   const mx=(x1+x2)/2, my=(y1+y2)/2;
+   out+='<text x="'+mx.toFixed(1)+'" y="'+(my-9).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+col+'" stroke="rgba(0,0,0,.85)" stroke-width="3" paint-order="stroke" style="font-family:system-ui,sans-serif">'+(l.kind==='v'?'竖':'横')+'</text>';
+  }
+  out+='<circle cx="'+x1.toFixed(1)+'" cy="'+y1.toFixed(1)+'" r="5.5" fill="#fff" stroke="#15161a" stroke-width="2"/>';
+  out+='<circle cx="'+x2.toFixed(1)+'" cy="'+y2.toFixed(1)+'" r="5.5" fill="#fff" stroke="#15161a" stroke-width="2"/>';
+ });
+ svg.innerHTML=out;
+}
+function edPerspEnter(){
+ if(!ED.open||!ED.img||ED.pmode)return;
+ ED.pmode=true; ED.pdrag=null;
+ ED.plines=ED.persp?edPerspCloneLines(ED.persp.lines):[];
+ edRender(); edPaintCrop();
+}
+function edPerspApply(){
+ if(!ED.pmode)return true;
+ const cnt=edPerspCounts(ED.plines);
+ if(!(cnt.nv>=2||cnt.nh>=2)){
+  toast('至少需要 2 条同向引导线（2 条竖线或 2 条横线）');
+  return false;
+ }
+ const g=edPerspGeom(ED.plines);
+ if(!g){
+  toast('引导线方向太接近或夹角异常，无法计算透视，请把两条线画得更分开一些');
+  return false;
+ }
+ const prevCrop=(ED.persp&&ED.persp.prevCrop)?{...ED.persp.prevCrop}:{x:ED.crop.x,y:ED.crop.y,w:ED.crop.w,h:ED.crop.h};
+ ED.persp={lines:edPerspCloneLines(ED.plines),prevCrop:prevCrop};
+ ED.pmode=false; ED.pdrag=null;
+ ED.ratio='free';
+ const f=Math.max(0.05,Math.min(1,g.fit));
+ ED.crop={x:(1-f)/2,y:(1-f)/2,w:f,h:f};
+ edRender(); edPaintCrop();
+ return true;
+}
+function edPerspCancel(){
+ if(!ED.pmode)return;
+ ED.pmode=false; ED.pdrag=null;
+ ED.plines=ED.persp?edPerspCloneLines(ED.persp.lines):[];
+ edRender(); edPaintCrop();
+}
+function edPerspClear(){
+ if(!ED.open||!ED.img)return;
+ const was=ED.pmode, old=ED.persp;
+ ED.plines=[]; ED.persp=null; ED.pdrag=null;
+ if(was){edPaintGuide();edSyncControls();edPaintCrop(true);}
+ else{
+  if(old&&old.prevCrop)ED.crop={...old.prevCrop};
+  edRender();edPaintCrop();
+ }
 }
 function edRender(){
  if(!ED.open||!ED.img)return;
@@ -11842,6 +12054,7 @@ function edRender(){
  const src=(ED.dist&&ED.corrCanvas&&ED.corrCanvas.width===ED.bw&&ED.corrCanvas.height===ED.bh)?ED.corrCanvas:ED.img;
  ctx.drawImage(src,-ED.bw/2,-ED.bh/2,ED.bw,ED.bh);
  ctx.restore();
+ if(ED.persp&&!ED.pmode&&ED.persp.lines&&ED.persp.lines.length)edWarpPersp(cv,ED.persp.lines);
  edLayout();
 }
 function edLayout(){
@@ -11858,8 +12071,10 @@ function edLayout(){
 function edPaintCrop(skipSync){
  if(!ED.open)return;
  const c=$('emCrop'), d=ED.dw||1, h=ED.dh||1, r=ED.crop;
+ c.style.display=ED.pmode?'none':'';
  c.style.left=(r.x*d)+'px'; c.style.top=(r.y*h)+'px';
  c.style.width=(r.w*d)+'px'; c.style.height=(r.h*h)+'px';
+ edPaintGuide();
  if(!skipSync)edSyncControls();
 }
 function edSyncControls(){
@@ -11890,17 +12105,42 @@ function edSyncControls(){
    li.title=ED.lensReason||'';
   }
  }
+ const pb=$('emPerspBtn'), pc=$('emPerspClear'), pi=$('emPerspInfo');
+ const active=!!ED.persp;
+ if(pb){
+  pb.disabled=false;
+  pb.classList.toggle('on',!!(ED.pmode||active));
+  if(ED.pmode){pb.textContent='完成'; pb.title='完成并应用透视校正（Esc 取消）';}
+  else if(active){pb.textContent='调整透视'; pb.title='重新编辑引导线（当前透视结果保留，Esc 取消）';}
+  else{pb.textContent='引导线校正'; pb.title='画引导线校正仰拍/俯拍透视';}
+ }
+ if(pc){
+  const show=!!(ED.persp||ED.plines.length);
+  pc.style.visibility=show?'visible':'hidden';
+  pc.style.pointerEvents=show?'auto':'none';
+ }
+ if(pi){
+  if(ED.pmode){
+   const c=edPerspCounts(ED.plines), ok=(c.nv>=2||c.nh>=2);
+   pi.textContent=ED.plines.length?('已画 '+c.nv+' 竖 / '+c.nh+' 横 · '+(ok?'点「完成」应用':'再画一条同向线')):'沿边拖画 2 条参考线';
+  }else if(active){
+   pi.textContent='已校正 · '+edPerspSummary(ED.persp.lines);
+  }else pi.textContent='';
+  pi.title=pi.textContent;
+ }
 }
 function edResetAll(){
  if(!ED.open||!ED.img)return;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
  ED.dist=false; ED.corrCanvas=null;
+ edPerspDrop();
  edRender(); edPaintCrop();
 }
 function edRotate(dir){
  if(!ED.open||!ED.img)return;
  /* 预览/后端变换 = 旋转后再按屏幕轴向翻转；翻转后按视觉顺时针旋转需反向补 90° */
  const mirrored=ED.flipH!==ED.flipV;
+ edPerspDrop();
  ED.rot=(ED.rot+(mirrored?-90*dir:90*dir)+360)%360;
  ED.ratio='free';
  edRender();
@@ -11977,6 +12217,7 @@ function openEditor(x){
  ED.open=true; ED.id=x.id; ED.x=x; ED.img=null; ED.cw=ED.ch=ED.bw=ED.bh=0;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
  ED.busy=false; ED.drag=null;
+ edPerspDrop();
  ED.lens=null; ED.lensLoading=true; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
  const tok=++ED.loadTok;
  fetch('/api/lens_profile/'+encodeURIComponent(x.id)).then(r=>r.json()).then(j=>{
@@ -12012,12 +12253,15 @@ function closeEditor(){
  if(!ED.open||ED.busy)return;
  ED.loadTok++;
  ED.open=false; ED.drag=null; ED.img=null; ED.busy=false;
+ edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
+ edPaintGuide();
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
  $('emCanvasWrap').style.display='none';
 }
 async function edSave(){
  if(!ED.open||!ED.img||ED.busy)return;
+ if(ED.pmode&&!edPerspApply())return;
  ED.busy=true;
  const btn=$('emSave'), cancel=$('emCancel'), reset=$('emReset');
  btn.disabled=true; btn.textContent='保存中…'; cancel.disabled=true; reset.disabled=true;
@@ -12029,6 +12273,11 @@ async function edSave(){
  if(ED.dist&&ED.lens){
   payload.dist={a:ED.lens.a,b:ED.lens.b,c:ED.lens.c,focal:ED.lens.focal,
    lens:ED.lens.lens,short:ED.lens.short,label:ED.lens.short||ED.lens.lens};
+ }
+ if(ED.persp&&ED.persp.lines&&ED.persp.lines.length){
+  payload.persp={lines:ED.persp.lines.map(l=>({
+   x1:+l.x1.toFixed(5),y1:+l.y1.toFixed(5),x2:+l.x2.toFixed(5),y2:+l.y2.toFixed(5),kind:l.kind
+  }))};
  }
  try{
   const resp=await fetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -12236,15 +12485,19 @@ async function ehRestore(){
  $('emReset').onclick=()=>edResetAll();
  $('emSave').onclick=()=>edSave();
  $('emLens').onclick=()=>edToggleLens();
+ $('emPerspBtn').onclick=()=>{if(!ED.open||!ED.img)return; if(ED.pmode)edPerspApply(); else edPerspEnter();};
+ $('emPerspClear').onclick=()=>edPerspClear();
  $('emRotL').onclick=()=>edRotate(-1);
  $('emRotR').onclick=()=>edRotate(1);
  $('emFlipH').onclick=()=>{
   if(!ED.open||!ED.img)return;
+  edPerspDrop();
   ED.flipH=!ED.flipH; ED.crop.x=1-ED.crop.x-ED.crop.w;
   edRender(); edPaintCrop();
  };
  $('emFlipV').onclick=()=>{
   if(!ED.open||!ED.img)return;
+  edPerspDrop();
   ED.flipV=!ED.flipV; ED.crop.y=1-ED.crop.y-ED.crop.h;
   edRender(); edPaintCrop();
  };
@@ -12255,6 +12508,7 @@ async function ehRestore(){
   if(!ED.open||!ED.img)return;
   let v=parseFloat($('emAngle').value);
   if(!isFinite(v))v=0;
+  edPerspDrop();
   ED.angle=Math.max(-15,Math.min(15,v));
   ED.ratio='free';
   edRender();
@@ -12263,6 +12517,7 @@ async function ehRestore(){
  });
  $('emAngle0').onclick=()=>{
   if(!ED.open||!ED.img)return;
+  edPerspDrop();
   ED.angle=0; ED.ratio='free';
   edRender(); ED.crop=edAutoCrop(); edPaintCrop();
  };
@@ -12296,6 +12551,87 @@ async function ehRestore(){
  cropEl.addEventListener('pointerup',endDrag);
  cropEl.addEventListener('pointercancel',endDrag);
  cropEl.addEventListener('lostpointercapture',()=>{ED.drag=null;cropEl.style.cursor='move'});
+
+ /* 引导线透视校正：覆盖层拖画参考线 / 拖端点微调 */
+ const guideEl=$('emGuide');
+ if(guideEl){
+  const gPt=e=>{
+   const r=guideEl.getBoundingClientRect();
+   return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width))),
+           y:Math.max(0,Math.min(1,(e.clientY-r.top)/Math.max(1,r.height)))};
+  };
+  const gNear=pt=>{
+   const dw=Math.max(1,ED.dw||1), dh=Math.max(1,ED.dh||1);
+   let best=null, bd=15;
+   (ED.plines||[]).forEach((l,li)=>{
+    const pts=[[l.x1,l.y1,1],[l.x2,l.y2,2]];
+    pts.forEach(a=>{
+     const d=Math.hypot((a[0]-pt.x)*dw,(a[1]-pt.y)*dh);
+     if(d<bd){bd=d;best={li:li,end:a[2]};}
+    });
+   });
+   return best;
+  };
+  guideEl.addEventListener('pointerdown',e=>{
+   if(!ED.open||!ED.img||!ED.pmode)return;
+   if(e.button!==undefined&&e.button!==0)return;
+   e.preventDefault(); e.stopPropagation();
+   const pt=gPt(e), hit=gNear(pt);
+   if(hit){
+    ED.pdrag={mode:'end',li:hit.li,end:hit.end};
+   }else{
+    if(ED.plines.length>=4){toast('最多 4 条引导线（2 竖 + 2 横），可拖端点微调或先清除');return;}
+    ED.plines.push({x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y,kind:''});
+    ED.pdrag={mode:'new',li:ED.plines.length-1};
+   }
+   guideEl.style.cursor='crosshair';
+   try{guideEl.setPointerCapture(e.pointerId)}catch(_){}
+   edPaintGuide(); edSyncControls();
+  });
+  guideEl.addEventListener('pointermove',e=>{
+   if(!ED.open||!ED.pmode)return;
+   const dr=ED.pdrag;
+   if(!dr){
+    const hit=gNear(gPt(e));
+    guideEl.style.cursor=hit?'move':'crosshair';
+    return;
+   }
+   const pt=gPt(e), l=ED.plines[dr.li];
+   if(!l)return;
+   if(dr.mode==='new'){l.x2=pt.x;l.y2=pt.y;}
+   else if(dr.end===1){l.x1=pt.x;l.y1=pt.y;}
+   else{l.x2=pt.x;l.y2=pt.y;}
+   edPaintGuide();
+  });
+  const gEnd=e=>{
+   if(!ED.pdrag)return;
+   const dr=ED.pdrag; ED.pdrag=null;
+   try{guideEl.releasePointerCapture(e.pointerId)}catch(_){}
+   const l=ED.plines[dr.li];
+   if(l){
+    const dxpx=(l.x2-l.x1)*(ED.dw||1), dypx=(l.y2-l.y1)*(ED.dh||1);
+    const len=Math.hypot(dxpx,dypx), minLen=Math.max(10,0.025*Math.hypot(ED.dw||1,ED.dh||1));
+    if(len<minLen){
+     ED.plines.splice(dr.li,1);
+    }else{
+     l.kind=Math.abs(dypx)>=Math.abs(dxpx)?'v':'h';
+     const same=ED.plines.filter(x=>x.kind===l.kind);
+     if(same.length>2){
+      for(const old of same){
+       if(old===l)continue;
+       const si=ED.plines.indexOf(old);
+       if(si>=0){ED.plines.splice(si,1);break;}
+      }
+     }
+    }
+   }
+   guideEl.style.cursor='crosshair';
+   edPaintGuide(); edSyncControls();
+  };
+  guideEl.addEventListener('pointerup',gEnd);
+  guideEl.addEventListener('pointercancel',gEnd);
+  guideEl.addEventListener('lostpointercapture',()=>{ED.pdrag=null;guideEl.style.cursor='crosshair';});
+ }
 })();
 window.addEventListener('resize',()=>{if(ED.open&&ED.img)edLayout()});
 
