@@ -1923,6 +1923,55 @@ body.trashview #reviewBar{display:none!important}
 #emAngleVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#cfd3dc}
 .em-zero{height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#aeb2bd;font-size:11px;cursor:pointer}
 .em-zero:hover{background:rgba(255,255,255,.09);color:#fff}
+/* ---------- 已编辑标注 + 编辑历史弹层 ---------- */
+.card .badge-edited{position:absolute;left:7px;bottom:7px;z-index:4;display:inline-flex;align-items:center;gap:4px;line-height:1.5;font-size:10px;font-weight:600;color:#fff;background:rgba(58,168,255,.9);border:0;border-radius:4px;padding:1px 6px;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s}
+.card .badge-edited:hover{background:#3aa8ff}
+.card .badge-edited:before{content:"";width:5px;height:5px;border-radius:50%;background:#fff;opacity:.92}
+.card.list .badge-edited{left:2px;bottom:2px;font-size:8px;line-height:12px;padding:0 3px;border-radius:4px}
+.card.list .badge-edited:before{display:none}
+.lb-edited{flex:none;align-self:center;height:22px;padding:0 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;line-height:1}
+.lb-edited:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.lb-edited:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+#editHistMask{position:fixed;inset:0;z-index:240;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.36);backdrop-filter:blur(3px)}
+#editHistMask.show{display:flex;animation:shareFadeIn .14s ease-out}
+.eh-box{width:820px;max-width:100%;height:min(620px,calc(100vh - 48px));display:flex;flex-direction:column;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.eh-head{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 16px 12px;border-bottom:1px solid var(--border)}
+.eh-head>div{min-width:0}
+.eh-tit{font-size:14px;font-weight:650;line-height:1.35}
+.eh-sub{font-size:11.5px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:660px}
+.eh-bar{flex:none;display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.eh-seg{display:inline-flex;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--bg);gap:1px}
+.eh-seg button{border:0;background:transparent;color:var(--sub);height:25px;padding:0 12px;border-radius:6px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.eh-seg button:hover{color:var(--fg)}
+.eh-seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.eh-tip{margin-left:auto;font-size:11px;color:var(--sub);white-space:nowrap}
+.eh-body{flex:1;min-height:0;display:flex}
+.eh-list{flex:none;width:268px;border-right:1px solid var(--border);overflow:auto;padding:8px;box-sizing:border-box}
+.eh-day{font-size:11px;color:var(--sub);padding:8px 6px 4px;position:sticky;top:-8px;background:var(--card);z-index:1}
+.eh-item{width:100%;display:flex;gap:9px;align-items:center;padding:7px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
+.eh-item:hover{background:var(--accent-soft)}
+.eh-item.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.eh-thumb{flex:none;width:52px;height:52px;border-radius:7px;overflow:hidden;background:rgba(127,127,127,.12);display:grid;place-items:center;font-size:10px;color:var(--sub)}
+.eh-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.eh-info{flex:1;min-width:0}
+.eh-item b{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eh-cur{flex:none;font-size:9.5px;font-weight:600;color:#fff;background:var(--accent);border-radius:99px;padding:1px 5px;line-height:1.4}
+.eh-sum{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.eh-time{font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:2px}
+.eh-prev{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 16px 12px;gap:10px}
+.eh-stage{flex:1;min-height:0;border-radius:12px;background:radial-gradient(circle at 50% 45%,#1b1c20,#0b0c0e);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.eh-stage img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.eh-meta{flex:none;font-size:12px;line-height:1.55;min-height:34px}
+.eh-meta .eh-ml{font-weight:600;font-size:13px}
+.eh-meta .eh-md{color:var(--sub);font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.eh-foot{flex:none;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.eh-note{font-size:11px;color:var(--sub);line-height:1.45}
+.eh-btn{flex:none;height:32px;padding:0 16px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.eh-btn:hover{filter:brightness(1.06)}
+.eh-btn.arm{background:transparent;color:var(--danger);border-color:var(--danger)}
+.eh-btn:disabled{opacity:.45;cursor:default;filter:none}
+.eh-empty{padding:34px 14px;color:var(--sub);font-size:12px;text-align:center;line-height:1.7}
+@media (max-width:640px){.eh-list{width:200px}.eh-note{display:none}}
 </style>
 </head>
 <body>
@@ -1972,6 +2021,33 @@ body.trashview #reviewBar{display:none!important}
     <div class="shareurl"><input type="text" id="shareUrl" readonly placeholder="生成后显示网址"><button type="button" id="shareCopy">复制链接</button></div>
     <div class="sharemeta" id="shareMeta">同一局域网设备扫描二维码，或打开链接后即可查看并下载所选图片。链接 24 小时内有效，可随时停止分享。</div>
     <div class="sharebtns"><button type="button" id="shareStop">停止分享</button><button type="button" id="shareDone">完成</button></div>
+  </div>
+</div>
+
+<div id="editHistMask" aria-hidden="true">
+  <div class="eh-box" role="dialog" aria-modal="true" aria-labelledby="ehTitle">
+    <div class="eh-head">
+      <div><div class="eh-tit" id="ehTitle">编辑历史</div><div class="eh-sub" id="ehSub"></div></div>
+      <button type="button" class="shareclose" id="ehClose" title="关闭" aria-label="关闭">×</button>
+    </div>
+    <div class="eh-bar">
+      <div class="eh-seg" role="group" aria-label="历史查看方式">
+        <button type="button" id="ehByCount" class="on">按编辑次数</button>
+        <button type="button" id="ehByTime">按时间</button>
+      </div>
+      <span class="eh-tip" id="ehTip">从原始版本到当前状态</span>
+    </div>
+    <div class="eh-body">
+      <div class="eh-list" id="ehList"></div>
+      <div class="eh-prev">
+        <div class="eh-stage"><img id="ehImg" alt=""></div>
+        <div class="eh-meta" id="ehMeta"></div>
+        <div class="eh-foot">
+          <div class="eh-note">恢复会新增一条恢复记录，旧版本始终保留，可再切回任意版本。</div>
+          <button type="button" class="eh-btn" id="ehRestore" disabled>恢复到此版本</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2098,7 +2174,7 @@ body.trashview #reviewBar{display:none!important}
  </div>
  <div class="lbtop">
   <button class="tbtn back" id="btnBackLb" title="返回上一级（Esc）" aria-label="返回上一级"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg></button>
-  <div class="meta"><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span></div>
+  <div class="meta"><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span><button type="button" id="lbEdited" class="lb-edited" style="display:none" title="查看编辑历史">已编辑</button></div>
   <span class="sp"></span>
   <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="0" max="1000" step="1" value="699" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
   <button class="tbtn" id="btnRot" title="旋转 90°（R，仅临时查看）" aria-label="旋转查看"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
@@ -4845,6 +4921,13 @@ function card(x,p,defer){
   d.classList.add('no-img');
  };
  ph.appendChild(img);
+ if(x.edited){
+  const eb=document.createElement('button');
+  eb.type='button';eb.className='badge-edited';eb.textContent='已编辑';
+  eb.title='已编辑 '+(x.editN||1)+' 次 · 点击查看编辑历史';
+  eb.onclick=e=>{e.preventDefault();e.stopPropagation();openEditHistory(x.id)};
+  ph.appendChild(eb);
+ }
  /* GIF 缩略图是静态首帧，鼠标悬停才播：先上服务端的小动图（立刻能动），
    同时在后台取原图，到位后替换——原图是全部帧，不会再只播开头几帧就循环。
    原图按 id 强缓存（max-age 604800），同一张第二次悬停直接命中缓存 */
@@ -7504,6 +7587,8 @@ function openLb(id){
  $('btnHide').setAttribute('aria-label',isHidden(x)?'取消隐藏':'隐藏此图');
  /* 大图里直接勾选：顶栏勾选框与卡片选中态是同一份 selected，切图时同步高亮 */
  $('btnLbPick').classList.toggle('on',selected.has(x.id));
+ $('lbEdited').style.display=x.edited?'':'none';
+ if(x.edited){$('lbEdited').textContent='已编辑';$('lbEdited').title='已编辑 '+(x.editN||1)+' 次 · 点击查看编辑历史'}
  $('btnLbPick').title=selected.has(x.id)?'取消选中':'选中此图（可批量操作）';
  drawTags();drawDir();drawStars();drawAlbums();drawExif(x);
  document.documentElement.classList.add('lbopen');
@@ -8999,6 +9084,11 @@ document.onkeydown=e=>{
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
  if($('shareMask').classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();closeShareModal()}
+  return;
+ }
+ /* 编辑历史弹层打开时，Esc 只关它，别动底层灯箱 */
+ if($('editHistMask').classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();closeEditHistory()}
   return;
  }
  if($('delConfirm').classList.contains('show')){
@@ -11803,6 +11893,180 @@ async function edSave(){
   toast(String((err&&err.message)||err));
  }
 }
+/* ===== 编辑历史：查看 / 回退每次编辑 ===== */
+const EH={id:null,data:null,sort:'count',sel:-1,busy:false,arm:0,armT:0,tok:0};
+function ehPad(n){return (n<10?'0':'')+n}
+function ehTimeStr(ts){
+ const d=new Date((+ts||0)*1000);
+ return d.getFullYear()+'-'+ehPad(d.getMonth()+1)+'-'+ehPad(d.getDate())+' '+ehPad(d.getHours())+':'+ehPad(d.getMinutes())+':'+ehPad(d.getSeconds());
+}
+function ehDayStr(ts){
+ const d=new Date((+ts||0)*1000);
+ return d.getFullYear()+'-'+ehPad(d.getMonth()+1)+'-'+ehPad(d.getDate());
+}
+function ehRelDay(ts){
+ const d=ehDayStr(ts), now=new Date();
+ const today=now.getFullYear()+'-'+ehPad(now.getMonth()+1)+'-'+ehPad(now.getDate());
+ const y=new Date(now.getTime()-86400000);
+ const yest=y.getFullYear()+'-'+ehPad(y.getMonth()+1)+'-'+ehPad(y.getDate());
+ if(d===today)return '今天 · '+d;
+ if(d===yest)return '昨天 · '+d;
+ return d;
+}
+function ehClearArm(){
+ EH.arm=0;clearTimeout(EH.armT);EH.armT=0;
+ const b=$('ehRestore');if(b){b.classList.remove('arm');const d=EH.data,v=d&&d.versions&&d.versions[EH.sel];if(v&&!EH.busy)b.textContent=v.current?'当前版本':'恢复到此版本'}
+}
+function closeEditHistory(){
+ if(EH.busy)return;
+ EH.tok++;
+ EH.id=null;EH.data=null;EH.sel=-1;ehClearArm();
+ const m=$('editHistMask');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
+}
+async function openEditHistory(id){
+ const x=byId(id);
+ EH.tok++;
+ EH.id=id;EH.data=null;EH.sort='count';EH.sel=-1;EH.busy=false;ehClearArm();
+ $('ehTitle').textContent='编辑历史';
+ $('ehSub').textContent=(x?x.name:'')+' · 正在读取…';
+ $('ehByCount').classList.add('on');$('ehByTime').classList.remove('on');
+ $('ehTip').textContent='从原始版本到当前状态';
+ $('ehList').innerHTML='<div class="eh-empty">读取历史版本…</div>';
+ const im=$('ehImg');im.removeAttribute('src');im.style.visibility='hidden';
+ $('ehMeta').innerHTML='';$('ehRestore').disabled=true;
+ const m=$('editHistMask');m.classList.add('show');m.setAttribute('aria-hidden','false');
+ await reloadEditHistory(true);
+}
+async function reloadEditHistory(selectCurrent){
+ const id=EH.id,tok=EH.tok;
+ if(!id)return;
+ let j=null;
+ try{
+  const r=await fetch('/api/edit_history/'+encodeURIComponent(id),{cache:'no-store'});
+  j=await r.json();
+ }catch(e){j=null}
+ if(tok!==EH.tok||id!==EH.id)return;
+ if(!j||!j.ok){
+  EH.data={id:id,name:(byId(id)||{}).name||'',edited:false,editN:0,versions:[]};
+  $('ehSub').textContent=EH.data.name+' · '+((j&&j.error)||'历史版本读取失败');
+  renderEditHistory();
+  return;
+ }
+ EH.data=j;
+ const vers=j.versions||[];
+ if(selectCurrent||EH.sel<0||EH.sel>=vers.length){
+  const ci=vers.findIndex(v=>v.current);
+  EH.sel=ci>=0?ci:Math.max(0,vers.length-1);
+ }
+ renderEditHistory();
+}
+function renderEditHistory(keepScroll){
+ const d=EH.data;
+ const vers=(d&&d.versions)||[];
+ $('ehSub').textContent=(d&&d.name||'')+(vers.length?(' · 共 '+vers.length+' 个版本'+(d.editN?'，已编辑 '+d.editN+' 次':'')):'');
+ if(!vers.length){
+  $('ehList').innerHTML='<div class="eh-empty">'+(d&&d.name?'这张图还没有编辑记录。':'读取历史版本失败。')+'</div>';
+  const im=$('ehImg');im.removeAttribute('src');im.style.visibility='hidden';
+  $('ehMeta').innerHTML='';$('ehRestore').disabled=true;
+  return;
+ }
+ if(EH.sel<0||EH.sel>=vers.length)EH.sel=vers[0].current?0:(vers.findIndex(v=>v.current)>=0?vers.findIndex(v=>v.current):vers.length-1);
+ const listEl=$('ehList');
+ const oldScroll=keepScroll?listEl.scrollTop:0;
+ const frag=document.createDocumentFragment();
+ let ordered=vers.map((v,i)=>({v:v,idx:i}));
+ if(EH.sort==='time')ordered.sort((a,b)=>((+b.v.ts||0)-(+a.v.ts||0))||(b.idx-a.idx));
+ let lastDay='';
+ ordered.forEach(({v,idx})=>{
+  if(EH.sort==='time'){
+   const day=ehRelDay(v.ts);
+   if(day!==lastDay){lastDay=day;const dh=document.createElement('div');dh.className='eh-day';dh.textContent=day;frag.appendChild(dh)}
+  }
+  const b=document.createElement('button');b.type='button';
+  b.className='eh-item'+(idx===EH.sel?' on':'');
+  b.dataset.i=String(idx);
+  const th=document.createElement('div');th.className='eh-thumb';
+  const ti=document.createElement('img');ti.src=v.url;ti.alt='';ti.loading='lazy';ti.draggable=false;
+  ti.onerror=()=>{th.textContent='预览失败'};
+  th.appendChild(ti);
+  const info=document.createElement('div');info.className='eh-info';
+  const bb=document.createElement('b');
+  bb.appendChild(document.createTextNode(v.label||('版本 '+(idx+1))));
+  if(v.current){const cu=document.createElement('span');cu.className='eh-cur';cu.textContent='当前';bb.appendChild(cu)}
+  const sm=document.createElement('div');sm.className='eh-sum';sm.textContent=v.summary||'';
+  const tm=document.createElement('div');tm.className='eh-time';tm.textContent=ehTimeStr(v.ts);
+  info.appendChild(bb);info.appendChild(sm);info.appendChild(tm);
+  b.appendChild(th);b.appendChild(info);
+  b.onclick=()=>{if(EH.sel===idx)return;ehClearArm();EH.sel=idx;renderEditHistory(true)};
+  frag.appendChild(b);
+ });
+ listEl.replaceChildren(frag);
+ if(keepScroll)listEl.scrollTop=oldScroll;
+ paintEhPreview();
+}
+function paintEhPreview(){
+ const d=EH.data,vers=(d&&d.versions)||[],v=vers[EH.sel];
+ const im=$('ehImg'),meta=$('ehMeta'),btn=$('ehRestore');
+ if(!v){im.removeAttribute('src');im.style.visibility='hidden';meta.innerHTML='';btn.disabled=true;return}
+ im.style.visibility='';
+ if(im.getAttribute('src')!==v.url)im.src=v.url;
+ const dim=(v.w&&v.h)?(v.w+' × '+v.h):'未知尺寸';
+ meta.innerHTML='<div class="eh-ml">'+esc(v.label||('版本 '+(EH.sel+1)))+(v.current?' <span class="eh-cur">当前</span>':'')+'</div>'+
+  '<div class="eh-md">'+esc(v.summary||'')+' · '+esc(dim)+(v.mb?' · '+esc(String(v.mb))+' MB':'')+' · '+esc(ehTimeStr(v.ts))+'</div>';
+ ehClearArm();
+ btn.disabled=!!v.current||EH.busy;
+ btn.textContent=v.current?'当前版本':'恢复到此版本';
+ btn.classList.remove('arm');
+}
+async function ehRestore(){
+ const d=EH.data,v=d&&d.versions&&d.versions[EH.sel];
+ if(!v||v.current||EH.busy||!EH.id)return;
+ const btn=$('ehRestore');
+ if(!EH.arm){
+  EH.arm=1;btn.classList.add('arm');btn.textContent='确认恢复到此版本？';
+  clearTimeout(EH.armT);EH.armT=setTimeout(()=>{if(!EH.busy)ehClearArm()},3200);
+  return;
+ }
+ ehClearArm();
+ const id=EH.id,idx=EH.sel,tok=EH.tok;
+ EH.busy=true;btn.disabled=true;btn.textContent='正在恢复…';
+ try{
+  const r=await fetch('/api/edit_restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,index:idx})});
+  const j=await r.json().catch(()=>null);
+  if(!j||!j.ok)throw new Error((j&&j.error)||'恢复失败');
+  toast('已恢复到「'+(v.label||('版本 '+(idx+1)))+'」');
+  CACHE_EPOCH=String(Date.now());
+  try{
+   await refreshAfterDelete();
+   render();
+   const x=byId(id);
+   const shownNow=shown[cur];
+   if($('lb').classList.contains('show')&&shownNow&&shownNow.id===id&&x){
+    try{EXIF_CACHE.delete(id);EXIF_MORE.delete(id)}catch(_){}
+    filmSig='';openLb(id);
+   }
+  }catch(e2){console.warn('refresh after restore failed',e2)}
+  EH.busy=false;
+  if(tok===EH.tok&&id===EH.id)await reloadEditHistory(true);
+ }catch(err){
+  EH.busy=false;
+  if(tok===EH.tok){
+   renderEditHistory();
+   const b=$('ehRestore');if(b){b.classList.remove('arm');b.disabled=false;b.textContent='恢复到此版本'}
+  }
+  toast(String((err&&err.message)||err));
+ }
+}
+(function initEditHistoryUi(){
+ const mask=$('editHistMask');if(!mask)return;
+ $('ehClose').onclick=()=>closeEditHistory();
+ mask.addEventListener('click',e=>{if(e.target===mask)closeEditHistory()});
+ $('lbEdited').onclick=()=>{const x=shown[cur];if(x)openEditHistory(x.id)};
+ $('ehByCount').onclick=()=>{if(EH.sort==='count')return;$('ehByCount').classList.add('on');$('ehByTime').classList.remove('on');EH.sort='count';$('ehTip').textContent='从原始版本到当前状态';renderEditHistory()};
+ $('ehByTime').onclick=()=>{if(EH.sort==='time')return;$('ehByTime').classList.add('on');$('ehByCount').classList.remove('on');EH.sort='time';$('ehTip').textContent='最新版本在最上面，按日期分组';renderEditHistory()};
+ $('ehRestore').onclick=()=>ehRestore();
+})();
+
 /* 编辑器事件绑定 */
 (function initEditorUi(){
  const cropEl=$('emCrop');

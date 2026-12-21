@@ -86,7 +86,9 @@ THUMBS = os.path.join(BASE_DIR, "thumbs")
 SMALLTHUMBS = os.path.join(BASE_DIR, "thumbs_small")
 RAWCACHE = os.path.join(BASE_DIR, "rawcache")
 PREVIEWS = os.path.join(BASE_DIR, "previews")   # 大图“能立刻显示”的预览缓存（长边 2200）
-EDIT_BACKUP_DIR = os.path.join(BASE_DIR, "edit_backups")   # 图片编辑前自动留的原件副本
+EDIT_BACKUP_DIR = os.path.join(BASE_DIR, "edit_backups")   # 旧版编辑前的扁平备份，兼容迁移用
+EDIT_VERSIONS_DIR = os.path.join(BASE_DIR, "edit_versions")  # 每张图每次状态的版本副本（可还原）
+EDIT_HISTORY = os.path.join(BASE_DIR, "edit_history.json")   # 编辑历史清单
 GIFTHUMBS = os.path.join(BASE_DIR, "gifthumbs")  # 动图缩略（限尺寸/限帧数，WebP），悬停播放用，可删
 VIDCACHE = os.path.join(BASE_DIR, "vidcache")  # 视频转码预览缓存（H.264 MP4），可删，会按需重建
 VIDMETA = os.path.join(BASE_DIR, "videometa.json")  # 视频时长/编码/分辨率缓存
@@ -2865,6 +2867,11 @@ def _build_files_json(scope):
         sd = _shots.get(fk)
         if sd is None:
             miss_sd += 1               # 还没读 EXIF/容器拍摄日：排序/日分组先拿 mtime 兜
+        _eh = _EDIT_HIST.get(fk) or []
+        _edn = 0
+        for _v in _eh:
+            if _v.get("kind") != "original":
+                _edn += 1
         items.append({
             "id": fk,
             "name": os.path.basename(p),
@@ -2888,6 +2895,8 @@ def _build_files_json(scope):
             "sd": sd or "",
             "place": (gv.get("area", "") if isinstance(gv, dict) else ""),
             "near": (gv.get("near", "") if isinstance(gv, dict) else ""),
+            "edited": _edn > 0,
+            "editN": _edn,
         })
     if miss:
         start_dims_worker()      # 有图还没量过比例，后台补，前端先按 4:3 排
@@ -4993,26 +5002,353 @@ def image_bytes(path, full=False):
         return f.read(), mimetypes.guess_type(path)[0] or "application/octet-stream"
 
 
-# ---------- 基础图片编辑：裁剪 / 校正（拉直 + 旋转 + 翻转） ----------
+# ---------- 基础图片编辑：裁剪 / 校正（拉直 + 旋转 + 翻转）+ 可逆历史版本 ----------
 # 前端编排参数，后端按同一顺序在原始分辨率上重做：
 #   EXIF 摆正 -> 顺时针旋转 (rot + angle)°（expand 画布）-> 水平/垂直翻转 -> 按归一化裁剪框裁切
-# 写回原文件（先备份到 BASE_DIR/edit_backups），再清掉缩略图/预览缓存让界面刷新。
+# 每次保存都把「当前结果」留一份到 edit_versions/<图片id>/，原始版本也永久保留；
+# 所有版本记在 edit_history.json 里，前端可点「已编辑」查看并恢复任意版本（恢复会追加新版本，仍可回退）。
 EDIT_EXT_FMT = {
     ".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP",
     ".bmp": "BMP", ".tif": "TIFF", ".tiff": "TIFF", ".heic": "HEIF", ".heif": "HEIF",
 }
+_EDIT_HIST = {}                       # 图片 id -> [版本 dict, ...]（最后一个 = 当前版本）
+_EDIT_HIST_LOCK = threading.RLock()
+_EDIT_HIST_LOADED = [False]
 
 
 def _edit_remove_file(fp):
     try:
-        if os.path.exists(fp):
+        if fp and os.path.exists(fp):
             os.remove(fp)
     except Exception:
         pass
 
 
+def load_edit_history():
+    global _EDIT_HIST
+    with _EDIT_HIST_LOCK:
+        d = {}
+        try:
+            if os.path.exists(EDIT_HISTORY):
+                with open(EDIT_HISTORY, encoding="utf-8") as f:
+                    raw = json.load(f)
+                if isinstance(raw, dict):
+                    for k, v in raw.items():
+                        if isinstance(v, list):
+                            d[str(k)] = [x for x in v if isinstance(x, dict)]
+        except Exception:
+            traceback.print_exc()
+        _EDIT_HIST = d
+        _EDIT_HIST_LOADED[0] = True
+        return d
+
+
+def _hist_ensure_loaded():
+    if not _EDIT_HIST_LOADED[0]:
+        load_edit_history()
+
+
+def save_edit_history():
+    try:
+        with _EDIT_HIST_LOCK:
+            os.makedirs(BASE_DIR, exist_ok=True)
+            tmp = EDIT_HISTORY + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_EDIT_HIST, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, EDIT_HISTORY)
+    except Exception:
+        traceback.print_exc()
+
+
+def _hist_abs(rel):
+    if not rel:
+        return ""
+    try:
+        p = os.path.abspath(os.path.join(BASE_DIR, str(rel).replace("/", os.sep)))
+        base = os.path.abspath(BASE_DIR)
+        if os.path.normcase(p) != os.path.normcase(base) and not os.path.normcase(p).startswith(os.path.normcase(base) + os.sep):
+            return ""
+        return p
+    except Exception:
+        return ""
+
+
+def _hist_store_copy(fk, idx, src):
+    """把 src 当前状态复制进 edit_versions/<fk>/v<idx><ext>，返回相对 BASE_DIR 的路径。"""
+    ext = os.path.splitext(src)[1].lower() or ".jpg"
+    rel = "edit_versions/%s/v%d%s" % (fk, idx, ext)
+    dst = _hist_abs(rel)
+    if not dst:
+        raise RuntimeError("invalid history path")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = "%s.tmp.%d" % (dst, threading.get_ident())
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+    return rel
+
+
+def _hist_file_mb(path):
+    try:
+        return round(os.path.getsize(path) / 1048576, 2)
+    except Exception:
+        return 0.0
+
+
+def _hist_file_dims(path):
+    try:
+        with Image.open(path) as im:
+            w, h = im.size
+            try:
+                ori = int(im.getexif().get(274) or 1)
+            except Exception:
+                ori = 1
+            if ori in (5, 6, 7, 8):
+                w, h = h, w
+            return int(w), int(h)
+    except Exception:
+        return 0, 0
+
+
+def _hist_summary(ops):
+    if not isinstance(ops, dict):
+        return "编辑"
+    parts = []
+    try:
+        rot = int(ops.get("rot") or 0) % 360
+    except Exception:
+        rot = 0
+    if rot == 90:
+        parts.append("右转 90°")
+    elif rot == 180:
+        parts.append("旋转 180°")
+    elif rot == 270:
+        parts.append("左转 90°")
+    if ops.get("flipH"):
+        parts.append("水平翻转")
+    if ops.get("flipV"):
+        parts.append("垂直翻转")
+    try:
+        ang = float(ops.get("angle") or 0)
+        if abs(ang) >= 0.05:
+            parts.append("拉直 %+.1f°" % ang)
+    except Exception:
+        pass
+    crop = ops.get("crop") or {}
+    try:
+        cx, cy = float(crop.get("x", 0)), float(crop.get("y", 0))
+        cw, ch = float(crop.get("w", 1)), float(crop.get("h", 1))
+        if cx > 0.0005 or cy > 0.0005 or cw < 0.9995 or ch < 0.9995:
+            parts.append("裁剪")
+    except Exception:
+        pass
+    return " · ".join(parts) if parts else "无变换"
+
+
+def _hist_next_seq(hist):
+    m = 0
+    for v in hist or []:
+        try:
+            m = max(m, int(v.get("seq") or 0))
+        except Exception:
+            pass
+    return m + 1
+
+
+def _hist_legacy_files(fk):
+    out = []
+    try:
+        if os.path.isdir(EDIT_BACKUP_DIR):
+            for name in os.listdir(EDIT_BACKUP_DIR):
+                if not name.startswith(fk + "_"):
+                    continue
+                fp = os.path.join(EDIT_BACKUP_DIR, name)
+                if os.path.isfile(fp):
+                    out.append(fp)
+    except Exception:
+        pass
+    out.sort(key=lambda p: (os.path.getmtime(p), p))
+    return out
+
+
+def _hist_migrate_one(fk, path):
+    """兼容上一版扁平 edit_backups 留下的记录：迁移成可查看/恢复的版本列表。"""
+    with _EDIT_HIST_LOCK:
+        if _EDIT_HIST.get(fk):
+            return _EDIT_HIST[fk]
+    fps = _hist_legacy_files(fk)
+    if not fps:
+        return None
+    versions = []
+    for i, bp in enumerate(fps):
+        try:
+            rel = _hist_store_copy(fk, i, bp)
+        except Exception:
+            continue
+        w, h = _hist_file_dims(bp)
+        mb = _hist_file_mb(bp)
+        ts = int(os.path.getmtime(bp))
+        if i == 0:
+            versions.append({"kind": "original", "seq": 0, "label": "原始版本", "ts": ts,
+                             "w": w, "h": h, "mb": mb, "summary": "原始版本", "file": rel})
+        else:
+            seq = len(versions)
+            versions.append({"kind": "edit", "seq": seq, "label": "第%d次编辑" % seq, "ts": ts,
+                             "w": w, "h": h, "mb": mb, "summary": "早先编辑（旧版记录）",
+                             "ops": None, "file": rel})
+    try:
+        if os.path.isfile(path) and versions:
+            same = False
+            lastabs = _hist_abs(versions[-1].get("file"))
+            if lastabs and os.path.isfile(lastabs):
+                try:
+                    if os.path.getsize(lastabs) == os.path.getsize(path):
+                        with open(lastabs, "rb") as f1, open(path, "rb") as f2:
+                            same = (f1.read() == f2.read())
+                    else:
+                        same = False
+                except Exception:
+                    same = False
+            if not same:
+                idx = len(versions)
+                rel = _hist_store_copy(fk, idx, path)
+                seq = _hist_next_seq(versions)
+                w, h = _hist_file_dims(path)
+                versions.append({"kind": "edit", "seq": seq, "label": "第%d次编辑" % seq,
+                                 "ts": int(os.path.getmtime(path)), "w": w, "h": h,
+                                 "mb": _hist_file_mb(path), "summary": "早先编辑（旧版记录）",
+                                 "ops": None, "file": rel})
+    except Exception:
+        traceback.print_exc()
+    if versions:
+        with _EDIT_HIST_LOCK:
+            _EDIT_HIST[fk] = versions
+            save_edit_history()
+        return versions
+    return None
+
+
+def migrate_legacy_edit_backups():
+    _hist_ensure_loaded()
+    if not os.path.isdir(EDIT_BACKUP_DIR):
+        return
+    fids = set()
+    try:
+        for name in os.listdir(EDIT_BACKUP_DIR):
+            fp = os.path.join(EDIT_BACKUP_DIR, name)
+            if not os.path.isfile(fp) or "_" not in name:
+                continue
+            head = name.split("_", 1)[0]
+            if len(head) == 16 and all(c in "0123456789abcdef" for c in head):
+                fids.add(head)
+    except Exception:
+        pass
+    for fk in fids:
+        if _EDIT_HIST.get(fk):
+            continue
+        p = IDMAP.get(fk)
+        if p and os.path.isfile(p):
+            try:
+                _hist_migrate_one(fk, p)
+            except Exception:
+                traceback.print_exc()
+
+
+def edit_history_payload(fk):
+    _hist_ensure_loaded()
+    p = IDMAP.get(fk)
+    if not p or not os.path.exists(p):
+        return {"ok": False, "error": "图片不存在或不在图片库中"}
+    hist = _EDIT_HIST.get(fk)
+    if not hist:
+        hist = _hist_migrate_one(fk, p)
+    if not hist:
+        return {"ok": True, "id": fk, "name": os.path.basename(p),
+                "edited": False, "editN": 0, "versions": []}
+    last = len(hist) - 1
+    out = []
+    editn = 0
+    for i, v in enumerate(hist):
+        kind = v.get("kind") or "edit"
+        if kind != "original":
+            editn += 1
+        ts = int(v.get("ts") or 0)
+        lbl = v.get("label") or ("原始版本" if kind == "original" else "第%d次编辑" % i)
+        summ = v.get("summary") or ("原始版本" if kind == "original" else "编辑")
+        if kind == "restore" and summ == lbl:
+            summ = "恢复为「%s」的内容" % (v.get("fromLabel") or "历史版本")
+        out.append({
+            "i": i, "kind": kind,
+            "seq": int(v.get("seq") or (0 if kind == "original" else i)),
+            "label": lbl,
+            "summary": summ,
+            "ts": ts, "w": int(v.get("w") or 0), "h": int(v.get("h") or 0),
+            "mb": float(v.get("mb") or 0), "current": i == last,
+            "from": v.get("from"), "ops": v.get("ops"),
+            "url": "/editver/%s/%d?t=%d" % (fk, i, ts),
+        })
+    return {"ok": True, "id": fk, "name": os.path.basename(p),
+            "edited": editn > 0, "editN": editn, "versions": out}
+
+
+def version_media_bytes(rel):
+    """编辑历史版本图片字节；HEIC/TIFF 这类浏览器不好直接显示的转成 JPEG 预览。"""
+    fp = _hist_abs(rel)
+    if not fp or not os.path.isfile(fp):
+        return None
+    ext = os.path.splitext(fp)[1].lower()
+    if ext in (".heic", ".heif", ".tif", ".tiff"):
+        try:
+            with Image.open(fp) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((1400, 1400), Image.LANCZOS)
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=86)
+                return buf.getvalue(), "image/jpeg"
+        except Exception:
+            return None
+    try:
+        with open(fp, "rb") as f:
+            b = f.read()
+        return b, mimetypes.guess_type(fp)[0] or "application/octet-stream"
+    except Exception:
+        return None
+
+
+def _edit_refresh_caches(path, fk, w, h):
+    """编辑/恢复写盘后清掉缩略图、HEIC 预览、尺寸/EXIF 缓存与文件列表 JSON 缓存。"""
+    try:
+        _edit_remove_file(os.path.join(THUMBS, fk + ".jpg"))
+        make_thumb(path)
+        with _dims_lock:
+            _dims.pop(fk, None)
+        dim_of(path)
+        save_dims()
+    except Exception:
+        pass
+    try:
+        _origd[fk] = (int(w), int(h))
+        save_origd()
+    except Exception:
+        pass
+    try:
+        for fp in glob.glob(os.path.join(PREVIEWS, fk + "_v*.jpg")):
+            _edit_remove_file(fp)
+    except Exception:
+        pass
+    try:
+        stale = [k for k in list(_EXIF_CACHE.keys()) if k and k[0] == path]
+        for k in stale:
+            _EXIF_CACHE.pop(k, None)
+    except Exception:
+        pass
+    try:
+        _invalidate_files()
+    except Exception:
+        pass
+
+
 def edit_image_file(path, d):
-    """按前端参数裁剪/校正图片并写回原文件。返回 {ok, id, w, h, mb, mt} 或 {ok:False, error}。"""
+    """按前端参数裁剪/校正图片并写回原文件，同时追加一条可恢复的编辑历史。"""
     ext = os.path.splitext(path)[1].lower()
     if ext in VIDEO_EXT:
         return {"ok": False, "error": "视频不支持图片编辑"}
@@ -5023,6 +5359,7 @@ def edit_image_file(path, d):
     if ext not in EDIT_EXT_FMT:
         return {"ok": False, "error": "这种图片格式暂不支持编辑"}
     tmp = None
+    fk = fid(path)
     try:
         try:
             rot = (int(round(float(d.get("rot") or 0) / 90.0)) * 90) % 360
@@ -5066,6 +5403,7 @@ def edit_image_file(path, d):
                 src.close()
             except Exception:
                 pass
+        orig_w, orig_h = int(im.size[0]), int(im.size[1])
 
         # 1) 旋转（顺时针 deg，Pillow 正角为逆时针）
         deg = (rot + angle) % 360.0
@@ -5122,15 +5460,16 @@ def edit_image_file(path, d):
         if icc:
             save_kw["icc_profile"] = icc
 
-        # 写前备份原件（放程序数据目录，不进图库）
-        try:
-            os.makedirs(EDIT_BACKUP_DIR, exist_ok=True)
-            bk = os.path.join(EDIT_BACKUP_DIR, "%s_%s%s" % (
-                fid(path), time.strftime("%Y%m%d-%H%M%S"), ext))
-            if not os.path.exists(bk):
-                shutil.copy2(path, bk)
-        except Exception:
-            pass
+        # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」
+        _hist_ensure_loaded()
+        hist = _EDIT_HIST.get(fk)
+        if hist is None:
+            hist = _hist_migrate_one(fk, path)
+        if hist is None:
+            rel0 = _hist_store_copy(fk, 0, path)
+            hist = [{"kind": "original", "seq": 0, "label": "原始版本",
+                     "ts": int(os.path.getmtime(path)), "w": orig_w, "h": orig_h,
+                     "mb": _hist_file_mb(path), "summary": "原始版本", "file": rel0}]
 
         tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
         try:
@@ -5141,45 +5480,86 @@ def edit_image_file(path, d):
         os.replace(tmp, path)
         tmp = None
 
-        fk = fid(path)
-        # 清缓存：缩略图、HEIC 预览、尺寸/原图尺寸缓存、文件列表 JSON 缓存
-        try:
-            _edit_remove_file(os.path.join(THUMBS, fk + ".jpg"))
-            make_thumb(path)
-            with _dims_lock:
-                _dims.pop(fk, None)
-            dim_of(path)
-            save_dims()
-        except Exception:
-            pass
-        try:
-            _origd[fk] = (int(im.size[0]), int(im.size[1]))
-            save_origd()
-        except Exception:
-            pass
-        try:
-            for fp in glob.glob(os.path.join(PREVIEWS, fk + "_v*.jpg")):
-                _edit_remove_file(fp)
-        except Exception:
-            pass
-        try:
-            stale = [k for k in list(_EXIF_CACHE.keys()) if k and k[0] == path]
-            for k in stale:
-                _EXIF_CACHE.pop(k, None)
-        except Exception:
-            pass
-        try:
-            _invalidate_files()
-        except Exception:
-            pass
-        return {"ok": True, "id": fk, "w": int(im.size[0]), "h": int(im.size[1]),
-                "mb": round(os.path.getsize(path) / 1048576, 2),
-                "mt": int(os.path.getmtime(path))}
+        # 成功后把这次结果也留一份作为最新版本
+        out_w, out_h = int(im.size[0]), int(im.size[1])
+        mb = _hist_file_mb(path)
+        new_idx = len(hist)
+        rel = _hist_store_copy(fk, new_idx, path)
+        seq = _hist_next_seq(hist)
+        ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
+               "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
+        summary = _hist_summary(ops)
+        hist.append({"kind": "edit", "seq": seq, "label": "第%d次编辑" % seq,
+                     "ts": int(time.time()), "w": out_w, "h": out_h, "mb": mb,
+                     "summary": summary, "ops": ops, "file": rel})
+        with _EDIT_HIST_LOCK:
+            _EDIT_HIST[fk] = hist
+            save_edit_history()
+
+        _edit_refresh_caches(path, fk, out_w, out_h)
+        editn = sum(1 for v in hist if (v.get("kind") or "edit") != "original")
+        return {"ok": True, "id": fk, "w": out_w, "h": out_h, "mb": mb,
+                "mt": int(os.path.getmtime(path)), "edited": True, "editN": editn,
+                "versions": len(hist)}
     except Exception as e:
         if tmp:
             _edit_remove_file(tmp)
         traceback.print_exc()
         return {"ok": False, "error": "保存失败：%s" % e}
+
+
+def edit_restore_version(path, index):
+    """把某张图恢复到历史里的第 index 个版本；恢复本身也追加为新版本，仍可再回退。"""
+    fk = fid(path)
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "图片不存在"}
+    _hist_ensure_loaded()
+    hist = _EDIT_HIST.get(fk)
+    if not hist:
+        hist = _hist_migrate_one(fk, path)
+    if not hist:
+        return {"ok": False, "error": "这张图还没有编辑历史"}
+    try:
+        idx = int(index)
+    except Exception:
+        return {"ok": False, "error": "版本参数无效"}
+    if idx < 0 or idx >= len(hist):
+        return {"ok": False, "error": "版本不存在"}
+    v = hist[idx]
+    src = _hist_abs(v.get("file"))
+    if not src or not os.path.isfile(src):
+        return {"ok": False, "error": "该历史版本文件已丢失"}
+    tmp = None
+    try:
+        tmp = "%s.pwrestore.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+        shutil.copy2(src, tmp)
+        os.replace(tmp, path)
+        tmp = None
+        new_idx = len(hist)
+        rel = _hist_store_copy(fk, new_idx, path)
+        seq = _hist_next_seq(hist)
+        from_label = v.get("label") or ("原始版本" if v.get("kind") == "original" else "第%d次编辑" % idx)
+        w, h = _hist_file_dims(path)
+        if not (w and h):
+            w, h = int(v.get("w") or 0), int(v.get("h") or 0)
+        mb = _hist_file_mb(path)
+        summary = "恢复为「%s」的内容" % from_label
+        hist.append({"kind": "restore", "seq": seq, "from": idx, "fromLabel": from_label,
+                     "label": "恢复到「%s」" % from_label, "ts": int(time.time()), "w": w, "h": h, "mb": mb,
+                     "summary": summary, "file": rel})
+        with _EDIT_HIST_LOCK:
+            _EDIT_HIST[fk] = hist
+            save_edit_history()
+        _edit_refresh_caches(path, fk, w, h)
+        editn = sum(1 for x in hist if (x.get("kind") or "edit") != "original")
+        return {"ok": True, "id": fk, "w": w, "h": h, "mb": mb,
+                "mt": int(os.path.getmtime(path)), "edited": True, "editN": editn,
+                "from": idx, "versions": len(hist)}
+    except Exception as e:
+        if tmp:
+            _edit_remove_file(tmp)
+        traceback.print_exc()
+        return {"ok": False, "error": "恢复失败：%s" % e}
 
 
 # ---------- 导入照片：外部文件夹 → 整理库的四个目录 ----------
@@ -8024,6 +8404,42 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
+        if path.startswith("/api/edit_history/"):
+            fk = path[len("/api/edit_history/"):].strip("/")
+            try:
+                self.send_json(edit_history_payload(fk))
+            except Exception as e:
+                traceback.print_exc()
+                self.send_json({"ok": False, "error": str(e)})
+            return
+        if path.startswith("/editver/"):
+            rest = path[len("/editver/"):].strip("/").split("/")
+            if len(rest) != 2:
+                self.send_error(404)
+                return
+            fk, idxs = rest[0], rest[1]
+            _hist_ensure_loaded()
+            hist = _EDIT_HIST.get(fk) or []
+            try:
+                idx = int(idxs)
+            except Exception:
+                self.send_error(404)
+                return
+            if idx < 0 or idx >= len(hist):
+                self.send_error(404)
+                return
+            r = version_media_bytes(hist[idx].get("file"))
+            if not r:
+                self.send_error(404)
+                return
+            b, ctype = r
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(b)
+            return
         if path == "/api/export":
             self.send_json(get_tags())
             return
@@ -8520,6 +8936,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_json(move_back(d.get("pairs") or []))
             return
+        if u.path == "/api/edit_restore":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            p = IDMAP.get(str(d.get("id") or ""))
+            if not p or p not in PATHSET or not os.path.isfile(p):
+                self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
+                return
+            self.send_json(edit_restore_version(p, d.get("index")))
+            return
         if u.path == "/api/edit_image":
             try:
                 d = json.loads(body) if body.strip() else {}
@@ -8830,6 +9257,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(sim_start() if act == "start" else sim_status())
             return
         self.send_error(404)
+
+
+try:
+    load_edit_history()
+    migrate_legacy_edit_backups()
+except Exception:
+    traceback.print_exc()
 
 
 if __name__ == "__main__":
