@@ -222,11 +222,15 @@ html.notagbar .chips-row{display:none}
    （通用 .opt 有 margin-bottom:6px，最后一项不去掉会让下方空白比上方多 6px） */
 #setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:2px}
 /* 选项字号跟按钮一致（13px），内距让文字跟按钮文字左对齐；选中项不再是一整块实心主题色，
-   改成淡主题色底 + 主题色字 + 右侧小勾，跟设置面板的轻量风格统一 */
-#setThemePop .opt,#setLibPop .opt{border-radius:7px;margin:0;padding:7px 8px;font-size:13px;line-height:1.35}
+   改成淡主题色底 + 主题色字 + 右侧小勾，跟设置面板的轻量风格统一。
+   选项用 flex 布局，勾是独立 flex 项，不参与换行：长选项（跟随系统）不会把选中行撑高。 */
+#setThemePop>.sl,#setLibPop>.sl{padding:0;scrollbar-gutter:auto}
+#setThemePop .opt,#setLibPop .opt{display:flex;align-items:center;justify-content:flex-start;gap:8px;box-sizing:border-box;
+  border-radius:7px;margin:0;padding:7px 8px;font-size:13px;line-height:1.35;white-space:nowrap}
+#setThemePop .opt .opt-t,#setLibPop .opt .opt-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 #setThemePop .opt:hover,#setLibPop .opt:hover{background:var(--accent-soft);color:var(--fg)}
 #setThemePop .opt.on,#setLibPop .opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
-#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:right;margin-left:8px;font-size:11px;font-weight:400;line-height:17px}
+#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:none;flex:0 0 auto;margin-left:0;font-size:11px;font-weight:400;line-height:1}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
@@ -5228,7 +5232,8 @@ function buildThemeSel(){
  pop.replaceChildren();
  [...sel.options].forEach(o=>{
   const b=document.createElement('button');
-  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;b.textContent=o.textContent;
+  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;
+  const sp=document.createElement('span');sp.className='opt-t';sp.textContent=o.textContent;b.appendChild(sp);
   b.onclick=e=>{e.stopPropagation();sel.value=o.value;closeAllPops();sel.dispatchEvent(new Event('change'))};
   pop.appendChild(b);
  });
@@ -5242,8 +5247,8 @@ function buildLibSelPop(){
  pop.replaceChildren();
  [...sel.options].forEach(o=>{
   const b=document.createElement('button');
-  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;
-  b.textContent=o.textContent;b.title=o.textContent;
+  b.type='button';b.className='opt'+(o.value===sel.value?' on':'');b.dataset.v=o.value;b.title=o.textContent;
+  const sp=document.createElement('span');sp.className='opt-t';sp.textContent=o.textContent;b.appendChild(sp);
   b.onclick=e=>{e.stopPropagation();sel.value=o.value;buildLibSelPop();closeAllPops()};
   pop.appendChild(b);
  });
@@ -10181,9 +10186,9 @@ const POP_ALIGN_LEFT=new Set(['fRatingPop','fKindPop','fSizePop','fExtPop','fDev
 function placePop(pop,btn){
  if(!pop.classList.contains('show'))return;
  const r=btn.getBoundingClientRect();
- /* 设置面板两个下拉：菜单宽度跟按钮一致（按钮宽度按最宽的那个选项算出来），
-   选项条 100% 铺满内框，上下左右留白统一 4px */
- if(pop.id==='setThemePop'||pop.id==='setLibPop'){pop.style.width=Math.round(r.width)+'px';pop.style.minWidth=''}
+ /* 设置面板两个下拉：菜单至少和按钮同宽，选项文字（含选中勾）更长时按内容展开，
+   不再把宽度死死锁成按钮宽导致长选项换行把整行撑高 */
+ if(pop.id==='setThemePop'||pop.id==='setLibPop'){pop.style.width='max-content';pop.style.minWidth=Math.round(r.width)+'px'}
  const w=pop.offsetWidth||240,h=pop.offsetHeight||320;
  const vw=window.innerWidth,vh=window.innerHeight;
  /* 左栏常驻时要避开它，否则弹层左半截被 panelL 盖住点不到 */
