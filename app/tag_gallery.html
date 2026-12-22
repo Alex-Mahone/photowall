@@ -1925,7 +1925,11 @@ body.trashview #reviewBar{display:none!important}
 .em-cmptag{position:absolute;top:10px;z-index:3;display:none;pointer-events:none;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;line-height:1.35;letter-spacing:.02em}
 .em-cmptag.l{left:10px}
 .em-cmptag.r{right:10px}
-.em-splitline{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;display:none;pointer-events:none;z-index:3;background:rgba(255,255,255,.88);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.em-splitline{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;display:none;pointer-events:auto;cursor:ew-resize;touch-action:none;z-index:3;background:rgba(255,255,255,.88);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.em-splitline::before{content:"";position:absolute;left:-11px;top:0;bottom:0;width:24px}
+.em-splitline::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;border:1px solid rgba(0,0,0,.28);background:rgba(255,255,255,.95) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4 2.5 8 6 12M10 4l3.5 4-3.5 4' fill='none' stroke='%23222' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat;box-shadow:0 1px 5px rgba(0,0,0,.55)}
+.em-splitline:focus{outline:none}
+.em-splitline:focus-visible::after{outline:2px solid #3aa8ff;outline-offset:1px}
 .em-iconbtn{width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
 .em-iconbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .em-topbtn.on{background:#3aa8ff;border-color:#3aa8ff;color:#04131f;font-weight:600}
@@ -2411,7 +2415,7 @@ body.trashview #reviewBar{display:none!important}
     <canvas id="emCompareCanvas" class="em-comparecanvas"></canvas>
     <div class="em-cmptag l" id="emCmpL">原图</div>
     <div class="em-cmptag r" id="emCmpR">编辑后</div>
-    <div class="em-splitline" id="emSplitLine"></div>
+    <div class="em-splitline" id="emSplitLine" role="slider" tabindex="0" aria-label="分屏对比位置" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" title="拖动调节分屏位置，双击回到中间"></div>
     <div class="em-crop" id="emCrop">
      <div class="em-grid"></div>
      <span class="em-h em-h-nw" data-h="nw"></span><span class="em-h em-h-n" data-h="n"></span><span class="em-h em-h-ne" data-h="ne"></span><span class="em-h em-h-e" data-h="e"></span><span class="em-h em-h-se" data-h="se"></span><span class="em-h em-h-s" data-h="s"></span><span class="em-h em-h-sw" data-h="sw"></span><span class="em-h em-h-w" data-h="w"></span>
@@ -12045,7 +12049,7 @@ function edCurvePayload(){
 }
 const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
  tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null,_previewFast:false,_thumbTimer:0,
- compare:'none',holdOrig:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
+ compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
  {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
  {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
@@ -12413,10 +12417,12 @@ function edPaintCompare(){
   if(rl){rl.style.display='block';rl.style.left='10px';rl.textContent='原图（未调色）';}
   if(rr)rr.style.display='none'; if(sl)sl.style.display='none';
  }else{
-  cv.style.clipPath='inset(0 50% 0 0)';
-  if(rl){rl.style.display='block';rl.style.left='10px';rl.textContent='原图';}
-  if(rr){rr.style.display='block';rr.textContent='编辑后';}
-  if(sl)sl.style.display='block';
+  const x=Math.max(.05,Math.min(.95,+ED.splitX||.5));
+  const pct=Math.round(x*1000)/10;
+  cv.style.clipPath='inset(0 '+(100-pct)+'% 0 0)';
+  if(rl){rl.style.display=x>0.2?'block':'none';rl.style.left='10px';rl.textContent='原图';}
+  if(rr){rr.style.display=(1-x)>0.2?'block':'none';rr.textContent='编辑后';}
+  if(sl){sl.style.display='block';sl.style.left=pct+'%';sl.setAttribute('aria-valuenow',String(Math.round(x*100)));}
  }
 }
 /* ===== 编辑器内撤销 / 重做（快照栈，连续滑块合并为一步） ===== */
@@ -13537,7 +13543,7 @@ function openEditor(x){
  ED.tone=edToneDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset='';
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
  const savedTab=edPrefGet('pw.em.tab','tone'); ED.tab=(savedTab==='local'||savedTab==='curve')?savedTab:'tone';
- ED.compare='none'; ED.holdOrig=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
+ ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
  ED._glActive=false; if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
  ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
  document.querySelectorAll('#emPresets .em-preset .pv').forEach(pv=>{pv.style.backgroundImage='';});
@@ -13609,7 +13615,7 @@ function closeEditor(force){
  if($('exportMask'))$('exportMask').classList.remove('show');
  edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
- ED.compare='none'; ED.holdOrig=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false; ED._glActive=false;
+ ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false; ED._glActive=false;
  edHideGl(); edPaintCompare(); edSyncHistoryButtons();
  edPaintGuide(); edPaintMasks();
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
@@ -13922,6 +13928,42 @@ async function doExportNow(){
   ED.compare=ED.compare==='split'?'none':'split';
   edPaintCompare();
  };
+ const splitEl=$('emSplitLine');
+ if(splitEl){
+  const setSplitFromEvent=e=>{
+   if(!ED.open||ED.compare!=='split')return;
+   const wrap=$('emCanvasWrap'); if(!wrap)return;
+   const r=wrap.getBoundingClientRect(); if(!r.width)return;
+   ED.splitX=Math.max(.05,Math.min(.95,(e.clientX-r.left)/r.width));
+   edPaintCompare();
+  };
+  splitEl.addEventListener('pointerdown',e=>{
+   if(!ED.open||ED.compare!=='split')return;
+   e.preventDefault(); e.stopPropagation();
+   ED._splitDrag=true;
+   try{splitEl.setPointerCapture(e.pointerId)}catch(_){}
+   setSplitFromEvent(e);
+  });
+  splitEl.addEventListener('pointermove',e=>{
+   if(!ED._splitDrag)return;
+   e.preventDefault(); setSplitFromEvent(e);
+  });
+  const endSplit=e=>{
+   if(!ED._splitDrag)return;
+   ED._splitDrag=false;
+   try{splitEl.releasePointerCapture(e.pointerId)}catch(_){}
+  };
+  splitEl.addEventListener('pointerup',endSplit);
+  splitEl.addEventListener('pointercancel',endSplit);
+  splitEl.addEventListener('lostpointercapture',()=>{ED._splitDrag=false;});
+  splitEl.addEventListener('dblclick',e=>{e.preventDefault();if(!ED.open||ED.compare!=='split')return;ED.splitX=.5;edPaintCompare();});
+  splitEl.addEventListener('keydown',e=>{
+   if(!ED.open||ED.compare!=='split')return;
+   const st=e.shiftKey?0.01:0.04; let x=+ED.splitX||.5;
+   if(e.key==='ArrowLeft')x-=st; else if(e.key==='ArrowRight')x+=st; else if(e.key==='Home')x=.05; else if(e.key==='End')x=.95; else return;
+   e.preventDefault(); ED.splitX=Math.max(.05,Math.min(.95,x)); edPaintCompare();
+  });
+ }
  $('emDiscardStay').onclick=()=>edHideDiscard();
  $('emDiscardGo').onclick=()=>{edHideDiscard();closeEditor(true);};
  $('emDiscardMask').addEventListener('pointerdown',e=>{if(e.target===$('emDiscardMask'))edHideDiscard();});
