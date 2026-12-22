@@ -1411,6 +1411,10 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .panel-x:hover{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
 .set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+/* 单行设置项：标题在左、控件在右，省一截纵向高度 */
+.set-item.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.set-item.set-row .title{margin-bottom:0}
+.set-item.set-row .set-line{flex:0 0 auto}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* 设置面板里的按钮一律不折行：面板窄，按钮文字被挤成两行很丑；
@@ -2451,7 +2455,7 @@ body.trashview #reviewBar{display:none!important}
     <div class="desc">标签、评分、备注是按<b>文件路径</b>存的。在资源管理器里改名、挪目录、换盘符之后，路径对不上，标签就成了无主记录；同一路径换了一张新图，旧标签还会粘上去。这里给每张图记一份身份（NTFS 文件编号 + 大小与头尾内容指纹），对账时能顺着身份把标签搬过去；找不回的列在下面等你决定。</div>
     <div class="syncbox" id="identbox"></div>
   </div>
-  <div class="set-item">
+  <div class="set-item set-row">
     <span class="title">界面主题</span>
     <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
