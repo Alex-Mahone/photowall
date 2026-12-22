@@ -282,14 +282,7 @@ html.notagbar .chips-row{display:none}
   transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear .18s}
 .batch.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);
   transition:opacity .18s ease,transform .18s cubic-bezier(.2,.75,.3,1),visibility 0s linear 0s}
-@media (prefers-reduced-motion:reduce){.batch,.batch.show{transition:none}
-  .more-motion .card.sel .ph::before{animation:none}
-  .more-motion .card.deleting,.more-motion .card.deleting .ph::before,
-  .more-motion .card.deleting img{animation:none}
-  .more-motion .tw-grid.emptying .tw-item,.more-motion .tw-grid.emptying .tw-item::before,
-  .more-motion .tw-grid.emptying .tw-item img,.more-motion .tw-grid.emptying .tw-item .tw-n,
-  .more-motion .tw-grid .desc{animation:none}
-  .more-motion .card,.more-motion .dayband{transition:none}}
+@media (prefers-reduced-motion:reduce){.batch,.batch.show{transition:none}}
 /* 回到顶部：滚过一屏多才浮出来 */
 .totop{position:fixed;right:20px;bottom:24px;z-index:39;width:42px;height:42px;box-sizing:border-box;
   display:flex;align-items:center;justify-content:center;border-radius:50%;
@@ -1247,11 +1240,6 @@ html.more-motion .ltab-stage.anim{transition:height .28s cubic-bezier(.22,.8,.28
 html.more-motion .ltab-stage.drawer-anim{transition:none}
 .ltab-track{display:flex;align-items:flex-start;width:100%;transform:translate3d(0,0,0);will-change:transform}
 html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-bezier(.22,.8,.28,1)}
-@media (prefers-reduced-motion:reduce){
- html.more-motion .ltabs.anim .ltab-ind,
- html.more-motion .ltab-stage.anim,
- html.more-motion .ltab-stage.anim .ltab-track{transition:none}
-}
 .ltab-pane{flex:0 0 100%;width:100%;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0 12px}
 .smartlist{display:flex;flex-direction:column;gap:6px}
 #smartList .srow{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border:1px solid var(--border);border-radius:17px;background:var(--card);cursor:pointer;user-select:none;font-size:12px;color:var(--fg)}
@@ -6815,7 +6803,7 @@ function albumExit(){
 let albumExpanded=new Set();
 try{const _ae=JSON.parse(localStorage.getItem('photowall.albumExpanded.v1')||'[]');if(Array.isArray(_ae))albumExpanded=new Set(_ae.map(Number).filter(Boolean))}catch(e){}
 function saveAlbumExpanded(){try{localStorage.setItem('photowall.albumExpanded.v1',JSON.stringify([...albumExpanded]))}catch(e){}}
-function albumMotionOn(){return document.documentElement.classList.contains('more-motion')&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)}
+function albumMotionOn(){return document.documentElement.classList.contains('more-motion')}
 function animateDrawerEl(el,from,to,dur,step,done){
  if(el._drawerRaf)cancelAnimationFrame(el._drawerRaf);
  const t0=performance.now();
@@ -9277,8 +9265,6 @@ function playbackDelete(ids){
  const cards=[];
  ids.forEach(id=>{const c=document.querySelector('.card[data-id="'+id+'"]');if(c)cards.push(c)});
  if(!cards.length)return Promise.resolve();
- const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
- if(reduce){cards.forEach(c=>c.classList.add('deleting'));return new Promise(r=>setTimeout(r,60))}
  cards.forEach((c,i)=>{c.style.setProperty('--dd',(Math.min(i,8)*45)+'ms');c.classList.add('deleting')});
  /* 760ms 是卡片动画长度，加上最多 8 档错开；再多留 40ms 给最后一帧 */
  return new Promise(r=>setTimeout(r,800+Math.min(cards.length,9)*45));
@@ -11826,13 +11812,13 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();trashNav(-1);return}
 },true);
 $('tvRefresh').onclick=()=>loadTrash();
-/* 清空回收站的退场动画：返回 Promise，播放完（或未开更多动画时立即）resolve。
-   关掉「更多动画」或系统要求减少动态时不做任何延迟，直接清空。 */
+/* 清空回收站的退场动画：返回 Promise，播放完（或未开更多动效时立即）resolve。
+   是否播放只看设置「更多动效」开关，不跟随系统 prefers-reduced-motion
+   （本机系统设置会让 Edge/WebView2 返回 reduce，导致开了开关也看不到动画）。 */
 function playTrashEmptyAnim(){
  return new Promise(resolve=>{
   const box=$('twGrid');
-  if(!box||!document.documentElement.classList.contains('more-motion')||
-     (window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){resolve();return}
+  if(!box||!document.documentElement.classList.contains('more-motion')){resolve();return}
   const items=[...box.querySelectorAll('.tw-item')];
   if(!items.length){resolve();return}
   let maxDelay=0;
