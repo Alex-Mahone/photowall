@@ -1798,18 +1798,19 @@ body.trashview #reviewBar{display:none!important}
   background:linear-gradient(transparent,rgba(0,0,0,.66));white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 .tw-item:hover .tw-n{opacity:1}
-/* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动画」控制）：
-   黄黑警示斜条纹先铺满格子，图片从四边被条纹吞掉，整格随后轻微缩小淡出；
-   --td 为逐格错开延迟，形成扫过整面回收站的波浪。 */
-.more-motion .tw-grid.emptying .tw-item{pointer-events:none;animation:twEmpty 620ms cubic-bezier(.4,0,.2,1) var(--td,0ms) both}
-.more-motion .tw-grid.emptying .tw-item::before{content:"";position:absolute;inset:-20px;z-index:0;
-  background-image:repeating-linear-gradient(-45deg,var(--warn1) 0 6px,var(--warn2) 6px 12px);
-  background-size:17px 17px;will-change:transform;animation:selStripe .5s linear infinite}
-.more-motion .tw-grid.emptying .tw-item img{position:relative;z-index:1;
-  animation:twEmptyImg 380ms cubic-bezier(.55,0,.6,.2) var(--td,0ms) both}
-.more-motion .tw-grid.emptying .tw-item .tw-n{z-index:2;animation:delFade 160ms ease var(--td,0ms) both}
-@keyframes twEmptyImg{0%,18%{clip-path:inset(0 round 8px)}100%{clip-path:inset(50% round 3px)}}
-@keyframes twEmpty{0%,78%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}
+/* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动效」控制）：
+   和主页删除的「黄黑条纹吞图」刻意区分：回收站里的图先轻轻弹一下，
+   再沿斜向波浪依次缩小、旋转、模糊消失，像整面纸片被清走。
+   --td 为逐格错开延迟，--tr 为每格交替的小角度旋转。 */
+.more-motion .tw-grid.emptying .tw-item{pointer-events:none;transform-origin:50% 50%;
+  animation:twEmpty 560ms cubic-bezier(.32,0,.67,0) var(--td,0ms) both}
+.more-motion .tw-grid.emptying .tw-item .tw-n{animation:twEmptyLabel 180ms ease var(--td,0ms) both}
+@keyframes twEmpty{
+  0%{opacity:1;transform:none;filter:none}
+  18%{opacity:1;transform:scale(1.035);filter:brightness(1.05)}
+  100%{opacity:0;transform:translateY(-14px) scale(.16) rotate(var(--tr,0deg));filter:blur(3px)}
+}
+@keyframes twEmptyLabel{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
 .more-motion .tw-grid .desc{animation:twDescIn .34s cubic-bezier(.2,.75,.3,1) both}
 @keyframes twDescIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* 回收站的大图：只有还原 / 彻底删除，没有打星打标那套 */
@@ -2760,7 +2761,7 @@ body.emdrag *{cursor:col-resize!important}
   <div class="set-item">
     <span class="title">更多动效</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除 / 清空回收站动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
-    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时条纹会逐格扫过、吞掉缩略图后退场。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
+    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时缩略图会沿斜向波浪依次轻轻弹起、缩小旋转消失（不使用警示条纹）。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
   </div>
   <div class="set-item">
     <span class="title">显示隐藏图片</span>
@@ -11821,10 +11822,19 @@ function playTrashEmptyAnim(){
   if(!box||!document.documentElement.classList.contains('more-motion')){resolve();return}
   const items=[...box.querySelectorAll('.tw-item')];
   if(!items.length){resolve();return}
+  /* 按行列错开成斜向波浪：同一行从左到右，下一行晚半拍，总延迟封顶 420ms */
+  const w=items[0].getBoundingClientRect().width||180;
+  const gap=parseFloat(getComputedStyle(box).columnGap)||6;
+  const cols=Math.max(1,Math.round((box.clientWidth+gap)/(w+gap)));
   let maxDelay=0;
-  items.forEach((el,i)=>{const d=Math.min(380,i*18);maxDelay=Math.max(maxDelay,d);el.style.setProperty('--td',d+'ms')});
+  items.forEach((el,i)=>{
+   const d=Math.min(420,Math.floor(i/cols)*45+(i%cols)*14);
+   maxDelay=Math.max(maxDelay,d);
+   el.style.setProperty('--td',d+'ms');
+   el.style.setProperty('--tr',((i+Math.floor(i/cols))%2?1:-1)*(3+(i%3))+'deg');
+  });
   box.classList.add('emptying');
-  setTimeout(resolve,620+maxDelay+30);
+  setTimeout(resolve,560+maxDelay+30);
  });
 }
 $('tvEmpty').onclick=async()=>{
@@ -11843,7 +11853,7 @@ $('tvEmpty').onclick=async()=>{
     await loadTrash();
    }else{
     const box=$('twGrid');
-    if(box){box.classList.remove('emptying');box.querySelectorAll('.tw-item').forEach(el=>el.style.removeProperty('--td'))}
+    if(box){box.classList.remove('emptying');box.querySelectorAll('.tw-item').forEach(el=>{el.style.removeProperty('--td');el.style.removeProperty('--tr')})};
     toast('清空失败：'+((r&&r.error)||'未知错误'));
    }
   }
