@@ -1969,31 +1969,37 @@ body.trashview #reviewBar{display:none!important}
 #emHist{display:block;width:100%;height:82px;border-radius:7px;background:#0e0f11;border:1px solid rgba(255,255,255,.07);box-sizing:border-box}
 .em-histhead{display:flex;align-items:center;justify-content:space-between;margin:7px 1px 8px;font-size:11px;color:#8f939e}
 .em-histhead .em-zero{height:23px;padding:0 8px;font-size:10.5px}
-.em-sec{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:12px 1px 5px}
+.em-sec{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:8px 1px 2px}
 .em-sec:first-of-type{margin-top:2px}
-.em-trow{margin:7px 0 9px}
+.em-trow{display:flex;align-items:center;gap:6px;margin:2px 0}
+.em-trow .em-tl{flex:none;width:56px;font-size:10.5px;color:#c4c8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-trow .tl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cfd3dc;margin-bottom:3px}
 .em-trow output{font-size:11px;color:#8f939e;font-variant-numeric:tabular-nums}
-.em-trow input[type=range],#editModal #emAngle,#editModal #emSpotR{-webkit-appearance:none;appearance:none;background:transparent;height:16px;cursor:pointer;margin:0;padding:0}
+.em-trow input[type=range],#editModal #emAngle,#editModal #emSpotR{-webkit-appearance:none;appearance:none;background:transparent;height:14px;cursor:pointer;margin:0;padding:0}
+.em-trow input[type=range]{flex:1;min-width:0}
 .em-trow input[type=range]::-webkit-slider-runnable-track,#editModal #emAngle::-webkit-slider-runnable-track,#editModal #emSpotR::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:rgba(255,255,255,.2)}
 .em-trow input[type=range]::-webkit-slider-thumb,#editModal #emAngle::-webkit-slider-thumb,#editModal #emSpotR::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-4px;border-radius:50%;background:#3aa8ff;border:0;box-shadow:0 0 0 1px rgba(58,168,255,.28);transition:transform .1s}
 .em-trow input[type=range]:hover::-webkit-slider-thumb,#editModal #emAngle:hover::-webkit-slider-thumb,#editModal #emSpotR:hover::-webkit-slider-thumb{transform:scale(1.18)}
 .em-trow input[type=range]:focus-visible{outline:none}
 .em-trow input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(58,168,255,.28)}
-.em-num{-webkit-appearance:textfield;appearance:textfield;width:52px;height:20px;box-sizing:border-box;padding:0 4px;border:1px solid transparent;border-radius:4px;background:transparent;color:#aeb3bf;font:inherit;font-size:11px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
+.em-num{-webkit-appearance:textfield;appearance:textfield;width:40px;height:18px;box-sizing:border-box;padding:0 3px;border:1px solid transparent;border-radius:4px;background:transparent;color:#aeb3bf;font:inherit;font-size:10.5px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
 .em-num::-webkit-inner-spin-button,.em-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .em-num:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1)}
 .em-num:focus{background:#111214;border-color:#3aa8ff;color:#fff}
-.em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none}
+.em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
-.em-presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 5px}
-.em-preset{display:flex;align-items:center;gap:6px;min-width:0;height:30px;padding:0 7px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:#d7dae2;font:inherit;font-size:10.5px;text-align:left;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
-.em-preset:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
-.em-preset.on{border-color:#3aa8ff;background:rgba(58,168,255,.16);color:#bfe4ff}
-.em-preset i{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
-.em-preset span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.em-preset-src{font-size:9.5px;line-height:1.3;margin:-1px 0 8px;color:#646975}
+.em-presets{display:block;margin:2px 0 3px}
+.em-preset-group{margin-bottom:5px}
+.em-preset-cat{font-size:9.5px;letter-spacing:.04em;color:#7e8491;margin:5px 1px 4px}
+.em-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.em-preset{position:relative;display:block;min-width:0;height:62px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s}
+.em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
+.em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
+.em-preset .pv{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+.em-preset .pn{position:absolute;left:0;right:0;bottom:0;height:17px;line-height:17px;padding:0 5px;font-size:9.5px;color:#f5f6f9;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.28));text-shadow:0 1px 2px rgba(0,0,0,.95);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.em-preset.on .pn{background:linear-gradient(to top,rgba(26,92,148,.96),rgba(26,92,148,.58))}
+.em-preset-src{font-size:9px;line-height:1.3;margin:0 0 4px;color:#646975}
 .em-curvebox{position:relative;height:180px;margin:1px 0 8px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#0e0f11;overflow:hidden}
 #emCurveSvg{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .em-curvechips{display:flex;gap:5px;margin:0 0 7px}
@@ -2001,16 +2007,16 @@ body.trashview #reviewBar{display:none!important}
 .em-curvefoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;font-size:10.5px;color:#8f939e}
 .em-curvefoot .em-zero{height:23px;padding:0 7px;font-size:10.5px}
 .em-localbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.em-localbtns .em-chip{height:29px;padding:0 8px;width:100%}
-.em-spotrow{display:flex;align-items:center;gap:7px;margin:10px 0 6px;font-size:11px;color:#9da2ae}
+.em-localbtns .em-chip{height:26px;padding:0 8px;width:100%;font-size:11.5px}
+.em-spotrow{display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:10.5px;color:#9da2ae}
 .em-spotrow input[type=range]{flex:1;min-width:0}
-.em-spotrow .em-num{width:42px}
-.em-hint{font-size:11px;line-height:1.5;color:#808591;margin:4px 1px 8px}
-.em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:8px 9px;margin-top:8px}
-.em-lihead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#e2e5ec;margin-bottom:4px}
-.em-listitem .em-zero{height:22px;padding:0 7px;font-size:10.5px}
-.em-listitem .em-trow{margin:6px 0 2px}
-.em-listitem .tl{font-size:11px;color:#b7bcc8}
+.em-spotrow .em-num{width:38px}
+.em-hint{font-size:10.5px;line-height:1.45;color:#808591;margin:3px 1px 6px}
+.em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:6px 8px;margin-top:6px}
+.em-lihead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#e2e5ec;margin-bottom:2px}
+.em-listitem .em-zero{height:20px;padding:0 7px;font-size:10px}
+.em-listitem .em-trow{margin:2px 0}
+.em-listitem .em-tl{font-size:10.5px;color:#b7bcc8}
 .em-masklayer{position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:6;touch-action:none}
 .em-masklayer.show{display:block;pointer-events:none}
 .em-masklayer.draw{pointer-events:auto;cursor:crosshair}
@@ -2417,7 +2423,7 @@ body.trashview #reviewBar{display:none!important}
      <button type="button" class="em-chip" id="emAddRed" data-tool="red">去红眼</button>
     </div>
     <div class="em-spotrow">
-     <span>笔刷</span><input type="range" id="emSpotR" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径"><input type="number" class="em-num" id="emSpotRVal" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径数值"><span class="em-unit">%</span>
+     <span class="em-tl" style="width:34px">笔刷</span><input type="range" id="emSpotR" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径"><span class="em-vwrap" style="width:52px"><input type="number" class="em-num" id="emSpotRVal" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径数值"><span class="em-unit">%</span></span>
     </div>
     <div class="em-hint" id="emLocalHint">选工具后在照片上拖动：渐变/径向拖出范围；修复/去红眼点一下即可，可连续点多处。</div>
     <div id="emMaskList"></div>
@@ -11977,16 +11983,21 @@ function edCurvePayload(){
  return Object.keys(out).length?out:null;
 }
 const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
- tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null};
+ tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null,_previewFast:false,_thumbTimer:0};
 const EM_PRESETS=[
- {id:'chrome',name:'富士 Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
- {id:'classicneg',name:'富士 Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
- {id:'pro400h',name:'富士 Pro 400H',sw:'linear-gradient(135deg,#9bb7ad,#e6d8c3)',tone:{exp:0.35,con:-19,hi:-50,sh:33,wh:-5,bl:-15,temp:-5,tint:-4,sat:-4,vib:-2,clar:0,dehaze:0},curves:{rgb:[[0,10],[64,68],[128,132],[200,204],[255,250]],b:[[0,8],[128,130],[255,252]]}},
- {id:'portra400',name:'柯达 Portra 400',sw:'linear-gradient(135deg,#c99f82,#f0d9be)',tone:{exp:0.3,con:-8,hi:-55,sh:32,wh:-2,bl:12,temp:6,tint:2,sat:-5,vib:4,clar:0,dehaze:0},curves:{rgb:[[0,6],[70,74],[128,130],[200,205],[255,252]],r:[[0,4],[128,131],[255,255]]}},
- {id:'ektar100',name:'柯达 Ektar 100',sw:'linear-gradient(135deg,#ca5d4c,#4e98c7)',tone:{exp:0.15,con:32,hi:-30,sh:22,wh:8,bl:-19,temp:2,tint:0,sat:14,vib:10,clar:0,dehaze:0},curves:{rgb:[[0,0],[56,44],[128,130],[196,210],[255,255]],b:[[0,0],[128,124],[255,252]]}},
- {id:'gold200',name:'柯达 Gold 200',sw:'linear-gradient(135deg,#d7a449,#f2dca9)',tone:{exp:0.15,con:-5,hi:-50,sh:28,wh:-20,bl:20,temp:9,tint:2,sat:10,vib:8,clar:0,dehaze:0},curves:{rgb:[[0,14],[64,70],[128,130],[200,202],[255,250]],r:[[0,8],[128,132],[255,255]]}},
- {id:'acros',name:'富士 Acros 黑白',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{exp:0,con:18,hi:-30,sh:20,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:8,dehaze:0},curves:{rgb:[[0,0],[60,54],[128,128],[198,206],[255,255]]}},
- {id:'hp5',name:'伊尔福 HP5 黑白',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}}
+ {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
+ {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
+ {id:'pro400h',cat:'fuji',name:'富士 Pro 400H',short:'Pro 400H',sw:'linear-gradient(135deg,#9bb7ad,#e6d8c3)',tone:{exp:0.35,con:-19,hi:-50,sh:33,wh:-5,bl:-15,temp:-5,tint:-4,sat:-4,vib:-2,clar:0,dehaze:0},curves:{rgb:[[0,10],[64,68],[128,132],[200,204],[255,250]],b:[[0,8],[128,130],[255,252]]}},
+ {id:'portra400',cat:'kodak',name:'柯达 Portra 400',short:'Portra 400',sw:'linear-gradient(135deg,#c99f82,#f0d9be)',tone:{exp:0.3,con:-8,hi:-55,sh:32,wh:-2,bl:12,temp:6,tint:2,sat:-5,vib:4,clar:0,dehaze:0},curves:{rgb:[[0,6],[70,74],[128,130],[200,205],[255,252]],r:[[0,4],[128,131],[255,255]]}},
+ {id:'ektar100',cat:'kodak',name:'柯达 Ektar 100',short:'Ektar 100',sw:'linear-gradient(135deg,#ca5d4c,#4e98c7)',tone:{exp:0.15,con:32,hi:-30,sh:22,wh:8,bl:-19,temp:2,tint:0,sat:14,vib:10,clar:0,dehaze:0},curves:{rgb:[[0,0],[56,44],[128,130],[196,210],[255,255]],b:[[0,0],[128,124],[255,252]]}},
+ {id:'gold200',cat:'kodak',name:'柯达 Gold 200',short:'Gold 200',sw:'linear-gradient(135deg,#d7a449,#f2dca9)',tone:{exp:0.15,con:-5,hi:-50,sh:28,wh:-20,bl:20,temp:9,tint:2,sat:10,vib:8,clar:0,dehaze:0},curves:{rgb:[[0,14],[64,70],[128,130],[200,202],[255,250]],r:[[0,8],[128,132],[255,255]]}},
+ {id:'acros',cat:'mono',name:'富士 Acros 黑白',short:'Acros',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{exp:0,con:18,hi:-30,sh:20,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:8,dehaze:0},curves:{rgb:[[0,0],[60,54],[128,128],[198,206],[255,255]]}},
+ {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}}
+];
+const EM_PRESET_GROUPS=[
+ {id:'fuji',name:'富士 FUJIFILM'},
+ {id:'kodak',name:'柯达 KODAK'},
+ {id:'mono',name:'黑白 MONO'}
 ];
 function edToneDefault(){return {exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0}}
 const EM_TONE_META=[
@@ -12012,10 +12023,47 @@ function edToneNumStr(k,v){
 }
 function edInitPresetPanel(){
  const root=$('emPresets'); if(!root||root.childElementCount)return;
- root.innerHTML=EM_PRESETS.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数参考 GitHub peva3/EmulsionPresets (MIT)"><i style="background:'+p.sw+'"></i><span>'+p.name+'</span></button>').join('');
+ root.innerHTML=EM_PRESET_GROUPS.map(g=>{
+  const list=EM_PRESETS.filter(p=>p.cat===g.id);
+  return '<div class="em-preset-group"><div class="em-preset-cat">'+g.name+'</div><div class="em-preset-grid">'+
+   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数参考 GitHub peva3/EmulsionPresets (MIT)"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
+   '</div></div>';
+ }).join('');
  root.querySelectorAll('[data-preset]').forEach(b=>{
   b.onclick=()=>edApplyPreset(b.dataset.preset);
  });
+}
+function edRefreshPresetThumbs(){
+ if(!ED.open||!ED.baseCanvas||!ED.baseCanvas.width||!ED.baseCanvas.height)return;
+ const base=ED.baseCanvas, TW=172, TH=100;
+ const tmp=document.createElement('canvas'); tmp.width=TW; tmp.height=TH;
+ const tctx=tmp.getContext('2d',{willReadFrequently:true});
+ const br=base.width/base.height, tr=TW/TH;
+ let sx=0,sy=0,sw=base.width,sh=base.height;
+ if(br>tr){sw=Math.round(base.height*tr);sx=Math.round((base.width-sw)/2);}else if(br<tr){sh=Math.round(base.width/tr);sy=Math.round((base.height-sh)/2);}
+ const old={tone:ED.tone,curves:ED.curves,masks:ED.masks,spots:ED.spots,preset:ED.preset};
+ const thumbs={};
+ try{
+  for(const p of EM_PRESETS){
+   ED.tone=Object.assign(edToneDefault(),p.tone||{});
+   ED.curves=emCurveClone(p.curves||emCurveDefault());
+   ED.masks=[]; ED.spots=[];
+   tctx.clearRect(0,0,TW,TH); tctx.drawImage(base,sx,sy,sw,sh,0,0,TW,TH);
+   edApplyLook(tmp,{noHist:true});
+   thumbs[p.id]=tmp.toDataURL('image/jpeg',0.78);
+  }
+ }catch(e){}
+ finally{ED.tone=old.tone;ED.curves=old.curves;ED.masks=old.masks;ED.spots=old.spots;ED.preset=old.preset;}
+ ED.presetThumbs=thumbs;
+ document.querySelectorAll('#emPresets [data-preset]').forEach(b=>{
+  const u=thumbs[b.dataset.preset], pv=b.querySelector('.pv');
+  if(u&&pv)pv.style.backgroundImage='url("'+u+'")';
+ });
+}
+function edSchedulePresetThumbs(delay){
+ if(!ED.open)return;
+ if(ED._thumbTimer)clearTimeout(ED._thumbTimer);
+ ED._thumbTimer=setTimeout(()=>{ED._thumbTimer=0;edRefreshPresetThumbs();},delay||180);
 }
 function edSyncPresetButtons(){
  document.querySelectorAll('#emPresets [data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===ED.preset));
@@ -12040,8 +12088,9 @@ function edInitTonePanel(){
  EM_TONE_META.forEach(m=>{
   if(m.g!==lastG){html+='<div class="em-sec">'+m.g+'</div>'; lastG=m.g;}
   const unit=m.k==='exp'?'EV':'';
-  html+='<div class="em-trow" data-k="'+m.k+'"><div class="tl"><span>'+m.label+'</span><span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"><span class="em-unit">'+unit+'</span></span></div>'+
-        '<input type="range" data-tone="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="0" aria-label="'+m.label+'"></div>';
+  html+='<div class="em-trow" data-k="'+m.k+'"><span class="em-tl">'+m.label+'</span>'+
+        '<input type="range" data-tone="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="0" aria-label="'+m.label+'">'+
+        '<span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"><span class="em-unit">'+unit+'</span></span></div>';
  });
  root.innerHTML=html;
  const setTone=(k,v)=>{
@@ -12187,7 +12236,7 @@ function edCurveDown(e){
   ED.curveDrag={ch,idx:ni};
  }
  try{svg.setPointerCapture(e.pointerId)}catch(_){}
- edPaintCurve();
+ edPaintCurve(); edSchedulePreview(true);
 }
 function edCurveMove(e){
  const dr=ED.curveDrag; if(!dr||!ED.open)return;
@@ -12200,7 +12249,7 @@ function edCurveMove(e){
   pts[dr.idx][0]=Math.max(lo,Math.min(hi,Math.round(dx)));
   pts[dr.idx][1]=Math.max(0,Math.min(255,Math.round(dy)));
  }
- edClearPreset(); edPaintCurve(); edSchedulePreview();
+ edClearPreset(); edPaintCurve(); edSchedulePreview(true);
 }
 function edCurveUp(e){
  if(!ED.curveDrag)return;
@@ -12241,18 +12290,32 @@ function edCancelTool(){
  edSyncLocalButtons(); edPaintMasks(); edPaintCrop(true);
 }
 /* 光色参数 / 曲线 / 局部蒙版 / 修复点实时预览：与后端 _apply_tone_ops / _apply_curves / _apply_local_masks 公式对齐 */
-function edSchedulePreview(){
+function edSchedulePreview(fast){
  if(!ED.open||!ED.img||!ED.baseCanvas)return;
+ ED._previewFast=!!fast;
  if(ED._prevRaf)return;
  ED._prevRaf=requestAnimationFrame(()=>{
   ED._prevRaf=0;
   if(!ED.open||!ED.img||!ED.baseCanvas)return;
   const cv=$('emCanvas'),ctx=cv.getContext('2d');
-  if(cv.width!==ED.baseCanvas.width)cv.width=ED.baseCanvas.width;
-  if(cv.height!==ED.baseCanvas.height)cv.height=ED.baseCanvas.height;
+  const bw=ED.baseCanvas.width,bh=ED.baseCanvas.height;
+  if(cv.width!==bw)cv.width=bw;
+  if(cv.height!==bh)cv.height=bh;
+  const useFast=!!ED._previewFast&&bw*bh>100000;
+  ED._previewFast=false;
   ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.drawImage(ED.baseCanvas,0,0);
-  edApplyLook(cv);
+  if(useFast){
+   const sc=Math.min(1,Math.sqrt(80000/Math.max(1,bw*bh)));
+   const tw=Math.max(1,Math.round(bw*sc)),th=Math.max(1,Math.round(bh*sc));
+   const tmp=document.createElement('canvas'); tmp.width=tw; tmp.height=th;
+   tmp.getContext('2d',{willReadFrequently:true}).drawImage(ED.baseCanvas,0,0,tw,th);
+   edApplyLook(tmp,{noHist:true});
+   ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='medium';
+   ctx.drawImage(tmp,0,0,bw,bh);
+  }else{
+   ctx.drawImage(ED.baseCanvas,0,0);
+   edApplyLook(cv);
+  }
  });
 }
 function edPreviewLook(){
@@ -12264,7 +12327,7 @@ function edPreviewLook(){
  ctx.drawImage(ED.baseCanvas,0,0);
  edApplyLook(cv);
 }
-function edApplyLook(cv){
+function edApplyLook(cv,opts){
  if(!ED.open)return;
  const raw=ED.tone||{}, tn={exp:+raw.exp||0,con:(+raw.con||0)/100,hi:(+raw.hi||0)/100,sh:(+raw.sh||0)/100,
   wh:(+raw.wh||0)/100,bl:(+raw.bl||0)/100,temp:(+raw.temp||0)/100,tint:(+raw.tint||0)/100,
@@ -12272,7 +12335,7 @@ function edApplyLook(cv){
  const masks=(ED.masks||[]).filter(m=>Math.abs(+m.exp||0)>1e-4||Math.abs(+m.temp||0)>1e-4||Math.abs(+m.sat||0)>1e-4);
  const curveLuts=emCurveLuts(), anyCurve=!!curveLuts;
  const anyTone=Object.values(tn).some(v=>Math.abs(v)>1e-4);
- if(!anyTone&&!anyCurve&&!masks.length&&!(ED.spots&&ED.spots.length)){edDrawHistogram();return}
+ if(!anyTone&&!anyCurve&&!masks.length&&!(ED.spots&&ED.spots.length)){if(!opts||!opts.noHist)edDrawHistogram();return}
  const W=cv.width,H=cv.height,ctx=cv.getContext('2d',{willReadFrequently:true});
  let img;
  try{img=ctx.getImageData(0,0,W,H);}catch(e){return}
@@ -12364,7 +12427,7 @@ function edApplyLook(cv){
  }
  ctx.putImageData(img,0,0);
  if(ED.spots&&ED.spots.length)edDrawSpotPreview(cv);
- edDrawHistogram();
+ if(!opts||!opts.noHist)edDrawHistogram();
 }
 function edDrawSpotPreview(cv){
  if(!ED.spots||!ED.spots.length)return;
@@ -12462,8 +12525,9 @@ function edPaintMasks(){
 }
 function edMaskSliderHtml(i,k,label,min,max,step,val,unit){
  const u=k==='exp'?'EV':'';
- return '<div class="em-trow"><div class="tl"><span>'+label+'</span><span class="em-vwrap"><input type="number" class="em-num" data-mo="'+i+'_'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(+val||0)+'" aria-label="'+label+' 数值"><span class="em-unit">'+u+'</span></span></div>'+
-  '<input type="range" data-mi="'+i+'" data-mk="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"></div>';
+ return '<div class="em-trow"><span class="em-tl">'+label+'</span>'+
+  '<input type="range" data-mi="'+i+'" data-mk="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'">'+
+  '<span class="em-vwrap"><input type="number" class="em-num" data-mo="'+i+'_'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(+val||0)+'" aria-label="'+label+' 数值"><span class="em-unit">'+u+'</span></span></div>';
 }
 function edMaskFmt(k,v){
  v=+v||0;
@@ -12484,7 +12548,7 @@ function edRenderLocalLists(){
    const c=s.mode==='red'?'去红眼':'污点修复';
    const pct=Math.round((+s.r||.03)*1000)/10;
    return '<div class="em-listitem" data-si="'+i+'"><div class="em-lihead"><span>'+c+' '+(i+1)+'</span><button type="button" class="em-zero" data-del-spot="'+i+'">删除</button></div>'+
-    '<div class="em-trow"><div class="tl"><span>半径</span><span class="em-vwrap"><input type="number" class="em-num" data-so="'+i+'" min="0.5" max="12" step="0.5" value="'+pct+'" aria-label="修复半径数值"><span class="em-unit">%</span></span></div><input type="range" data-sr="'+i+'" min="0.005" max="0.12" step="0.005" value="'+s.r+'"></div></div>';
+    '<div class="em-trow"><span class="em-tl">半径</span><input type="range" data-sr="'+i+'" min="0.005" max="0.12" step="0.005" value="'+s.r+'"><span class="em-vwrap"><input type="number" class="em-num" data-so="'+i+'" min="0.5" max="12" step="0.5" value="'+pct+'" aria-label="修复半径数值"><span class="em-unit">%</span></span></div></div>';
   }).join('');
  }
 }
@@ -12503,6 +12567,8 @@ function edRenderEditorPanel(){
  const sr=Math.round((ED.spotR||.03)*100);
  $('emSpotR').value=String(sr);
  $('emSpotRVal').value=String(sr);
+ const srow=document.querySelector('.em-spotrow');
+ if(srow){const sp=srow.querySelector('span.em-tl'); if(sp)sp.style.width='34px'; const vw=srow.querySelector('.em-vwrap'); if(vw)vw.style.width='52px';}
  edSyncLocalButtons(); edRenderLocalLists(); edPaintMasks(); edPaintCurve();
 }
 function edBuildPayload(){
@@ -12836,6 +12902,7 @@ function edRender(){
  ED.baseCanvas.getContext('2d').drawImage(cv,0,0);
  edApplyLook(cv);
  edLayout();
+ edSchedulePresetThumbs(140);
 }
 function edLayout(){
  if(!ED.open||!ED.cw||!ED.ch)return;
@@ -13014,6 +13081,8 @@ function openEditor(x){
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
  ED.tone=edToneDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset='';
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.tab='tone'; ED.baseCanvas=null;
+ ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
+ document.querySelectorAll('#emPresets .em-preset .pv').forEach(pv=>{pv.style.backgroundImage='';});
  ED._prevRaf=0;
  ED.busy=false; ED.drag=null;
  edPerspDrop();
@@ -13055,6 +13124,7 @@ function closeEditor(){
  ED.loadTok++;
  ED.open=false; ED.drag=null; ED.img=null; ED.busy=false;
  ED.tool=null; ED.maskDrag=null; ED.curveDrag=null; ED.cropMode=false; ED._prevRaf=0; ED.baseCanvas=null;
+ ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
  if($('exportMask'))$('exportMask').classList.remove('show');
  edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
