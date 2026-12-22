@@ -14021,7 +14021,7 @@ function edRenderFilmStrip(centerIdx,keepScroll){
  const half=(EM_FILM_WIN-1)>>1;
  let s=Math.max(0,Math.min(Math.max(0,list.length-EM_FILM_WIN), (typeof centerIdx==='number'?centerIdx:idx)-half));
  let e=Math.min(list.length, s+EM_FILM_WIN);
- if(idx<s||idx>=e){ s=Math.max(0,Math.min(Math.max(0,list.length-EM_FILM_WIN), idx-half)); e=Math.min(list.length,s+EM_FILM_WIN); }
+ if(typeof keepScroll!=='number'&&(idx<s||idx>=e)){ s=Math.max(0,Math.min(Math.max(0,list.length-EM_FILM_WIN), idx-half)); e=Math.min(list.length,s+EM_FILM_WIN); }
  el._pwList=list; el._pwS=s; el._pwE=e;
  let html='';
  if(s>0)html+='<span class="em-filmsp" style="width:'+(s*EM_FILM_STEP-4)+'px"></span>';
