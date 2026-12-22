@@ -2917,6 +2917,10 @@ body.emdrag *{cursor:col-resize!important}
 
     <div class="dv-sec">交互</div>
     <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><label class="switch"><input type="checkbox" id="devPressY"><span class="slider"></span></label></div>
+
+    <div class="dv-sec">测试</div>
+    <div class="dv-row"><span class="dv-k">清空回收站动画</span><button type="button" class="dv-reset" id="devTrashSamples" style="flex:0 0 auto">给测试样例</button></div>
+    <div class="dv-tip">在「最近删除」里填 12 张临时样例（不会动真实回收站），点「清空回收站」即可预览动画；点「刷新」或离开回收站后恢复真实列表。</div>
   </div>
   <div class="dv-foot"><button type="button" id="devSaveDefault" title="把当前这一套样式记成你自己的默认（之后「重置默认」回到它）">设为默认</button><button type="button" id="devReset" title="回到默认（设过「设为默认」就回到那一套；Shift+点 = 连自定义默认一起清掉）">重置默认</button></div>
   <div class="dv-grip" id="dvGrip" title="拖动调整面板高度（双击复位）" aria-label="调整高度" role="separator"></div>
@@ -11703,7 +11707,7 @@ function trashEnter(){
 }
 function trashLeave(){
  if(!TRASH_ON)return;
- TRASH_ON=false;
+ TRASH_ON=false;TW_DEMO=false;
  if(typeof closeTrashLb==='function')closeTrashLb();
  document.body.classList.remove('trashview');
  const b=$('btnTrashEntry');if(b)b.classList.remove('on');
@@ -11723,14 +11727,54 @@ function refreshTrashCount(){
 }
 /* 回收站也是「墙 + 大图」：缩略图照样排，点开看大图，只是大图上只有还原 / 彻底删除。
    这里不走主墙的 render（那是按 DATA 里的图库条目算布局的），自成一套，互不牵连。 */
-let TW_ITEMS=[],twCur=-1;
+let TW_ITEMS=[],twCur=-1,TW_DEMO=false;
+/* 开发者「给测试样例」用：优先取图库里均匀分布的 12 张真实照片缩略图（看着更像真的），
+   没图可取的库用内置渐变 SVG 兜底；样例只存在前端内存，不写数据库、不动真实回收站。 */
+function makeTrashDemoItems(n){
+ n=n||12;
+ const pool=(typeof DATA!=='undefined'&&Array.isArray(DATA)?DATA:[])
+  .filter(x=>x&&x.id&&typeof isVideo==='function'&&!isVideo(x));
+ const out=[];
+ const steps=Math.max(1,Math.floor(pool.length/n));
+ const pick=pool.length>=n?Array.from({length:n},(_,i)=>pool[Math.min(pool.length-1,i*steps)]):pool;
+ for(let i=0;i<n;i++){
+  const x=pick[i];
+  let thumb,prev;
+  if(x){thumb=thumbUrl(x.id,400);prev=(typeof previewUrl==='function'?previewUrl(x.id):thumbUrl(x.id));}
+  else{
+   const hue=[208,28,152,262,42,188,338,88,222,310,12,168][i%12];
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">'
+    +'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl('+hue+',52%,58%)"/><stop offset="1" stop-color="hsl('+((hue+38)%360)+',46%,78%)"/></linearGradient></defs>'
+    +'<rect width="400" height="400" fill="url(#g)"/><circle cx="'+(120+i*9%180)+'" cy="128" r="58" fill="rgba(255,255,255,.5)"/>'
+    +'<path d="M0 310 L120 '+(205+i*4)+' L230 268 L400 178 L400 400 L0 400Z" fill="rgba(0,0,0,.26)"/></svg>';
+   thumb=prev='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  }
+  out.push({id:'__demo_'+i,name:'测试样例 '+String(i+1).padStart(2,'0')+'.jpg',at:new Date().toISOString(),mock:true,thumb,preview:prev});
+ }
+ return out;
+}
+function showTrashSamples(){
+ if(!TRASH_ON){
+  TRASH_ON=true;
+  document.body.classList.add('trashview');
+  const b=$('btnTrashEntry');if(b)b.classList.add('on');
+  updateScopeInfo();window.scrollTo(0,0);
+ }
+ TW_DEMO=true;
+ TW_ITEMS=makeTrashDemoItems(12);
+ $('tvSub').textContent='测试样例 '+TW_ITEMS.length+' 张 · 只用于预览清空动画，不影响真实回收站';
+ if($('tlb').classList.contains('show'))closeTrashLb();
+ paintTrashWall();
+ toast('已填入 '+TW_ITEMS.length+' 张测试样例，点「清空回收站」看动画');
+}
 async function loadTrash(){
  try{
   const j=await (await fetch('/api/trash')).json();
   if(!j.ok)return;
   const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
-  TW_ITEMS=j.items||[];
   if(!TRASH_ON)return;
+  if(TW_DEMO)return;              /* 正在看开发者样例时，不让后台刷新把样例顶掉 */
+  TW_ITEMS=j.items||[];
   $('tvSub').textContent=j.count?('共 '+j.count+' 个 · '+fmtBytes(j.bytes||0)+' · 点开看大图，可还原或彻底删除'):'回收站是空的';
   paintTrashWall();
   updateScopeInfo();
@@ -11748,8 +11792,8 @@ function paintTrashWall(){
  const frag=document.createDocumentFragment();
  TW_ITEMS.forEach((it,i)=>{
   const b=document.createElement('button');b.type='button';b.className='tw-item';
-  b.title=it.name+'\n'+String(it.at||'').replace('T',' ')+(it.mode==='recycle'?'\n已进系统回收站':'');
-  const im=document.createElement('img');im.loading='lazy';im.alt='';im.src='/trashthumb/'+it.id;
+  b.title=it.name+'\n'+(it.mock?'测试样例 · 不影响真实回收站':(String(it.at||'').replace('T',' ')+(it.mode==='recycle'?'\n已进系统回收站':'')));
+  const im=document.createElement('img');im.loading='lazy';im.alt='';im.src=it.mock?it.thumb:('/trashthumb/'+it.id);
   const nm=document.createElement('span');nm.className='tw-n';nm.textContent=it.name;
   b.appendChild(im);b.appendChild(nm);
   b.onclick=()=>openTrashLb(i);
@@ -11761,11 +11805,18 @@ function openTrashLb(i){
  const it=TW_ITEMS[i];if(!it)return;
  twCur=i;
  $('tlb').classList.add('show');
- $('tlbImg').src='/trashprev/'+it.id;
+ $('tlbImg').src=it.mock?it.preview:('/trashprev/'+it.id);
  $('tlbName').textContent=it.name;
- const rec=it.mode==='recycle'||!it.alive;
- $('tlbState').textContent=rec?'已进系统回收站，只能从那里还原':(String(it.at||'').replace('T',' ')+' 删的');
- $('tlbRestore').style.display=rec?'none':'';
+ if(it.mock){
+  $('tlbState').textContent='测试样例 · 只用于预览清空动画，不影响真实回收站';
+  $('tlbRestore').style.display='none';
+  $('tlbPurge').style.display='none';
+ }else{
+  const rec=it.mode==='recycle'||!it.alive;
+  $('tlbState').textContent=rec?'已进系统回收站，只能从那里还原':(String(it.at||'').replace('T',' ')+' 删的');
+  $('tlbRestore').style.display=rec?'none':'';
+  $('tlbPurge').style.display='';
+ }
  $('tlbPrev').disabled=i<=0;
  $('tlbNext').disabled=i>=TW_ITEMS.length-1;
 }
@@ -11777,6 +11828,7 @@ function trashNav(d){
 }
 async function trashRestoreAt(i){
  const it=TW_ITEMS[i];if(!it)return;
+ if(it.mock){toast('这是测试样例，不会操作真实回收站');return}
  const b=$('tlbRestore');b.disabled=true;
  const r=await postJson('/api/trash',{action:'restore',ids:[it.id]});
  b.disabled=false;
@@ -11791,6 +11843,7 @@ async function trashRestoreAt(i){
 }
 async function trashPurgeAt(i){
  const it=TW_ITEMS[i];if(!it)return;
+ if(it.mock){toast('这是测试样例，不会操作真实回收站');return}
  if(!await confirmDelete('彻底删除？\n\n'+it.name+'\n\n会再送进 Windows 回收站，还能从系统回收站捞回来。',1))return;
  const b=$('tlbPurge');b.disabled=true;
  await postJson('/api/trash',{action:'purge',ids:[it.id]});
@@ -11811,7 +11864,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();trashNav(1);return}
  if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();trashNav(-1);return}
 },true);
-$('tvRefresh').onclick=()=>loadTrash();
+$('tvRefresh').onclick=()=>{TW_DEMO=false;loadTrash()};
 /* 清空回收站的退场动画：返回 Promise，播放完（或未开更多动效时立即）resolve。
    是否播放只看设置「更多动效」开关，不跟随系统 prefers-reduced-motion
    （本机系统设置会让 Edge/WebView2 返回 reduce，导致开了开关也看不到动画）。 */
@@ -11840,9 +11893,25 @@ $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
  b.disabled=true;let oldLabel='';
  try{
-  if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1,{anchor:$('tvEmpty'),okText:'确认清空'})){
+  const isDemo=TW_DEMO;
+  const demoN=isDemo?TW_ITEMS.length:0;
+  if(isDemo&&!demoN){toast('测试样例已经清空了，点「刷新」恢复真实回收站');return}
+  const msg=isDemo
+   ?('清空测试样例？\n\n只清空这 '+demoN+' 张临时样例，不会动真实回收站。')
+   :'清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。';
+  if(await confirmDelete(msg,1,{anchor:$('tvEmpty'),okText:isDemo?'确认清空样例':'确认清空'})){
    oldLabel=b.textContent;b.textContent='清空中…';
    const anim=playTrashEmptyAnim();
+   if(isDemo){
+    await anim;
+    TW_ITEMS=[];             /* 保留 TW_DEMO=true：样例清空后再次点清空只提示，不会误清真实回收站 */
+    $('tvSub').textContent='测试样例已清空 · 点「刷新」恢复真实回收站';
+    paintTrashWall();
+    const d=$('twGrid').querySelector('.desc');
+    if(d)d.textContent='测试样例已清空。点「刷新」或离开回收站恢复真实列表；也可以在开发者面板再次点「给测试样例」。';
+    toast('已清空 '+demoN+' 个测试样例');
+    return;
+   }
    let r=null;
    try{r=await postJson('/api/trash',{action:'empty'});}catch(e){r={ok:false,error:String(e&&e.message||e)}}
    await anim;
@@ -11858,6 +11927,7 @@ $('tvEmpty').onclick=async()=>{
   }
  }finally{b.disabled=false;if(oldLabel)b.textContent=oldLabel}
 };
+$('devTrashSamples').onclick=()=>showTrashSamples();
 
 let simTimer=null;
 async function loadSimilar(){
