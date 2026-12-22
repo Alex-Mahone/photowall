@@ -14,11 +14,11 @@ VSVersionInfo(
       StringTable(
         u'080404b0',
         [StringStruct(u'CompanyName', u'PhotoWall'),
-         StringStruct(u'FileDescription', u'照片墙 · 标签管理'),
+         StringStruct(u'FileDescription', u'照片墙'),
          StringStruct(u'FileVersion', u'1.4.1'),
          StringStruct(u'InternalName', u'PhotoWall'),
          StringStruct(u'OriginalFilename', u'PhotoWall.exe'),
-         StringStruct(u'ProductName', u'PhotoWall'),
+         StringStruct(u'ProductName', u'照片墙'),
          StringStruct(u'ProductVersion', u'1.4.1')])
     ]),
     VarFileInfo([VarStruct(u'Translation', [2052, 1200])])

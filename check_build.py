@@ -80,7 +80,7 @@ NEED_DESKTOP = [
     "照片墙已经在运行了",
     "同时开两份会让第二个窗口黑屏",
     "webview_data_test",
-    "照片墙 · 标签管理  v%s",
+    "照片墙  v%s",
 ]
 
 GIT_CANDIDATES = [
@@ -479,15 +479,15 @@ def check_version(desktop_code):
         wrong.append("FileVersion=%s" % (fv.group(1) if fv else "缺失"))
     if not pv or pv.group(1) != ver:
         wrong.append("ProductVersion=%s" % (pv.group(1) if pv else "缺失"))
-    hard = re.findall(r"照片墙 · 标签管理\s+v(\d+\.\d+\.\d+)", vinfo + src)
+    hard = re.findall(r"照片墙\s+v(\d+\.\d+\.\d+)", vinfo + src)
     if hard:
         wrong.append("标题里写死了 v%s" % hard[0])
     if desktop_code is not None:
-        if "照片墙 · 标签管理  v%s" not in "\n".join(consts_of(desktop_code)):
+        if "照片墙  v%s" not in "\n".join(consts_of(desktop_code)):
             wrong.append("窗口标题模板不在 desktop_app 里")
     else:
         dtxt = open(os.path.join(APP, "desktop_app.py"), encoding="utf-8").read()
-        if '"照片墙 · 标签管理  v%s" % core.VERSION' not in dtxt:
+        if '"照片墙  v%s" % core.VERSION' not in dtxt:
             wrong.append("窗口标题没接 VERSION")
 
     if wrong:
