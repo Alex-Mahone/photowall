@@ -2022,12 +2022,10 @@ body.trashview #reviewBar{display:none!important}
 .em-tools #emPerspInfo{width:auto;min-width:0;max-width:none;margin:0 0 8px}
 .em-tools #emPerspInfo:empty{display:none}
 .em-panel{flex:none;width:var(--em-panel-w,296px);min-width:252px;max-width:520px;background:#17181b;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.em-vsplit{flex:none;position:relative;width:8px;margin:0 -4px;z-index:7;cursor:ew-resize;touch-action:none}
-.em-vsplit::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.09);transition:background .12s}
-.em-vsplit::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:54px;transform:translate(-50%,-50%);border-radius:999px;box-sizing:border-box;border:1px solid rgba(255,255,255,.24);background:#2b2e35 radial-gradient(circle,rgba(255,255,255,.62) 1.1px,transparent 1.5px) center/4px 7px repeat-y;box-shadow:0 2px 8px rgba(0,0,0,.42);transition:background-color .12s,border-color .12s,height .12s}
-.em-vsplit:hover::before,.em-vsplit.drag::before,.em-vsplit:focus-visible::before{background:rgba(58,168,255,.65)}
-.em-vsplit:hover::after,.em-vsplit.drag::after,.em-vsplit:focus-visible::after{background-color:#3aa8ff;border-color:#3aa8ff;height:64px}
+.em-vsplit{flex:none;position:relative;width:10px;margin:0 -5px;z-index:7;cursor:col-resize;touch-action:none;background:transparent}
 .em-vsplit:focus{outline:none}
+body.emdrag{cursor:col-resize!important;user-select:none!important}
+body.emdrag *{cursor:col-resize!important}
 .em-tabs{flex:none;display:flex;gap:3px;padding:9px 10px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
 .em-tab{flex:1;height:28px;border-radius:7px;border:0;background:transparent;color:#9da2ae;font-size:12px;cursor:pointer;font-family:inherit}
 .em-tab:hover{color:#e6e8ee}
@@ -2038,7 +2036,7 @@ body.trashview #reviewBar{display:none!important}
 #emHist{display:block;width:100%;height:82px;border-radius:7px;background:#0e0f11;border:1px solid rgba(255,255,255,.07);box-sizing:border-box}
 .em-histhead{display:flex;align-items:center;justify-content:space-between;margin:7px 1px 8px;font-size:11px;color:#8f939e}
 .em-histhead .em-zero{height:23px;padding:0 8px;font-size:10.5px}
-.em-sec{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:8px 1px 2px}
+.em-sec{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:var(--em-sec-gap,16px) 1px 5px}
 .em-sec-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 1px;border:0;background:transparent;color:#7d8390;cursor:pointer;font-family:inherit;text-align:left}
 .em-sec-toggle:hover{color:#c6cad4}
 .em-sec-arrow{font-size:11px;transition:transform .15s}
@@ -2049,7 +2047,7 @@ body.trashview #reviewBar{display:none!important}
 .em-clip.lo.on{background:rgba(86,156,255,.16);border-color:rgba(86,156,255,.55);color:#8fc0ff;font-weight:600}
 .em-clip.hi.on{background:rgba(255,145,72,.16);border-color:rgba(255,145,72,.55);color:#ffb27b;font-weight:600}
 .em-sec:first-of-type{margin-top:2px}
-.em-trow{display:flex;align-items:center;gap:6px;margin:2px 0}
+.em-trow{display:flex;align-items:center;gap:6px;margin:var(--em-row-gap,8px) 0}
 .em-trow .em-tl{flex:none;width:56px;font-size:10.5px;color:#c4c8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-trow .tl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cfd3dc;margin-bottom:3px}
 .em-trow output{font-size:11px;color:#8f939e;font-variant-numeric:tabular-nums}
@@ -2086,14 +2084,14 @@ body.trashview #reviewBar{display:none!important}
 .em-curvefoot .em-zero{height:23px;padding:0 7px;font-size:10.5px}
 .em-localbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .em-localbtns .em-chip{height:26px;padding:0 8px;width:100%;font-size:11.5px}
-.em-spotrow{display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:10.5px;color:#9da2ae}
+.em-spotrow{display:flex;align-items:center;gap:6px;margin:var(--em-row-gap,8px) 0 4px;font-size:10.5px;color:#9da2ae}
 .em-spotrow input[type=range]{flex:1;min-width:0}
 .em-spotrow .em-num{width:38px}
 .em-hint{font-size:10.5px;line-height:1.45;color:#808591;margin:3px 1px 6px}
-.em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:6px 8px;margin-top:6px}
+.em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:6px 8px;margin-top:calc(var(--em-row-gap,8px)*.9)}
 .em-lihead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#e2e5ec;margin-bottom:2px}
 .em-listitem .em-zero{height:20px;padding:0 7px;font-size:10px}
-.em-listitem .em-trow{margin:2px 0}
+.em-listitem .em-trow{margin:calc(var(--em-row-gap,8px)*.7) 0}
 .em-listitem .em-tl{font-size:10.5px;color:#b7bcc8}
 .em-masklayer{position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:6;touch-action:none}
 .em-masklayer.show{display:block;pointer-events:none}
@@ -2805,6 +2803,10 @@ body.trashview #reviewBar{display:none!important}
     <div class="dv-row"><span class="dv-k">间距 · 紧凑 <b id="devGapCompactVal">6px</b></span><input type="range" id="devGapCompact" min="0" max="24" step="1" value="6"></div>
     <div class="dv-row"><span class="dv-k">内联日期外框</span><div class="segmented" id="devBandSeg" style="flex:1"><button type="button" data-b="1">胶囊框</button><button type="button" data-b="0">无框</button></div></div>
 
+    <div class="dv-sec">编辑器</div>
+    <div class="dv-row" title="编辑器右侧调整项（曝光、对比度等）之间的上下间距"><span class="dv-k">行距 <b id="devEmRowGapVal">8px</b></span><input type="range" id="devEmRowGap" min="2" max="18" step="1" value="8"></div>
+    <div class="dv-row" title="编辑器右侧各分组（基础 / 色彩 / 细节等）之间的间距"><span class="dv-k">分组间距 <b id="devEmSecGapVal">16px</b></span><input type="range" id="devEmSecGap" min="6" max="32" step="1" value="16"></div>
+
     <div class="dv-sec">二级相册抽屉</div>
     <div class="dv-row"><span class="dv-k">底纹颜色 <b id="devDrawerColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devDrawerColorReset">跟随主题</button><input type="color" id="devDrawerColor" value="#e4e9f0"></div>
     <div class="dv-row"><span class="dv-k">内阴影范围 <b id="devDrawerShRangeVal">11px</b></span><input type="range" id="devDrawerShRange" min="0" max="30" step="1" value="11"></div>
@@ -3514,12 +3516,12 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,winR:8,
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -3963,6 +3965,15 @@ function applySettings(){
  if($('devGapCozy')){
   $('devGapCozy').value=gc;$('devGapCozyVal').textContent=gc+'px';
   $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
+ }
+ /* 编辑器右侧调整项间距：行距/分组间距只喂 CSS 变量，改完即时作用于已打开的编辑器 */
+ const erg=Math.max(2,Math.min(18,settings.emRowGap==null?8:+settings.emRowGap||8));
+ const esg=Math.max(6,Math.min(32,settings.emSecGap==null?16:+settings.emSecGap||16));
+ document.documentElement.style.setProperty('--em-row-gap',erg+'px');
+ document.documentElement.style.setProperty('--em-sec-gap',esg+'px');
+ if($('devEmRowGap')){
+  $('devEmRowGap').value=erg;$('devEmRowGapVal').textContent=erg+'px';
+  $('devEmSecGap').value=esg;$('devEmSecGapVal').textContent=esg+'px';
  }
  /* 筛选菜单（大小/格式/设备）中间那段留白：名字与右侧张数之间的距离，只喂一个变量 */
  const pg=Math.max(0,Math.min(60,settings.selPopGap==null?35:+settings.selPopGap||0));
@@ -10752,6 +10763,9 @@ $('devGapCozy').oninput=e=>devGapApply('gapCozy',+e.target.value);
 $('devGapCompact').oninput=e=>devGapApply('gapCompact',+e.target.value);
 /* 筛选菜单中间宽度：只改 CSS 变量，弹层是 flex 排版，改完立刻重排，不用重画墙 */
 $('devSelPopGap').oninput=e=>{settings.selPopGap=+e.target.value;saveSettings();applySettings()};
+/* 编辑器调整项间距：只改 CSS 变量，光色/局部面板即时生效，不用重画墙或重渲染照片 */
+$('devEmRowGap').oninput=e=>{settings.emRowGap=+e.target.value;saveSettings();applySettings()};
+$('devEmSecGap').oninput=e=>{settings.emSecGap=+e.target.value;saveSettings();applySettings()};
 /* 主题色：取色器直接改、预设点一下改、「跟随主题」清空回浅蓝/亮蓝 */
 $('devAccent').oninput=e=>{settings.accent=e.target.value;saveSettings();applySettings()};
 $('devAccentReset').onclick=()=>{settings.accent='';saveSettings();applySettings()};
@@ -13731,7 +13745,7 @@ function closeEditor(force){
  edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
  ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false; ED._glActive=false;
- if($('emVSplit'))$('emVSplit').classList.remove('drag');
+ if($('emVSplit'))$('emVSplit').classList.remove('drag'); document.body.classList.remove('emdrag');
  edHideGl(); edPaintCompare(); edSyncHistoryButtons();
  edPaintGuide(); edPaintMasks();
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
@@ -14119,7 +14133,7 @@ async function doExportNow(){
   vsplit.addEventListener('pointerdown',e=>{
    if(!ED.open)return;
    e.preventDefault(); e.stopPropagation();
-   ED._panelDrag=true; vsplit.classList.add('drag');
+   ED._panelDrag=true; vsplit.classList.add('drag'); document.body.classList.add('emdrag');
    try{vsplit.setPointerCapture(e.pointerId)}catch(_){}
    edSetPanelWidth(widthFromEvent(e), false);
   });
@@ -14129,7 +14143,7 @@ async function doExportNow(){
   });
   const endPanelDrag=e=>{
    if(!ED._panelDrag)return;
-   ED._panelDrag=false; vsplit.classList.remove('drag');
+   ED._panelDrag=false; vsplit.classList.remove('drag'); document.body.classList.remove('emdrag');
    try{vsplit.releasePointerCapture(e.pointerId)}catch(_){}
    edSetPanelWidth(ED.panelW||296, true);
   };
@@ -14137,7 +14151,7 @@ async function doExportNow(){
   vsplit.addEventListener('pointercancel',endPanelDrag);
   vsplit.addEventListener('lostpointercapture',()=>{
    if(!ED._panelDrag)return;
-   ED._panelDrag=false; vsplit.classList.remove('drag');
+   ED._panelDrag=false; vsplit.classList.remove('drag'); document.body.classList.remove('emdrag');
    edSetPanelWidth(ED.panelW||296, true);
   });
   vsplit.addEventListener('dblclick',e=>{e.preventDefault(); if(!ED.open)return; edSetPanelWidth(296, true);});
