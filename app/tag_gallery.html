@@ -1919,7 +1919,7 @@ body.trashview #reviewBar{display:none!important}
 .em-loading{font-size:13px;color:#9ba0aa;letter-spacing:.02em}
 .em-wrap{position:relative;display:none;line-height:0;touch-action:none}
 #emCanvas{display:block;background:#000;border-radius:2px;box-shadow:0 8px 34px rgba(0,0,0,.45)}
-.em-crop{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.56);cursor:move;touch-action:none}
+.em-crop{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.56);cursor:move;touch-action:none}
 .em-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.4) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.4) 1px,transparent 1px);background-size:33.333% 33.333%;opacity:.55}
 .em-h{position:absolute;width:16px;height:16px;box-sizing:border-box;z-index:2}
 .em-h::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.6);border-radius:2px}
@@ -1949,8 +1949,8 @@ body.trashview #reviewBar{display:none!important}
 .em-lensbtn:disabled{opacity:.42;cursor:not-allowed}
 #emPerspBtn{min-width:88px;text-align:center}
 #emPerspInfo{width:205px;min-width:205px;max-width:205px}
-#emAngle{width:150px;accent-color:#3aa8ff;cursor:pointer}
-#emAngleVal{min-width:42px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#cfd3dc}
+#emAngle{width:150px}
+#emAngleVal{width:54px}
 .em-zero{height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#aeb2bd;font-size:11px;cursor:pointer}
 .em-zero:hover{background:rgba(255,255,255,.09);color:#fff}
 /* 引导线透视校正：覆盖在画布上的拖线层 */
@@ -1974,11 +1974,37 @@ body.trashview #reviewBar{display:none!important}
 .em-trow{margin:7px 0 9px}
 .em-trow .tl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cfd3dc;margin-bottom:3px}
 .em-trow output{font-size:11px;color:#8f939e;font-variant-numeric:tabular-nums}
-.em-trow input[type=range]{width:100%;height:18px;accent-color:#3aa8ff;cursor:pointer;margin:0}
+.em-trow input[type=range],#editModal #emAngle,#editModal #emSpotR{-webkit-appearance:none;appearance:none;background:transparent;height:16px;cursor:pointer;margin:0;padding:0}
+.em-trow input[type=range]::-webkit-slider-runnable-track,#editModal #emAngle::-webkit-slider-runnable-track,#editModal #emSpotR::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:rgba(255,255,255,.2)}
+.em-trow input[type=range]::-webkit-slider-thumb,#editModal #emAngle::-webkit-slider-thumb,#editModal #emSpotR::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-4px;border-radius:50%;background:#3aa8ff;border:0;box-shadow:0 0 0 1px rgba(58,168,255,.28);transition:transform .1s}
+.em-trow input[type=range]:hover::-webkit-slider-thumb,#editModal #emAngle:hover::-webkit-slider-thumb,#editModal #emSpotR:hover::-webkit-slider-thumb{transform:scale(1.18)}
+.em-trow input[type=range]:focus-visible{outline:none}
+.em-trow input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(58,168,255,.28)}
+.em-num{-webkit-appearance:textfield;appearance:textfield;width:52px;height:20px;box-sizing:border-box;padding:0 4px;border:1px solid transparent;border-radius:4px;background:transparent;color:#aeb3bf;font:inherit;font-size:11px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
+.em-num::-webkit-inner-spin-button,.em-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.em-num:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1)}
+.em-num:focus{background:#111214;border-color:#3aa8ff;color:#fff}
+.em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none}
+.em-unit{font-size:10px;color:#6f7480;min-width:13px}
+.em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
+.em-presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:2px 0 5px}
+.em-preset{display:flex;align-items:center;gap:6px;min-width:0;height:30px;padding:0 7px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:#d7dae2;font:inherit;font-size:10.5px;text-align:left;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.em-preset:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.em-preset.on{border-color:#3aa8ff;background:rgba(58,168,255,.16);color:#bfe4ff}
+.em-preset i{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.em-preset span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.em-preset-src{font-size:9.5px;line-height:1.3;margin:-1px 0 8px;color:#646975}
+.em-curvebox{position:relative;height:180px;margin:1px 0 8px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#0e0f11;overflow:hidden}
+#emCurveSvg{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.em-curvechips{display:flex;gap:5px;margin:0 0 7px}
+.em-curvechips .em-chip{flex:1;height:25px;padding:0 5px;font-size:11px}
+.em-curvefoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;font-size:10.5px;color:#8f939e}
+.em-curvefoot .em-zero{height:23px;padding:0 7px;font-size:10.5px}
 .em-localbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .em-localbtns .em-chip{height:29px;padding:0 8px;width:100%}
 .em-spotrow{display:flex;align-items:center;gap:7px;margin:10px 0 6px;font-size:11px;color:#9da2ae}
-.em-spotrow input[type=range]{flex:1;min-width:0;accent-color:#3aa8ff}
+.em-spotrow input[type=range]{flex:1;min-width:0}
+.em-spotrow .em-num{width:42px}
 .em-hint{font-size:11px;line-height:1.5;color:#808591;margin:4px 1px 8px}
 .em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:8px 9px;margin-top:8px}
 .em-lihead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#e2e5ec;margin-bottom:4px}
@@ -2359,12 +2385,29 @@ body.trashview #reviewBar{display:none!important}
   <aside class="em-panel" id="emPanel">
    <div class="em-tabs">
     <button type="button" class="em-tab on" id="emTabTone">光色</button>
+    <button type="button" class="em-tab" id="emTabCurve">曲线</button>
     <button type="button" class="em-tab" id="emTabLocal">局部</button>
    </div>
    <div class="em-pane" id="emTonePane">
     <canvas id="emHist" width="264" height="82"></canvas>
-    <div class="em-histhead"><span>直方图 · 实时预览</span><button type="button" class="em-zero" id="emToneReset" title="清空全部光色参数">重置光色</button></div>
+    <div class="em-histhead"><span>直方图 · 实时预览</span><button type="button" class="em-zero" id="emToneReset" title="清空全部光色参数（不含曲线）">重置光色</button></div>
+    <div class="em-sec">预设 · 经典胶片</div>
+    <div class="em-presets" id="emPresets"></div>
+    <div class="em-preset-src">参考 GitHub peva3/EmulsionPresets（MIT）换算</div>
     <div id="emToneSliders"></div>
+   </div>
+   <div class="em-pane" id="emCurvePane" style="display:none">
+    <div class="em-curvebox">
+     <svg id="emCurveSvg" viewBox="0 0 270 180" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="em-curvechips" id="emCurveChips">
+     <button type="button" class="em-chip on" data-ch="rgb">RGB</button>
+     <button type="button" class="em-chip" data-ch="r">红</button>
+     <button type="button" class="em-chip" data-ch="g">绿</button>
+     <button type="button" class="em-chip" data-ch="b">蓝</button>
+    </div>
+    <div class="em-hint">点空白处加点，拖动控制点调整，双击内部点删除；两端点可上下拖动。曲线在光色之后、局部蒙版之前生效。</div>
+    <div class="em-curvefoot"><span id="emCurveInfo">RGB · 2 个点</span><span><button type="button" class="em-zero" id="emCurveResetCh">重置当前</button> <button type="button" class="em-zero" id="emCurveResetAll">重置全部</button></span></div>
    </div>
    <div class="em-pane" id="emLocalPane" style="display:none">
     <div class="em-localbtns">
@@ -2374,7 +2417,7 @@ body.trashview #reviewBar{display:none!important}
      <button type="button" class="em-chip" id="emAddRed" data-tool="red">去红眼</button>
     </div>
     <div class="em-spotrow">
-     <span>笔刷</span><input type="range" id="emSpotR" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径"><output id="emSpotRVal">3%</output>
+     <span>笔刷</span><input type="range" id="emSpotR" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径"><input type="number" class="em-num" id="emSpotRVal" min="1" max="12" step="0.5" value="3" aria-label="修复笔刷半径数值"><span class="em-unit">%</span>
     </div>
     <div class="em-hint" id="emLocalHint">选工具后在照片上拖动：渐变/径向拖出范围；修复/去红眼点一下即可，可连续点多处。</div>
     <div id="emMaskList"></div>
@@ -2384,7 +2427,7 @@ body.trashview #reviewBar{display:none!important}
  </div>
  <div class="em-bottom">
   <div class="em-group">
-   <span class="em-label">裁剪</span>
+   <button type="button" class="em-chip em-cropbtn" id="emCropBtn" title="点击显示裁剪框并调整裁剪；再次点击隐藏">裁剪</button>
    <button type="button" class="em-chip on" data-ratio="free">自由</button>
    <button type="button" class="em-chip" data-ratio="orig">原比例</button>
    <button type="button" class="em-chip" data-ratio="1:1">1:1</button>
@@ -2402,7 +2445,7 @@ body.trashview #reviewBar{display:none!important}
    <span class="em-slwrap">
     <span class="em-label" style="margin:0">拉直</span>
     <input type="range" id="emAngle" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度">
-    <output id="emAngleVal">0.0°</output>
+    <input type="number" id="emAngleVal" class="em-num" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度数值"><span class="em-unit">°</span>
     <button type="button" class="em-zero" id="emAngle0" title="角度归零">归零</button>
    </span>
   </div>
@@ -9280,7 +9323,12 @@ document.onkeydown=e=>{
  }
  /* 图片编辑弹层打开时，键盘只服务于它：Esc 取消（先退出局部工具 / 引导线模式），其它底层灯箱快捷键一律不响应 */
  if($('editModal').classList.contains('show')){
-  if(e.key==='Escape'){e.preventDefault(); if(ED.tool){edCancelTool();} else if(ED.pmode){edPerspCancel();} else closeEditor();}
+  if(e.key==='Escape'){
+   const ae=document.activeElement;
+   if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')){e.preventDefault();ae.blur();return}
+   e.preventDefault();
+   if(ED.tool){edCancelTool();} else if(ED.pmode){edPerspCancel();} else if(ED.cropMode){edCancelCropMode();} else closeEditor();
+  }
   return;
  }
  /* 删除确认弹框打开时，Esc = 取消、Enter = 确认，别的键都别触发底层灯箱操作 */
@@ -11876,8 +11924,71 @@ function applyStartFolder(){
  render();syncTreeSel();updateScopeInfo();
 }
 /* ================= 基础图片编辑：裁剪 + 校正（旋转 / 翻转 / 拉直） ================= */
-const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,
- tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null};
+function emCurveDefault(){return {rgb:[[0,0],[255,255]],r:[[0,0],[255,255]],g:[[0,0],[255,255]],b:[[0,0],[255,255]]}}
+function emCurveClone(c){
+ const s=c||emCurveDefault(), o={};
+ ['rgb','r','g','b'].forEach(ch=>{o[ch]=(s[ch]||[[0,0],[255,255]]).map(p=>[p[0],p[1]])});
+ return o;
+}
+function emCurveIsIdentity(pts){
+ if(!pts||pts.length!==2)return false;
+ return +pts[0][0]===0&&+pts[0][1]===0&&+pts[1][0]===255&&+pts[1][1]===255;
+}
+function emCurveAny(c){
+ c=c||ED.curves; if(!c)return false;
+ return ['rgb','r','g','b'].some(ch=>!emCurveIsIdentity(c[ch]));
+}
+function emCurveLut(pts){
+ const src=(pts||[]).map(p=>[Math.max(0,Math.min(255,+p[0]||0)),Math.max(0,Math.min(255,+p[1]||0))]).sort((a,b)=>a[0]-b[0]);
+ const arr=[]; src.forEach(p=>{if(arr.length&&Math.abs(arr[arr.length-1][0]-p[0])<1e-6)arr[arr.length-1]=p;else arr.push(p)});
+ if(arr.length<2)return null;
+ if(arr[0][0]>1e-6)arr.unshift([0,0]); else arr[0]=[0,arr[0][1]];
+ if(arr[arr.length-1][0]<255-1e-6)arr.push([255,255]); else arr[arr.length-1]=[255,arr[arr.length-1][1]];
+ const n=arr.length, xs=arr.map(p=>p[0]), ys=arr.map(p=>p[1]);
+ const hs=[],ds=[],ms=new Array(n).fill(0);
+ for(let i=0;i<n-1;i++){const h=Math.max(1e-6,xs[i+1]-xs[i]);hs.push(h);ds.push((ys[i+1]-ys[i])/h)}
+ ms[0]=ds[0]; ms[n-1]=ds[n-2];
+ for(let i=1;i<n-1;i++){
+  if(ds[i-1]*ds[i]<=0){ms[i]=0}
+  else{const w1=2*hs[i]+hs[i-1], w2=hs[i]+2*hs[i-1]; ms[i]=(w1+w2)/(w1/ds[i-1]+w2/ds[i])}
+ }
+ const lut=new Uint8Array(256); let j=0;
+ for(let xi=0;xi<256;xi++){
+  while(j<n-2&&xi>xs[j+1])j++;
+  const h=hs[j], t=Math.max(0,Math.min(1,(xi-xs[j])/h)), t2=t*t, t3=t2*t;
+  const v=(2*t3-3*t2+1)*ys[j]+(t3-2*t2+t)*h*ms[j]+(-2*t3+3*t2)*ys[j+1]+(t3-t2)*h*ms[j+1];
+  lut[xi]=Math.max(0,Math.min(255,Math.floor(v+.5)));
+ }
+ return lut;
+}
+function emCurveLuts(c){
+ c=c||ED.curves; if(!c||!emCurveAny(c))return null;
+ const o={};
+ ['rgb','r','g','b'].forEach(ch=>{if(!emCurveIsIdentity(c[ch])){const l=emCurveLut(c[ch]); if(l)o[ch]=l}});
+ return Object.keys(o).length?o:null;
+}
+function edCurvePayload(){
+ if(!emCurveAny(ED.curves))return null;
+ const out={};
+ ['rgb','r','g','b'].forEach(ch=>{
+  const pts=ED.curves[ch]; if(!pts||emCurveIsIdentity(pts))return;
+  out[ch]=pts.map(p=>[Math.round(p[0]),Math.round(p[1])]);
+ });
+ return Object.keys(out).length?out:null;
+}
+const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
+ tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null};
+const EM_PRESETS=[
+ {id:'chrome',name:'富士 Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
+ {id:'classicneg',name:'富士 Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
+ {id:'pro400h',name:'富士 Pro 400H',sw:'linear-gradient(135deg,#9bb7ad,#e6d8c3)',tone:{exp:0.35,con:-19,hi:-50,sh:33,wh:-5,bl:-15,temp:-5,tint:-4,sat:-4,vib:-2,clar:0,dehaze:0},curves:{rgb:[[0,10],[64,68],[128,132],[200,204],[255,250]],b:[[0,8],[128,130],[255,252]]}},
+ {id:'portra400',name:'柯达 Portra 400',sw:'linear-gradient(135deg,#c99f82,#f0d9be)',tone:{exp:0.3,con:-8,hi:-55,sh:32,wh:-2,bl:12,temp:6,tint:2,sat:-5,vib:4,clar:0,dehaze:0},curves:{rgb:[[0,6],[70,74],[128,130],[200,205],[255,252]],r:[[0,4],[128,131],[255,255]]}},
+ {id:'ektar100',name:'柯达 Ektar 100',sw:'linear-gradient(135deg,#ca5d4c,#4e98c7)',tone:{exp:0.15,con:32,hi:-30,sh:22,wh:8,bl:-19,temp:2,tint:0,sat:14,vib:10,clar:0,dehaze:0},curves:{rgb:[[0,0],[56,44],[128,130],[196,210],[255,255]],b:[[0,0],[128,124],[255,252]]}},
+ {id:'gold200',name:'柯达 Gold 200',sw:'linear-gradient(135deg,#d7a449,#f2dca9)',tone:{exp:0.15,con:-5,hi:-50,sh:28,wh:-20,bl:20,temp:9,tint:2,sat:10,vib:8,clar:0,dehaze:0},curves:{rgb:[[0,14],[64,70],[128,130],[200,202],[255,250]],r:[[0,8],[128,132],[255,255]]}},
+ {id:'acros',name:'富士 Acros 黑白',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{exp:0,con:18,hi:-30,sh:20,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:8,dehaze:0},curves:{rgb:[[0,0],[60,54],[128,128],[198,206],[255,255]]}},
+ {id:'hp5',name:'伊尔福 HP5 黑白',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}}
+];
+function edToneDefault(){return {exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0}}
 const EM_TONE_META=[
  {g:'基础',k:'exp',label:'曝光',min:-2,max:2,step:0.05,fmt:v=>(v>0?'+':'')+v.toFixed(2)+' EV'},
  {g:'基础',k:'con',label:'对比度',min:-100,max:100,step:1,fmt:v=>(v>0?'+':'')+Math.round(v)},
@@ -11895,27 +12006,83 @@ const EM_TONE_META=[
 function edToneFmt(k,v){
  const m=EM_TONE_META.find(x=>x.k===k); return m?m.fmt(v):String(v);
 }
+function edToneNumStr(k,v){
+ v=+v||0;
+ return k==='exp'?v.toFixed(2):String(Math.round(v));
+}
+function edInitPresetPanel(){
+ const root=$('emPresets'); if(!root||root.childElementCount)return;
+ root.innerHTML=EM_PRESETS.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数参考 GitHub peva3/EmulsionPresets (MIT)"><i style="background:'+p.sw+'"></i><span>'+p.name+'</span></button>').join('');
+ root.querySelectorAll('[data-preset]').forEach(b=>{
+  b.onclick=()=>edApplyPreset(b.dataset.preset);
+ });
+}
+function edSyncPresetButtons(){
+ document.querySelectorAll('#emPresets [data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===ED.preset));
+}
+function edApplyPreset(id){
+ if(!ED.open)return;
+ const p=EM_PRESETS.find(x=>x.id===id); if(!p)return;
+ ED.tone=Object.assign(edToneDefault(),p.tone||{});
+ ED.curves=emCurveClone(p.curves||emCurveDefault());
+ ED.preset=id;
+ edCancelCropMode();
+ edSyncToneControls(); edSyncPresetButtons(); edPaintCurve();
+ edSchedulePreview();
+}
+function edClearPreset(){
+ if(!ED.preset)return;
+ ED.preset=''; edSyncPresetButtons();
+}
 function edInitTonePanel(){
  const root=$('emToneSliders'); if(!root||root.childElementCount)return;
  let html='', lastG='';
  EM_TONE_META.forEach(m=>{
   if(m.g!==lastG){html+='<div class="em-sec">'+m.g+'</div>'; lastG=m.g;}
-  html+='<div class="em-trow" data-k="'+m.k+'"><div class="tl"><span>'+m.label+'</span><output id="emTV_'+m.k+'">'+m.fmt(0)+'</output></div>'+
+  const unit=m.k==='exp'?'EV':'';
+  html+='<div class="em-trow" data-k="'+m.k+'"><div class="tl"><span>'+m.label+'</span><span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"><span class="em-unit">'+unit+'</span></span></div>'+
         '<input type="range" data-tone="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="0" aria-label="'+m.label+'"></div>';
  });
  root.innerHTML=html;
+ const setTone=(k,v)=>{
+  v=Math.max(-100,Math.min(100,v));
+  const m=EM_TONE_META.find(x=>x.k===k); if(m)v=Math.max(m.min,Math.min(m.max,v));
+  ED.tone[k]=v;
+  const r=root.querySelector('input[data-tone="'+k+'"]'); if(r)r.value=String(v);
+  const n=root.querySelector('input[data-tone-num="'+k+'"]'); if(n&&document.activeElement!==n)n.value=edToneNumStr(k,v);
+  edClearPreset(); edSchedulePreview();
+ };
  root.querySelectorAll('input[data-tone]').forEach(inp=>{
   const k=inp.dataset.tone;
   inp.addEventListener('input',()=>{
    if(!ED.open)return;
    let v=parseFloat(inp.value); if(!isFinite(v))v=0;
-   ED.tone[k]=v;
-   const o=$('emTV_'+k); if(o)o.textContent=edToneFmt(k,v);
-   edSchedulePreview();
+   setTone(k,v);
   });
   inp.addEventListener('dblclick',()=>{
    if(!ED.open)return;
-   ED.tone[k]=0; inp.value='0'; const o=$('emTV_'+k); if(o)o.textContent=edToneFmt(k,0); edSchedulePreview();
+   setTone(k,0);
+   const n=root.querySelector('input[data-tone-num="'+k+'"]'); if(n)n.value=edToneNumStr(k,0);
+  });
+ });
+ root.querySelectorAll('input[data-tone-num]').forEach(inp=>{
+  const k=inp.dataset.toneNum;
+  const commit=(quantize)=>{
+   if(!ED.open)return;
+   let v=parseFloat(inp.value); if(!isFinite(v))v=0;
+   const m=EM_TONE_META.find(x=>x.k===k); if(m)v=Math.max(m.min,Math.min(m.max,v));
+   if(quantize&&m){v=Math.round(v/m.step)*m.step; v=Math.round(v*1000)/1000}
+   ED.tone[k]=v;
+   const r=root.querySelector('input[data-tone="'+k+'"]'); if(r)r.value=String(v);
+   inp.value=edToneNumStr(k,v);
+   edClearPreset(); edSchedulePreview();
+  };
+  inp.addEventListener('input',()=>{ if(inp.value===''||inp.value==='-'||inp.value==='.')return; commit(false); });
+  inp.addEventListener('change',()=>commit(true));
+  inp.addEventListener('blur',()=>commit(true));
+  inp.addEventListener('keydown',e=>{
+   if(e.key==='Enter'){e.preventDefault(); e.stopPropagation(); commit(true); inp.blur();}
+   else if(e.key==='Escape'){e.preventDefault(); e.stopPropagation(); inp.value=edToneNumStr(k,ED.tone[k]); inp.blur();}
   });
  });
 }
@@ -11924,33 +12091,156 @@ function edSyncToneControls(){
  EM_TONE_META.forEach(m=>{
   const inp=document.querySelector('#emToneSliders input[data-tone="'+m.k+'"]');
   const v=+ED.tone[m.k]||0;
-  if(inp)inp.value=String(v);
-  const o=$('emTV_'+m.k); if(o)o.textContent=m.fmt(v);
+  if(inp&&document.activeElement!==inp)inp.value=String(v);
+  const num=document.querySelector('#emToneSliders input[data-tone-num="'+m.k+'"]');
+  if(num&&document.activeElement!==num)num.value=edToneNumStr(m.k,v);
  });
+ edSyncPresetButtons();
+}
+function edCancelCropMode(){
+ if(!ED.cropMode)return;
+ ED.cropMode=false; ED.drag=null;
+ const b=$('emCropBtn'); if(b)b.classList.remove('on');
+ edPaintCrop(true);
 }
 function edSyncLocalButtons(){
  document.querySelectorAll('#emLocalPane [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===ED.tool));
+}
+/* ===== 曲线面板：RGB / 红 / 绿 / 蓝 四通道，控制点单调三次插值 ===== */
+const EM_CURVE_W=270, EM_CURVE_H=180, EM_CURVE_P=12;
+function edCurvePx(x,y){return [EM_CURVE_P+(+x/255)*(EM_CURVE_W-2*EM_CURVE_P), EM_CURVE_H-EM_CURVE_P-(+y/255)*(EM_CURVE_H-2*EM_CURVE_P)]}
+function edCurveData(px,py){return [Math.max(0,Math.min(255,(px-EM_CURVE_P)/Math.max(1,EM_CURVE_W-2*EM_CURVE_P)*255)),Math.max(0,Math.min(255,(EM_CURVE_H-EM_CURVE_P-py)/Math.max(1,EM_CURVE_H-2*EM_CURVE_P)*255))]}
+function edSyncCurveChips(){
+ const ch=ED.curveCh||'rgb';
+ document.querySelectorAll('#emCurveChips [data-ch]').forEach(b=>b.classList.toggle('on',b.dataset.ch===ch));
+}
+function edPaintCurve(){
+ const svg=$('emCurveSvg'); if(!svg)return;
+ const curves=ED.curves||emCurveDefault(), ch=ED.curveCh||'rgb', pts=curves[ch]||[[0,0],[255,255]];
+ const col={rgb:'#e6ebf3',r:'#ff6b6b',g:'#65d68b',b:'#6aa9ff'}[ch]||'#e6ebf3';
+ let out='';
+ for(let i=0;i<=4;i++){
+  const q=i/4, [gx,gy]=edCurvePx(q*255,0), [,gy2]=edCurvePx(0,q*255), [gx2]=edCurvePx(q*255,0);
+  out+='<line x1="'+gx.toFixed(1)+'" y1="'+gy.toFixed(1)+'" x2="'+gx.toFixed(1)+'" y2="'+gy2.toFixed(1)+'" stroke="rgba(255,255,255,.08)" stroke-width="1"/>';
+  out+='<line x1="'+EM_CURVE_P+'" y1="'+gy2.toFixed(1)+'" x2="'+(EM_CURVE_W-EM_CURVE_P)+'" y2="'+gy2.toFixed(1)+'" stroke="rgba(255,255,255,.08)" stroke-width="1"/>';
+ }
+ const [d1x,d1y]=edCurvePx(0,0), [d2x,d2y]=edCurvePx(255,255);
+ out+='<line x1="'+d1x.toFixed(1)+'" y1="'+d1y.toFixed(1)+'" x2="'+d2x.toFixed(1)+'" y2="'+d2y.toFixed(1)+'" stroke="rgba(255,255,255,.18)" stroke-width="1" stroke-dasharray="4 4"/>';
+ const lut=emCurveLut(pts);
+ if(lut){
+  let d='';
+  for(let i=0;i<=255;i+=3){const [px,py]=edCurvePx(i,lut[i]); d+=(i?'L':'M')+px.toFixed(1)+' '+py.toFixed(1)}
+  const [pxe,pye]=edCurvePx(255,lut[255]); d+='L'+pxe.toFixed(1)+' '+pye.toFixed(1);
+  out+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linecap="round"/>';
+ }
+ pts.forEach((p,i)=>{
+  const [px,py]=edCurvePx(p[0],p[1]), on=ED.curveDrag&&ED.curveDrag.idx===i&&ED.curveDrag.ch===ch;
+  out+='<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="'+(on?5.2:4.2)+'" fill="'+(on?col:'#17181b')+'" stroke="'+(on?'#fff':col)+'" stroke-width="2"/>';
+ });
+ svg.innerHTML=out;
+ const info=$('emCurveInfo'); if(info)info.textContent={rgb:'RGB',r:'红',g:'绿',b:'蓝'}[ch]+' · '+pts.length+' 个点';
+ edSyncCurveChips();
+}
+function edCurveFindPoint(ch,px,py){
+ const pts=(ED.curves&&ED.curves[ch])||[];
+ let best=-1,bd=14;
+ pts.forEach((p,i)=>{const [qx,qy]=edCurvePx(p[0],p[1]); const d=Math.hypot(qx-px,qy-py); if(d<bd){bd=d;best=i}});
+ return best;
+}
+function edCurveAdd(ch,x,y){
+ x=Math.max(1,Math.min(254,x)); y=Math.max(0,Math.min(255,y));
+ const pts=ED.curves[ch]||[[0,0],[255,255]];
+ pts.push([x,y]); pts.sort((a,b)=>a[0]-b[0]);
+ ED.curves[ch]=pts;
+ edClearPreset();
+ return pts.findIndex(p=>p[0]===x&&p[1]===y);
+}
+function edCurveRemove(ch,idx){
+ const pts=ED.curves[ch]; if(!pts||idx<=0||idx>=pts.length-1)return false;
+ pts.splice(idx,1); edClearPreset(); return true;
+}
+function edCurveCommit(){
+ ['rgb','r','g','b'].forEach(ch=>{
+  const pts=ED.curves[ch]; if(!pts)return;
+  pts.forEach(p=>{p[0]=Math.round(p[0]);p[1]=Math.round(p[1])});
+  pts.sort((a,b)=>a[0]-b[0]);
+ });
+ edPaintCurve(); edSchedulePreview();
+}
+function edCurveEventPx(e){
+ const svg=$('emCurveSvg'), r=svg.getBoundingClientRect();
+ return [Math.max(0,Math.min(EM_CURVE_W,(e.clientX-r.left)/Math.max(1,r.width)*EM_CURVE_W)),
+         Math.max(0,Math.min(EM_CURVE_H,(e.clientY-r.top)/Math.max(1,r.height)*EM_CURVE_H))];
+}
+function edCurveDown(e){
+ if(!ED.open||!ED.img)return;
+ if(e.button!==undefined&&e.button!==0)return;
+ const svg=$('emCurveSvg'), [px,py]=edCurveEventPx(e), ch=ED.curveCh||'rgb';
+ const idx=edCurveFindPoint(ch,px,py);
+ const [dx,dy]=edCurveData(px,py);
+ e.preventDefault(); e.stopPropagation();
+ if(idx>=0)ED.curveDrag={ch,idx};
+ else{
+  const pts=ED.curves[ch]||[[0,0],[255,255]];
+  if(dx<=1||dx>=254)return;
+  const ni=edCurveAdd(ch,Math.round(dx),Math.round(dy));
+  ED.curveDrag={ch,idx:ni};
+ }
+ try{svg.setPointerCapture(e.pointerId)}catch(_){}
+ edPaintCurve();
+}
+function edCurveMove(e){
+ const dr=ED.curveDrag; if(!dr||!ED.open)return;
+ const [px,py]=edCurveEventPx(e), [dx,dy]=edCurveData(px,py), pts=ED.curves[dr.ch]; if(!pts)return;
+ const n=pts.length;
+ if(dr.idx===0){pts[0][0]=0; pts[0][1]=Math.max(0,Math.min(255,Math.round(dy)));}
+ else if(dr.idx===n-1){pts[n-1][0]=255; pts[n-1][1]=Math.max(0,Math.min(255,Math.round(dy)));}
+ else{
+  const lo=pts[dr.idx-1][0]+1, hi=pts[dr.idx+1][0]-1;
+  pts[dr.idx][0]=Math.max(lo,Math.min(hi,Math.round(dx)));
+  pts[dr.idx][1]=Math.max(0,Math.min(255,Math.round(dy)));
+ }
+ edClearPreset(); edPaintCurve(); edSchedulePreview();
+}
+function edCurveUp(e){
+ if(!ED.curveDrag)return;
+ try{$('emCurveSvg').releasePointerCapture(e.pointerId)}catch(_){}
+ ED.curveDrag=null; edCurveCommit();
+}
+function edCurveDbl(e){
+ if(!ED.open||!ED.img)return;
+ const [px,py]=edCurveEventPx(e), ch=ED.curveCh||'rgb';
+ const idx=edCurveFindPoint(ch,px,py);
+ if(idx>0&&idx<((ED.curves[ch]||[]).length-1)){
+  e.preventDefault(); e.stopPropagation();
+  ED.curveDrag=null;
+  if(edCurveRemove(ch,idx))edCurveCommit();
+ }
+}
+function edSetTab(tab,keepCrop){
+ if(!ED.open)return;
+ if(ED.pmode&&tab!=='tone')edPerspCancel();
+ ED.tab=tab==='local'?'local':(tab==='curve'?'curve':'tone');
+ if(!keepCrop)edCancelCropMode();
+ $('emTabTone').classList.toggle('on',ED.tab==='tone');
+ $('emTabCurve').classList.toggle('on',ED.tab==='curve');
+ $('emTabLocal').classList.toggle('on',ED.tab==='local');
+ $('emTonePane').style.display=ED.tab==='tone'?'':'none';
+ $('emCurvePane').style.display=ED.tab==='curve'?'':'none';
+ $('emLocalPane').style.display=ED.tab==='local'?'':'none';
+ edCancelTool();
+ edPaintCrop();
+ edPaintMasks();
+ if(ED.tab==='curve')edPaintCurve();
+ if(ED.tab==='local'&&((ED.masks&&ED.masks.length)||(ED.spots&&ED.spots.length)))edSchedulePreview();
+ if(ED.tab==='tone'||ED.tab==='curve')edSchedulePreview();
 }
 function edCancelTool(){
  if(!ED.tool&&!ED.maskDrag)return;
  ED.tool=null; ED.maskDrag=null;
  edSyncLocalButtons(); edPaintMasks(); edPaintCrop(true);
 }
-function edSetTab(tab){
- if(!ED.open)return;
- if(ED.pmode&&tab==='local')edPerspCancel();
- ED.tab=tab==='local'?'local':'tone';
- $('emTabTone').classList.toggle('on',ED.tab==='tone');
- $('emTabLocal').classList.toggle('on',ED.tab==='local');
- $('emTonePane').style.display=ED.tab==='tone'?'':'none';
- $('emLocalPane').style.display=ED.tab==='local'?'':'none';
- edCancelTool();
- edPaintCrop();
- edPaintMasks();
- if(ED.tab==='local'&&((ED.masks&&ED.masks.length)||(ED.spots&&ED.spots.length)))edSchedulePreview();
- if(ED.tab==='tone')edSchedulePreview();
-}
-/* 光色参数 / 局部蒙版 / 修复点实时预览：与后端 _apply_tone_ops / _apply_local_masks 公式对齐 */
+/* 光色参数 / 曲线 / 局部蒙版 / 修复点实时预览：与后端 _apply_tone_ops / _apply_curves / _apply_local_masks 公式对齐 */
 function edSchedulePreview(){
  if(!ED.open||!ED.img||!ED.baseCanvas)return;
  if(ED._prevRaf)return;
@@ -11980,8 +12270,9 @@ function edApplyLook(cv){
   wh:(+raw.wh||0)/100,bl:(+raw.bl||0)/100,temp:(+raw.temp||0)/100,tint:(+raw.tint||0)/100,
   sat:(+raw.sat||0)/100,vib:(+raw.vib||0)/100,clar:(+raw.clar||0)/100,dehaze:(+raw.dehaze||0)/100};
  const masks=(ED.masks||[]).filter(m=>Math.abs(+m.exp||0)>1e-4||Math.abs(+m.temp||0)>1e-4||Math.abs(+m.sat||0)>1e-4);
+ const curveLuts=emCurveLuts(), anyCurve=!!curveLuts;
  const anyTone=Object.values(tn).some(v=>Math.abs(v)>1e-4);
- if(!anyTone&&!masks.length&&!(ED.spots&&ED.spots.length)){edDrawHistogram();return}
+ if(!anyTone&&!anyCurve&&!masks.length&&!(ED.spots&&ED.spots.length)){edDrawHistogram();return}
  const W=cv.width,H=cv.height,ctx=cv.getContext('2d',{willReadFrequently:true});
  let img;
  try{img=ctx.getImageData(0,0,W,H);}catch(e){return}
@@ -12039,6 +12330,13 @@ function edApplyLook(cv){
       else{r=r*(1+tn.dehaze*.4)+(-tn.dehaze)*.1;g=g*(1+tn.dehaze*.4)+(-tn.dehaze)*.1;b=b*(1+tn.dehaze*.4)+(-tn.dehaze)*.1;}
      }
     }
+   }
+   if(anyCurve){
+    r=r<0?0:r>1?1:r; g=g<0?0:g>1?1:g; b=b<0?0:b>1?1:b;
+    if(curveLuts.rgb){const i=Math.round(r*255); const j=Math.round(g*255); const k=Math.round(b*255); r=curveLuts.rgb[i]/255; g=curveLuts.rgb[j]/255; b=curveLuts.rgb[k]/255;}
+    if(curveLuts.r)r=curveLuts.r[Math.round(r*255)]/255;
+    if(curveLuts.g)g=curveLuts.g[Math.round(g*255)]/255;
+    if(curveLuts.b)b=curveLuts.b[Math.round(b*255)]/255;
    }
    if(masks.length){
     const ou=((x+.5)/W-crop.x)/Math.max(1e-6,crop.w), ov=((y+.5)/H-crop.y)/Math.max(1e-6,crop.h);
@@ -12163,7 +12461,8 @@ function edPaintMasks(){
  }
 }
 function edMaskSliderHtml(i,k,label,min,max,step,val,unit){
- return '<div class="em-trow"><div class="tl"><span>'+label+'</span><output data-mo="'+i+'_'+k+'">'+edMaskFmt(k,val)+'</output></div>'+
+ const u=k==='exp'?'EV':'';
+ return '<div class="em-trow"><div class="tl"><span>'+label+'</span><span class="em-vwrap"><input type="number" class="em-num" data-mo="'+i+'_'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(+val||0)+'" aria-label="'+label+' 数值"><span class="em-unit">'+u+'</span></span></div>'+
   '<input type="range" data-mi="'+i+'" data-mk="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"></div>';
 }
 function edMaskFmt(k,v){
@@ -12183,8 +12482,9 @@ function edRenderLocalLists(){
  if(sl){
   sl.innerHTML=(ED.spots||[]).map((s,i)=>{
    const c=s.mode==='red'?'去红眼':'污点修复';
+   const pct=Math.round((+s.r||.03)*1000)/10;
    return '<div class="em-listitem" data-si="'+i+'"><div class="em-lihead"><span>'+c+' '+(i+1)+'</span><button type="button" class="em-zero" data-del-spot="'+i+'">删除</button></div>'+
-    '<div class="em-trow"><div class="tl"><span>半径</span><output data-so="'+i+'">'+Math.round(s.r*1000)/10+'%</output></div><input type="range" data-sr="'+i+'" min="0.005" max="0.12" step="0.005" value="'+s.r+'"></div></div>';
+    '<div class="em-trow"><div class="tl"><span>半径</span><span class="em-vwrap"><input type="number" class="em-num" data-so="'+i+'" min="0.5" max="12" step="0.5" value="'+pct+'" aria-label="修复半径数值"><span class="em-unit">%</span></span></div><input type="range" data-sr="'+i+'" min="0.005" max="0.12" step="0.005" value="'+s.r+'"></div></div>';
   }).join('');
  }
 }
@@ -12192,15 +12492,18 @@ function edSyncMaskOverlayAndPreview(){
  edPaintMasks(); edSchedulePreview();
 }
 function edRenderEditorPanel(){
- edInitTonePanel(); edSyncToneControls();
+ edInitPresetPanel(); edInitTonePanel(); edSyncToneControls(); edSyncPresetButtons();
  const tab=ED.tab||'tone';
  $('emTabTone').classList.toggle('on',tab==='tone');
+ $('emTabCurve').classList.toggle('on',tab==='curve');
  $('emTabLocal').classList.toggle('on',tab==='local');
  $('emTonePane').style.display=tab==='tone'?'':'none';
+ $('emCurvePane').style.display=tab==='curve'?'':'none';
  $('emLocalPane').style.display=tab==='local'?'':'none';
- $('emSpotR').value=String(Math.round((ED.spotR||.03)*100));
- $('emSpotRVal').textContent=(Math.round((ED.spotR||.03)*1000)/10)+'%';
- edSyncLocalButtons(); edRenderLocalLists(); edPaintMasks();
+ const sr=Math.round((ED.spotR||.03)*100);
+ $('emSpotR').value=String(sr);
+ $('emSpotRVal').value=String(sr);
+ edSyncLocalButtons(); edRenderLocalLists(); edPaintMasks(); edPaintCurve();
 }
 function edBuildPayload(){
  const payload={id:ED.id,rot:ED.rot,angle:Math.round(ED.angle*10)/10,flipH:!!ED.flipH,flipV:!!ED.flipV,
@@ -12217,6 +12520,8 @@ function edBuildPayload(){
   if(Math.abs(v)>1e-4)toneAny=true;
  });
  if(toneAny)payload.tone=tone;
+ const curves=edCurvePayload();
+ if(curves)payload.curves=curves;
  const masks=(ED.masks||[]).filter(m=>Math.abs(+m.exp||0)>1e-4||Math.abs(+m.temp||0)>1e-4||Math.abs(+m.sat||0)>1e-4);
  if(masks.length)payload.masks=masks.map(m=>{
   const o={kind:m.kind,exp:+(+m.exp||0).toFixed(3),temp:Math.round(+m.temp||0),sat:Math.round(+m.sat||0)};
@@ -12546,7 +12851,9 @@ function edLayout(){
 function edPaintCrop(skipSync){
  if(!ED.open)return;
  const c=$('emCrop'), d=ED.dw||1, h=ED.dh||1, r=ED.crop;
- c.style.display=(ED.pmode||ED.tab==='local')?'none':'';
+ const show=!!ED.cropMode&&!ED.pmode;
+ c.style.display=show?'block':'none';
+ c.style.pointerEvents=show?'auto':'none';
  c.style.left=(r.x*d)+'px'; c.style.top=(r.y*h)+'px';
  c.style.width=(r.w*d)+'px'; c.style.height=(r.h*h)+'px';
  edPaintGuide();
@@ -12557,7 +12864,8 @@ function edSyncControls(){
  if(!ED.open)return;
  const ang=$('emAngle');
  if(ang && Math.abs(parseFloat(ang.value)-ED.angle)>1e-6)ang.value=String(ED.angle.toFixed(1));
- const av=$('emAngleVal'); if(av)av.textContent=(ED.angle>0?'+':'')+ED.angle.toFixed(1)+'°';
+ const av=$('emAngleVal'); if(av&&document.activeElement!==av)av.value=ED.angle.toFixed(1);
+ const cb=$('emCropBtn'); if(cb)cb.classList.toggle('on',!!ED.cropMode);
  document.querySelectorAll('#editModal .em-chip[data-ratio]').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
  const fh=$('emFlipH'), fv=$('emFlipV');
  if(fh)fh.classList.toggle('on',!!ED.flipH);
@@ -12607,12 +12915,12 @@ function edSyncControls(){
 }
 function edResetAll(){
  if(!ED.open||!ED.img)return;
- ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
+ ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
  ED.dist=false; ED.corrCanvas=null;
- ED.tone={exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0};
+ ED.tone=edToneDefault(); ED.curves=emCurveDefault(); ED.preset=''; ED.curveDrag=null;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null;
  edPerspDrop();
- edSyncToneControls(); edSyncLocalButtons(); edRenderLocalLists();
+ edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
  edRender(); edPaintCrop();
 }
 function edRotate(dir){
@@ -12628,11 +12936,20 @@ function edRotate(dir){
 }
 function edSetRatio(k){
  if(!ED.open||!ED.img)return;
- ED.ratio=k;
+ ED.ratio=k; ED.cropMode=true;
  if(k!=='free'){
   const r=edRatioValue();
   if(r>0)ED.crop=edMaxRectAspect(r);
  }
+ edPaintCrop();
+}
+function edApplyAngle(v){
+ if(!ED.open||!ED.img)return;
+ v=+v||0; v=Math.max(-15,Math.min(15,v));
+ edPerspDrop();
+ ED.angle=v; ED.ratio='free';
+ edRender();
+ ED.crop=edAutoCrop();
  edPaintCrop();
 }
 function edClampRect(r){
@@ -12694,8 +13011,8 @@ function openEditor(x){
  if(ext==='GIF'){toast('动图暂不支持裁剪/校正');return}
  if(/^(ARW|CR2|CR3|NEF|NRW|DNG|RAF|ORF|RW2|SRW|PEF|X3F)$/.test(ext)){toast('RAW 原片暂不支持直接编辑，请切到同名 JPEG（按 W）后再试');return}
  ED.open=true; ED.id=x.id; ED.x=x; ED.img=null; ED.cw=ED.ch=ED.bw=ED.bh=0;
- ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1};
- ED.tone={exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0};
+ ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
+ ED.tone=edToneDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset='';
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.tab='tone'; ED.baseCanvas=null;
  ED._prevRaf=0;
  ED.busy=false; ED.drag=null;
@@ -12737,7 +13054,7 @@ function closeEditor(){
  if(!ED.open||ED.busy)return;
  ED.loadTok++;
  ED.open=false; ED.drag=null; ED.img=null; ED.busy=false;
- ED.tool=null; ED.maskDrag=null; ED._prevRaf=0; ED.baseCanvas=null;
+ ED.tool=null; ED.maskDrag=null; ED.curveDrag=null; ED.cropMode=false; ED._prevRaf=0; ED.baseCanvas=null;
  if($('exportMask'))$('exportMask').classList.remove('show');
  edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
@@ -13028,18 +13345,41 @@ async function doExportNow(){
  $('emCancel').onclick=()=>closeEditor();
  $('emReset').onclick=()=>edResetAll();
  $('emSave').onclick=()=>edSave();
+ $('emCropBtn').onclick=()=>{
+  if(!ED.open||!ED.img||ED.pmode)return;
+  ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
+  edPaintCrop();
+ };
  $('emExport').onclick=()=>{
   if(!ED.open||!ED.img)return;
   if(ED.pmode&&!edPerspApply())return;
   openExportModal('single',[ED.id],edBuildPayload());
  };
  $('emTabTone').onclick=()=>edSetTab('tone');
+ $('emTabCurve').onclick=()=>edSetTab('curve');
  $('emTabLocal').onclick=()=>edSetTab('local');
  $('emToneReset').onclick=()=>{
   if(!ED.open)return;
-  ED.tone={exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0};
-  edSyncToneControls(); edSchedulePreview();
+  ED.tone=edToneDefault(); ED.preset='';
+  edSyncToneControls(); edSyncPresetButtons(); edSchedulePreview();
  };
+ document.querySelectorAll('#emCurveChips [data-ch]').forEach(b=>{
+  b.onclick=()=>{if(!ED.open)return; ED.curveCh=b.dataset.ch||'rgb'; ED.curveDrag=null; edPaintCurve();};
+ });
+ $('emCurveResetCh').onclick=()=>{
+  if(!ED.open)return; const ch=ED.curveCh||'rgb'; ED.curves[ch]=[[0,0],[255,255]]; ED.curveDrag=null; edClearPreset(); edCurveCommit();
+ };
+ $('emCurveResetAll').onclick=()=>{
+  if(!ED.open)return; ED.curves=emCurveDefault(); ED.curveDrag=null; edClearPreset(); edCurveCommit();
+ };
+ const csvg=$('emCurveSvg');
+ if(csvg){
+  csvg.addEventListener('pointerdown',edCurveDown);
+  csvg.addEventListener('pointermove',edCurveMove);
+  csvg.addEventListener('pointerup',edCurveUp);
+  csvg.addEventListener('pointercancel',edCurveUp);
+  csvg.addEventListener('dblclick',edCurveDbl);
+ }
  document.querySelectorAll('#emLocalPane [data-tool]').forEach(b=>{
   b.onclick=()=>{
    if(!ED.open||!ED.img)return;
@@ -13052,14 +13392,44 @@ async function doExportNow(){
  $('emSpotR').addEventListener('input',()=>{
   let v=parseFloat($('emSpotR').value); if(!isFinite(v))v=3;
   ED.spotR=Math.max(0.01,Math.min(0.12,v/100));
-  $('emSpotRVal').textContent=(Math.round(ED.spotR*1000)/10)+'%';
+  $('emSpotRVal').value=String(Math.round(v*10)/10);
+ });
+ $('emSpotRVal').addEventListener('input',()=>{
+  if(!ED.open)return;
+  let v=parseFloat($('emSpotRVal').value); if(!isFinite(v))return;
+  v=Math.max(1,Math.min(12,v));
+  ED.spotR=v/100; $('emSpotR').value=String(v);
+ });
+ $('emSpotRVal').addEventListener('change',()=>{
+  let v=parseFloat($('emSpotRVal').value); if(!isFinite(v))v=3;
+  v=Math.max(1,Math.min(12,Math.round(v*2)/2));
+  $('emSpotRVal').value=String(v); $('emSpotR').value=String(v); ED.spotR=v/100;
  });
  $('emMaskList').addEventListener('input',e=>{
-  const inp=e.target.closest?e.target.closest('input[data-mk]'):null; if(!inp||!ED.open)return;
+  if(!ED.open)return;
+  const num=e.target.closest?e.target.closest('input[data-mo]'):null;
+  if(num){
+   const p=String(num.dataset.mo||'').split('_'), i=+p[0], k=p[1], m=ED.masks[i]; if(!m)return;
+   let v=parseFloat(num.value); if(!isFinite(v))v=0;
+   v=k==='exp'?Math.max(-2,Math.min(2,v)):Math.max(-100,Math.min(100,v));
+   m[k]=v;
+   const r=$('emMaskList').querySelector('input[data-mi="'+i+'"][data-mk="'+k+'"]'); if(r)r.value=String(v);
+   edSchedulePreview(); return;
+  }
+  const inp=e.target.closest?e.target.closest('input[data-mk]'):null; if(!inp)return;
   const i=+inp.dataset.mi,k=inp.dataset.mk,m=ED.masks[i]; if(!m)return;
   let v=parseFloat(inp.value); if(!isFinite(v))v=0;
   m[k]=v;
-  const o=$('emMaskList').querySelector('[data-mo="'+i+'_'+k+'"]'); if(o)o.textContent=edMaskFmt(k,v);
+  const o=$('emMaskList').querySelector('[data-mo="'+i+'_'+k+'"]'); if(o&&document.activeElement!==o)o.value=String(Math.round(v*1000)/1000);
+  edSchedulePreview();
+ });
+ $('emMaskList').addEventListener('change',e=>{
+  const num=e.target.closest?e.target.closest('input[data-mo]'):null; if(!num||!ED.open)return;
+  const p=String(num.dataset.mo||'').split('_'), i=+p[0], k=p[1], m=ED.masks[i]; if(!m)return;
+  let v=parseFloat(num.value); if(!isFinite(v))v=0;
+  if(k==='exp'){v=Math.max(-2,Math.min(2,v)); v=Math.round(v*20)/20; m[k]=v; num.value=v.toFixed(2);}
+  else{v=Math.max(-100,Math.min(100,v)); v=Math.round(v); m[k]=v; num.value=String(v);}
+  const r=$('emMaskList').querySelector('input[data-mi="'+i+'"][data-mk="'+k+'"]'); if(r)r.value=String(v);
   edSchedulePreview();
  });
  $('emMaskList').addEventListener('click',e=>{
@@ -13068,11 +13438,28 @@ async function doExportNow(){
   edRenderLocalLists(); edSyncMaskOverlayAndPreview();
  });
  $('emSpotList').addEventListener('input',e=>{
-  const inp=e.target.closest?e.target.closest('input[data-sr]'):null; if(!inp||!ED.open)return;
+  if(!ED.open)return;
+  const num=e.target.closest?e.target.closest('input[data-so]'):null;
+  if(num){
+   const i=+num.dataset.so, s=ED.spots[i]; if(!s)return;
+   let pct=parseFloat(num.value); if(!isFinite(pct))return;
+   pct=Math.max(0.5,Math.min(12,pct)); s.r=pct/100;
+   const r=$('emSpotList').querySelector('input[data-sr="'+i+'"]'); if(r)r.value=String(s.r);
+   edSchedulePreview(); edPaintMasks(); return;
+  }
+  const inp=e.target.closest?e.target.closest('input[data-sr]'):null; if(!inp)return;
   const i=+inp.dataset.sr,s=ED.spots[i]; if(!s)return;
   let v=parseFloat(inp.value); if(!isFinite(v))v=0.03;
   s.r=Math.max(0.005,Math.min(0.12,v));
-  const o=$('emSpotList').querySelector('[data-so="'+i+'"]'); if(o)o.textContent=(Math.round(s.r*1000)/10)+'%';
+  const o=$('emSpotList').querySelector('[data-so="'+i+'"]'); if(o&&document.activeElement!==o)o.value=String(Math.round(s.r*1000)/10);
+  edSchedulePreview(); edPaintMasks();
+ });
+ $('emSpotList').addEventListener('change',e=>{
+  const num=e.target.closest?e.target.closest('input[data-so]'):null; if(!num||!ED.open)return;
+  const i=+num.dataset.so, s=ED.spots[i]; if(!s)return;
+  let pct=parseFloat(num.value); if(!isFinite(pct))pct=s.r*100;
+  pct=Math.max(0.5,Math.min(12,Math.round(pct*2)/2)); s.r=pct/100; num.value=String(pct);
+  const r=$('emSpotList').querySelector('input[data-sr="'+i+'"]'); if(r)r.value=String(s.r);
   edSchedulePreview(); edPaintMasks();
  });
  $('emSpotList').addEventListener('click',e=>{
@@ -13154,14 +13541,18 @@ async function doExportNow(){
  });
  $('emAngle').addEventListener('input',()=>{
   if(!ED.open||!ED.img)return;
-  let v=parseFloat($('emAngle').value);
-  if(!isFinite(v))v=0;
-  edPerspDrop();
-  ED.angle=Math.max(-15,Math.min(15,v));
-  ED.ratio='free';
-  edRender();
-  ED.crop=edAutoCrop();
-  edPaintCrop();
+  edApplyAngle(parseFloat($('emAngle').value));
+ });
+ $('emAngleVal').addEventListener('input',()=>{
+  if(!ED.open||!ED.img)return;
+  const v=parseFloat($('emAngleVal').value); if(!isFinite(v))return;
+  edApplyAngle(v);
+ });
+ $('emAngleVal').addEventListener('change',()=>{
+  if(!ED.open||!ED.img)return;
+  let v=parseFloat($('emAngleVal').value); if(!isFinite(v))v=0;
+  v=Math.max(-15,Math.min(15,Math.round(v*10)/10));
+  $('emAngleVal').value=v.toFixed(1); $('emAngle').value=String(v.toFixed(1)); ED.angle=v;
  });
  $('emAngle0').onclick=()=>{
   if(!ED.open||!ED.img)return;

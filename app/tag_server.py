@@ -5286,6 +5286,15 @@ def _hist_summary(ops):
         if len(bits) > 2:
             bits = bits[:2] + ["等 %d 项" % sum(1 for k in TONE_KEYS if abs(tone[k]) > 1e-4)]
         parts.append("影调色彩（" + " / ".join(bits) + "）")
+    curves = _norm_curves(ops.get("curves")) if isinstance(ops.get("curves"), dict) else None
+    if curves:
+        cbits = []
+        if curves.get("rgb"):
+            cbits.append("RGB")
+        for ch, nm in (("r", "红"), ("g", "绿"), ("b", "蓝")):
+            if curves.get(ch):
+                cbits.append(nm)
+        parts.append("曲线（" + "/".join(cbits) + "）")
     masks = ops.get("masks")
     if isinstance(masks, list) and masks:
         ml = sum(1 for m in masks if isinstance(m, dict) and m.get("kind") == "linear")
@@ -6017,6 +6026,155 @@ def _norm_tone(t):
     return out
 
 
+CURVE_CHANNELS = ("rgb", "r", "g", "b")
+
+
+def _curve_lut_pts(points):
+    """把控制点收成按 x 排序的 (0..255 -> 0..255) 查找表，单调三次 Hermite 插值。"""
+    pts = []
+    for p in (points or [])[:16]:
+        if not isinstance(p, (list, tuple)) or len(p) < 2:
+            continue
+        try:
+            x = float(p[0]); y = float(p[1])
+        except Exception:
+            continue
+        if not (math.isfinite(x) and math.isfinite(y)):
+            continue
+        pts.append((max(0.0, min(255.0, x)), max(0.0, min(255.0, y))))
+    if len(pts) < 2:
+        return None
+    pts.sort()
+    dedup = []
+    for x, y in pts:
+        if dedup and abs(dedup[-1][0] - x) < 1e-6:
+            dedup[-1] = (x, y)
+        else:
+            dedup.append((x, y))
+    if dedup[0][0] > 1e-6:
+        dedup.insert(0, (0.0, 0.0))
+    else:
+        dedup[0] = (0.0, dedup[0][1])
+    if dedup[-1][0] < 255.0 - 1e-6:
+        dedup.append((255.0, 255.0))
+    else:
+        dedup[-1] = (255.0, dedup[-1][1])
+    if len(dedup) < 2:
+        return None
+    n = len(dedup)
+    xs = [p[0] for p in dedup]; ys = [p[1] for p in dedup]
+    hs = [max(1e-6, xs[i + 1] - xs[i]) for i in range(n - 1)]
+    ds = [(ys[i + 1] - ys[i]) / hs[i] for i in range(n - 1)]
+    ms = [0.0] * n
+    ms[0] = ds[0]; ms[-1] = ds[-1]
+    for i in range(1, n - 1):
+        if ds[i - 1] * ds[i] <= 0:
+            ms[i] = 0.0
+        else:
+            w1 = 2.0 * hs[i] + hs[i - 1]
+            w2 = hs[i] + 2.0 * hs[i - 1]
+            ms[i] = (w1 + w2) / (w1 / ds[i - 1] + w2 / ds[i])
+    lut = [0] * 256
+    j = 0
+    for xi in range(256):
+        while j < n - 2 and xi > xs[j + 1]:
+            j += 1
+        h = hs[j]
+        t = max(0.0, min(1.0, (xi - xs[j]) / h))
+        t2 = t * t; t3 = t2 * t
+        h00 = 2 * t3 - 3 * t2 + 1; h10 = t3 - 2 * t2 + t
+        h01 = -2 * t3 + 3 * t2; h11 = t3 - t2
+        v = h00 * ys[j] + h10 * h * ms[j] + h01 * ys[j + 1] + h11 * h * ms[j + 1]
+        lut[xi] = int(max(0.0, min(255.0, math.floor(v + 0.5))))
+    return lut
+
+
+def _norm_curves(c):
+    """校验四通道曲线；全为默认对角线时返回 None。"""
+    if not isinstance(c, dict):
+        return None
+    out = {}
+    for ch in CURVE_CHANNELS:
+        pts = c.get(ch)
+        if not isinstance(pts, (list, tuple)) or len(pts) < 2:
+            continue
+        clean = []
+        for p in pts[:16]:
+            if not isinstance(p, (list, tuple)) or len(p) < 2:
+                continue
+            try:
+                x = float(p[0]); y = float(p[1])
+            except Exception:
+                continue
+            if math.isfinite(x) and math.isfinite(y):
+                clean.append([int(max(0, min(255, round(x)))), int(max(0, min(255, round(y))))])
+        if len(clean) < 2:
+            continue
+        clean.sort(key=lambda q: (q[0], q[1]))
+        uniq = []
+        for x, y in clean:
+            if uniq and uniq[-1][0] == x:
+                uniq[-1] = [x, y]
+            else:
+                uniq.append([x, y])
+        if uniq[0][0] != 0:
+            uniq.insert(0, [0, 0])
+        if uniq[-1][0] != 255:
+            uniq.append([255, 255])
+        if len(uniq) < 2 or all(x == y for x, y in uniq):
+            continue
+        out[ch] = uniq[:16]
+    return out or None
+
+
+def _apply_curves(im, curves):
+    """RGB 主曲线 + 红/绿/蓝分通道曲线，在光色调整之后、局部蒙版之前应用。"""
+    curves = _norm_curves(curves)
+    if not curves:
+        return im
+    try:
+        import numpy as np
+        luts = {}
+        for ch, pts in curves.items():
+            lut = _curve_lut_pts(pts)
+            if lut:
+                luts[ch] = np.array(lut, dtype=np.uint8)
+        if not luts:
+            return im
+        has_a = im.mode == "RGBA"
+        alpha = np.array(im.getchannel("A")) if has_a else None
+        arr = np.asarray(im.convert("RGB"))
+        h, w = arr.shape[:2]
+        out = np.empty((h, w, 3), dtype=np.uint8)
+        rgb_lut = luts.get("rgb"); r_lut = luts.get("r"); g_lut = luts.get("g"); b_lut = luts.get("b")
+        for y0 in range(0, h, 256):
+            y1 = min(h, y0 + 256)
+            x = arr[y0:y1]
+            copied = False
+            if rgb_lut is not None:
+                x = rgb_lut[x]; copied = True
+            if r_lut is not None:
+                if not copied:
+                    x = x.copy(); copied = True
+                x[..., 0] = r_lut[x[..., 0]]
+            if g_lut is not None:
+                if not copied:
+                    x = x.copy(); copied = True
+                x[..., 1] = g_lut[x[..., 1]]
+            if b_lut is not None:
+                if not copied:
+                    x = x.copy(); copied = True
+                x[..., 2] = b_lut[x[..., 2]]
+            out[y0:y1] = x
+        res = Image.fromarray(out, "RGB")
+        if has_a:
+            res.putalpha(Image.fromarray(alpha, "L"))
+        return res
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
 def _apply_tone_ops(im, tone):
     """全局影调/色彩：曝光、对比度、高光/阴影、白/黑色阶、色温/色调、饱和/自然饱和、清晰度、去朦胧。"""
     tone = _norm_tone(tone)
@@ -6307,8 +6465,9 @@ def _apply_edit_ops(im, ops):
     bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
     if (left, top, right, bottom) != (0, 0, wc, hc):
         im = im.crop((left, top, right, bottom))
-    # 4) 全局影调/色彩 → 局部渐变蒙版 → 污点修复/去红眼（都在成片尺寸上做）
+    # 4) 全局影调/色彩 → 曲线 → 局部渐变蒙版 → 污点修复/去红眼（都在成片尺寸上做）
     im = _apply_tone_ops(im, ops.get("tone"))
+    im = _apply_curves(im, ops.get("curves"))
     im = _apply_local_masks(im, ops.get("masks"))
     im = _apply_spot_ops(im, ops.get("spots"))
     return im
@@ -6743,6 +6902,9 @@ def _parse_edit_ops(d):
     tone = _norm_tone(d.get("tone"))
     if tone:
         ops["tone"] = tone
+    curves = _norm_curves(d.get("curves"))
+    if curves:
+        ops["curves"] = curves
     masks = d.get("masks")
     if isinstance(masks, list):
         nm = []
