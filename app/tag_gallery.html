@@ -1905,15 +1905,19 @@ body.trashview #reviewBar{display:none!important}
 /* ---------- 图片编辑弹层：裁剪 + 校正 ---------- */
 #editModal{position:fixed;inset:0;z-index:500;display:none;flex-direction:column;background:#111214;color:#e9e9ec;user-select:none;-webkit-user-select:none}
 #editModal.show{display:flex}
-.em-top{flex:none;height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#1a1b1e;border-bottom:1px solid rgba(255,255,255,.08)}
-.em-title{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
-.em-title b{font-size:14px;font-weight:600;white-space:nowrap}
-.em-title span{color:#989ca7;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(46vw,520px)}
-.em-topbtn{height:30px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#e6e8ee;font-size:12.5px;cursor:pointer;transition:background .12s,border-color .12s}
-.em-topbtn:hover{background:rgba(255,255,255,.12)}
+.em-top{flex:none;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#18191c;border-bottom:1px solid rgba(255,255,255,.08)}
+.em-title{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1;padding-left:4px}
+.em-title b{font-size:13.5px;font-weight:600;white-space:nowrap}
+.em-title span{color:#8f95a3;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(46vw,520px)}
+.em-topbtn{height:28px;padding:0 11px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e2e5ec;font-size:12px;cursor:pointer;transition:background .12s,border-color .12s}
+.em-topbtn:hover{background:rgba(255,255,255,.11)}
 .em-topbtn.primary{background:#3aa8ff;border-color:#3aa8ff;color:#04131f;font-weight:600}
 .em-topbtn.primary:hover{background:#58b6ff}
 .em-topbtn:disabled{opacity:.55;cursor:default}
+.em-viewseg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1)}
+.em-viewseg .em-topbtn{height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#aeb4c0;font-size:11.5px}
+.em-viewseg .em-topbtn:hover{background:rgba(255,255,255,.08);color:#fff}
+.em-viewseg .em-topbtn.on{background:#3aa8ff;color:#04131f;font-weight:600}
 .em-stage{position:relative;flex:1;min-height:0;display:flex;align-items:stretch;overflow:hidden;background:#111214}
 .em-view{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1b1c20 0,#0c0d0f 74%)}
 .em-loading{font-size:13px;color:#9ba0aa;letter-spacing:.02em}
@@ -1930,9 +1934,8 @@ body.trashview #reviewBar{display:none!important}
 .em-splitline::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;border:1px solid rgba(0,0,0,.28);background:rgba(255,255,255,.95) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4 2.5 8 6 12M10 4l3.5 4-3.5 4' fill='none' stroke='%23222' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat;box-shadow:0 1px 5px rgba(0,0,0,.55)}
 .em-splitline:focus{outline:none}
 .em-splitline:focus-visible::after{outline:2px solid #3aa8ff;outline-offset:1px}
-.em-iconbtn{width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
-.em-iconbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.em-topbtn.on{background:#3aa8ff;border-color:#3aa8ff;color:#04131f;font-weight:600}
+.em-iconbtn{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+.em-iconbtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .em-discard-mask{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.56)}
 .em-discard-mask.show{display:flex}
 .em-discard{width:min(360px,calc(100vw - 40px));padding:20px 20px 16px;border-radius:14px;background:#1e2024;border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 50px rgba(0,0,0,.5);color:#e9e9ec}
@@ -1981,8 +1984,50 @@ body.trashview #reviewBar{display:none!important}
 .em-guide{position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:6;cursor:crosshair;touch-action:none}
 .em-guide svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 .em-guide-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 12px;border-radius:999px;background:rgba(13,14,17,.8);border:1px solid rgba(255,255,255,.16);color:#f0f2f6;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;backdrop-filter:blur(8px)}
-/* ---------- 图片编辑器右侧光色/局部面板 ---------- */
-.em-panel{flex:none;width:296px;min-width:296px;background:#17181b;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+/* ---------- 图片编辑器左侧工具栏 + 右侧光色/局部面板 ---------- */
+.em-rail{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;box-sizing:border-box;background:#151619;border-right:1px solid rgba(255,255,255,.07);z-index:5}
+.em-railbtn{position:relative;width:44px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:9px;background:transparent;color:#8d93a1;font:inherit;font-size:10px;line-height:1;cursor:pointer;transition:background .12s,color .12s}
+.em-railbtn span{white-space:nowrap}
+.em-railbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.em-railbtn:hover{background:rgba(255,255,255,.07);color:#e8eaf0}
+.em-railbtn.on{background:rgba(58,168,255,.16);color:#9fd4ff}
+.em-railbtn.on::before{content:"";position:absolute;left:-4px;top:12px;bottom:12px;width:2px;border-radius:2px;background:#3aa8ff}
+.em-tools{flex:none;width:214px;display:flex;flex-direction:column;min-height:0;box-sizing:border-box;background:#141518;border-right:1px solid rgba(255,255,255,.07);z-index:4}
+.em-tools.collapsed{display:none}
+.em-tools-head{flex:none;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;color:#eceef3}
+.em-tools-head b{font-weight:600;letter-spacing:.02em}
+.em-tools-fold{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#8f95a3;cursor:pointer;font-size:17px;line-height:1}
+.em-tools-fold:hover{background:rgba(255,255,255,.08);color:#fff}
+.em-tools-body{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 16px;box-sizing:border-box}
+.em-tools-body::-webkit-scrollbar{width:8px}
+.em-tools-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+.em-sectlbl{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:2px 1px 7px}
+.em-sectlbl+.em-sectlbl{margin-top:12px}
+.em-toolbig{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:14px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#e6e8ee;font:inherit;font-size:12.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.em-toolbig:hover{background:rgba(255,255,255,.1)}
+.em-toolbig.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
+.em-toolbig svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.em-ratio-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.em-ratio-grid .em-chip{width:100%;height:28px;padding:0 6px}
+.em-geomgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+.em-geomgrid .em-btn{width:100%;height:34px}
+.em-tools .em-slwrap{display:flex;align-items:center;gap:6px;margin:0;width:100%}
+.em-tools .em-slwrap .em-zero{margin-left:auto}
+.em-tools #emAngle{flex:1;min-width:58px;width:auto}
+.em-tools #emAngleVal{width:42px}
+.em-tools .em-lensinfo{display:block;max-width:none;white-space:normal;word-break:break-word;font-size:11px;line-height:1.45;margin:4px 0 10px;color:#a7acb8}
+.em-tools .em-lensbtn{width:100%;height:30px;border-radius:8px;padding:0 10px}
+.em-tools .em-actions{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.em-tools .em-actions .em-lensbtn{flex:1;width:auto;min-width:0}
+.em-tools #emPerspInfo{width:auto;min-width:0;max-width:none;margin:0 0 8px}
+.em-tools #emPerspInfo:empty{display:none}
+.em-panel{flex:none;width:var(--em-panel-w,296px);min-width:252px;max-width:520px;background:#17181b;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.em-vsplit{flex:none;position:relative;width:8px;margin:0 -4px;z-index:7;cursor:ew-resize;touch-action:none}
+.em-vsplit::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.09);transition:background .12s}
+.em-vsplit::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:54px;transform:translate(-50%,-50%);border-radius:999px;box-sizing:border-box;border:1px solid rgba(255,255,255,.24);background:#2b2e35 radial-gradient(circle,rgba(255,255,255,.62) 1.1px,transparent 1.5px) center/4px 7px repeat-y;box-shadow:0 2px 8px rgba(0,0,0,.42);transition:background-color .12s,border-color .12s,height .12s}
+.em-vsplit:hover::before,.em-vsplit.drag::before,.em-vsplit:focus-visible::before{background:rgba(58,168,255,.65)}
+.em-vsplit:hover::after,.em-vsplit.drag::after,.em-vsplit:focus-visible::after{background-color:#3aa8ff;border-color:#3aa8ff;height:64px}
+.em-vsplit:focus{outline:none}
 .em-tabs{flex:none;display:flex;gap:3px;padding:9px 10px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
 .em-tab{flex:1;height:28px;border-radius:7px;border:0;background:transparent;color:#9da2ae;font-size:12px;cursor:pointer;font-family:inherit}
 .em-tab:hover{color:#e6e8ee}
@@ -2025,7 +2070,7 @@ body.trashview #reviewBar{display:none!important}
 .em-presets{display:block;margin:2px 0 3px}
 .em-preset-group{margin-bottom:5px}
 .em-preset-cat{font-size:9.5px;letter-spacing:.04em;color:#7e8491;margin:5px 1px 4px}
-.em-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.em-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
 .em-preset{position:relative;display:block;min-width:0;height:62px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
 .em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
@@ -2399,14 +2444,72 @@ body.trashview #reviewBar{display:none!important}
   <button type="button" class="em-topbtn em-iconbtn" id="emUndo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5 4 11l4.5 4.5"/><path d="M4 11h10.5a5 5 0 0 1 0 10H12"/></svg></button>
   <button type="button" class="em-topbtn em-iconbtn" id="emRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5 20 11l-4.5 4.5"/><path d="M20 11H9.5a5 5 0 0 0 0 10H12"/></svg></button>
   <div class="em-title"><b>编辑图片</b><span id="emName"></span></div>
-  <button type="button" class="em-topbtn" id="emHoldOrig" title="按住查看未调色的原图">按住看原图</button>
-  <button type="button" class="em-topbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后">分屏对比</button>
-  <span class="sp"></span>
+  <div class="em-viewseg">
+   <button type="button" class="em-topbtn" id="emHoldOrig" title="按住查看未调色的原图">按住看原图</button>
+   <button type="button" class="em-topbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后">分屏对比</button>
+  </div>
   <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）">导出…</button>
   <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数">重置</button>
   <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）">保存</button>
  </div>
  <div class="em-stage" id="emStage">
+  <nav class="em-rail" id="emRail" aria-label="编辑工具">
+   <button type="button" class="em-railbtn on" id="emRailCrop" data-tool="crop" title="裁剪与比例">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span>裁剪</span>
+   </button>
+   <button type="button" class="em-railbtn" id="emRailGeom" data-tool="geom" title="旋转、翻转与拉直">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 12a8.4 8.4 0 1 0 2.46-5.94"/><path d="M3.6 3.9v4.5h4.5"/></svg><span>校正</span>
+   </button>
+   <button type="button" class="em-railbtn" id="emRailLens" data-tool="lens" title="镜头畸变校正">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.8M12 17.6v2.8M3.6 12h2.8M17.6 12h2.8"/></svg><span>镜头</span>
+   </button>
+   <button type="button" class="em-railbtn" id="emRailPersp" data-tool="persp" title="引导线透视校正">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 20 4v16L4 17.5z"/><path d="M12 5.2v13.6M4 12h16"/></svg><span>透视</span>
+   </button>
+  </nav>
+  <aside class="em-tools" id="emTools">
+   <div class="em-tools-head"><b id="emToolsTitle">裁剪</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
+   <div class="em-tools-body">
+    <section class="em-toolsec" data-toolsec="crop">
+     <button type="button" class="em-toolbig" id="emCropBtn" title="显示或隐藏裁剪框"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span id="emCropBtnTxt">显示裁剪框</span></button>
+     <div class="em-sectlbl">画幅比例</div>
+     <div class="em-ratio-grid">
+      <button type="button" class="em-chip on" data-ratio="free">自由</button>
+      <button type="button" class="em-chip" data-ratio="orig">原比例</button>
+      <button type="button" class="em-chip" data-ratio="1:1">1:1</button>
+      <button type="button" class="em-chip" data-ratio="4:3">4:3</button>
+      <button type="button" class="em-chip" data-ratio="3:4">3:4</button>
+      <button type="button" class="em-chip" data-ratio="16:9">16:9</button>
+     </div>
+     <div class="em-hint">选比例后拖动裁剪框；自由比例可任意裁切。</div>
+    </section>
+    <section class="em-toolsec" data-toolsec="geom" style="display:none">
+     <div class="em-sectlbl">旋转与翻转</div>
+     <div class="em-geomgrid">
+      <button type="button" class="em-btn" id="emRotL" title="向左旋转 90°" aria-label="向左旋转 90°"><svg viewBox="0 0 24 24"><path d="M3.6 12a8.4 8.4 0 1 0 2.46-5.94"/><path d="M3.6 3.9v4.5h4.5"/></svg></button>
+      <button type="button" class="em-btn" id="emRotR" title="向右旋转 90°" aria-label="向右旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
+      <button type="button" class="em-btn" id="emFlipH" title="水平翻转" aria-label="水平翻转"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M9 7 4 17h5zM15 7l5 10h-5z"/></svg></button>
+      <button type="button" class="em-btn" id="emFlipV" title="垂直翻转" aria-label="垂直翻转"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 9 17 4v5zM7 15l10 5v-5z"/></svg></button>
+     </div>
+     <div class="em-sectlbl">拉直角度</div>
+     <div class="em-slwrap"><input type="range" id="emAngle" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度"></div>
+     <div class="em-slwrap" style="margin-top:7px"><input type="number" id="emAngleVal" class="em-num" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度数值"><span class="em-unit">°</span><button type="button" class="em-zero" id="emAngle0" title="角度归零">归零</button></div>
+     <div class="em-hint" style="margin-top:10px">拖动滑杆或直接输入角度（-15° ~ 15°），自动裁掉旋转后的黑边。</div>
+    </section>
+    <section class="em-toolsec" data-toolsec="lens" style="display:none">
+     <div class="em-sectlbl">镜头配置</div>
+     <div class="em-lensinfo" id="emLensInfo">识别镜头中…</div>
+     <button type="button" class="em-chip em-lensbtn" id="emLens" disabled title="镜头畸变校正">畸变校正</button>
+     <div class="em-hint" style="margin-top:10px">按 EXIF 自动识别镜头并应用镜头畸变校正，不修改原图。</div>
+    </section>
+    <section class="em-toolsec" data-toolsec="persp" style="display:none">
+     <div class="em-sectlbl">引导线透视</div>
+     <div class="em-actions"><button type="button" class="em-chip em-lensbtn" id="emPerspBtn" title="画引导线校正仰拍/俯拍透视">引导线校正</button><button type="button" class="em-zero" id="emPerspClear" style="visibility:hidden" title="清除透视引导线">清除</button></div>
+     <div class="em-hint" id="emPerspInfo"></div>
+     <div class="em-hint">在照片上拖画 2 条竖线或 2 条横线，再点「完成」应用；Esc 取消。</div>
+    </section>
+   </div>
+  </aside>
   <div class="em-view" id="emView">
    <div class="em-loading" id="emLoading">正在载入图片…</div>
    <div class="em-wrap" id="emCanvasWrap" style="display:none">
@@ -2430,6 +2533,7 @@ body.trashview #reviewBar{display:none!important}
     </div>
    </div>
   </div>
+  <div class="em-vsplit" id="emVSplit" role="separator" tabindex="0" aria-label="调整右侧面板宽度" aria-orientation="vertical" aria-valuemin="252" aria-valuemax="520" aria-valuenow="296" title="左右拖动调整调整面板宽度，双击恢复默认"></div>
   <aside class="em-panel" id="emPanel">
    <div class="em-tabs">
     <button type="button" class="em-tab on" id="emTabTone">光色</button>
@@ -2475,44 +2579,6 @@ body.trashview #reviewBar{display:none!important}
     <div id="emSpotList"></div>
    </div>
   </aside>
- </div>
- <div class="em-bottom">
-  <div class="em-group">
-   <button type="button" class="em-chip em-cropbtn" id="emCropBtn" title="点击显示裁剪框并调整裁剪；再次点击隐藏">裁剪</button>
-   <button type="button" class="em-chip on" data-ratio="free">自由</button>
-   <button type="button" class="em-chip" data-ratio="orig">原比例</button>
-   <button type="button" class="em-chip" data-ratio="1:1">1:1</button>
-   <button type="button" class="em-chip" data-ratio="4:3">4:3</button>
-   <button type="button" class="em-chip" data-ratio="3:4">3:4</button>
-   <button type="button" class="em-chip" data-ratio="16:9">16:9</button>
-  </div>
-  <span class="em-div"></span>
-  <div class="em-group">
-   <span class="em-label">校正</span>
-   <button type="button" class="em-btn" id="emRotL" title="向左旋转 90°" aria-label="向左旋转 90°"><svg viewBox="0 0 24 24"><path d="M3.6 12a8.4 8.4 0 1 0 2.46-5.94"/><path d="M3.6 3.9v4.5h4.5"/></svg></button>
-   <button type="button" class="em-btn" id="emRotR" title="向右旋转 90°" aria-label="向右旋转 90°"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
-   <button type="button" class="em-btn" id="emFlipH" title="水平翻转" aria-label="水平翻转"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M9 7 4 17h5zM15 7l5 10h-5z"/></svg></button>
-   <button type="button" class="em-btn" id="emFlipV" title="垂直翻转" aria-label="垂直翻转"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 9 17 4v5zM7 15l10 5v-5z"/></svg></button>
-   <span class="em-slwrap">
-    <span class="em-label" style="margin:0">拉直</span>
-    <input type="range" id="emAngle" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度">
-    <input type="number" id="emAngleVal" class="em-num" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度数值"><span class="em-unit">°</span>
-    <button type="button" class="em-zero" id="emAngle0" title="角度归零">归零</button>
-   </span>
-  </div>
-  <span class="em-div"></span>
-  <div class="em-group">
-   <span class="em-label">镜头</span>
-   <button type="button" class="em-chip em-lensbtn" id="emLens" disabled title="镜头畸变校正">畸变校正</button>
-   <span class="em-lensinfo" id="emLensInfo">识别镜头中…</span>
-  </div>
-  <span class="em-div"></span>
-  <div class="em-group">
-   <span class="em-label">透视</span>
-   <button type="button" class="em-chip em-lensbtn" id="emPerspBtn" title="画引导线校正仰拍/俯拍透视">引导线校正</button>
-   <button type="button" class="em-zero" id="emPerspClear" style="visibility:hidden" title="清除透视引导线">清除</button>
-   <span class="em-lensinfo" id="emPerspInfo"></span>
-  </div>
  </div>
  <div class="em-discard-mask" id="emDiscardMask" aria-hidden="true">
   <div class="em-discard" role="dialog" aria-modal="true" aria-label="未保存确认">
@@ -12049,7 +12115,7 @@ function edCurvePayload(){
 }
 const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
  tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0},curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,spotR:0.03,tab:'tone',baseCanvas:null,_previewFast:false,_thumbTimer:0,
- compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
+ compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',toolOpen:true,panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
  {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
  {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
@@ -12220,8 +12286,13 @@ function edSyncToneControls(){
 function edCancelCropMode(){
  if(!ED.cropMode)return;
  ED.cropMode=false; ED.drag=null;
- const b=$('emCropBtn'); if(b)b.classList.remove('on');
+ edSyncCropBtn();
  edPaintCrop(true);
+}
+function edSyncCropBtn(){
+ const b=$('emCropBtn'); if(!b)return;
+ b.classList.toggle('on',!!ED.cropMode);
+ const t=$('emCropBtnTxt'); if(t)t.textContent=ED.cropMode?'隐藏裁剪框':'显示裁剪框';
 }
 function edSyncLocalButtons(){
  document.querySelectorAll('#emLocalPane [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===ED.tool));
@@ -12373,6 +12444,42 @@ function edCancelTool(){
 function edPrefGet(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch(e){return def}}
 function edPrefSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 const EM_PANE_ID={tone:'emTonePane',curve:'emCurvePane',local:'emLocalPane'};
+/* ===== 编辑器布局：左侧工具栏/工具面板、右侧可调宽度调整面板 ===== */
+const EM_RAIL_TOOLS=['crop','geom','lens','persp'];
+const EM_RAIL_TITLE={crop:'裁剪',geom:'校正',lens:'镜头',persp:'透视'};
+function edClampPanelW(w){
+ const max=Math.max(252,Math.min(520,window.innerWidth-560));
+ return Math.max(252,Math.min(max,Math.round(+w||296)));
+}
+function edSetPanelWidth(w,save){
+ const m=$('editModal'); if(!m)return;
+ const v=edClampPanelW(w); ED.panelW=v;
+ m.style.setProperty('--em-panel-w',v+'px');
+ const sp=$('emVSplit'); if(sp)sp.setAttribute('aria-valuenow',String(v));
+ if(ED.open){edLayout(); if(ED.tab==='tone')edDrawHistogram();}
+ if(save!==false)edPrefSet('pw.em.panelW',v);
+}
+function edSyncTools(){
+ const tool=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
+ const open=ED.toolOpen!==false;
+ const tools=$('emTools'); if(tools)tools.classList.toggle('collapsed',!open);
+ document.querySelectorAll('#emRail .em-railbtn').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
+ document.querySelectorAll('#emTools .em-toolsec').forEach(sec=>{sec.style.display=sec.dataset.toolsec===tool?'':'none';});
+ const tt=$('emToolsTitle'); if(tt)tt.textContent=EM_RAIL_TITLE[tool]||'工具';
+ const fold=$('emToolsFold'); if(fold)fold.title=open?'收起工具面板':'展开工具面板';
+ edSyncCropBtn();
+ if(ED.open)edLayout();
+}
+function edSelectRailTool(tool){
+ if(!ED.open||!ED.img||!EM_RAIL_TOOLS.includes(tool))return;
+ if(ED.pmode&&tool!=='persp')edPerspCancel();
+ if(tool==='crop'){
+  ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
+ }else if(ED.cropMode)edCancelCropMode();
+ ED.railTool=tool; ED.toolOpen=true;
+ edPrefSet('pw.em.tool',tool); edPrefSet('pw.em.toolOpen','1');
+ edSyncTools(); edPaintCrop(); edSyncControls();
+}
 function edSaveScroll(){
  if(!ED.open)return;
  const t=ED.tab||'tone', el=$(EM_PANE_ID[t]);
@@ -12889,8 +12996,12 @@ function edDrawSpotPreview(cv){
 }
 function edDrawHistogram(){
  const cv=$('emHist'); if(!cv)return;
- const ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
- ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e0f11'; ctx.fillRect(0,0,W,H);
+ const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+ const LW=Math.max(120,Math.round(cv.clientWidth||264)), LH=Math.round(cv.clientHeight||82);
+ const W=Math.round(LW*dpr), H=Math.round(LH*dpr);
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+ const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,LW,LH); ctx.fillStyle='#0e0f11'; ctx.fillRect(0,0,LW,LH);
  const src=$('emCanvas'); if(!src||!src.width||!src.height){edSetClipInfo(0,0);return}
  try{
   const tmp=document.createElement('canvas'); tmp.width=160; tmp.height=90;
@@ -12908,8 +13019,8 @@ function edDrawHistogram(){
   const np=160*90;
   edSetClipInfo(nLo/np*100,nHi/np*100);
   let mx=1; for(let i=0;i<N;i++){if(rs[i]>mx)mx=rs[i];if(gs[i]>mx)mx=gs[i];if(bs[i]>mx)mx=bs[i];}
-  const pad=4, w=(W-pad*2)/N, hh=H-pad*2;
-  const draw=(arr,col)=>{ctx.beginPath();ctx.moveTo(pad,H-pad);for(let i=0;i<N;i++){const x=pad+i*w;const y=H-pad-Math.sqrt(arr[i]/mx)*hh;ctx.lineTo(x,y);ctx.lineTo(x+w,y);}ctx.lineTo(W-pad,H-pad);ctx.closePath();ctx.fillStyle=col;ctx.fill();};
+  const pad=4, w=(LW-pad*2)/N, hh=LH-pad*2;
+  const draw=(arr,col)=>{ctx.beginPath();ctx.moveTo(pad,LH-pad);for(let i=0;i<N;i++){const x=pad+i*w;const y=LH-pad-Math.sqrt(arr[i]/mx)*hh;ctx.lineTo(x,y);ctx.lineTo(x+w,y);}ctx.lineTo(LW-pad,LH-pad);ctx.closePath();ctx.fillStyle=col;ctx.fill();};
   ctx.globalCompositeOperation='lighter';
   draw(rs,'rgba(255,82,82,.52)'); draw(gs,'rgba(98,214,128,.5)'); draw(bs,'rgba(86,156,255,.55)');
   ctx.globalCompositeOperation='source-over';
@@ -13389,7 +13500,7 @@ function edSyncControls(){
  const ang=$('emAngle');
  if(ang && Math.abs(parseFloat(ang.value)-ED.angle)>1e-6)ang.value=String(ED.angle.toFixed(1));
  const av=$('emAngleVal'); if(av&&document.activeElement!==av)av.value=ED.angle.toFixed(1);
- const cb=$('emCropBtn'); if(cb)cb.classList.toggle('on',!!ED.cropMode);
+ const cb=$('emCropBtn'); if(cb)edSyncCropBtn();
  document.querySelectorAll('#editModal .em-chip[data-ratio]').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
  const fh=$('emFlipH'), fv=$('emFlipV');
  if(fh)fh.classList.toggle('on',!!ED.flipH);
@@ -13543,7 +13654,9 @@ function openEditor(x){
  ED.tone=edToneDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset='';
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
  const savedTab=edPrefGet('pw.em.tab','tone'); ED.tab=(savedTab==='local'||savedTab==='curve')?savedTab:'tone';
- ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
+ ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false;
+ const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.toolOpen=edPrefGet('pw.em.toolOpen','1')!=='0';
+ ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
  ED._glActive=false; if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
  ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
  document.querySelectorAll('#emPresets .em-preset .pv').forEach(pv=>{pv.style.backgroundImage='';});
@@ -13564,6 +13677,7 @@ function openEditor(x){
   ED.lensLoading=false; ED.lens=null; ED.lensReason='读取镜头配置失败'; edSyncControls();
  });
  const m=$('editModal'); m.classList.add('show'); m.setAttribute('aria-hidden','false');
+ edSetPanelWidth(edPrefGet('pw.em.panelW',296), false);
  $('emName').textContent=x.name||'';
  $('emLoading').style.display=''; $('emLoading').textContent='正在载入图片…';
  $('emCanvasWrap').style.display='none';
@@ -13572,6 +13686,7 @@ function openEditor(x){
  $('emCancel').disabled=false; $('emReset').disabled=false;
  edRenderEditorPanel();
  edSyncPresetCollapse();
+ edSyncTools();
  edSyncControls();
  edSyncHistoryButtons();
  edRestoreScroll();
@@ -13615,7 +13730,8 @@ function closeEditor(force){
  if($('exportMask'))$('exportMask').classList.remove('show');
  edPerspDrop();
  ED.lens=null; ED.lensLoading=false; ED.lensBusy=false; ED.lensReason=''; ED.dist=false; ED.corrCanvas=null;
- ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false; ED._glActive=false;
+ ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false; ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false; ED._glActive=false;
+ if($('emVSplit'))$('emVSplit').classList.remove('drag');
  edHideGl(); edPaintCompare(); edSyncHistoryButtons();
  edPaintGuide(); edPaintMasks();
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
@@ -13964,6 +14080,76 @@ async function doExportNow(){
    e.preventDefault(); ED.splitX=Math.max(.05,Math.min(.95,x)); edPaintCompare();
   });
  }
+ /* 左侧工具栏与工具面板折叠 */
+ document.querySelectorAll('#emRail .em-railbtn').forEach(b=>{
+  b.addEventListener('click',()=>{
+   if(!ED.open||!ED.img)return;
+   const tool=b.dataset.tool||'crop';
+   const cur=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
+   const open=ED.toolOpen!==false;
+   if(tool===cur){
+    if(!open){
+     ED.toolOpen=true;
+     if(tool==='crop')ED.cropMode=true;
+     edPrefSet('pw.em.toolOpen','1');
+     edSyncTools(); edPaintCrop(); edSyncControls();
+    }else if(tool==='crop'){
+     ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
+     edSyncTools(); edPaintCrop(); edSyncControls();
+    }else if(!ED.pmode){
+     ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
+    }
+   }else{
+    edSelectRailTool(tool);
+   }
+  });
+ });
+ const foldBtn=$('emToolsFold');
+ if(foldBtn)foldBtn.addEventListener('click',()=>{
+  if(ED.pmode)return;
+  ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
+ });
+ /* 右侧调整面板宽度拖拽条 */
+ const vsplit=$('emVSplit');
+ if(vsplit){
+  const widthFromEvent=e=>{
+   const st=$('emStage'); if(!st)return ED.panelW||296;
+   return st.getBoundingClientRect().right-e.clientX;
+  };
+  vsplit.addEventListener('pointerdown',e=>{
+   if(!ED.open)return;
+   e.preventDefault(); e.stopPropagation();
+   ED._panelDrag=true; vsplit.classList.add('drag');
+   try{vsplit.setPointerCapture(e.pointerId)}catch(_){}
+   edSetPanelWidth(widthFromEvent(e), false);
+  });
+  vsplit.addEventListener('pointermove',e=>{
+   if(!ED._panelDrag)return;
+   e.preventDefault(); edSetPanelWidth(widthFromEvent(e), false);
+  });
+  const endPanelDrag=e=>{
+   if(!ED._panelDrag)return;
+   ED._panelDrag=false; vsplit.classList.remove('drag');
+   try{vsplit.releasePointerCapture(e.pointerId)}catch(_){}
+   edSetPanelWidth(ED.panelW||296, true);
+  };
+  vsplit.addEventListener('pointerup',endPanelDrag);
+  vsplit.addEventListener('pointercancel',endPanelDrag);
+  vsplit.addEventListener('lostpointercapture',()=>{
+   if(!ED._panelDrag)return;
+   ED._panelDrag=false; vsplit.classList.remove('drag');
+   edSetPanelWidth(ED.panelW||296, true);
+  });
+  vsplit.addEventListener('dblclick',e=>{e.preventDefault(); if(!ED.open)return; edSetPanelWidth(296, true);});
+  vsplit.addEventListener('keydown',e=>{
+   if(!ED.open)return;
+   const step=e.shiftKey?8:24; let w=ED.panelW||296;
+   if(e.key==='ArrowLeft')w+=step; else if(e.key==='ArrowRight')w-=step; else if(e.key==='Home')w=252; else if(e.key==='End')w=520; else return;
+   e.preventDefault(); edSetPanelWidth(w, true);
+  });
+ }
+ edSetPanelWidth(edPrefGet('pw.em.panelW',296), false);
+ edSyncTools();
  $('emDiscardStay').onclick=()=>edHideDiscard();
  $('emDiscardGo').onclick=()=>{edHideDiscard();closeEditor(true);};
  $('emDiscardMask').addEventListener('pointerdown',e=>{if(e.target===$('emDiscardMask'))edHideDiscard();});
@@ -14310,7 +14496,7 @@ async function doExportNow(){
   guideEl.addEventListener('lostpointercapture',()=>{ED.pdrag=null;guideEl.style.cursor='crosshair';});
  }
 })();
-window.addEventListener('resize',()=>{if(ED.open&&ED.img)edLayout()});
+window.addEventListener('resize',()=>{if(ED.open)edSetPanelWidth(ED.panelW||296,false);});
 
 initLeftTabs();
 bootLoad();
