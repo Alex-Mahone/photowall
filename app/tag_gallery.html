@@ -1799,16 +1799,18 @@ body.trashview #reviewBar{display:none!important}
   text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 .tw-item:hover .tw-n{opacity:1}
 /* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动效」控制）：
-   和主页删除的「黄黑条纹吞图」刻意区分：回收站里的图沿斜向波浪依次轻轻弹一下，
-   再缩小、旋转消失。只动 transform / opacity（合成层属性），不用 filter 模糊，
-   避免多张缩略图同时重算滤镜导致卡顿；--td 为错开延迟，--tr 为交替旋转角。 */
-.more-motion .tw-grid.emptying .tw-item{pointer-events:none;transform-origin:50% 50%;
-  animation:twEmpty 520ms cubic-bezier(.32,0,.67,0) var(--td,0ms) both}
-.more-motion .tw-grid.emptying .tw-item .tw-n{opacity:0;transition:none}
-@keyframes twEmpty{
-  0%{opacity:1;transform:translate3d(0,0,0) scale(1) rotate(0deg)}
-  16%{opacity:1;transform:translate3d(0,0,0) scale(1.035) rotate(0deg)}
-  100%{opacity:0;transform:translate3d(0,-14px,0) scale(.16) rotate(var(--tr,0deg))}
+   整页动画，不给每张缩略图单独做动画——整个「最近删除」页面作为一块
+   轻轻上移、缩小并淡出，内容换成空态后再整体淡入。只动 transform/opacity。 */
+.more-motion #trashView.emptying{pointer-events:none;transform-origin:50% 35%;
+  animation:trashPageOut 360ms cubic-bezier(.32,0,.67,1) both}
+.more-motion #trashView.cleared-enter{animation:trashPageIn 280ms cubic-bezier(.2,.75,.3,1) both}
+@keyframes trashPageOut{
+  0%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+  100%{opacity:0;transform:translate3d(0,-16px,0) scale(.985)}
+}
+@keyframes trashPageIn{
+  0%{opacity:0;transform:translate3d(0,10px,0) scale(.995)}
+  100%{opacity:1;transform:none}
 }
 .more-motion .tw-grid .desc{animation:twDescIn .34s cubic-bezier(.2,.75,.3,1) both}
 @keyframes twDescIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -2760,7 +2762,7 @@ body.emdrag *{cursor:col-resize!important}
   <div class="set-item">
     <span class="title">更多动效</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除 / 清空回收站动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
-    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时缩略图会沿斜向波浪依次轻轻弹起、缩小旋转消失（不使用警示条纹）。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
+    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时整个回收站页面会整体上移淡出，内容清空后再淡入空状态。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
   </div>
   <div class="set-item">
     <span class="title">显示隐藏图片</span>
@@ -11709,6 +11711,7 @@ function trashLeave(){
  if(!TRASH_ON)return;
  TRASH_ON=false;TW_DEMO=false;
  if(typeof closeTrashLb==='function')closeTrashLb();
+ const page=$('trashView');if(page)page.classList.remove('emptying','cleared-enter');
  document.body.classList.remove('trashview');
  const b=$('btnTrashEntry');if(b)b.classList.remove('on');
  updateScopeInfo();
@@ -11783,6 +11786,7 @@ async function loadTrash(){
 function paintTrashWall(){
  const box=$('twGrid');if(!box)return;
  box.classList.remove('emptying');
+ const page=$('trashView');if(page)page.classList.remove('emptying');
  box.replaceChildren();
  if(!TW_ITEMS.length){
   const p=document.createElement('div');p.className='desc';
@@ -11865,29 +11869,27 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();trashNav(-1);return}
 },true);
 $('tvRefresh').onclick=()=>{TW_DEMO=false;loadTrash()};
-/* 清空回收站的退场动画：返回 Promise，播放完（或未开更多动效时立即）resolve。
+/* 清空回收站的整页退场动画：返回 Promise，页面淡出完（或未开更多动效时立即）resolve。
    是否播放只看设置「更多动效」开关，不跟随系统 prefers-reduced-motion
    （本机系统设置会让 Edge/WebView2 返回 reduce，导致开了开关也看不到动画）。 */
+let trashEnterTimer=null;
 function playTrashEmptyAnim(){
  return new Promise(resolve=>{
-  const box=$('twGrid');
-  if(!box||!document.documentElement.classList.contains('more-motion')){resolve();return}
-  const items=[...box.querySelectorAll('.tw-item')];
-  if(!items.length){resolve();return}
-  /* 按行列错开成斜向波浪：同一行从左到右，下一行晚半拍，总延迟封顶 420ms */
-  const w=items[0].getBoundingClientRect().width||180;
-  const gap=parseFloat(getComputedStyle(box).columnGap)||6;
-  const cols=Math.max(1,Math.round((box.clientWidth+gap)/(w+gap)));
-  let maxDelay=0;
-  items.forEach((el,i)=>{
-   const d=Math.min(420,Math.floor(i/cols)*45+(i%cols)*14);
-   maxDelay=Math.max(maxDelay,d);
-   el.style.setProperty('--td',d+'ms');
-   el.style.setProperty('--tr',((i+Math.floor(i/cols))%2?1:-1)*(3+(i%3))+'deg');
-  });
-  box.classList.add('emptying');
-  setTimeout(resolve,520+maxDelay+30);
+  const page=$('trashView');
+  if(!page||!document.documentElement.classList.contains('more-motion')){resolve();return}
+  page.classList.remove('cleared-enter');
+  page.classList.add('emptying');
+  setTimeout(resolve,360);
  });
+}
+function animateTrashEnter(){
+ const page=$('trashView');if(!page)return;
+ clearTimeout(trashEnterTimer);
+ page.classList.remove('emptying','cleared-enter');
+ if(!document.documentElement.classList.contains('more-motion'))return;
+ void page.offsetWidth;
+ page.classList.add('cleared-enter');
+ trashEnterTimer=setTimeout(()=>page.classList.remove('cleared-enter'),300);
 }
 $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
@@ -11909,6 +11911,7 @@ $('tvEmpty').onclick=async()=>{
     paintTrashWall();
     const d=$('twGrid').querySelector('.desc');
     if(d)d.textContent='测试样例已清空。点「刷新」或离开回收站恢复真实列表；也可以在开发者面板再次点「给测试样例」。';
+    animateTrashEnter();
     toast('已清空 '+demoN+' 个测试样例');
     return;
    }
@@ -11919,9 +11922,9 @@ $('tvEmpty').onclick=async()=>{
     toast('已清空 '+((r.purged||[]).length)+' 个');
     closeTrashLb();
     await loadTrash();
+    animateTrashEnter();
    }else{
-    const box=$('twGrid');
-    if(box){box.classList.remove('emptying');box.querySelectorAll('.tw-item').forEach(el=>{el.style.removeProperty('--td');el.style.removeProperty('--tr')})};
+    const page=$('trashView');if(page)page.classList.remove('emptying');
     toast('清空失败：'+((r&&r.error)||'未知错误'));
    }
   }
