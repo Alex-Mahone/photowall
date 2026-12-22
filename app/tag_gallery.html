@@ -1799,18 +1799,17 @@ body.trashview #reviewBar{display:none!important}
   text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 .tw-item:hover .tw-n{opacity:1}
 /* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动效」控制）：
-   和主页删除的「黄黑条纹吞图」刻意区分：回收站里的图先轻轻弹一下，
-   再沿斜向波浪依次缩小、旋转、模糊消失，像整面纸片被清走。
-   --td 为逐格错开延迟，--tr 为每格交替的小角度旋转。 */
+   和主页删除的「黄黑条纹吞图」刻意区分：回收站里的图沿斜向波浪依次轻轻弹一下，
+   再缩小、旋转消失。只动 transform / opacity（合成层属性），不用 filter 模糊，
+   避免多张缩略图同时重算滤镜导致卡顿；--td 为错开延迟，--tr 为交替旋转角。 */
 .more-motion .tw-grid.emptying .tw-item{pointer-events:none;transform-origin:50% 50%;
-  animation:twEmpty 560ms cubic-bezier(.32,0,.67,0) var(--td,0ms) both}
-.more-motion .tw-grid.emptying .tw-item .tw-n{animation:twEmptyLabel 180ms ease var(--td,0ms) both}
+  animation:twEmpty 520ms cubic-bezier(.32,0,.67,0) var(--td,0ms) both}
+.more-motion .tw-grid.emptying .tw-item .tw-n{opacity:0;transition:none}
 @keyframes twEmpty{
-  0%{opacity:1;transform:none;filter:none}
-  18%{opacity:1;transform:scale(1.035);filter:brightness(1.05)}
-  100%{opacity:0;transform:translateY(-14px) scale(.16) rotate(var(--tr,0deg));filter:blur(3px)}
+  0%{opacity:1;transform:translate3d(0,0,0) scale(1) rotate(0deg)}
+  16%{opacity:1;transform:translate3d(0,0,0) scale(1.035) rotate(0deg)}
+  100%{opacity:0;transform:translate3d(0,-14px,0) scale(.16) rotate(var(--tr,0deg))}
 }
-@keyframes twEmptyLabel{0%{opacity:0}35%{opacity:1}100%{opacity:0}}
 .more-motion .tw-grid .desc{animation:twDescIn .34s cubic-bezier(.2,.75,.3,1) both}
 @keyframes twDescIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* 回收站的大图：只有还原 / 彻底删除，没有打星打标那套 */
@@ -11834,7 +11833,7 @@ function playTrashEmptyAnim(){
    el.style.setProperty('--tr',((i+Math.floor(i/cols))%2?1:-1)*(3+(i%3))+'deg');
   });
   box.classList.add('emptying');
-  setTimeout(resolve,560+maxDelay+30);
+  setTimeout(resolve,520+maxDelay+30);
  });
 }
 $('tvEmpty').onclick=async()=>{
