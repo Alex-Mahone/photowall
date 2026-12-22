@@ -286,6 +286,9 @@ html.notagbar .chips-row{display:none}
   .more-motion .card.sel .ph::before{animation:none}
   .more-motion .card.deleting,.more-motion .card.deleting .ph::before,
   .more-motion .card.deleting img{animation:none}
+  .more-motion .tw-grid.emptying .tw-item,.more-motion .tw-grid.emptying .tw-item::before,
+  .more-motion .tw-grid.emptying .tw-item img,.more-motion .tw-grid.emptying .tw-item .tw-n,
+  .more-motion .tw-grid .desc{animation:none}
   .more-motion .card,.more-motion .dayband{transition:none}}
 /* 回到顶部：滚过一屏多才浮出来 */
 .totop{position:fixed;right:20px;bottom:24px;z-index:39;width:42px;height:42px;box-sizing:border-box;
@@ -1807,6 +1810,20 @@ body.trashview #reviewBar{display:none!important}
   background:linear-gradient(transparent,rgba(0,0,0,.66));white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 .tw-item:hover .tw-n{opacity:1}
+/* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动画」控制）：
+   黄黑警示斜条纹先铺满格子，图片从四边被条纹吞掉，整格随后轻微缩小淡出；
+   --td 为逐格错开延迟，形成扫过整面回收站的波浪。 */
+.more-motion .tw-grid.emptying .tw-item{pointer-events:none;animation:twEmpty 620ms cubic-bezier(.4,0,.2,1) var(--td,0ms) both}
+.more-motion .tw-grid.emptying .tw-item::before{content:"";position:absolute;inset:-20px;z-index:0;
+  background-image:repeating-linear-gradient(-45deg,var(--warn1) 0 6px,var(--warn2) 6px 12px);
+  background-size:17px 17px;will-change:transform;animation:selStripe .5s linear infinite}
+.more-motion .tw-grid.emptying .tw-item img{position:relative;z-index:1;
+  animation:twEmptyImg 380ms cubic-bezier(.55,0,.6,.2) var(--td,0ms) both}
+.more-motion .tw-grid.emptying .tw-item .tw-n{z-index:2;animation:delFade 160ms ease var(--td,0ms) both}
+@keyframes twEmptyImg{0%,18%{clip-path:inset(0 round 8px)}100%{clip-path:inset(50% round 3px)}}
+@keyframes twEmpty{0%,78%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}
+.more-motion .tw-grid .desc{animation:twDescIn .34s cubic-bezier(.2,.75,.3,1) both}
+@keyframes twDescIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* 回收站的大图：只有还原 / 彻底删除，没有打星打标那套 */
 #tlb{position:fixed;inset:0;z-index:150;display:none;background:rgba(10,10,10,.95)}
 #tlb.show{display:flex;align-items:center;justify-content:center}
@@ -2754,8 +2771,8 @@ body.emdrag *{cursor:col-resize!important}
   </div>
   <div class="set-item">
     <span class="title">更多动效</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除覆盖动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
-    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位。关闭则回到静止的蓝灰色边框，删除直接消失（不做动画）。</div>
+    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除 / 清空回收站动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
+    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时条纹会逐格扫过、吞掉缩略图后退场。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
   </div>
   <div class="set-item">
     <span class="title">显示隐藏图片</span>
@@ -11735,6 +11752,7 @@ async function loadTrash(){
 }
 function paintTrashWall(){
  const box=$('twGrid');if(!box)return;
+ box.classList.remove('emptying');
  box.replaceChildren();
  if(!TW_ITEMS.length){
   const p=document.createElement('div');p.className='desc';
@@ -11808,16 +11826,40 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();trashNav(-1);return}
 },true);
 $('tvRefresh').onclick=()=>loadTrash();
+/* 清空回收站的退场动画：返回 Promise，播放完（或未开更多动画时立即）resolve。
+   关掉「更多动画」或系统要求减少动态时不做任何延迟，直接清空。 */
+function playTrashEmptyAnim(){
+ return new Promise(resolve=>{
+  const box=$('twGrid');
+  if(!box||!document.documentElement.classList.contains('more-motion')||
+     (window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){resolve();return}
+  const items=[...box.querySelectorAll('.tw-item')];
+  if(!items.length){resolve();return}
+  let maxDelay=0;
+  items.forEach((el,i)=>{const d=Math.min(380,i*18);maxDelay=Math.max(maxDelay,d);el.style.setProperty('--td',d+'ms')});
+  box.classList.add('emptying');
+  setTimeout(resolve,620+maxDelay+30);
+ });
+}
 $('tvEmpty').onclick=async()=>{
  const b=$('tvEmpty');if(b.disabled)return;
  b.disabled=true;let oldLabel='';
  try{
   if(await confirmDelete('清空回收站？\n\n里面的文件会全部送进 Windows 回收站，标签也一起丢掉。',1,{anchor:$('tvEmpty'),okText:'确认清空'})){
    oldLabel=b.textContent;b.textContent='清空中…';
-   const r=await postJson('/api/trash',{action:'empty'});
-   toast('已清空 '+((r.purged||[]).length)+' 个');
-   closeTrashLb();
-   await loadTrash();
+   const anim=playTrashEmptyAnim();
+   let r=null;
+   try{r=await postJson('/api/trash',{action:'empty'});}catch(e){r={ok:false,error:String(e&&e.message||e)}}
+   await anim;
+   if(r&&r.ok){
+    toast('已清空 '+((r.purged||[]).length)+' 个');
+    closeTrashLb();
+    await loadTrash();
+   }else{
+    const box=$('twGrid');
+    if(box){box.classList.remove('emptying');box.querySelectorAll('.tw-item').forEach(el=>el.style.removeProperty('--td'))}
+    toast('清空失败：'+((r&&r.error)||'未知错误'));
+   }
   }
  }finally{b.disabled=false;if(oldLabel)b.textContent=oldLabel}
 };
