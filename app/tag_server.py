@@ -6383,8 +6383,8 @@ def _apply_hsl_grade(im, hsl, grade):
                    "aqua": 180.0, "blue": 240.0, "purple": 270.0, "magenta": 320.0}
         do_hsl = bool(nh)
         do_grade = bool(ng)
-        bands = [(centers[b], nh[b]["h"] / 100.0, nh[b]["s"] / 100.0, nh[b]["l"] / 100.0) for b in nh]
-        gr = [(ng[z]["h"], ng[z]["s"] / 100.0) for z in GRADE_ZONES if z in ng]
+        bands = [(centers[b], nh[b]["h"] / 100.0, nh[b]["s"] / 100.0, nh[b]["l"] / 100.0) for b in nh] if do_hsl else []
+        gr = [(ng[z]["h"], ng[z]["s"] / 100.0) for z in GRADE_ZONES if z in ng] if do_grade else []
         for y0 in range(0, h, 160):
             y1 = min(h, y0 + 160)
             x = arr[y0:y1].astype(np.float32) / 255.0
