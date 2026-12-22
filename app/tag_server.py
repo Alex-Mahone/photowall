@@ -34,14 +34,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.dirname(HERE)
 # 版本号唯一来源：窗口标题、页面角标、打包 exe 属性都以这里为准，
 # 免得几处各写一遍然后对不上（v1.0 / v1.01 混着跑过）。
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 sys.path.insert(0, os.path.join(WS, ".deps"))
 try:
     import pillow_heif
     pillow_heif.register_heif_opener()
 except Exception:
     pass
-from PIL import Image, ImageOps, ImageDraw, ImageFile, ExifTags
+from PIL import Image, ImageOps, ImageDraw, ImageFile, ExifTags, ImageFilter, ImageFont
 try:
     import segno
 except Exception:
@@ -5272,6 +5272,42 @@ def _hist_summary(ops):
             parts.append("拉直 %+.1f°" % ang)
     except Exception:
         pass
+    tone = _norm_tone(ops.get("tone")) if isinstance(ops.get("tone"), dict) else None
+    if tone:
+        bits = []
+        if abs(tone["exp"]) > 1e-4:
+            bits.append("曝光 %+.2fEV" % tone["exp"])
+        if abs(tone["con"]) > 1e-4:
+            bits.append("对比 %+d" % round(tone["con"]))
+        if abs(tone["temp"]) > 1e-4:
+            bits.append("色温 %+d" % round(tone["temp"]))
+        if abs(tone["sat"]) > 1e-4:
+            bits.append("饱和 %+d" % round(tone["sat"]))
+        if len(bits) > 2:
+            bits = bits[:2] + ["等 %d 项" % sum(1 for k in TONE_KEYS if abs(tone[k]) > 1e-4)]
+        parts.append("影调色彩（" + " / ".join(bits) + "）")
+    masks = ops.get("masks")
+    if isinstance(masks, list) and masks:
+        ml = sum(1 for m in masks if isinstance(m, dict) and m.get("kind") == "linear")
+        mr = sum(1 for m in masks if isinstance(m, dict) and m.get("kind") == "radial")
+        mb = []
+        if ml:
+            mb.append("%d 渐变" % ml)
+        if mr:
+            mb.append("%d 径向" % mr)
+        if mb:
+            parts.append("局部调整（" + " + ".join(mb) + "）")
+    spots = ops.get("spots")
+    if isinstance(spots, list) and spots:
+        sh = sum(1 for s in spots if isinstance(s, dict) and str(s.get("mode") or "heal") != "red")
+        sr = sum(1 for s in spots if isinstance(s, dict) and str(s.get("mode") or "heal") == "red")
+        sb = []
+        if sh:
+            sb.append("修复 %d 处" % sh)
+        if sr:
+            sb.append("去红眼 %d 处" % sr)
+        if sb:
+            parts.append(" / ".join(sb))
     crop = ops.get("crop") or {}
     try:
         cx, cy = float(crop.get("x", 0)), float(crop.get("y", 0))
@@ -5955,6 +5991,263 @@ def _apply_perspective_correction(im, persp):
         return im
 
 
+TONE_KEYS = ("exp", "con", "hi", "sh", "wh", "bl", "temp", "tint", "sat", "vib", "clar", "dehaze")
+_TONE_RANGE = {"exp": (-2.0, 2.0), "con": (-100.0, 100.0), "hi": (-100.0, 100.0), "sh": (-100.0, 100.0),
+               "wh": (-100.0, 100.0), "bl": (-100.0, 100.0), "temp": (-100.0, 100.0), "tint": (-100.0, 100.0),
+               "sat": (-100.0, 100.0), "vib": (-100.0, 100.0), "clar": (-100.0, 100.0), "dehaze": (-100.0, 100.0)}
+
+
+def _norm_tone(t):
+    """把前端影调/色彩参数收进固定范围，全 0 时返回 None。"""
+    if not isinstance(t, dict):
+        return None
+    out = {}
+    for k in TONE_KEYS:
+        try:
+            v = float(t.get(k) or 0)
+        except Exception:
+            v = 0.0
+        if not math.isfinite(v):
+            v = 0.0
+        lo, hi = _TONE_RANGE[k]
+        v = max(lo, min(hi, v))
+        out[k] = round(v, 4)
+    if all(abs(v) < 1e-4 for v in out.values()):
+        return None
+    return out
+
+
+def _apply_tone_ops(im, tone):
+    """全局影调/色彩：曝光、对比度、高光/阴影、白/黑色阶、色温/色调、饱和/自然饱和、清晰度、去朦胧。"""
+    tone = _norm_tone(tone)
+    if not tone:
+        return im
+    try:
+        import numpy as np
+        has_a = im.mode == "RGBA"
+        alpha = None
+        if has_a:
+            alpha = np.array(im.getchannel("A"))
+        rgb_im = im.convert("RGB")
+        w, h = rgb_im.size
+        arr = np.asarray(rgb_im)
+        out = np.empty((h, w, 3), dtype=np.uint8)
+        exp = tone["exp"]; con = tone["con"] / 100.0
+        hi = tone["hi"] / 100.0; sh = tone["sh"] / 100.0
+        wh = tone["wh"] / 100.0; bl = tone["bl"] / 100.0
+        temp = tone["temp"] / 100.0; tint = tone["tint"] / 100.0
+        sat = tone["sat"] / 100.0; vib = tone["vib"] / 100.0
+        clar = tone["clar"] / 100.0; dehaze = tone["dehaze"] / 100.0
+        blur_l = dark = None
+        if abs(clar) > 1e-4 or abs(dehaze) > 1e-4:
+            sm = rgb_im.copy()
+            sm.thumbnail((512, 512), Image.Resampling.BILINEAR)
+            bs = sm.filter(ImageFilter.GaussianBlur(2.2))
+            blur_l = np.asarray(bs.convert("L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+            dc_s = np.asarray(bs, dtype=np.float32).min(axis=2) / 255.0
+            dark = np.asarray(Image.fromarray((dc_s * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BILINEAR),
+                              dtype=np.float32) / 255.0
+        gains = (1.0 + 0.28 * temp + 0.10 * tint,
+                 1.0 + 0.04 * temp - 0.22 * tint,
+                 1.0 - 0.28 * temp + 0.10 * tint)
+        do_wb = abs(temp) > 1e-4 or abs(tint) > 1e-4
+        do_ev = abs(exp) > 1e-4
+        do_con = abs(con) > 1e-4
+        do_hs = any(abs(v) > 1e-4 for v in (hi, sh, wh, bl))
+        do_sv = abs(sat) > 1e-4 or abs(vib) > 1e-4
+        do_clar = abs(clar) > 1e-4
+        do_dh = abs(dehaze) > 1e-4
+        tile = 160
+        for y0 in range(0, h, tile):
+            y1 = min(h, y0 + tile)
+            x = arr[y0:y1].astype(np.float32) / 255.0
+            if do_wb:
+                x = x * np.array(gains, dtype=np.float32)
+            if do_ev:
+                x = x * (2.0 ** exp)
+            if do_con:
+                x = 0.5 + (x - 0.5) * (1.0 + 0.75 * con)
+            x = np.clip(x, 0.0, 1.0)
+            if do_hs:
+                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                delta = np.zeros_like(L)
+                if abs(hi) > 1e-4:
+                    t = np.clip((L - 0.55) / 0.45, 0.0, 1.0); wgt = t * t * (3 - 2 * t)
+                    delta += hi * 0.30 * wgt * (1.0 - 0.5 * L)
+                if abs(sh) > 1e-4:
+                    t = np.clip(L / 0.50, 0.0, 1.0); wgt = 1.0 - t * t * (3 - 2 * t)
+                    delta += sh * 0.30 * wgt * (0.25 + 0.75 * (1.0 - L))
+                if abs(wh) > 1e-4:
+                    t = np.clip((L - 0.65) / 0.35, 0.0, 1.0); wgt = t * t * (3 - 2 * t)
+                    delta += wh * 0.28 * wgt
+                if abs(bl) > 1e-4:
+                    t = np.clip(L / 0.35, 0.0, 1.0); wgt = 1.0 - t * t * (3 - 2 * t)
+                    delta += bl * 0.28 * wgt
+                x = x + delta[..., None]
+            if do_sv:
+                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                c = np.clip(x, 0.0, 1.0)
+                mx = c.max(axis=2); mn = c.min(axis=2)
+                cur_sat = np.where(mx > 1e-4, (mx - mn) / np.maximum(mx, 1e-4), 0.0)
+                fac = np.clip(1.0 + 0.85 * sat + 0.90 * vib * (1.0 - cur_sat), 0.0, 3.0)
+                x = L[..., None] + (x - L[..., None]) * fac[..., None]
+            if do_clar:
+                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                x = x + ((L - blur_l[y0:y1]) * clar * 0.90)[..., None]
+            if do_dh:
+                dk = dark[y0:y1, :, None]
+                if dehaze > 0:
+                    k = np.clip(dehaze * 0.75 * dk, 0.0, 0.70)
+                    x = (x - k) / (1.0 - k)
+                else:
+                    x = x * (1.0 + dehaze * 0.40) + (-dehaze) * 0.10
+            out[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
+        res = Image.fromarray(out, "RGB")
+        if has_a:
+            res.putalpha(Image.fromarray(alpha, "L"))
+        return res
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
+def _smoothstep_np(edge0, edge1, x):
+    import numpy as np
+    t = np.clip((x - edge0) / max(1e-6, edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _apply_local_masks(im, masks):
+    """线性渐变 / 径向渐变的局部曝光、色温、饱和度调整（坐标相对裁剪后的成片）。"""
+    if not isinstance(masks, list) or not masks:
+        return im
+    try:
+        import numpy as np
+        has_a = im.mode == "RGBA"
+        alpha = np.array(im.getchannel("A")) if has_a else None
+        arr = np.asarray(im.convert("RGB")).copy()
+        h, w = arr.shape[:2]
+        yy = (np.arange(h, dtype=np.float32) + 0.5) / max(1, h)
+        xx = (np.arange(w, dtype=np.float32) + 0.5) / max(1, w)
+        for m in masks[:8]:
+            if not isinstance(m, dict):
+                continue
+            kind = m.get("kind")
+            try:
+                ev = max(-2.0, min(2.0, float(m.get("exp") or 0)))
+                mt = max(-100.0, min(100.0, float(m.get("temp") or 0))) / 100.0
+                ms = max(-100.0, min(100.0, float(m.get("sat") or 0))) / 100.0
+            except Exception:
+                continue
+            if abs(ev) < 1e-4 and abs(mt) < 1e-4 and abs(ms) < 1e-4:
+                continue
+            if kind == "linear":
+                try:
+                    ax = max(0.0, min(1.0, float(m.get("x1")))); ay = max(0.0, min(1.0, float(m.get("y1"))))
+                    bx = max(0.0, min(1.0, float(m.get("x2")))); by = max(0.0, min(1.0, float(m.get("y2"))))
+                except Exception:
+                    continue
+                dx = bx - ax; dy = by - ay; den = dx * dx + dy * dy
+                if den < 1e-8:
+                    continue
+            elif kind == "radial":
+                try:
+                    cx = max(0.0, min(1.0, float(m.get("cx")))); cy = max(0.0, min(1.0, float(m.get("cy"))))
+                    rx = max(0.004, min(1.0, float(m.get("rx")))); ry = max(0.004, min(1.0, float(m.get("ry"))))
+                except Exception:
+                    continue
+                feather = max(0.02, min(1.0, float(m.get("feather") or 0.35)))
+                rxi = max(0.01, 1.0 - feather)
+            else:
+                continue
+            tile = 160
+            for y0 in range(0, h, tile):
+                y1 = min(h, y0 + tile)
+                Y = yy[y0:y1, None]
+                X = xx[None, :]
+                if kind == "linear":
+                    t = np.clip(((X - ax) * dx + (Y - ay) * dy) / den, 0.0, 1.0)
+                    mask = t * t * (3.0 - 2.0 * t)
+                else:
+                    d = np.sqrt(((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2)
+                    mask = 1.0 - _smoothstep_np(rxi, 1.0, d)
+                x = arr[y0:y1].astype(np.float32) / 255.0
+                if abs(ev) > 1e-4:
+                    x = x * (2.0 ** (ev * mask))[..., None]
+                if abs(mt) > 1e-4:
+                    g = np.array((1.0 + 0.28 * mt, 1.0 + 0.04 * mt, 1.0 - 0.28 * mt), dtype=np.float32)
+                    x = x * (1.0 + (g - 1.0)[None, None, :] * mask[..., None])
+                if abs(ms) > 1e-4:
+                    L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                    fac = np.clip(1.0 + 0.85 * ms * mask, 0.0, 3.0)
+                    x = L[..., None] + (x - L[..., None]) * fac[..., None]
+                arr[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
+        res = Image.fromarray(arr, "RGB")
+        if has_a:
+            res.putalpha(Image.fromarray(alpha, "L"))
+        return res
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
+def _apply_spot_ops(im, spots):
+    """污点修复（邻域扩散填补）与去红眼；坐标是裁剪后成片的归一化坐标。"""
+    if not isinstance(spots, list) or not spots:
+        return im
+    try:
+        import numpy as np
+        arr = np.array(im)
+        h, w = arr.shape[:2]
+        for s in spots[:40]:
+            if not isinstance(s, dict):
+                continue
+            try:
+                sx = max(0.0, min(1.0, float(s.get("x")))); sy = max(0.0, min(1.0, float(s.get("y"))))
+                sr = max(0.003, min(0.25, float(s.get("r") or 0.03)))
+            except Exception:
+                continue
+            mode = "red" if str(s.get("mode") or "heal") == "red" else "heal"
+            px, py = sx * w, sy * h
+            rad = max(2.0, min(240.0, sr * min(w, h)))
+            x0 = max(0, int(px - rad * 1.7)); x1 = min(w, int(px + rad * 1.7) + 1)
+            y0 = max(0, int(py - rad * 1.7)); y1 = min(h, int(py + rad * 1.7) + 1)
+            if x1 - x0 < 2 or y1 - y0 < 2:
+                continue
+            gy, gx = np.mgrid[y0:y1, x0:x1]
+            dist = np.hypot(gx - px, gy - py)
+            disk = dist <= rad
+            if not disk.any():
+                continue
+            patch = arr[y0:y1, x0:x1, :3].astype(np.float32)
+            if mode == "red":
+                rm = disk & (patch[..., 0] > patch[..., 1] * 1.25) & (patch[..., 0] > patch[..., 2] * 1.25) & (patch[..., 0] > 55)
+                if rm.any():
+                    neutral = (patch[..., 1] + patch[..., 2]) * 0.42
+                    patch[..., 0] = np.where(rm, neutral, patch[..., 0])
+                    patch[..., 1] = np.where(rm, patch[..., 1] * 0.78, patch[..., 1])
+                    patch[..., 2] = np.where(rm, patch[..., 2] * 0.78, patch[..., 2])
+                    arr[y0:y1, x0:x1, :3] = np.clip(patch + 0.5, 0, 255).astype(np.uint8)
+                continue
+            p = patch.copy()
+            inn = dist <= rad * 0.96
+            ring = (dist > rad * 1.02) & (dist <= rad * 1.65)
+            if ring.any():
+                p[inn] = patch[ring].mean(axis=0)
+            iters = max(12, min(80, int(rad * 1.2)))
+            for _ in range(iters):
+                nb = (np.roll(p, 1, 0) + np.roll(p, -1, 0) + np.roll(p, 1, 1) + np.roll(p, -1, 1)) * 0.25
+                p[inn] = nb[inn]
+            a = np.clip((rad - dist) / max(1.0, rad * 0.35), 0.0, 1.0)
+            a = a * a * (3.0 - 2.0 * a)
+            blended = patch * (1.0 - a[..., None]) + p * a[..., None]
+            arr[y0:y1, x0:x1, :3] = np.clip(blended + 0.5, 0, 255).astype(np.uint8)
+        return Image.fromarray(arr, im.mode)
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
 def _apply_edit_ops(im, ops):
     """把一组归一化编辑参数作用到已摆正、已转成 RGB/RGBA 的图片上。"""
     ops = ops if isinstance(ops, dict) else {}
@@ -6014,6 +6307,10 @@ def _apply_edit_ops(im, ops):
     bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
     if (left, top, right, bottom) != (0, 0, wc, hc):
         im = im.crop((left, top, right, bottom))
+    # 4) 全局影调/色彩 → 局部渐变蒙版 → 污点修复/去红眼（都在成片尺寸上做）
+    im = _apply_tone_ops(im, ops.get("tone"))
+    im = _apply_local_masks(im, ops.get("masks"))
+    im = _apply_spot_ops(im, ops.get("spots"))
     return im
 
 
@@ -6051,6 +6348,144 @@ def _save_edit_pil(im, ext, tmp, exif=None, icc=None):
     except Exception:
         # 个别格式不接受 exif/icc，退回不带元数据保存
         im.save(tmp, fmt, **fmt_kw)
+
+
+def _export_opts_norm(o):
+    o = o if isinstance(o, dict) else {}
+    fmt = str(o.get("format") or "jpg").lower()
+    if fmt in ("jpeg", "jpg"):
+        fmt = "jpg"
+    elif fmt not in ("png", "webp"):
+        fmt = "jpg"
+    try:
+        quality = int(round(float(o.get("quality") or 92)))
+    except Exception:
+        quality = 92
+    quality = max(1, min(100, quality))
+    try:
+        max_side = int(float(o.get("maxSide") or 0))
+    except Exception:
+        max_side = 0
+    if max_side < 0:
+        max_side = 0
+    keep_exif = o.get("keepExif")
+    keep_exif = True if keep_exif is None else bool(keep_exif)
+    wm = str(o.get("watermark") or "").strip()[:60]
+    return {"format": fmt, "quality": quality, "maxSide": max_side, "keepExif": keep_exif, "watermark": wm}
+
+
+def _export_font(size):
+    for fp in (os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msyh.ttc"),
+               os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msyhbd.ttc"),
+               os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "simhei.ttf"),
+               os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf")):
+        try:
+            if os.path.isfile(fp):
+                return ImageFont.truetype(fp, int(size))
+        except Exception:
+            pass
+    try:
+        return ImageFont.load_default(size=int(size))
+    except Exception:
+        return ImageFont.load_default()
+
+
+def _draw_export_watermark(im, text):
+    if not text:
+        return im
+    try:
+        im = im.convert("RGBA")
+        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        dr = ImageDraw.Draw(layer)
+        w, h = im.size
+        fs = max(14, int(min(w, h) * 0.032))
+        font = _export_font(fs)
+        pad = max(10, int(fs * 0.45))
+        bb = dr.textbbox((0, 0), text, font=font, stroke_width=1)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        x = max(pad, w - tw - pad)
+        y = max(pad, h - th - pad)
+        dr.text((x, y), text, font=font, fill=(255, 255, 255, 210), stroke_width=max(1, fs // 24),
+                stroke_fill=(0, 0, 0, 150))
+        return Image.alpha_composite(im, layer)
+    except Exception:
+        return im
+
+
+def export_image_bytes(path, ops, opts):
+    """把图片按导出选项渲染成字节流；不修改整理库原文件。"""
+    o = _export_opts_norm(opts)
+    im, exif, icc = _load_hist_source(path)
+    if isinstance(ops, dict):
+        im = _apply_edit_ops(im, ops)
+    if o["maxSide"] and max(im.size) > o["maxSide"]:
+        im = im.copy()
+        im.thumbnail((o["maxSide"], o["maxSide"]), Image.Resampling.LANCZOS)
+    if o["watermark"]:
+        im = _draw_export_watermark(im, o["watermark"])
+    fmt_key = o["format"]
+    fmt = {"jpg": "JPEG", "png": "PNG", "webp": "WEBP"}[fmt_key]
+    if fmt == "JPEG":
+        if im.mode != "RGB":
+            if im.mode == "RGBA":
+                bg = Image.new("RGB", im.size, (255, 255, 255))
+                bg.paste(im, mask=im.getchannel("A"))
+                im = bg
+            else:
+                im = im.convert("RGB")
+    kw = {}
+    if fmt == "JPEG":
+        kw.update(quality=o["quality"], subsampling=0, optimize=True)
+    elif fmt == "WEBP":
+        kw.update(quality=o["quality"], method=4)
+    elif fmt == "PNG":
+        kw.update(compress_level=6)
+    if o["keepExif"] and exif is not None:
+        try:
+            exif[274] = 1
+            kw["exif"] = exif.tobytes()
+        except Exception:
+            pass
+    if o["keepExif"] and icc:
+        kw["icc_profile"] = icc
+    buf = io.BytesIO()
+    try:
+        im.save(buf, fmt, **kw)
+    except Exception:
+        kw.pop("exif", None); kw.pop("icc_profile", None)
+        im.save(buf, fmt, **kw)
+    mime = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[fmt_key]
+    return buf.getvalue(), fmt_key, mime
+
+
+def export_display_name(path, fmt_key):
+    stem = os.path.splitext(os.path.basename(path))[0]
+    return stem + "-导出." + ("jpg" if fmt_key == "jpg" else fmt_key)
+
+
+def export_batch_zip(items, opts):
+    """批量导出为 zip；items 为 [(path, ops_or_None)]。返回 (bytes, filename)。"""
+    o = _export_opts_norm(opts)
+    fmt_key = o["format"]
+    zbuf = io.BytesIO()
+    used = set()
+    with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path, ops in items:
+            try:
+                data, fk, _mime = export_image_bytes(path, ops, o)
+            except Exception:
+                traceback.print_exc()
+                continue
+            base = os.path.splitext(os.path.basename(path))[0]
+            ext = "." + ("jpg" if fk == "jpg" else fk)
+            name = base + ext
+            n = 2
+            while name.lower() in used:
+                name = base + "_" + str(n) + ext
+                n += 1
+            used.add(name.lower())
+            zf.writestr(name, data)
+    return zbuf.getvalue(), "PhotoWall-导出-" + time.strftime("%Y%m%d-%H%M%S") + ".zip"
 
 
 def _load_hist_source(path, max_side=None):
@@ -6239,6 +6674,131 @@ def _edit_refresh_caches(path, fk, w, h):
         pass
 
 
+def _parse_edit_ops(d):
+    """把前端提交的裁剪/校正/光色/局部/修复参数收成可写入历史的 ops 字典。"""
+    if not isinstance(d, dict):
+        return None, "编辑参数无效"
+    try:
+        rot = (int(round(float(d.get("rot") or 0) / 90.0)) * 90) % 360
+    except Exception:
+        rot = 0
+    try:
+        angle = max(-15.0, min(15.0, float(d.get("angle") or 0)))
+    except Exception:
+        angle = 0.0
+    flip_h = bool(d.get("flipH"))
+    flip_v = bool(d.get("flipV"))
+    crop = d.get("crop") or {}
+    try:
+        cx = max(0.0, min(1.0, float(crop.get("x", 0))))
+        cy = max(0.0, min(1.0, float(crop.get("y", 0))))
+        cw = max(0.001, min(1.0, float(crop.get("w", 1))))
+        ch = max(0.001, min(1.0, float(crop.get("h", 1))))
+    except Exception:
+        return None, "裁剪参数无效"
+    cx = min(cx, 1.0 - 0.001)
+    cy = min(cy, 1.0 - 0.001)
+    cw = min(cw, 1.0 - cx)
+    ch = min(ch, 1.0 - cy)
+    ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
+           "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
+    dd = d.get("dist")
+    if isinstance(dd, dict):
+        try:
+            da, db, dc = float(dd.get("a") or 0), float(dd.get("b") or 0), float(dd.get("c") or 0)
+            if all(math.isfinite(v) for v in (da, db, dc)) and 1e-8 < max(abs(da), abs(db), abs(dc)) < 0.2:
+                dist_ops = {"a": round(da, 8), "b": round(db, 8), "c": round(dc, 8)}
+                for k in ("lens", "short", "label"):
+                    if dd.get(k):
+                        dist_ops[k] = str(dd.get(k))[:120]
+                try:
+                    df = float(dd.get("focal") or 0)
+                    if math.isfinite(df) and df > 0:
+                        dist_ops["focal"] = round(df, 4)
+                except Exception:
+                    pass
+                ops["dist"] = dist_ops
+        except Exception:
+            pass
+    pp = d.get("persp")
+    if isinstance(pp, dict) and isinstance(pp.get("lines"), list):
+        plines = []
+        for ln in pp["lines"][:4]:
+            if not isinstance(ln, dict):
+                continue
+            try:
+                x1 = max(0.0, min(1.0, float(ln.get("x1")))); y1 = max(0.0, min(1.0, float(ln.get("y1"))))
+                x2 = max(0.0, min(1.0, float(ln.get("x2")))); y2 = max(0.0, min(1.0, float(ln.get("y2"))))
+            except Exception:
+                continue
+            if abs(x2 - x1) + abs(y2 - y1) < 1e-4:
+                continue
+            plines.append({"x1": round(x1, 5), "y1": round(y1, 5),
+                           "x2": round(x2, 5), "y2": round(y2, 5),
+                           "kind": "v" if str(ln.get("kind") or "").lower() == "v" else "h"})
+        nv = sum(1 for ln in plines if ln["kind"] == "v")
+        nh = sum(1 for ln in plines if ln["kind"] == "h")
+        if nv >= 2 or nh >= 2:
+            ops["persp"] = {"lines": plines}
+    tone = _norm_tone(d.get("tone"))
+    if tone:
+        ops["tone"] = tone
+    masks = d.get("masks")
+    if isinstance(masks, list):
+        nm = []
+        for m in masks[:8]:
+            if not isinstance(m, dict):
+                continue
+            kind = m.get("kind")
+            try:
+                me = max(-2.0, min(2.0, float(m.get("exp") or 0)))
+                mt = max(-100.0, min(100.0, float(m.get("temp") or 0)))
+                ms = max(-100.0, min(100.0, float(m.get("sat") or 0)))
+            except Exception:
+                continue
+            if abs(me) < 1e-4 and abs(mt) < 1e-4 and abs(ms) < 1e-4:
+                continue
+            if kind == "linear":
+                try:
+                    x1 = max(0.0, min(1.0, float(m.get("x1")))); y1 = max(0.0, min(1.0, float(m.get("y1"))))
+                    x2 = max(0.0, min(1.0, float(m.get("x2")))); y2 = max(0.0, min(1.0, float(m.get("y2"))))
+                except Exception:
+                    continue
+                if (x2 - x1) ** 2 + (y2 - y1) ** 2 < 1e-6:
+                    continue
+                nm.append({"kind": "linear", "x1": round(x1, 5), "y1": round(y1, 5),
+                           "x2": round(x2, 5), "y2": round(y2, 5),
+                           "exp": round(me, 3), "temp": round(mt, 2), "sat": round(ms, 2)})
+            elif kind == "radial":
+                try:
+                    cx2 = max(0.0, min(1.0, float(m.get("cx")))); cy2 = max(0.0, min(1.0, float(m.get("cy"))))
+                    rx = max(0.004, min(1.0, float(m.get("rx")))); ry = max(0.004, min(1.0, float(m.get("ry"))))
+                    fe = max(0.02, min(1.0, float(m.get("feather") or 0.35)))
+                except Exception:
+                    continue
+                nm.append({"kind": "radial", "cx": round(cx2, 5), "cy": round(cy2, 5),
+                           "rx": round(rx, 5), "ry": round(ry, 5), "feather": round(fe, 3),
+                           "exp": round(me, 3), "temp": round(mt, 2), "sat": round(ms, 2)})
+        if nm:
+            ops["masks"] = nm
+    spots = d.get("spots")
+    if isinstance(spots, list):
+        ns = []
+        for s in spots[:40]:
+            if not isinstance(s, dict):
+                continue
+            try:
+                sx = max(0.0, min(1.0, float(s.get("x")))); sy = max(0.0, min(1.0, float(s.get("y"))))
+                sr = max(0.003, min(0.25, float(s.get("r") or 0.03)))
+            except Exception:
+                continue
+            ns.append({"x": round(sx, 5), "y": round(sy, 5), "r": round(sr, 5),
+                       "mode": "red" if str(s.get("mode") or "heal") == "red" else "heal"})
+        if ns:
+            ops["spots"] = ns
+    return ops, None
+
+
 def edit_image_file(path, d):
     """按前端参数裁剪/校正图片并写回原文件，同时追加一条可恢复的编辑历史。"""
     ext = os.path.splitext(path)[1].lower()
@@ -6253,73 +6813,11 @@ def edit_image_file(path, d):
     tmp = None
     fk = fid(path)
     try:
-        try:
-            rot = (int(round(float(d.get("rot") or 0) / 90.0)) * 90) % 360
-        except Exception:
-            rot = 0
-        try:
-            angle = max(-15.0, min(15.0, float(d.get("angle") or 0)))
-        except Exception:
-            angle = 0.0
-        flip_h = bool(d.get("flipH"))
-        flip_v = bool(d.get("flipV"))
-        crop = d.get("crop") or {}
-        try:
-            cx = max(0.0, min(1.0, float(crop.get("x", 0))))
-            cy = max(0.0, min(1.0, float(crop.get("y", 0))))
-            cw = max(0.001, min(1.0, float(crop.get("w", 1))))
-            ch = max(0.001, min(1.0, float(crop.get("h", 1))))
-        except Exception:
-            return {"ok": False, "error": "裁剪参数无效"}
-        cx = min(cx, 1.0 - 0.001)
-        cy = min(cy, 1.0 - 0.001)
-        cw = min(cw, 1.0 - cx)
-        ch = min(ch, 1.0 - cy)
-
+        ops, oerr = _parse_edit_ops(d)
+        if oerr:
+            return {"ok": False, "error": oerr}
         im, exif, icc = _load_hist_source(path)
         orig_w, orig_h = int(im.size[0]), int(im.size[1])
-        ops = {"rot": rot, "angle": round(angle, 1), "flipH": flip_h, "flipV": flip_v,
-               "crop": {"x": round(cx, 6), "y": round(cy, 6), "w": round(cw, 6), "h": round(ch, 6)}}
-        dd = d.get("dist")
-        if isinstance(dd, dict):
-            try:
-                da, db, dc = float(dd.get("a") or 0), float(dd.get("b") or 0), float(dd.get("c") or 0)
-                if all(math.isfinite(v) for v in (da, db, dc)) and 1e-8 < max(abs(da), abs(db), abs(dc)) < 0.2:
-                    dist_ops = {"a": round(da, 8), "b": round(db, 8), "c": round(dc, 8)}
-                    for k in ("lens", "short", "label"):
-                        if dd.get(k):
-                            dist_ops[k] = str(dd.get(k))[:120]
-                    try:
-                        df = float(dd.get("focal") or 0)
-                        if math.isfinite(df) and df > 0:
-                            dist_ops["focal"] = round(df, 4)
-                    except Exception:
-                        pass
-                    ops["dist"] = dist_ops
-            except Exception:
-                pass
-        pp = d.get("persp")
-        if isinstance(pp, dict) and isinstance(pp.get("lines"), list):
-            plines = []
-            for ln in pp["lines"][:4]:
-                if not isinstance(ln, dict):
-                    continue
-                try:
-                    x1 = max(0.0, min(1.0, float(ln.get("x1"))))
-                    y1 = max(0.0, min(1.0, float(ln.get("y1"))))
-                    x2 = max(0.0, min(1.0, float(ln.get("x2"))))
-                    y2 = max(0.0, min(1.0, float(ln.get("y2"))))
-                except Exception:
-                    continue
-                if abs(x2 - x1) + abs(y2 - y1) < 1e-4:
-                    continue
-                plines.append({"x1": round(x1, 5), "y1": round(y1, 5),
-                               "x2": round(x2, 5), "y2": round(y2, 5),
-                               "kind": "v" if str(ln.get("kind") or "").lower() == "v" else "h"})
-            nv = sum(1 for ln in plines if ln["kind"] == "v")
-            nh = sum(1 for ln in plines if ln["kind"] == "h")
-            if nv >= 2 or nh >= 2:
-                ops["persp"] = {"lines": plines}
         im = _apply_edit_ops(im, ops)
 
         # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」
@@ -8960,6 +9458,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def send_blob(self, body, ctype, extra=None):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def send_file(self, p, ctype, cache=True):
         with open(p, "rb") as f:
             b = f.read()
@@ -9842,6 +10353,58 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
                 return
             self.send_json(edit_image_file(p, d))
+            return
+        if u.path in ("/api/export_image", "/api/export_batch"):
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            if not isinstance(d, dict):
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
+            opts = d.get("opts") if isinstance(d.get("opts"), dict) else {}
+            if u.path == "/api/export_image":
+                p = IDMAP.get(str(d.get("id") or ""))
+                if not p or p not in PATHSET or not os.path.isfile(p):
+                    self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
+                    return
+                ops = None
+                if isinstance(d.get("edit"), dict):
+                    ops, oerr = _parse_edit_ops(d["edit"])
+                    if oerr:
+                        self.send_json({"ok": False, "error": oerr})
+                        return
+                try:
+                    data, fk, mime = export_image_bytes(p, ops, opts)
+                except Exception as e:
+                    traceback.print_exc()
+                    self.send_json({"ok": False, "error": "导出失败：%s" % e}, code=500)
+                    return
+                fname = export_display_name(p, fk)
+                disp = "attachment; filename=\"photo.%s\"; filename*=UTF-8''%s" % (fk, quote(fname))
+                self.send_blob(data, mime, {"Content-Disposition": disp})
+                return
+            ids = d.get("ids") if isinstance(d.get("ids"), list) else []
+            ids = [str(x) for x in ids[:200]]
+            if not ids:
+                self.send_json({"ok": False, "error": "没有选择要导出的图片"})
+                return
+            items = []
+            for x in ids:
+                p = IDMAP.get(x)
+                if p and p in PATHSET and os.path.isfile(p):
+                    items.append((p, None))
+            if not items:
+                self.send_json({"ok": False, "error": "没有可导出的图片"})
+                return
+            try:
+                zdata, zname = export_batch_zip(items, opts)
+            except Exception as e:
+                traceback.print_exc()
+                self.send_json({"ok": False, "error": "批量导出失败：%s" % e}, code=500)
+                return
+            disp = "attachment; filename=\"PhotoWall-export.zip\"; filename*=UTF-8''%s" % quote(zname)
+            self.send_blob(zdata, "application/zip", {"Content-Disposition": disp})
             return
         if u.path == "/api/delete":
             d = json.loads(body)
