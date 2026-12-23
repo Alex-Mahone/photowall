@@ -6858,9 +6858,10 @@ function treeEl(n,isRoot,cntMap){
 function setFolder(path,isRoot){
  if(typeof trashLeave==='function')trashLeave();   /* 点目录就离开「最近删除」 */
  if(albumFilter||albumUnfiled){albumFilter=0;albumUnfiled=false;albumPrevScope=null;renderAlbums()}   /* 点目录就离开相册，目录说了算 */
- folderFilter=isRoot?'':path;
+ /* 再点一次当前已选目录 = 取消筛选（对应左栏提示「再点一次取消筛选」）；根节点本来就看全部 */
+ folderFilter=(isRoot||folderFilter===path)?'':path;
  render();syncTreeSel();
- if(!isRoot&&!settings.pinTree)closeTree();   /* 锁定在左侧时不要点一下就收走 */
+ if(!isRoot&&folderFilter&&!settings.pinTree)closeTree();   /* 锁定在左侧时不要点一下就收走 */
 }
 function syncTreeSel(){
  if(!TREE||TREE_SCOPE!==scope)return;
