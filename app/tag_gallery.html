@@ -2173,9 +2173,10 @@ body.emdrag *{cursor:col-resize!important}
 .em-view.panning .em-wrap,.em-view.panning{cursor:grabbing!important;user-select:none}
 .em-maskrow{display:flex;align-items:center;gap:5px;margin:4px 0}
 .em-maskrow .em-chip{height:22px;padding:0 7px;font-size:10px}
-.em-hslbands,.em-gradezones{display:flex;align-items:center;gap:4px;margin:2px 0 6px;flex-wrap:wrap}
-.em-hslband{width:27px;height:25px;padding:0;border-radius:6px;border:1px solid rgba(255,255,255,.16);background:var(--c,#666);color:#0e0f12;font:inherit;font-size:10px;font-weight:600;cursor:pointer;opacity:.62}
-.em-hslband.on{border-color:#fff;opacity:1;box-shadow:0 0 0 1px #3aa8ff}
+.em-hslbands,.em-gradezones{display:flex;align-items:center;gap:6px;margin:2px 0 6px;flex-wrap:nowrap}
+.em-hslband{flex:none;width:20px;height:20px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:var(--c,#666);cursor:pointer;opacity:.62;transition:opacity .12s,transform .12s,box-shadow .12s}
+.em-hslband:hover{opacity:1}
+.em-hslband.on{border-color:#fff;opacity:1;transform:scale(1.06);box-shadow:0 0 0 2px #17181b,0 0 0 3.5px #3aa8ff}
 .em-gradezone{flex:1;height:25px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.035);color:#aeb3bf;font:inherit;font-size:10.5px;cursor:pointer;white-space:nowrap}
 .em-gradezone.on{border-color:#3aa8ff;background:rgba(58,168,255,.16);color:#dff0ff}
 .em-gradezone i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
@@ -12747,7 +12748,7 @@ function edHslBand(){
 function edRenderHslUi(){
  const bands=$('emHslBands'), ctl=$('emHslControls'); if(!bands||!ctl)return;
  const band=edHslBand(); const h=edHslNorm(ED.hsl)[band];
- bands.innerHTML=EM_HSL_BANDS.map(b=>'<button type="button" class="em-hslband'+(b.id===band?' on':'')+'" data-hslband="'+b.id+'" title="'+b.name+'" style="--c:'+b.col+'">'+b.name+'</button>').join('')+'<button type="button" class="em-zero" id="emHslReset" style="margin-left:auto;height:22px;font-size:10px">重置</button>';
+ bands.innerHTML=EM_HSL_BANDS.map(b=>'<button type="button" class="em-hslband'+(b.id===band?' on':'')+'" data-hslband="'+b.id+'" title="'+b.name+'" aria-label="'+b.name+'" style="--c:'+b.col+'"></button>').join('')+'<button type="button" class="em-zero" id="emHslReset" style="margin-left:auto;height:22px;font-size:10px">重置</button>';
  bands.querySelectorAll('[data-hslband]').forEach(b=>b.onclick=()=>{ED.hslBand=b.dataset.hslband;edRenderHslUi();});
  const rb=$('emHslReset'); if(rb)rb.onclick=()=>{if(!ED.open)return; ED.hsl=edHslDefault(); edClearPreset(); edRenderHslUi(); edSchedulePreview(); edPushHistory('hsl-reset');};
  const mk=(k,label,min,max)=>'<div class="em-trow"><span class="em-tl">'+label+'</span><input type="range" data-hk="'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+h[k]+'"><span class="em-vwrap"><input type="number" class="em-num" data-hn="'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+Math.round(h[k])+'"></span></div>';
