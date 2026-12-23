@@ -2085,7 +2085,7 @@ body.emdrag *{cursor:col-resize!important}
 .em-sec:first-of-type{margin-top:2px}
 .em-adjsec{border-top:0}
 .em-adjhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px 9px;border:0;border-radius:0;background:#17181b;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
-.em-adjhead::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.09) 12%,rgba(255,255,255,.09) 88%,transparent 100%);transition:background .15s}
+.em-adjhead::after{content:"";position:absolute;left:50%;bottom:0;width:var(--em-line-len,100%);transform:translateX(-50%);height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.09) 12%,rgba(255,255,255,.09) 88%,transparent 100%);transition:background .15s}
 .em-adjhead:hover{color:#fff}
 .em-adjhead:hover::after{background:linear-gradient(90deg,transparent 0,var(--accent) 12%,var(--accent) 88%,transparent 100%)}
 .em-adjhead .em-adjarrow{font-size:11px;color:#9298a6;transition:transform .15s}
@@ -2959,6 +2959,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="dv-sec">编辑器</div>
     <div class="dv-row" title="编辑器右侧调整项（曝光、对比度等）之间的上下间距"><span class="dv-k">行距 <b id="devEmRowGapVal">8px</b></span><input type="range" id="devEmRowGap" min="2" max="18" step="1" value="8"></div>
     <div class="dv-row" title="编辑器右侧各分组（基础 / 色彩 / 细节等）之间的间距"><span class="dv-k">分组间距 <b id="devEmSecGapVal">16px</b></span><input type="range" id="devEmSecGap" min="6" max="32" step="1" value="16"></div>
+    <div class="dv-row" title="编辑器右侧分节标题下的光效线长度（占面板宽度的百分比），居中向两端延伸"><span class="dv-k">光效线长度 <b id="devEmLineLenVal">100%</b></span><input type="range" id="devEmLineLen" min="20" max="100" step="1" value="100"></div>
     <div class="dv-row" title="打开编辑器时，底部显示当前目录照片的缩略图选择条"><span class="dv-k">底部选择条 <b id="devEmFilmVal">开</b></span><label class="switch"><input type="checkbox" id="devEmFilm" checked><span class="slider"></span></label></div>
 
     <div class="dv-sec">二级相册抽屉</div>
@@ -3759,12 +3760,12 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -4212,11 +4213,14 @@ function applySettings(){
  /* 编辑器右侧调整项间距：行距/分组间距只喂 CSS 变量，改完即时作用于已打开的编辑器 */
  const erg=Math.max(2,Math.min(18,settings.emRowGap==null?8:+settings.emRowGap||8));
  const esg=Math.max(6,Math.min(32,settings.emSecGap==null?16:+settings.emSecGap||16));
+ const ell=Math.max(20,Math.min(100,Math.round(settings.emLineLen==null?100:+settings.emLineLen||100)));
  document.documentElement.style.setProperty('--em-row-gap',erg+'px');
  document.documentElement.style.setProperty('--em-sec-gap',esg+'px');
+ document.documentElement.style.setProperty('--em-line-len',ell+'%');
  if($('devEmRowGap')){
   $('devEmRowGap').value=erg;$('devEmRowGapVal').textContent=erg+'px';
   $('devEmSecGap').value=esg;$('devEmSecGapVal').textContent=esg+'px';
+  $('devEmLineLen').value=ell;$('devEmLineLenVal').textContent=ell+'%';
  }
  /* 筛选菜单（大小/格式/设备）中间那段留白：名字与右侧张数之间的距离，只喂一个变量 */
  const pg=Math.max(0,Math.min(60,settings.selPopGap==null?35:+settings.selPopGap||0));
@@ -11070,6 +11074,7 @@ $('devSelPopGap').oninput=e=>{settings.selPopGap=+e.target.value;saveSettings();
 /* 编辑器调整项间距：只改 CSS 变量，光色/局部面板即时生效，不用重画墙或重渲染照片 */
 $('devEmRowGap').oninput=e=>{settings.emRowGap=+e.target.value;saveSettings();applySettings()};
 $('devEmSecGap').oninput=e=>{settings.emSecGap=+e.target.value;saveSettings();applySettings()};
+$('devEmLineLen').oninput=e=>{settings.emLineLen=+e.target.value;saveSettings();applySettings()};
 /* 主题色：取色器直接改、预设点一下改、「跟随主题」清空回浅蓝/亮蓝 */
 $('devAccent').oninput=e=>{settings.accent=e.target.value;saveSettings();applySettings()};
 $('devAccentReset').onclick=()=>{settings.accent='';saveSettings();applySettings()};
