@@ -260,6 +260,9 @@ def _mpv_open(data):
                # spline36 下采样 + 抖动/消色带，避免 1080p 视频缩到窗口里发软、发灰。
                "--hwdec=auto-safe", "--vo=gpu-next", "--gpu-api=d3d11",
                "--tone-mapping=bt.2390", "--hdr-compute-peak=yes",
+               # 视频时钟固定按系统单调时钟走，不让异常音频设备（虚拟声卡/蓝牙/HDMI
+               # 时钟漂移）把视频拖成慢放；真实输出设备上音画仍各自按正常速率播放。
+               "--video-sync=desync",
                "--gamut-mapping-mode=perceptual",
                "--scale=spline36", "--cscale=spline36", "--dscale=mitchell",
                "--correct-downscaling=yes", "--linear-downscaling=yes",
