@@ -367,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
             if out["running"]:
                 for prop, key in (("time-pos", "time"), ("duration", "duration"),
                                   ("pause", "paused"), ("volume", "volume"),
-                                  ("eof-reached", "eof")):
+                                  ("eof-reached", "eof"), ("avsync", "avsync")):
                     j = _mpv_send(["get_property", prop])
                     if j and j.get("error") == "success":
                         out[key] = j.get("data")
@@ -416,6 +416,10 @@ class Handler(BaseHTTPRequestHandler):
                 r = _mpv_send(["seek", float(data.get("seconds", 0)), "absolute"])
             elif c == "volume":
                 r = _mpv_send(["set_property", "volume", float(data.get("value", 100))])
+            elif c == "audiooff":
+                # 音频设备时钟异常（如虚拟声卡）时关掉音轨，避免拖慢/片尾回跳；
+                # 视频仍按 --video-sync=desync 的系统时钟正常播放
+                r = _mpv_send(["set_property", "audio", "no"])
             elif c == "playmode":
                 mode = str(data.get("mode") or "stop")
                 if mode not in ("stop", "loop", "next"):
