@@ -12693,7 +12693,7 @@ function edInitTonePanel(){
         '<span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"><span class="em-unit">'+unit+'</span></span></div>';
  });
  html+='<div class="em-sec">白平衡 · 吸管</div><div class="em-trow"><span class="em-tl">中性灰</span><button type="button" class="em-chip" id="emWbPick" style="flex:1;min-width:0;height:24px;padding:0 8px;font-size:11px">点取照片中性色</button><span class="em-vwrap"></span></div>';
- html+='<div class="em-sec">HSL 分色</div><div class="em-hslbands" id="emHslBands"></div><div id="emHslControls"></div>';
+ html+='<div class="em-sec">HSL</div><div class="em-hslbands" id="emHslBands"></div><div id="emHslControls"></div>';
  html+='<div class="em-sec">色彩分级</div><div class="em-gradezones" id="emGradeZones"></div><div id="emGradeControls"></div>';
  root.innerHTML=html;
  const setTone=(k,v)=>{
