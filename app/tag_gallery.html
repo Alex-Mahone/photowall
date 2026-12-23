@@ -2681,7 +2681,7 @@ body.emdrag *{cursor:col-resize!important}
       <button type="button" class="em-chip" id="emPresetExport" title="导出自定义预设为 JSON">导出 JSON</button>
      </div>
       <input type="file" id="emPresetFile" accept=".json,application/json" style="display:none">
-     <div class="em-preset-src">胶片参数参考 peva3/EmulsionPresets (MIT) · iPhone 风格为自制轻量预设</div>
+     <div class="em-preset-src">胶片参数按 peva3/EmulsionPresets (MIT) 原版 XMP 换算 · iPhone 风格为自制轻量预设</div>
     </div>
     <div id="emToneSliders"></div>
      </div>
@@ -12552,18 +12552,18 @@ const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:fal
  tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0,sharp:0,nrL:0,nrC:0,ca:0,vig:0,grain:0},hsl:edHslDefault(),grade:edGradeDefault(),curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetStrength:100,presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,maskMove:null,brushR:0.09,selMask:-1,spotR:0.03,baseCanvas:null,_previewFast:false,_thumbTimer:0,
  compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
- {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
- {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
- {id:'pro400h',cat:'fuji',name:'富士 Pro 400H',short:'Pro 400H',sw:'linear-gradient(135deg,#9bb7ad,#e6d8c3)',tone:{exp:0.35,con:-19,hi:-50,sh:33,wh:-5,bl:-15,temp:-5,tint:-4,sat:-4,vib:-2,clar:0,dehaze:0},curves:{rgb:[[0,10],[64,68],[128,132],[200,204],[255,250]],b:[[0,8],[128,130],[255,252]]}},
- {id:'velvia50',cat:'fuji',name:'富士 Velvia 50',short:'Velvia 50',sw:'linear-gradient(135deg,#123f78,#d9426f)',tone:{exp:0,con:40,hi:-65,sh:-30,wh:15,bl:-30,temp:0,tint:0,sat:10,vib:15,clar:0,dehaze:0},curves:{rgb:[[0,0],[42,28],[128,128],[213,230],[255,255]]}},
- {id:'superia400',cat:'fuji',name:'富士 Superia X-TRA 400',short:'Superia 400',sw:'linear-gradient(135deg,#2f9c7b,#dfd06a)',tone:{exp:0,con:15,hi:-20,sh:10,wh:0,bl:5,temp:-2,tint:-1,sat:13,vib:15,clar:0,dehaze:0},curves:{}},
- {id:'portra400',cat:'kodak',name:'柯达 Portra 400',short:'Portra 400',sw:'linear-gradient(135deg,#c99f82,#f0d9be)',tone:{exp:0.3,con:-8,hi:-55,sh:32,wh:-2,bl:12,temp:6,tint:2,sat:-5,vib:4,clar:0,dehaze:0},curves:{rgb:[[0,6],[70,74],[128,130],[200,205],[255,252]],r:[[0,4],[128,131],[255,255]]}},
- {id:'ektar100',cat:'kodak',name:'柯达 Ektar 100',short:'Ektar 100',sw:'linear-gradient(135deg,#ca5d4c,#4e98c7)',tone:{exp:0.15,con:32,hi:-30,sh:22,wh:8,bl:-19,temp:2,tint:0,sat:14,vib:10,clar:0,dehaze:0},curves:{rgb:[[0,0],[56,44],[128,130],[196,210],[255,255]],b:[[0,0],[128,124],[255,252]]}},
- {id:'gold200',cat:'kodak',name:'柯达 Gold 200',short:'Gold 200',sw:'linear-gradient(135deg,#d7a449,#f2dca9)',tone:{exp:0.15,con:-5,hi:-50,sh:28,wh:-20,bl:20,temp:9,tint:2,sat:10,vib:8,clar:0,dehaze:0},curves:{rgb:[[0,14],[64,70],[128,130],[200,202],[255,250]],r:[[0,8],[128,132],[255,255]]}},
- {id:'cinestill800t',cat:'kodak',name:'CineStill 800T',short:'CineStill 800T',sw:'linear-gradient(135deg,#123b66,#ff6b4a)',tone:{exp:0.75,con:15,hi:-70,sh:50,wh:-30,bl:-15,temp:-14,tint:3,sat:0,vib:0,clar:-8,dehaze:-8},curves:{rgb:[[0,20],[64,55],[128,128],[192,196],[255,235]]}},
- {id:'acros',cat:'mono',name:'富士 Acros 黑白',short:'Acros',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{exp:0,con:18,hi:-30,sh:20,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:8,dehaze:0},curves:{rgb:[[0,0],[60,54],[128,128],[198,206],[255,255]]}},
- {id:'trix400',cat:'mono',name:'柯达 Tri-X 400 黑白',short:'Tri-X 400',sw:'linear-gradient(135deg,#151515,#c9c6bd)',tone:{exp:0,con:35,hi:-14,sh:25,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:0,dehaze:0},curves:{}},
- {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}},
+ {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{con:22,hi:-50,sh:-22,bl:-22,sat:-7.5,vib:-2.5,sharp:10,grain:22.5},hsl:{red:{s:-22.5,l:-15},orange:{h:2.5,s:-15,l:-10},yellow:{l:-7.5},green:{h:-20,s:-30,l:-20},aqua:{h:10,s:-20,l:-10},blue:{h:-7.5,s:-26,l:-17.5},purple:{h:-15,s:-25,l:-10},magenta:{s:-22.5,l:-15}},grade:{sh:{h:212,s:8},hi:{h:50,s:4.5}}},
+ {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,bl:-5,sat:5,sharp:10,grain:39},hsl:{red:{h:24,s:-29,l:5},orange:{s:-14,l:5},yellow:{s:-34},green:{h:-19,s:-19,l:-14},aqua:{h:10,s:-15},blue:{h:-19,s:-14}},grade:{sh:{h:160,s:19},hi:{h:330,s:9.5}}},
+ {id:'pro400h',cat:'fuji',name:'富士 Pro 400H',short:'Pro 400H',sw:'linear-gradient(135deg,#9bb7ad,#e6d8c3)',tone:{exp:0.48,con:-19,hi:-50,sh:33,wh:-5,bl:-15,sharp:10,grain:21},hsl:{orange:{s:-15,l:10},green:{h:-20,s:-24,l:-5},blue:{h:-5,s:-18}},grade:{sh:{h:190,s:8},hi:{h:45,s:5}}},
+ {id:'velvia50',cat:'fuji',name:'富士 Velvia 50',short:'Velvia 50',sw:'linear-gradient(135deg,#123f78,#d9426f)',tone:{con:40,hi:-65,sh:-30,wh:15,bl:-30,sat:-5,sharp:10,grain:5},curves:{rgb:[[0,0],[42,28],[128,128],[213,230],[255,255]]},hsl:{red:{h:15,s:22.5},orange:{h:-10,s:20,l:7.5},yellow:{h:-17.5,s:12.5,l:7.5},green:{h:-22.5,s:35,l:-15},aqua:{h:15,s:-15,l:-15},blue:{h:-7.5,s:26.3,l:-22.5},purple:{h:15,s:15},magenta:{h:10,s:20}},grade:{sh:{h:230,s:10},hi:{h:50,s:7.5}}},
+ {id:'superia400',cat:'fuji',name:'富士 Superia X-TRA 400',short:'Superia 400',sw:'linear-gradient(135deg,#2f9c7b,#dfd06a)',tone:{con:15,hi:-20,sh:10,bl:5,sat:10,vib:15,sharp:10,grain:31},hsl:{red:{h:-10,s:13},green:{s:5},blue:{h:-5,s:-5}},grade:{sh:{h:130,s:16},hi:{h:40,s:5}}},
+ {id:'portra400',cat:'kodak',name:'柯达 Portra 400',short:'Portra 400',sw:'linear-gradient(135deg,#c99f82,#f0d9be)',tone:{exp:0.5,con:-7.5,hi:-55,sh:32,wh:-2,bl:12,sharp:10,grain:28},hsl:{orange:{h:-3,s:-5,l:15},yellow:{h:-8},green:{h:-15,s:-22.5},aqua:{s:-10},blue:{h:-5,s:-15,l:-10}},grade:{sh:{h:210,s:8},hi:{h:45,s:12}}},
+ {id:'ektar100',cat:'kodak',name:'柯达 Ektar 100',short:'Ektar 100',sw:'linear-gradient(135deg,#ca5d4c,#4e98c7)',tone:{exp:0.15,con:32,hi:-30,sh:22,wh:8,bl:-19,sat:5,sharp:10,grain:5},hsl:{red:{h:10,s:21,l:-10},orange:{h:-2.5,s:17.5,l:-5},yellow:{s:16,l:10},green:{h:-17.5,s:25,l:-15},aqua:{h:5,s:15},blue:{s:17.5,l:-15},purple:{h:5,s:7.5},magenta:{h:5,s:7.5}},grade:{sh:{h:210,s:9},hi:{h:45,s:5}}},
+ {id:'gold200',cat:'kodak',name:'柯达 Gold 200',short:'Gold 200',sw:'linear-gradient(135deg,#d7a449,#f2dca9)',tone:{exp:0.15,con:-5,hi:-50,sh:27.5,wh:-20,bl:20,sharp:10,grain:35},hsl:{red:{h:7.5,s:10},orange:{h:-2.5,s:15,l:15},yellow:{h:-12.5,s:20,l:10},green:{h:-22.5,s:-15,l:-7.5},aqua:{h:-12.5,s:-5},blue:{h:-10,s:-15,l:-10},purple:{h:-15,s:-22.5},magenta:{h:-15,s:-22.5}},grade:{sh:{h:207.5,s:17.5},hi:{h:50,s:15}}},
+ {id:'cinestill800t',cat:'kodak',name:'CineStill 800T',short:'CineStill 800T',sw:'linear-gradient(135deg,#123b66,#ff6b4a)',tone:{exp:0.75,con:15,hi:-70,sh:50,wh:-30,bl:-15,clar:-7.5,dehaze:-7.5,sharp:10,vig:7.5,grain:40},curves:{rgb:[[0,20],[64,55],[128,128],[192,196],[255,235]]},grade:{sh:{h:210,s:25},hi:{h:50,s:12.5}}},
+ {id:'acros',cat:'mono',name:'富士 Acros 黑白',short:'Acros',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{con:18,hi:-30,sh:20,wh:15,bl:-30,sat:-100,sharp:10,grain:20}},
+ {id:'trix400',cat:'mono',name:'柯达 Tri-X 400 黑白',short:'Tri-X 400',sw:'linear-gradient(135deg,#151515,#c9c6bd)',tone:{con:35,hi:-13.8,sh:25,wh:15,bl:-30,sat:-100,sharp:10,grain:55}},
+ {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{con:7.5,hi:-23.8,sh:16.3,wh:5,bl:-11.3,sat:-100,sharp:10,grain:36.3},grade:{sh:{h:230,s:8},hi:{h:50,s:5}}},
  /* iPhone 风格：借鉴 iPhone 摄影风格的轻量调节思路，幅度比胶片预设克制很多，可再配合「预设强度」滑杆微调 */
  {id:'ip_vivid',cat:'iphone',name:'iPhone 鲜明',short:'鲜明',sw:'linear-gradient(135deg,#e06a3c,#4fa3d9)',tone:{exp:0.05,con:10,hi:-12,sh:8,wh:3,bl:-6,temp:0,tint:0,sat:8,vib:12,clar:3,dehaze:0},curves:{rgb:[[0,0],[64,62],[128,130],[192,198],[255,255]]}},
  {id:'ip_natural',cat:'iphone',name:'iPhone 自然',short:'自然',sw:'linear-gradient(135deg,#b9c7b4,#efe4cf)',tone:{exp:0.02,con:3,hi:-8,sh:6,wh:2,bl:-3,temp:1,tint:0,sat:2,vib:4,clar:0,dehaze:0},curves:{}},
@@ -12624,7 +12624,7 @@ function edRenderPresetPanel(){
  let html=EM_PRESET_GROUPS.map(g=>{
   const list=EM_PRESETS.filter(p=>p.cat===g.id);
   return '<div class="em-preset-group"><div class="em-preset-cat">'+g.name+'</div><div class="em-preset-grid">'+
-   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数参考 GitHub peva3/EmulsionPresets (MIT)"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
+   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数按 GitHub peva3/EmulsionPresets (MIT) 原版 XMP 换算"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
    '</div></div>';
  }).join('');
  if(custom.length){
@@ -12690,7 +12690,7 @@ function edSyncPresetToolState(){
 function edPresetLook(p,k){
  k=Math.max(0,Math.min(1,k==null?1:+k||0));
  const tone=edToneDefault();
- if(p&&p.tone)Object.keys(p.tone).forEach(key=>{const v=+p.tone[key]||0; tone[key]=(key==='exp')?Math.round(v*k*100)/100:Math.round(v*k);});
+ if(p&&p.tone)Object.keys(p.tone).forEach(key=>{const v=+p.tone[key]||0; tone[key]=(key==='exp')?Math.round(v*k*100)/100:Math.round(v*k*10)/10;});
  const curves=emCurveDefault(), pc=(p&&p.curves)||{};
  ['rgb','r','g','b'].forEach(ch=>{const pts=pc[ch]; if(Array.isArray(pts)&&pts.length>1)curves[ch]=pts.map(pt=>{const x=+pt[0]||0,y=pt.length>1?(+pt[1]||0):x;return [x,Math.round(x+(y-x)*k)];});});
  const hsl=edHslDefault();
