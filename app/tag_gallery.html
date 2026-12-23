@@ -2019,11 +2019,26 @@ body.trashview #reviewBar{display:none!important}
 .em-toolbig:hover{background:rgba(255,255,255,.1)}
 .em-toolbig.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
 .em-toolbig svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.em-ratio-select{position:relative;margin-bottom:8px}
-.em-ratio-select select{width:100%;height:32px;box-sizing:border-box;padding:0 30px 0 10px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#1b1d21;color:#eceef4;font:inherit;font-size:12.5px;cursor:pointer;-webkit-appearance:none;appearance:none;outline:none;color-scheme:dark}
-.em-ratio-select select:hover{border-color:rgba(255,255,255,.28);background:#202327}
-.em-ratio-select select:focus{border-color:#3aa8ff;box-shadow:0 0 0 2px rgba(58,168,255,.16)}
-.em-ratio-select::after{content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;border-right:1.6px solid #9da3b0;border-bottom:1.6px solid #9da3b0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.em-sectlbl-row{display:flex;align-items:center;justify-content:space-between;margin:2px 1px 7px}
+.em-sectlbl-row .em-sectlbl{margin:0}
+.em-linkbtn{padding:0;border:0;background:transparent;color:#8f95a3;font:inherit;font-size:10.5px;cursor:pointer}
+.em-linkbtn:hover{color:#dfe3ec}
+.em-linkbtn.on{color:#7cc4ff}
+.em-ratio-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:9px}
+.em-ratio{height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:#b4b9c5;font:inherit;font-size:10.5px;line-height:1.1;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.em-ratio:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.22);color:#eef0f5}
+.em-ratio.on{background:rgba(58,168,255,.15);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
+.em-ratio-shape{height:21px;display:flex;align-items:center;justify-content:center}
+.em-ratio-shape i{display:block;box-sizing:border-box;border:1.4px solid currentColor;border-radius:2px;opacity:.88}
+.em-ratio[data-ratio="free"] i{width:19px;height:15px;border-style:dashed}
+.em-ratio[data-ratio="orig"] i{width:19px;height:15px;border-style:dotted}
+.em-ratio[data-ratio="1:1"] i{width:15px;height:15px}
+.em-ratio[data-ratio="3:2"] i{width:20px;height:13px}
+.em-ratio[data-ratio="2:3"] i{width:13px;height:20px}
+.em-ratio[data-ratio="4:3"] i{width:20px;height:15px}
+.em-ratio[data-ratio="3:4"] i{width:15px;height:20px}
+.em-ratio[data-ratio="16:9"] i{width:22px;height:12px}
+.em-ratio[data-ratio="9:16"] i{width:12px;height:21px}
 .em-crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 .em-crop-actions button{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;border-radius:7px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#cfd3dc;font:inherit;font-size:11.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
 .em-crop-actions button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:#fff}
@@ -2535,16 +2550,18 @@ body.emdrag *{cursor:col-resize!important}
    <div class="em-tools-head"><b id="emToolsTitle">裁剪</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
    <div class="em-tools-body">
     <section class="em-toolsec" data-toolsec="crop">
-     <div class="em-sectlbl">画幅比例</div>
-     <div class="em-ratio-select"><select id="emRatioSel" aria-label="画幅比例">
-      <option value="free">自由</option>
-      <option value="orig">原比例</option>
-      <option value="1:1">1 : 1</option>
-      <option value="4:3">4 : 3</option>
-      <option value="3:4">3 : 4</option>
-      <option value="16:9">16 : 9</option>
-      <option value="custom">自定义比例…</option>
-     </select></div>
+     <div class="em-sectlbl-row"><div class="em-sectlbl">画幅比例</div><button type="button" class="em-linkbtn" id="emRatioCustomBtn" title="输入自定义宽高比">自定义…</button></div>
+     <div class="em-ratio-grid" id="emRatioGrid" role="group" aria-label="画幅比例">
+      <button type="button" class="em-ratio on" data-ratio="free" title="自由比例"><span class="em-ratio-shape"><i></i></span><span>自由</span></button>
+      <button type="button" class="em-ratio" data-ratio="orig" title="原图比例"><span class="em-ratio-shape"><i></i></span><span>原比例</span></button>
+      <button type="button" class="em-ratio" data-ratio="1:1" title="1 : 1"><span class="em-ratio-shape"><i></i></span><span>1 : 1</span></button>
+      <button type="button" class="em-ratio" data-ratio="3:2" title="3 : 2"><span class="em-ratio-shape"><i></i></span><span>3 : 2</span></button>
+      <button type="button" class="em-ratio" data-ratio="2:3" title="2 : 3"><span class="em-ratio-shape"><i></i></span><span>2 : 3</span></button>
+      <button type="button" class="em-ratio" data-ratio="4:3" title="4 : 3"><span class="em-ratio-shape"><i></i></span><span>4 : 3</span></button>
+      <button type="button" class="em-ratio" data-ratio="3:4" title="3 : 4"><span class="em-ratio-shape"><i></i></span><span>3 : 4</span></button>
+      <button type="button" class="em-ratio" data-ratio="16:9" title="16 : 9"><span class="em-ratio-shape"><i></i></span><span>16 : 9</span></button>
+      <button type="button" class="em-ratio" data-ratio="9:16" title="9 : 16"><span class="em-ratio-shape"><i></i></span><span>9 : 16</span></button>
+     </div>
      <div class="em-customratio" id="emCustomRatio"><input type="number" class="em-num" id="emRatioW" min="1" max="100" step="1" value="3" aria-label="自定义比例宽"><span>:</span><input type="number" class="em-num" id="emRatioH" min="1" max="100" step="1" value="2" aria-label="自定义比例高"><button type="button" class="em-chip" id="emRatioApply" title="应用自定义画幅比例">应用</button></div>
      <div class="em-crop-actions">
       <button type="button" id="emCropGridToggle" title="切换裁剪网格（三分 / 黄金分割 / 关闭）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/></svg><span id="emCropGridTxt">网格：三分</span></button>
@@ -14326,8 +14343,8 @@ function edSyncCropUi(){
  const gt=$('emCropGridToggle');
  const gtxt=$('emCropGridTxt');
  if(gt){const cur=ED.cropGrid==='golden'?'golden':ED.cropGrid==='off'?'off':'thirds'; if(gtxt)gtxt.textContent='网格：'+(cur==='golden'?'黄金':cur==='off'?'关闭':'三分'); gt.title='点击切换裁剪网格（三分 / 黄金分割 / 关闭）';}
- const rsel=$('emRatioSel');
- if(rsel){const v=['free','orig','1:1','4:3','3:4','16:9','custom'].includes(ED.ratio)?ED.ratio:'custom'; if(rsel.value!==v)rsel.value=v;}
+ document.querySelectorAll('#emRatioGrid .em-ratio').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
+ const rcb=$('emRatioCustomBtn'); if(rcb)rcb.classList.toggle('on',ED.ratio==='custom');
  const crbox=$('emCustomRatio'); if(crbox)crbox.classList.toggle('show',ED.ratio==='custom');
  const rw=$('emRatioW'), rh=$('emRatioH');
  if(rw&&document.activeElement!==rw)rw.value=String(Math.round((+ED.ratioW||3)*100)/100);
@@ -14367,9 +14384,8 @@ function edSyncControls(){
  if(ang && Math.abs(parseFloat(ang.value)-ED.angle)>1e-6)ang.value=String(ED.angle.toFixed(1));
  const av=$('emAngleVal'); if(av&&document.activeElement!==av)av.value=ED.angle.toFixed(1);
  const cb=$('emCropBtn'); if(cb)edSyncCropBtn();
- const rsel2=$('emRatioSel');
- if(rsel2){const v=['free','orig','1:1','4:3','3:4','16:9','custom'].includes(ED.ratio)?ED.ratio:'custom'; if(rsel2.value!==v)rsel2.value=v;}
- document.querySelectorAll('#editModal .em-chip[data-ratio]').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
+ document.querySelectorAll('#emRatioGrid .em-ratio').forEach(b=>b.classList.toggle('on',b.dataset.ratio===ED.ratio));
+ const rcb=$('emRatioCustomBtn'); if(rcb)rcb.classList.toggle('on',ED.ratio==='custom');
  const fh=$('emFlipH'), fv=$('emFlipV');
  if(fh)fh.classList.toggle('on',!!ED.flipH);
  if(fv)fv.classList.toggle('on',!!ED.flipV);
@@ -15505,22 +15521,21 @@ async function copyExportToClipboard(){
   ED.flipV=!ED.flipV; ED.crop.y=1-ED.crop.y-ED.crop.h;
   edRender(); edPaintCrop(); edPushHistory('flipV');
  };
- const rsel=$('emRatioSel');
- if(rsel)rsel.onchange=()=>{
+ document.querySelectorAll('#emRatioGrid .em-ratio').forEach(b=>{
+  b.onclick=()=>edSetRatio(b.dataset.ratio||'free');
+ });
+ const enterCustomRatio=()=>{
   if(!ED.open||!ED.img)return;
-  const k=rsel.value||'free';
-  if(k==='custom'){
-   let w0=parseInt($('emRatioW').value,10), h0=parseInt($('emRatioH').value,10);
-   if(!isFinite(w0)||w0<1)w0=3; if(!isFinite(h0)||h0<1)h0=2;
-   ED.ratioW=Math.max(1,Math.min(100,w0)); ED.ratioH=Math.max(1,Math.min(100,h0));
-   ED.ratio='custom'; ED.cropMode=true;
-   const rr=edRatioValue(); if(rr>0)ED.crop=edMaxRectAspect(rr);
-   edPaintCrop();
-   const rw=$('emRatioW'); if(rw){rw.focus(); rw.select();}
-   return;
-  }
-  edSetRatio(k);
+  let w0=parseInt($('emRatioW').value,10), h0=parseInt($('emRatioH').value,10);
+  if(!isFinite(w0)||w0<1)w0=3; if(!isFinite(h0)||h0<1)h0=2;
+  ED.ratioW=Math.max(1,Math.min(100,w0)); ED.ratioH=Math.max(1,Math.min(100,h0));
+  ED.ratio='custom'; ED.cropMode=true;
+  const rr=edRatioValue(); if(rr>0)ED.crop=edMaxRectAspect(rr);
+  edPaintCrop();
+  const rw=$('emRatioW'); if(rw){rw.focus(); rw.select();}
  };
+ const rcb=$('emRatioCustomBtn');
+ if(rcb)rcb.onclick=enterCustomRatio;
  const applyCustomRatio=()=>{
   if(!ED.open||!ED.img)return;
   let w=parseInt($('emRatioW').value,10), h=parseInt($('emRatioH').value,10);
