@@ -1966,7 +1966,10 @@ body.trashview #reviewBar{display:none!important}
 .em-h-nw{left:-8px;top:-8px}.em-h-n{left:calc(50% - 8px);top:-8px}.em-h-ne{right:-8px;top:-8px}
 .em-h-e{right:-8px;top:calc(50% - 8px)}.em-h-se{right:-8px;bottom:-8px}.em-h-s{left:calc(50% - 8px);bottom:-8px}
 .em-h-sw{left:-8px;bottom:-8px}.em-h-w{left:-8px;top:calc(50% - 8px)}
-.em-h-nw::after,.em-h-ne::after,.em-h-se::after,.em-h-sw::after{width:11px;height:11px;border:2px solid #16171a;border-radius:3px}
+.em-h-nw::after,.em-h-ne::after,.em-h-se::after,.em-h-sw::after{width:14px;height:14px;background:transparent;box-shadow:none;border-radius:0;border:0;border-top:3px solid #fff;border-left:3px solid #fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.8))}
+.em-h-ne::after{border-left:0;border-right:3px solid #fff}
+.em-h-se::after{border-left:0;border-top:0;border-right:3px solid #fff;border-bottom:3px solid #fff}
+.em-h-sw::after{border-top:0;border-left:3px solid #fff;border-bottom:3px solid #fff}
 .em-h-n::after,.em-h-s::after{width:24px;height:4px;border-radius:2px}
 .em-h-e::after,.em-h-w::after{width:4px;height:24px;border-radius:2px}
 .em-bottom{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:10px 16px 12px;background:#1a1b1e;border-top:1px solid rgba(255,255,255,.08)}
@@ -2523,7 +2526,6 @@ body.emdrag *{cursor:col-resize!important}
    <div class="em-tools-head"><b id="emToolsTitle">裁剪</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
    <div class="em-tools-body">
     <section class="em-toolsec" data-toolsec="crop">
-     <button type="button" class="em-toolbig" id="emCropBtn" title="显示或隐藏裁剪框"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span id="emCropBtnTxt">显示裁剪框</span></button>
      <div class="em-sectlbl">画幅比例</div>
      <div class="em-ratio-grid">
       <button type="button" class="em-chip on" data-ratio="free">自由</button>
@@ -2536,7 +2538,7 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-customratio"><input type="number" class="em-num" id="emRatioW" min="1" max="100" step="1" value="3" aria-label="自定义比例宽"><span>:</span><input type="number" class="em-num" id="emRatioH" min="1" max="100" step="1" value="2" aria-label="自定义比例高"><button type="button" class="em-chip" id="emRatioApply" title="应用自定义画幅比例">自定义</button></div>
      <div class="em-actions" style="margin-top:8px"><button type="button" class="em-chip" id="emCropGridToggle" title="切换裁剪网格">网格：三分</button><button type="button" class="em-zero" id="emCropReset" title="重置裁剪框为最大可用范围">重置裁剪</button></div>
      <div class="em-hint" id="emCropDims">输出尺寸：—</div>
-     <div class="em-hint">选比例后拖动裁剪框；自由比例可任意裁切。</div>
+     <div class="em-hint">选比例后拖动裁剪框四角或边缘；自由比例可任意裁切。</div>
     </section>
     <section class="em-toolsec" data-toolsec="geom" style="display:none">
      <div class="em-sectlbl">旋转与翻转</div>
@@ -12963,7 +12965,7 @@ function edSelectRailTool(tool){
  if(!ED.open||!ED.img||!EM_RAIL_TOOLS.includes(tool))return;
  if(ED.pmode&&tool!=='persp')edPerspCancel();
  if(tool==='crop'){
-  ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
+  ED.cropMode=true;
  }else if(ED.cropMode)edCancelCropMode();
  ED.railTool=tool; ED.toolOpen=true;
  edPrefSet('pw.em.tool',tool); edPrefSet('pw.em.toolOpen','1');
@@ -13079,7 +13081,7 @@ function edApplyHistory(s){
  ED.ratioW=+st.ratioW||3; ED.ratioH=+st.ratioH||2;
  ED.crop=st.crop?{x:+st.crop.x,y:+st.crop.y,w:+st.crop.w,h:+st.crop.h}:{x:0,y:0,w:1,h:1};
  ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||'';
- ED.pmode=false; ED.pdrag=null; ED.cropMode=false; ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
+ ED.pmode=false; ED.pdrag=null; ED.cropMode=ED.railTool==='crop'; ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
  ED._histTag='';
  if(ED.dist&&!ED.corrCanvas){try{edBuildCorrected()}catch(e){}}
  edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
@@ -14394,7 +14396,7 @@ function edSyncControls(){
 }
 function edResetAll(){
  if(!ED.open||!ED.img)return;
- ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
+ ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=ED.railTool==='crop';
  ED.dist=false; ED.corrCanvas=null;
  ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.preset=''; ED.curveDrag=null;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED._maskEdit=null; ED.selMask=-1; ED.zoom=1; ED.panX=0; ED.panY=0;
@@ -14501,7 +14503,7 @@ function openEditor(x){
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
  const savedTab=edPrefGet('pw.em.tab','tone'); ED.tab=(savedTab==='local'||savedTab==='curve')?savedTab:'tone';
  ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false;
- const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.toolOpen=edPrefGet('pw.em.toolOpen','1')!=='0';
+ const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.toolOpen=edPrefGet('pw.em.toolOpen','1')!=='0'; ED.cropMode=ED.railTool==='crop';
  ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
  ED._glActive=false; if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
  ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
@@ -15042,7 +15044,9 @@ async function copyExportToClipboard(){
      edPrefSet('pw.em.toolOpen','1');
      edSyncTools(); edPaintCrop(); edSyncControls();
     }else if(tool==='crop'){
-     ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
+     /* 裁剪框默认随裁剪工具显示；再点一次只收起右侧面板，不再把裁剪框藏掉 */
+     const was=!!ED.cropMode; ED.cropMode=true;
+     if(was){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
      edSyncTools(); edPaintCrop(); edSyncControls();
     }else if(!ED.pmode){
      ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
@@ -15119,11 +15123,6 @@ async function copyExportToClipboard(){
   if(el)el.addEventListener('scroll',()=>{if(ED.open&&ED.tab===t)edPrefSet('pw.em.scroll.'+t,el.scrollTop);},{passive:true});
  });
  edSyncPresetCollapse();
- $('emCropBtn').onclick=()=>{
-  if(!ED.open||!ED.img||ED.pmode)return;
-  ED.cropMode=!ED.cropMode; if(!ED.cropMode)ED.drag=null;
-  edPaintCrop();
- };
  /* 画布缩放 / 平移 / 胶片条 */
  const viewEl=$('emView');
  if(viewEl){
