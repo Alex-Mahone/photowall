@@ -2084,8 +2084,10 @@ body.emdrag *{cursor:col-resize!important}
 .em-clip.hi.on{opacity:1;background:#ff9a4d}
 .em-sec:first-of-type{margin-top:2px}
 .em-adjsec{border-top:0}
-.em-adjhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px 9px;border:0;border-radius:0;border-bottom:1px solid rgba(255,255,255,.06);background:#17181b;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
+.em-adjhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px 9px;border:0;border-radius:0;background:#17181b;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
+.em-adjhead::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0,rgba(255,255,255,.09) 12%,rgba(255,255,255,.09) 88%,transparent 100%);transition:background .15s}
 .em-adjhead:hover{color:#fff}
+.em-adjhead:hover::after{background:linear-gradient(90deg,transparent 0,var(--accent) 12%,var(--accent) 88%,transparent 100%)}
 .em-adjhead .em-adjarrow{font-size:11px;color:#9298a6;transition:transform .15s}
 .em-adjsec.collapsed .em-adjarrow{transform:rotate(-90deg)}
 .em-adjsec.collapsed .em-adjbody{display:none}
@@ -2162,10 +2164,10 @@ body.emdrag *{cursor:col-resize!important}
 .em-presettools .em-chip,.em-presetmore .em-chip{height:24px;padding:0 8px;font-size:10.5px;white-space:nowrap}
 .em-presetmore{display:none;gap:4px;margin:0 0 4px;flex-wrap:wrap}
 .em-presetmore.show{display:flex}
-.em-zoomctl{position:absolute;right:12px;top:10px;z-index:9;display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:rgba(14,15,18,.8);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(8px);opacity:.88}
-.em-zoomctl:hover{opacity:1}
-.em-zoomctl button{height:24px;min-width:26px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:#c5c9d3;font-size:11px;cursor:pointer;font-family:inherit}
-.em-zoomctl button:hover{background:rgba(255,255,255,.1);color:#fff}
+.em-zoomctl{flex:none;display:inline-flex;align-items:center;gap:1px;padding:2px;border-radius:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1)}
+.em-zoomctl button{height:24px;min-width:24px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:#aeb4c0;font-size:11.5px;cursor:pointer;font-family:inherit;line-height:1;transition:background .12s,color .12s}
+.em-zoomctl button:hover{background:rgba(255,255,255,.08);color:#fff}
+.em-zoomctl #emZoomPct{min-width:44px;padding:0 4px;color:#e2e5ec;font-variant-numeric:tabular-nums}
 .em-zoomctl button.on{background:rgba(58,168,255,.22);color:#9fd4ff}
 #emZoomPct{min-width:50px;font-variant-numeric:tabular-nums}
 .em-filmstrip{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:4px;max-width:78%;height:54px;box-sizing:border-box;padding:5px 7px;border-radius:11px;background:rgba(12,13,16,.82);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);overflow-x:auto;overflow-y:hidden}
@@ -2537,6 +2539,11 @@ body.emdrag *{cursor:col-resize!important}
    <button type="button" class="em-topbtn em-iconbtn" id="emRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5 20 11l-4.5 4.5"/><path d="M20 11H9.5a5 5 0 0 0 0 10H12"/></svg></button>
   </div>
   <div class="em-title"><b>编辑图片</b><span id="emName"></span></div>
+  <div class="em-zoomctl" id="emZoomCtl" aria-label="画布缩放">
+   <button type="button" id="emZoomOut" title="缩小（-）" aria-label="缩小">−</button>
+   <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">100%</button>
+   <button type="button" id="emZoomIn" title="放大（+）" aria-label="放大">+</button>
+  </div>
   <div class="em-viewseg">
    <button type="button" class="em-topbtn em-iconbtn" id="emPrev" title="上一张（Alt+←）" aria-label="上一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
    <button type="button" class="em-topbtn em-iconbtn" id="emNext" title="下一张（Alt+→）" aria-label="下一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
@@ -2575,11 +2582,6 @@ body.emdrag *{cursor:col-resize!important}
      <svg id="emMaskSvg" xmlns="http://www.w3.org/2000/svg"></svg>
      <div class="em-guide-hint" id="emMaskHint" style="display:none"></div>
     </div>
-   </div>
-   <div class="em-zoomctl" id="emZoomCtl" aria-label="画布缩放">
-    <button type="button" id="emZoomOut" title="缩小（-）" aria-label="缩小">−</button>
-    <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">100%</button>
-    <button type="button" id="emZoomIn" title="放大（+）" aria-label="放大">+</button>
    </div>
    <div class="em-filmstrip" id="emFilmStrip" aria-label="照片胶片条"></div>
   </div>
