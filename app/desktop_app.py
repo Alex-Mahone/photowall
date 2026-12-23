@@ -1894,7 +1894,7 @@ class ProgressOverlay:
         """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量 + 主题色。
         wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。
         pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。
-        rate = 页面根据 mpv 真实 time-pos 实测的播放速率（虚拟声卡偏慢时约 0.65）。"""
+        rate = 页面进度条外推速率（视频固定系统时钟 1x 播放后恒为 1）。"""
         if playmode in ("stop", "loop", "next"):
             self._playmode = playmode
         now = time.time()
@@ -1955,19 +1955,13 @@ class ProgressOverlay:
                             self._rateInit = True
                 self._nposPrev = npos
                 self._nposAt = now
-                # 播放→播放：页面推来的 npos 可能因网络/排队略有落后。
-                # 按实测速率外推，偏差先用减速/加速平滑吃掉，只有 >2.5s 的循环/大跨度 seek 才直接跳；
-                # 减速有下限，保证播放中显示值永不倒退。
+                # 页面固定按 1x 匀速外推；小误差直接忽略，只有真跳变才对齐，避免全屏条忽快忽慢
                 err = npos - cur
-                if abs(err) > 2.5:
+                if abs(err) > 1.2:
                     self._pos = npos
                     self._clear_corr()
-                elif abs(err) > 0.06:
-                    base_rate = max(0.2, self._rate)
-                    if err < 0:
-                        cdur = max(0.35, abs(err) / (base_rate * 0.55))
-                    else:
-                        cdur = max(0.35, min(3.0, err / (base_rate * 0.6)))
+                elif abs(err) > 0.45:
+                    cdur = max(1.0, min(8.0, abs(err) / 0.10))
                     self._corr0 = err
                     self._corrAt = now
                     self._corrDur = cdur
