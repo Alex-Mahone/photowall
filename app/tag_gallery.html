@@ -12647,9 +12647,14 @@ function edRefreshPresetThumbs(){
  const base=ED.baseCanvas, TW=172, TH=100;
  const tmp=document.createElement('canvas'); tmp.width=TW; tmp.height=TH;
  const tctx=tmp.getContext('2d',{willReadFrequently:true});
- const br=base.width/base.height, tr=TW/TH;
- let sx=0,sy=0,sw=base.width,sh=base.height;
- if(br>tr){sw=Math.round(base.height*tr);sx=Math.round((base.width-sw)/2);}else if(br<tr){sh=Math.round(base.width/tr);sy=Math.round((base.height-sh)/2);}
+ const tr=TW/TH;
+ const cp=ED.crop||{x:0,y:0,w:1,h:1};
+ const rx=Math.max(0,Math.min(base.width-1,Math.round(base.width*Math.max(0,Math.min(1,+cp.x||0)))));
+ const ry=Math.max(0,Math.min(base.height-1,Math.round(base.height*Math.max(0,Math.min(1,+cp.y||0)))));
+ const rw=Math.max(1,Math.min(base.width-rx,Math.round(base.width*Math.max(1e-4,Math.min(1,+cp.w||1)))));
+ const rh=Math.max(1,Math.min(base.height-ry,Math.round(base.height*Math.max(1e-4,Math.min(1,+cp.h||1)))));
+ let sx=rx,sy=ry,sw=rw,sh=rh;
+ if(rw/rh>tr){sw=Math.max(1,Math.round(rh*tr));sx=rx+Math.round((rw-sw)/2);}else if(rw/rh<tr){sh=Math.max(1,Math.round(rw/tr));sy=ry+Math.round((rh-sh)/2);}
  const old={tone:ED.tone,curves:ED.curves,hsl:ED.hsl,grade:ED.grade,masks:ED.masks,spots:ED.spots,preset:ED.preset};
  const thumbs={};
  try{
@@ -14476,6 +14481,7 @@ function edPaintCrop(skipSync){
  edPaintGuide();
  edPaintMasks();
  if(!skipSync)edSyncControls();
+ if(ED.baseCanvas&&ED.baseCanvas.width)edSchedulePresetThumbs(220);
 }
 function edSyncControls(){
  if(!ED.open)return;
