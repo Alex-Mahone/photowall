@@ -1959,6 +1959,10 @@ body.trashview #reviewBar{display:none!important}
 .em-discard-btns button:hover{background:rgba(255,255,255,.13)}
 .em-discard-btns button.danger{background:#ff5f57;border-color:#ff5f57;color:#1b0605;font-weight:600}
 .em-discard-btns button.danger:hover{background:#ff766e}
+.em-discard-btns button.primary{background:var(--accent,#2f7cf6);border-color:var(--accent,#2f7cf6);color:#fff;font-weight:600}
+.em-discard-btns button.primary:hover{filter:brightness(1.12)}
+#emConfirmMask{z-index:30}
+#emConfirmMsg{white-space:pre-line}
 .em-crop{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.56);cursor:move;touch-action:none;z-index:4}
 .em-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.4) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.4) 1px,transparent 1px);background-size:33.333% 33.333%;opacity:.55}
 .em-h{position:absolute;width:16px;height:16px;box-sizing:border-box;z-index:2}
@@ -2721,6 +2725,16 @@ body.emdrag *{cursor:col-resize!important}
    </div>
   </div>
  </div>
+ <div class="em-discard-mask" id="emConfirmMask" aria-hidden="true">
+  <div class="em-discard" role="alertdialog" aria-modal="true" aria-labelledby="emConfirmTitle" aria-describedby="emConfirmMsg">
+   <h3 id="emConfirmTitle">提示</h3>
+   <p id="emConfirmMsg"></p>
+   <div class="em-discard-btns">
+    <button type="button" id="emConfirmCancel">取消</button>
+    <button type="button" class="primary" id="emConfirmOk">确定</button>
+   </div>
+  </div>
+ </div>
 </div>
 
 <!-- 导出副本弹窗 -->
@@ -2943,6 +2957,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="dv-sec">编辑器</div>
     <div class="dv-row" title="编辑器右侧调整项（曝光、对比度等）之间的上下间距"><span class="dv-k">行距 <b id="devEmRowGapVal">8px</b></span><input type="range" id="devEmRowGap" min="2" max="18" step="1" value="8"></div>
     <div class="dv-row" title="编辑器右侧各分组（基础 / 色彩 / 细节等）之间的间距"><span class="dv-k">分组间距 <b id="devEmSecGapVal">16px</b></span><input type="range" id="devEmSecGap" min="6" max="32" step="1" value="16"></div>
+    <div class="dv-row" title="打开编辑器时，底部显示当前目录照片的缩略图选择条"><span class="dv-k">底部选择条 <b id="devEmFilmVal">开</b></span><label class="switch"><input type="checkbox" id="devEmFilm" checked><span class="slider"></span></label></div>
 
     <div class="dv-sec">二级相册抽屉</div>
     <div class="dv-row"><span class="dv-k">底纹颜色 <b id="devDrawerColorHex">跟随主题</b></span><button type="button" class="dv-reset" id="devDrawerColorReset">跟随主题</button><input type="color" id="devDrawerColor" value="#e4e9f0"></div>
@@ -3742,12 +3757,12 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,winR:8,
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -4276,6 +4291,8 @@ function applySettings(){
  const py=Math.max(0,Math.min(1,Number.isFinite(+settings.pressY)?+settings.pressY:1));   /* 只有 0 / 1 两档 */
  document.documentElement.style.setProperty('--press-y',py+'px');
  if($('devPressY')){$('devPressY').checked=py>0;$('devPressYVal').textContent=py>0?'1px':'0px'}
+ const emf=settings.emFilm!==false;
+ if($('devEmFilm')){$('devEmFilm').checked=emf;$('devEmFilmVal').textContent=emf?'开':'关'}
  const tp=!!settings.tagPack;
  document.documentElement.classList.toggle('tagpack',tp);
  if($('devTagPack')){$('devTagPack').checked=tp;$('devTagPackVal').textContent=tp?'开':'关'}
@@ -9704,6 +9721,11 @@ document.onkeydown=e=>{
  }
  /* 图片编辑弹层打开时，键盘只服务于它：Esc 取消（先退出局部工具 / 引导线模式），其它底层灯箱快捷键一律不响应 */
  if($('editModal').classList.contains('show')){
+  if($('emConfirmMask').classList.contains('show')){
+   if(e.key==='Escape'){e.preventDefault();edConfirmClose(false);}
+   else if(e.key==='Enter'&&!(e.target&&e.target.closest&&e.target.closest('#emConfirmMask button'))){e.preventDefault();edConfirmClose(true);}
+   return;
+  }
   if($('emDiscardMask').classList.contains('show')){
    if(e.key==='Escape'){e.preventDefault();edHideDiscard();}
    return;
@@ -10963,6 +10985,8 @@ $('devTagPosSeg').onclick=e=>{
 /* 更多色彩：只影响导入完成那四格的图标与底色，开关即生效（导入进行中也立刻换样） */
 $('devMoreColor').onchange=e=>{settings.moreColor=!!e.target.checked;saveSettings();applySettings()};
 $('devPressY').onchange=e=>{settings.pressY=e.target.checked?1:0;saveSettings();applySettings()};
+/* 编辑器底部选择条（缩略图胶片条）：开着时打开编辑器自动显示，关掉后编辑器画布占满并同步重排 */
+$('devEmFilm').onchange=e=>{settings.emFilm=!!e.target.checked;saveSettings();applySettings();if(ED.open)edRenderFilmStrip();};
 $('devTagPack').onchange=e=>{settings.tagPack=!!e.target.checked;saveSettings();applySettings();drawTags();
  if($('tagfield')&&$('tagfield').classList.contains('open')){renderTagQuick();packChips($('tagQuick'));placeTagField()}};
 /* 图标候选：点哪颗就用哪颗，并顺手把这颗钮切到图标态（省得再点一次分段） */
@@ -14310,7 +14334,11 @@ const EM_FILM_STEP=54, EM_FILM_WIN=61;
 function edRenderFilmStrip(centerIdx,keepScroll){
  const el=$('emFilmStrip'); if(!el)return;
  const prev=el.style.display;
- if(!ED.open){el.style.display='none';el.innerHTML='';el._pwList=null;return}
+ if(!ED.open||settings.emFilm===false){
+  el.style.display='none';el.innerHTML='';el._pwList=null;
+  if(ED.open&&prev!=='none'&&ED.cw)edLayout();
+  return;
+ }
  const list=(typeof shown!=='undefined'&&Array.isArray(shown)?shown:[]).map(x=>x&&x.id).filter(Boolean);
  const idx=list.indexOf(ED.id);
  if(list.length<2){el.style.display='none';el.innerHTML='';el._pwList=null;if(prev!=='none'&&ED.cw)edLayout();return}
@@ -14329,13 +14357,13 @@ function edRenderFilmStrip(centerIdx,keepScroll){
  else { const target=idx*EM_FILM_STEP-(el.clientWidth-50)/2; el.scrollLeft=Math.max(0,target); }
  if(prev!==el.style.display&&ED.cw)edLayout();
 }
-function edSwitchPhoto(dir){
+async function edSwitchPhoto(dir){
  if(!ED.open||!ED.img)return;
  const list=(typeof shown!=='undefined'&&Array.isArray(shown)?shown:[]).filter(x=>x&&x.id);
  if(!list.length)return;
  const idx=list.findIndex(x=>x.id===ED.id); if(idx<0)return;
  const ni=idx+dir; if(ni<0||ni>=list.length){toast(dir<0?'已经是第一张':'已经是最后一张');return}
- if(ED.dirty&&!window.confirm('当前照片有未保存的调整，切换后会丢失，继续切换？'))return;
+ if(ED.dirty&&!(await edConfirm('当前照片有未保存的调整，切换后会丢失。',{title:'继续切换照片？',okText:'继续切换'})))return;
  const nx=byId(list[ni].id)||list[ni]; ED.dirty=false; openEditor(nx);
 }
 function edLayout(){
@@ -14622,6 +14650,28 @@ function openEditor(x){
 function edHideDiscard(){
  const m=$('emDiscardMask'); if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}
 }
+/* 编辑器页面内确认弹层：替掉 WebView2 原生 window.confirm（白底系统框样式与深色编辑器不搭）。
+   返回 Promise<boolean>；opt.title / okText / cancelText 可定制文案。 */
+let emConfirmResolve=null;
+function edConfirm(msg,opt){
+ opt=opt||{};
+ return new Promise(resolve=>{
+  if(emConfirmResolve){const r0=emConfirmResolve;emConfirmResolve=null;try{r0(false)}catch(e){}}
+  emConfirmResolve=resolve;
+  $('emConfirmTitle').textContent=opt.title||'提示';
+  $('emConfirmMsg').textContent=String(msg||'');
+  $('emConfirmOk').textContent=opt.okText||'确定';
+  $('emConfirmCancel').textContent=opt.cancelText||'取消';
+  const m=$('emConfirmMask'); if(!m){resolve(false);emConfirmResolve=null;return}
+  m.classList.add('show'); m.setAttribute('aria-hidden','false');
+  const ok=$('emConfirmOk'); if(ok)try{ok.focus({preventScroll:true})}catch(e){}
+ });
+}
+function edConfirmClose(ok){
+ const m=$('emConfirmMask'); if(!m||!m.classList.contains('show'))return;
+ m.classList.remove('show'); m.setAttribute('aria-hidden','true');
+ const r=emConfirmResolve; emConfirmResolve=null; if(r)try{r(!!ok)}catch(e){}
+}
 function edRequestClose(){
  if(!ED.open||ED.busy)return;
  if(ED.dirty){
@@ -14636,6 +14686,7 @@ function closeEditor(force){
  if(!ED.open||ED.busy)return;
  if(!force&&ED.dirty){edRequestClose();return;}
  edHideDiscard();
+ if($('emConfirmMask'))edConfirmClose(false);
  edSaveScroll();
  ED.loadTok++;
  if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
@@ -15011,7 +15062,7 @@ async function edBatchPasteEdit(){
  let p=null; try{p=JSON.parse(localStorage.getItem(EM_CLIP_KEY)||'null');}catch(e){}
  if(!p){toast('还没有复制任何调整参数，请先在编辑器顶栏点「复制参数」');return}
  const ids=[...selected]; if(!ids.length){toast('先选中要同步的照片');return}
- if(!window.confirm('把复制的调整参数同步到所选 '+ids.length+' 张照片？\n会覆盖它们现有的光色 / HSL / 色彩分级 / 曲线 / 局部蒙版与修复点；不改裁剪、旋转和透视。'))return;
+ if(!(await edConfirm('把复制的调整参数同步到所选 '+ids.length+' 张照片？\n会覆盖它们现有的光色 / HSL / 色彩分级 / 曲线 / 局部蒙版与修复点；不改裁剪、旋转和透视。',{title:'同步调整参数',okText:'确定同步'})))return;
  toast('正在同步 '+ids.length+' 张照片…');
  try{
   const resp=await fetch('/api/edit_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids,edit:p})});
@@ -15175,6 +15226,9 @@ async function copyExportToClipboard(){
  }
  edSetPanelWidth(edPrefGet('pw.em.panelW',296), false);
  edSyncTools();
+ $('emConfirmOk').onclick=()=>edConfirmClose(true);
+ $('emConfirmCancel').onclick=()=>edConfirmClose(false);
+ $('emConfirmMask').addEventListener('pointerdown',e=>{if(e.target===$('emConfirmMask'))edConfirmClose(false);});
  $('emDiscardStay').onclick=()=>edHideDiscard();
  $('emDiscardGo').onclick=()=>{edHideDiscard();closeEditor(true);};
  $('emDiscardMask').addEventListener('pointerdown',e=>{if(e.target===$('emDiscardMask'))edHideDiscard();});
@@ -15272,10 +15326,11 @@ async function copyExportToClipboard(){
     }
    });
   });
-  fsEl.addEventListener('click',e=>{
+  fsEl.addEventListener('click',async e=>{
   const b=e.target.closest?e.target.closest('[data-fid]'):null; if(!b||!ED.open)return;
   const fid=b.dataset.fid; if(!fid||fid===ED.id)return;
-  if(ED.dirty&&!window.confirm('当前照片有未保存的调整，切换后会丢失，继续切换？'))return;
+  if(ED.dirty&&!(await edConfirm('当前照片有未保存的调整，切换后会丢失。',{title:'继续切换照片？',okText:'继续切换'})))return;
+  if(!ED.open||fid===ED.id)return;
   const nx=byId(fid); if(!nx)return; ED.dirty=false; openEditor(nx);
   });
  }
