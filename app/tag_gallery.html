@@ -5129,6 +5129,24 @@ var BOOT_LOADING=true;
 const PROGRESS_HINT='进度 · 逐张过片（1–5 打星 · T 打标 · 空格 下一张）';
 /* 墙上这张图算不算「当前范围」：render 和整理面板里的张数共用这一条，
    免得两处各写一份谓词、数字对不上。albumNone=true 只问「还没进任何相册」 */
+/* 搜索串缓存：27k 张图每次输入都重建 [name,cat,ext,note,tags,place,near,cam,lens].join().toLowerCase()
+   要十几到二十毫秒。按对象缓存，字段变了自动重建（tags 数组原地改也能识别）。 */
+const _searchHay=new WeakMap();
+function _sameTagList(a,b){
+ if(a===b)return true;
+ if(!a||!b||a.length!==b.length)return false;
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+ return true;
+}
+function searchHay(x){
+ const tags=x.tags||[];
+ const c=_searchHay.get(x);
+ if(c&&c.name===x.name&&c.cat===x.cat&&c.ext===x.ext&&c.note===x.note&&
+    c.place===x.place&&c.near===x.near&&c.cam===x.cam&&c.lens===x.lens&&_sameTagList(c.tags,tags))return c.h;
+ const h=[x.name,x.cat,x.ext,x.note,...tags,x.place||'',x.near||'',x.cam||'',x.lens||''].join(' ').toLowerCase();
+ _searchHay.set(x,{name:x.name,cat:x.cat,ext:x.ext,note:x.note,tags:tags.slice(),place:x.place,near:x.near,cam:x.cam,lens:x.lens,h});
+ return h;
+}
 function wallMatch(x,q,albumNone,opt){
  /* 相册是独立范围：进了相册就只看相册里的图，左栏目录 / 顶部目录 chips 都不再参与筛选。
    进相册时这两项本来也会被清掉（见 albumEnter），这里再压一道，别处漏改也不会把相册里的图筛没 */
@@ -5146,7 +5164,7 @@ function wallMatch(x,q,albumNone,opt){
  if(isPairedRaw(x))return false;
  if(smartFilter&&!smartKinds(x).includes(smartFilter))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
- if(q&&![x.name,x.cat,x.ext,x.note,...(x.tags||[]),x.place||'',x.near||'',x.cam||'',x.lens||''].join(' ').toLowerCase().includes(q))return false;
+ if(q&&!searchHay(x).includes(q))return false;
  return true;
 }
 function wallCount(albumNone){
@@ -10840,6 +10858,7 @@ function setThumbLive(v){
  _thumbRaf=requestAnimationFrame(()=>{_thumbRaf=0;relayoutThumb()});
 }
 function relayoutThumb(){
+ if(view.layout==='list')return;   /* 列表缩略图固定 44px，不随缩放变化，省掉整墙重排 */
  if(!POS.length){render();return}
  const anchor=anchorNow(),prevY=window.scrollY;
  buildGroups();computeLayout();paint(true,false);
