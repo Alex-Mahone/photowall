@@ -3193,14 +3193,38 @@ function mpvFill(){const s=$('mpvseek');if(!s)return;
  const max=Math.max(0.1,parseFloat(s.max)||100),v=Math.max(0,(parseFloat(s.value)||0));
  s.style.setProperty('--fill',Math.min(100,v/max*100).toFixed(2)+'%')}
 /* 进度条平滑：mpvpos 每 500ms 才回来一次，直接写 value 就是每半秒"蹦一格"。
-   这里按上一次的时间戳外推，用 rAF 每帧写一次，拖动/暂停时各自冻结。 */
-let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0};
+   这里按上一次的时间戳外推，用 rAF 每帧写一次，拖动/暂停时各自冻结。
+   轮询延迟抖动时不能直接把基准改回较旧的 time（会看到回跳/抽搐）：偏差先用
+   corr0 在 corrDur 内线性吃掉——领先就稍微快一点追上，落后就稍微慢一点等它，
+   全程只改变速度，不改变当前位置，因此显示值在播放中永不倒退。 */
+let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0,corr0:0,corrAt:0,corrDur:0};
+/* corrDur 以「秒」存，performance.now() 是毫秒，这里统一换算成 ms 再算进度 */
+function seekCorr(now){
+ if(seekA.corrDur<=0)return 0;
+ const p=(now-seekA.corrAt)/(seekA.corrDur*1000);
+ if(p>=1){seekA.t+=seekA.corr0;seekA.corr0=0;seekA.corrDur=0;return 0}
+ return seekA.corr0*Math.max(0,p);
+}
 function seekNow(){
+ const now=performance.now();
  if(!seekA.paused&&seekA.dur>0){
-  const v=seekA.t+(performance.now()-seekA.at)/1000;
+  /* 先结算 corr（走完会把 corr0 折进 t），再取 t；顺序反了会在修正结束帧丢掉 corr0 */
+  const c=seekCorr(now);
+  const v=seekA.t+(now-seekA.at)/1000+c;
   return Math.max(0,Math.min(seekA.dur,v));
  }
  return Math.max(0,seekA.t||0);
+}
+function seekFold(now){
+ /* 把还没走完的修正折算进基准并清掉，用于暂停、拖动、切换视频等显式跳变 */
+ if(seekA.corrDur>0){
+  const p=Math.min(1,Math.max(0,(now-seekA.corrAt)/(seekA.corrDur*1000)));
+  seekA.t+=seekA.corr0*p;
+ }
+ seekA.corr0=0;seekA.corrDur=0;
+}
+function seekReset(t,at,paused){
+ seekA.corr0=0;seekA.corrDur=0;seekA.t=Math.max(0,t||0);seekA.at=at;seekA.paused=paused;seekA.sec=-1;
 }
 function seekTick(){
  seekA.raf=0;
@@ -3208,10 +3232,7 @@ function seekTick(){
  if(!mpvCurrent||!w||w.style.display==='none'){seekA.on=false;return}
  const s=$('mpvseek');
  if(s&&!mpvDragging){
-  let v=seekA.paused?seekA.t:seekA.t+(performance.now()-seekA.at)/1000;
-  const d=seekA.dur||0;
-  if(d>0&&v>d)v=d;
-  if(v<0)v=0;
+  const v=seekNow();
   s.value=v.toFixed(2);
   mpvFill();
   const sec=Math.floor(v);
@@ -3226,7 +3247,7 @@ function startSeekAnim(){
 function stopSeekAnim(){seekA.on=false;if(seekA.raf){cancelAnimationFrame(seekA.raf);seekA.raf=0}}
 function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
- seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;
+ seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;seekA.corr0=0;seekA.corrDur=0;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
  const mview=$('mpvview');if(mview)mview.style.backgroundImage='';
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
@@ -3311,15 +3332,16 @@ function mpvPlayToggle(){
  if(mpvEofSeen&&mpvCurrent){
   mpvEofSeen=false;mpvPauseUI=false;mpvPauseAt=Date.now();
   const bar0=$('mpvbar');if(bar0)bar0.classList.remove('paused');
-  seekA.t=0;seekA.at=performance.now();seekA.paused=false;seekA.hold=performance.now()+500;
+  seekReset(0,performance.now(),false);seekA.hold=performance.now()+500;
   const st0=$('lbstat');if(st0)st0.textContent='视频播放中 · 空格暂停';
   mpvCmd('replay');return;
  }
  const bar=$('mpvbar'),s=$('mpvseek');
  mpvPauseUI=!mpvPauseUI;mpvPauseAt=Date.now();
- /* 暂停瞬间按当前显示值冻结，恢复瞬间从这个值继续外推——不要让进度条倒回上一次轮询 */
- if(s)seekA.t=Math.max(0,parseFloat(s.value)||0);
- seekA.at=performance.now();seekA.paused=mpvPauseUI;
+ /* 暂停瞬间按当前显示值冻结，恢复瞬间从这个值继续外推——不要让进度条倒回上一次轮询。
+    暂停时把正在进行的平滑修正先折算进来，避免松手后又悄悄偏移一下。 */
+ if(s){seekReset(seekNow(),performance.now(),mpvPauseUI)}
+ else{seekA.paused=mpvPauseUI}
  if(bar)bar.classList.toggle('paused',mpvPauseUI);
  mpvCmd('pause');
 }
@@ -3389,7 +3411,7 @@ function mpvPoll(){
  if(mpvPollBusy)return;
  mpvPollBusy=true;
  const my=mpvSeq,tk=lbSeq,sentAt=performance.now();
- fetch('/api/mpvpos').then(r=>r.json()).then(j=>{
+ fetch('/api/mpvpos',{cache:'no-store'}).then(r=>r.json()).then(j=>{
   /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
   if(my!==mpvSeq||tk!==lbSeq)return;
   if(!j||!j.running){
@@ -3434,28 +3456,46 @@ function mpvPoll(){
    const st1=$('lbstat');if(st1&&st1.textContent.indexOf('播放已结束')>=0)st1.textContent='视频播放中 · 空格暂停';
   }
   const s=$('mpvseek'),dur=$('mpvdur'),bar=$('mpvbar');
-  /* 拿到新的真实时间就重置外推基准；拖动后 600ms 内、或切视频后 1.2s 内先别覆盖
-     （seekabs 还没生效 / 新片还没真正起播），否则 duration 和 time 会来回跳。 */
-  if(performance.now()>=seekA.hold){
-   const nowP=performance.now();
-   const newDur=Math.max(0.1,Number(j.duration)||0);
-   const realT=Math.max(0,Math.min(newDur,Number(j.time)||0));
-   const oldPaused=seekA.paused,wasDur=seekA.dur;
-   const pred=seekA.t+(oldPaused?0:(nowP-seekA.at)/1000);
-   const pausedNow=(Date.now()-mpvPauseAt>400)?!!j.paused:oldPaused;
-   /* 只有首次拿到数据、暂停/恢复、播放状态切换或偏差超过 0.35s 才重新对齐基准。
-      以前每 500ms 直接把基准改成轮询拿到的 time（响应有延迟、时间戳取的是收包时刻），
-      进度条会每隔半秒往后抽一下；平时继续用 rAF 平滑外推，不重置。 */
-   if(wasDur<=0||oldPaused||pausedNow||pausedNow!==oldPaused||Math.abs(realT-pred)>0.35){
-    /* 后端返回的是请求处理期间采到的 time-pos；用请求中点而不是收包时刻做锚点，
-       避免每次轮询都把进度条的基准往后拖半个延迟，造成回跳/抽搐。 */
-    const rtt=Math.min(0.25,Math.max(0,nowP-sentAt)/1000);
-    seekA.t=realT;seekA.at=nowP-rtt*500;
+  /* 进度同步只接受「有效数字」：mpv 在加载/seek 瞬间可能取不到 time-pos（返回 null 或
+     干脆缺字段）。旧代码 Number(j.time)||0 会把它当成 0 秒，进度条直接跳回片头。
+     拿不到就先不动，等下一轮有效值。 */
+  const nowP=performance.now();
+  if(nowP>=seekA.hold){
+   const rawDur=Number(j.duration),hasDur=Number.isFinite(rawDur)&&rawDur>0;
+   const rawT=Number(j.time),hasT=j.time!==null&&j.time!==undefined&&j.time!==''&&Number.isFinite(rawT);
+   const oldDur=seekA.dur,newDur=hasDur?Math.max(0.1,rawDur):oldDur;
+   if(hasDur&&newDur>0){
+    seekA.dur=newDur;
+    if(s&&Math.abs((parseFloat(s.max)||0)-newDur)>0.001)s.max=String(newDur);
+    if(dur)dur.textContent=fmtDur(newDur);
    }
-   seekA.dur=newDur;
-   if(s&&Math.abs((parseFloat(s.max)||0)-newDur)>0.001)s.max=String(newDur);
-   if(dur)dur.textContent=fmtDur(newDur);
-   seekA.paused=pausedNow;
+   if(hasT&&newDur>0){
+    const realT=Math.max(0,Math.min(newDur,rawT));
+    const oldPaused=seekA.paused;
+    const pausedNow=(Date.now()-mpvPauseAt>400)?!!j.paused:oldPaused;
+    /* 请求耗时：真实 time-pos 大约在请求中点采到，锚到中点、按半程延迟补齐当前值 */
+    const fullMs=Math.min(250,Math.max(0,nowP-sentAt));
+    if(oldDur<=0||pausedNow!==oldPaused){
+     /* 首次拿到数据、暂停↔恢复状态切换：按真实时间直接重设基准 */
+     seekReset(realT,nowP-fullMs/2,pausedNow);
+    }else if(!pausedNow){
+     /* 正在播放：先把当前显示值固定为新基准，再看它和真实时间的偏差。
+        偏差不直接写回（回写旧样本就是每半秒往回抽搐的来源），而是在 corrDur 内
+        用略微调速的方式平滑吃掉：显示值只会匀速前进，永不倒退。 */
+     const cur=seekNow();
+     const videoNow=Math.min(newDur,realT+fullMs/2000);
+     const err=videoNow-cur;
+     seekReset(cur,nowP,false);
+     if(Math.abs(err)>1.2){
+      /* 循环回到片头 / 外部 seek 这类真跳变才允许直接跳 */
+      seekReset(realT,nowP-fullMs/2,false);
+     }else if(Math.abs(err)>0.06){
+      const cdur=Math.max(0.35,Math.min(2.2,Math.abs(err)*2.0));
+      seekA.corr0=err;seekA.corrAt=nowP;seekA.corrDur=cdur;
+     }
+    }
+    /* 两边都是暂停态：位置已经冻结，忽略轮询里略早的采样值，避免暂停时小幅回跳 */
+   }
   }
   /* 轮询同步真实状态；刚点过 400ms 内不抢，避免快速连点被旧轮询结果覆盖 */
   /* 起播时 mpv 会先暂停在 0s 首帧等封面淡出，别把这段启动暂停当成用户暂停显示成播放键 */
@@ -3516,7 +3556,7 @@ async function mpvOpen(x,tok){
  if(sEl){sEl.value=0;sEl.max=100;sEl.style.setProperty('--fill','0%')}
  /* hold 到「新片真正开始播放」：切换后第一次 poll 可能拿到新文件的 0:00 或
     旧片残留的 time，先冻结 1.2s 让 seek 动画保持 0，别让进度条来回跳。 */
- seekA.t=0;seekA.dur=0;seekA.paused=true;seekA.sec=-1;seekA.hold=performance.now()+1200;
+ seekReset(0,performance.now(),true);seekA.dur=0;seekA.hold=performance.now()+1200;
  /* 切视频必须串行 mpvopen：两个请求同时飞时，旧请求晚到会让 mpv 播上一部，
     页面却高亮这一部——正是"选择和视屏对不上 / 时长 00:00"的来源。 */
  const run=async()=>{
@@ -3548,8 +3588,10 @@ async function mpvOpen(x,tok){
      if(!mpvDragging)return;
      mpvDragging=false;
      const v=parseFloat(e.target.value)||0;
-     /* 松手后先按新位置冻结 650ms，等 seekabs 真生效，别被旧轮询数据拽回去 */
-     seekA.t=v;seekA.at=performance.now();seekA.paused=true;seekA.sec=-1;
+     /* 松手后先以新位置为准冻结 650ms，等 seekabs 真生效，别被旧轮询数据拽回去。
+        如果原本在播放，冻结期间仍按正常速度往前走：旧代码固定成 paused=true，
+        650ms 后轮询一回来就把进度条一次性弹快半秒，看着就是「拖完抽一下」。 */
+     seekReset(v,performance.now(),mpvPauseUI);
      seekA.hold=performance.now()+650;
      mpvCmd('seekabs',{seconds:v});
    };

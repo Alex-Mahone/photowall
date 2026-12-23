@@ -932,6 +932,11 @@ class ProgressOverlay:
         self._insideSince = None   # 光标一直停在条上的起点，用来做"挂着不动也收"
         self._lastUpd = 0.0        # 上一次收到页面 update 的时间：页面不推了就说明不该显示
         self._localPauseAt = 0.0   # 原生条上刚按过播放/暂停的时间：这段时间不让页面旧状态回盖
+        # 两次页面推送之间的平滑纠偏：偏差不直接写回（那样会隔半秒往回抽一下），
+        # 而是在 _corrDur 秒内稍微调速吃掉，显示值只会匀速前进。
+        self._corr0 = 0.0
+        self._corrAt = 0.0
+        self._corrDur = 0.0
         self._pal = None           # 页面推来的主题色 {'card','fg','sub','border','accent'}
         self._geom = (0, 0, 0, 0)
         self._last = None
@@ -1145,6 +1150,31 @@ class ProgressOverlay:
             self._log("geom-fail %r" % (e,))
 
     # ---- 内部 ----
+    def _clear_corr(self):
+        self._corr0 = 0.0
+        self._corrDur = 0.0
+
+    def _disp_pos(self, now=None):
+        """当前应显示的进度：基准 + 距上次更新外推 + 平滑纠偏。
+        纠偏走完时把 _corr0 折进 _pos（_lastUpd 不变）保持位置连续；
+        播放中偏移只改变速度，不允许倒退。"""
+        if now is None:
+            now = time.time()
+        pos = float(self._pos)
+        if self._mode == "seek" or self._paused or self._dur <= 0:
+            return max(0.0, min(self._dur, pos)) if self._dur > 0 else max(0.0, pos)
+        corr = 0.0
+        if self._corrDur > 0:
+            p = (now - self._corrAt) / self._corrDur
+            if p >= 1.0:
+                self._pos = pos = min(self._dur, max(0.0, pos + self._corr0))
+                self._corr0 = 0.0
+                self._corrDur = 0.0
+            else:
+                corr = self._corr0 * max(0.0, p)
+        dt = max(0.0, now - self._lastUpd)
+        return max(0.0, min(self._dur, pos + dt + corr))
+
     def _log(self, msg):
         """出问题时的唯一线索：这些覆盖层的异常都是静默吞的，留个日志好查。
         只记状态切换与异常，且超过 256KB 就重写，别让日志越长越大。"""
@@ -1464,9 +1494,7 @@ class ProgressOverlay:
             self._track.Size = self._size(track_w, bar)
             # 页面每 500ms 推一次 pos；两次推送之间按真实时间外推，否则进度条只会
             # 每半秒往前跳一格（看着像抽搐）。拖动进度条/暂停时不外推。
-            pos = float(self._pos)
-            if self._mode != "seek" and not self._paused and self._dur > 0:
-                pos = min(self._dur, max(0.0, pos + max(0.0, time.time() - self._lastUpd)))
+            pos = self._disp_pos()
             frac = 0.0 if self._dur <= 0 else max(0.0, min(1.0, pos / self._dur))
             fw = max(0, int(round(track_w * frac)))
             self._fill.Location = self._point(0, cy)
@@ -1600,9 +1628,10 @@ class ProgressOverlay:
                 now = time.time()
                 was_paused = self._paused
                 if not was_paused:
-                    # 暂停瞬间先按当前显示值冻结，别倒回上一次页面推送的 _pos（会回跳一下）
+                    # 暂停瞬间先按当前显示值冻结（含正在走的纠偏），别倒回上一次页面推送的 _pos
                     if self._mode != "seek" and self._dur > 0:
-                        self._pos = min(self._dur, self._pos + max(0.0, now - self._lastUpd))
+                        self._pos = self._disp_pos(now)
+                    self._clear_corr()
                     self._paused = True
                 else:
                     self._paused = False
@@ -1667,6 +1696,7 @@ class ProgressOverlay:
     def _seek_at(self, px):
         try:
             self._pos = self._frac(px, self._phit) * max(0.0, self._dur)
+            self._clear_corr()
             # 拖动/松手后从当前位置重新起算外推，否则会拿松手前旧的 _lastUpd
             # 一路外推到片尾（或倒回旧位置）。
             self._lastUpd = time.time()
@@ -1864,17 +1894,41 @@ class ProgressOverlay:
         now = time.time()
         local_hold = (now - self._localPauseAt) <= 1.2
         self._vw = max(1.0, vw)
+        old_dur = self._dur
         self._dur = float(dur or 0)
+        new_paused = self._paused if local_hold else bool(paused)
         if self._mode != "seek":
             npos = float(pos or 0)
-            # 原生条刚切过播放/暂停，页面要等下一次 /api/mpvpos 才追上新状态：
-            # 这段窗口里别让页面旧状态把进度拉回去或让暂停条继续往前跑。
-            if not local_hold:
+            if self._dur > 0:
+                npos = max(0.0, min(self._dur, npos))
+            if local_hold:
+                # 原生条刚切过播放/暂停，页面要等下一次 /api/mpvpos 才追上新状态：
+                # 这段时间按本地显示值续走，不让页面旧状态拉回去，也不能原地冻结。
+                self._pos = self._disp_pos(now)
+                self._clear_corr()
+            elif self._paused or new_paused or old_dur <= 0:
+                # 暂停态 / 起播 / 播放状态切换：直接以页面时间为准
                 self._pos = npos
-            elif (not self._paused) and npos > self._pos:
-                self._pos = npos
+                self._clear_corr()
+            else:
+                # 播放→播放：页面推来的 npos 可能因网络/排队略有落后。
+                # 偏差不直接写回（会回跳），先固定当前显示值，再在 0.35~2.2s 内
+                # 用略微调速的方式平滑吃掉；超过 1.2s 视为循环/外部 seek 才直接跳。
+                cur = self._disp_pos(now)
+                err = npos - cur
+                self._pos = cur
+                if abs(err) > 1.2:
+                    self._pos = npos
+                    self._clear_corr()
+                elif abs(err) > 0.06:
+                    self._corr0 = err
+                    self._corrAt = now
+                    self._corrDur = max(0.35, min(2.2, abs(err) * 2.0))
+                else:
+                    self._clear_corr()
+            self._lastUpd = now
         if not local_hold:
-            self._paused = bool(paused)
+            self._paused = new_paused
         if self._mode != "vol":
             try:
                 v = float(vol if vol is not None else 100)
@@ -1888,7 +1942,8 @@ class ProgressOverlay:
             self._pal = pal
             self._ui(self._apply_pal)
         self._enabled = True
-        self._lastUpd = time.time()
+        if self._mode != "seek":
+            self._lastUpd = now
         self._ui(self._stage)       # 首次把它 Show 到屏幕外，之后只靠移动位置显隐
         if wake:
             self._lastActive = time.time()
