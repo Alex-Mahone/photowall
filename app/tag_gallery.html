@@ -2039,7 +2039,13 @@ body.trashview #reviewBar{display:none!important}
 .em-ratio[data-ratio="3:4"] i{width:15px;height:20px}
 .em-ratio[data-ratio="16:9"] i{width:22px;height:12px}
 .em-ratio[data-ratio="9:16"] i{width:12px;height:21px}
-.em-crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.em-crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.em-crop-confirm{display:grid;grid-template-columns:1fr 1.55fr;gap:6px;margin-bottom:10px}
+.em-crop-confirm button{height:32px;border-radius:7px;font:inherit;font-size:12px;cursor:pointer}
+.em-crop-confirm #emCropCancel{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.035);color:#cfd3dc}
+.em-crop-confirm #emCropCancel:hover{background:rgba(255,255,255,.09);color:#fff}
+.em-crop-confirm #emCropApply{border:1px solid #3aa8ff;background:#3aa8ff;color:#04131f;font-weight:600}
+.em-crop-confirm #emCropApply:hover{background:#58b6ff;border-color:#58b6ff}
 .em-crop-actions button{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;border-radius:7px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#cfd3dc;font:inherit;font-size:11.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
 .em-crop-actions button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:#fff}
 .em-crop-actions svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
@@ -2566,6 +2572,10 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-crop-actions">
       <button type="button" id="emCropGridToggle" title="切换裁剪网格（三分 / 黄金分割 / 关闭）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/></svg><span id="emCropGridTxt">网格：三分</span></button>
       <button type="button" id="emCropReset" title="重置裁剪框为最大可用范围"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4.5v4.2h4.2"/></svg>重置裁剪</button>
+     </div>
+     <div class="em-crop-confirm">
+      <button type="button" id="emCropCancel" title="放弃本次裁剪修改">取消</button>
+      <button type="button" id="emCropApply" title="确认当前裁剪范围">确认裁剪</button>
      </div>
      <div class="em-hint em-crop-dims" id="emCropDims">输出尺寸：—</div>
      <div class="em-hint">拖动四角或边线调整范围。</div>
@@ -12802,6 +12812,36 @@ function edSyncToneControls(){
  if($('emHslControls'))edRenderHslUi();
  if($('emGradeControls'))edRenderGradeUi();
 }
+function edCropSnapTake(){
+ if(!ED.open)return;
+ ED._cropSnap={crop:ED.crop?{...ED.crop}:{x:0,y:0,w:1,h:1},ratio:ED.ratio||'free',ratioW:+ED.ratioW||3,ratioH:+ED.ratioH||2};
+}
+function edCropSnapDiffers(){
+ const s=ED._cropSnap; if(!s)return false;
+ return !ED.crop||Math.abs((+ED.crop.x||0)-(+s.crop.x||0))>1e-6||Math.abs((+ED.crop.y||0)-(+s.crop.y||0))>1e-6||Math.abs((+ED.crop.w||1)-(+s.crop.w||1))>1e-6||Math.abs((+ED.crop.h||1)-(+s.crop.h||1))>1e-6||(ED.ratio||'free')!==s.ratio||(+ED.ratioW||3)!==s.ratioW||(+ED.ratioH||2)!==s.ratioH;
+}
+function edCropDone(){
+ if(!ED.open||!ED.img)return;
+ ED.drag=null;
+ if(edCropSnapDiffers())edPushHistory('crop:apply');
+ ED._cropSnap=null;
+ ED.cropMode=false;
+ if(ED.railTool==='crop'){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
+ edSyncTools(); edPaintCrop(true); edSyncControls();
+ toast('裁剪已确认，保存后写入文件');
+}
+function edCropUndo(){
+ if(!ED.open||!ED.img)return;
+ const s=ED._cropSnap;
+ if(s&&edCropSnapDiffers()){
+  ED.crop={...s.crop}; ED.ratio=s.ratio; ED.ratioW=s.ratioW; ED.ratioH=s.ratioH;
+  edPaintCrop(true); edPushHistory('crop:cancel');
+ }
+ ED._cropSnap=null; ED.drag=null; ED.cropMode=false;
+ if(ED.railTool==='crop'){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
+ edSyncTools(); edPaintCrop(true); edSyncControls();
+ toast(s?'已取消裁剪':'已退出裁剪');
+}
 function edCancelCropMode(){
  if(!ED.cropMode)return;
  ED.cropMode=false; ED.drag=null;
@@ -12996,6 +13036,7 @@ function edSelectRailTool(tool){
  if(ED.pmode&&tool!=='persp')edPerspCancel();
  if(tool==='crop'){
   ED.cropMode=true;
+  edCropSnapTake();
  }else if(ED.cropMode)edCancelCropMode();
  ED.railTool=tool; ED.toolOpen=true;
  edPrefSet('pw.em.tool',tool); edPrefSet('pw.em.toolOpen','1');
@@ -13112,6 +13153,7 @@ function edApplyHistory(s){
  ED.crop=st.crop?{x:+st.crop.x,y:+st.crop.y,w:+st.crop.w,h:+st.crop.h}:{x:0,y:0,w:1,h:1};
  ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||'';
  ED.pmode=false; ED.pdrag=null; ED.cropMode=ED.railTool==='crop'; ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
+ if(ED.cropMode)edCropSnapTake();
  ED._histTag='';
  if(ED.dist&&!ED.corrCanvas){try{edBuildCorrected()}catch(e){}}
  edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
@@ -14588,6 +14630,7 @@ function openEditor(x){
   $('emCanvasWrap').style.display='block';
   edInitHistory();
   edRender(); edPaintCrop();
+  if(ED.cropMode)edCropSnapTake();
   edRestoreScroll();
  };
  img.onerror=()=>{if(!ED.open||tok!==ED.loadTok)return; $('emLoading').textContent='图片载入失败，请关闭后重试'};
@@ -15078,7 +15121,7 @@ async function copyExportToClipboard(){
    if(tool===cur){
     if(!open){
      ED.toolOpen=true;
-     if(tool==='crop')ED.cropMode=true;
+     if(tool==='crop'){ED.cropMode=true; edCropSnapTake();}
      edPrefSet('pw.em.toolOpen','1');
      edSyncTools(); edPaintCrop(); edSyncControls();
     }else if(tool==='crop'){
@@ -15559,6 +15602,8 @@ async function copyExportToClipboard(){
   ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.cropMode=true; ED.crop=edAutoCrop();
   edPaintCrop(); edPushHistory('crop:reset');
  };
+ const capply=$('emCropApply'); if(capply)capply.onclick=edCropDone;
+ const ccancel=$('emCropCancel'); if(ccancel)ccancel.onclick=edCropUndo;
  $('emAngle').addEventListener('input',()=>{
   if(!ED.open||!ED.img)return;
   edApplyAngle(parseFloat($('emAngle').value));
