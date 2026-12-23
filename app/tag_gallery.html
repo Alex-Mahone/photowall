@@ -2240,8 +2240,8 @@ body.emdrag *{cursor:col-resize!important}
 .eh-sum{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .eh-time{font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:2px}
 .eh-prev{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 16px 12px;gap:10px}
-.eh-stage{flex:1;min-height:0;border-radius:12px;background:radial-gradient(circle at 50% 45%,#1b1c20,#0b0c0e);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
-.eh-stage img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.eh-stage{flex:none;align-self:center;margin:auto 0;width:320px;height:213px;max-width:100%;max-height:100%;border-radius:12px;background:radial-gradient(circle at 50% 45%,#1b1c20,#0b0c0e);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.eh-stage img{width:100%;height:100%;object-fit:contain;display:block}
 .eh-meta{flex:none;font-size:12px;line-height:1.55;min-height:34px}
 .eh-meta .eh-ml{font-weight:600;font-size:13px}
 .eh-meta .eh-md{color:var(--sub);font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
@@ -14796,6 +14796,20 @@ function renderEditHistory(keepScroll){
  if(keepScroll)listEl.scrollTop=oldScroll;
  paintEhPreview();
 }
+function ehFitStage(){
+ const mask=$('editHistMask');if(!mask||!mask.classList.contains('show'))return;
+ const prev=document.querySelector('.eh-prev'),stage=document.querySelector('.eh-stage'),im=$('ehImg'),meta=$('ehMeta'),foot=document.querySelector('.eh-foot');
+ if(!prev||!stage||!im)return;
+ const cs=getComputedStyle(prev);
+ const aw=prev.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0);
+ const ah=prev.clientHeight-parseFloat(cs.paddingTop||0)-parseFloat(cs.paddingBottom||0)-(meta?meta.offsetHeight:0)-(foot?foot.offsetHeight:0)-20;
+ const d=EH.data,vers=(d&&d.versions)||[],v=vers[EH.sel];
+ const w=+im.naturalWidth||(v&&+v.w)||0, h=+im.naturalHeight||(v&&+v.h)||0;
+ if(!(aw>20&&ah>20&&w>0&&h>0))return;
+ const s=Math.min(aw/w,ah/h);
+ stage.style.width=Math.max(1,Math.floor(w*s))+'px';
+ stage.style.height=Math.max(1,Math.floor(h*s))+'px';
+}
 function paintEhPreview(){
  const d=EH.data,vers=(d&&d.versions)||[],v=vers[EH.sel];
  const im=$('ehImg'),meta=$('ehMeta'),btn=$('ehRestore');
@@ -14809,6 +14823,7 @@ function paintEhPreview(){
  btn.disabled=!!v.current||EH.busy;
  btn.textContent=v.current?'当前版本':'恢复到此版本';
  btn.classList.remove('arm');
+ ehFitStage();
 }
 async function ehRestore(){
  const d=EH.data,v=d&&d.versions&&d.versions[EH.sel];
@@ -14857,6 +14872,8 @@ async function ehRestore(){
  $('ehByCount').onclick=()=>{if(EH.sort==='count')return;$('ehByCount').classList.add('on');$('ehByTime').classList.remove('on');EH.sort='count';$('ehTip').textContent='从原始版本到当前状态';renderEditHistory()};
  $('ehByTime').onclick=()=>{if(EH.sort==='time')return;$('ehByTime').classList.add('on');$('ehByCount').classList.remove('on');EH.sort='time';$('ehTip').textContent='最新版本在最上面，按日期分组';renderEditHistory()};
  $('ehRestore').onclick=()=>ehRestore();
+ const im=$('ehImg');if(im)im.addEventListener('load',()=>ehFitStage());
+ window.addEventListener('resize',()=>{if(mask.classList.contains('show'))ehFitStage()});
 })();
 
 /* ===== 导出副本（单张 / 批量 ZIP） ===== */
