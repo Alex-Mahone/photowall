@@ -2111,6 +2111,13 @@ body.emdrag *{cursor:col-resize!important}
 .em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
+.em-preset-strength{display:none;align-items:center;gap:7px;margin:2px 0 6px}
+.em-preset-strength.show{display:flex}
+.em-preset-strength .em-ps-lbl{flex:none;font-size:10.5px;color:#9096a4}
+.em-preset-strength input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:14px;background:transparent;cursor:pointer;margin:0}
+.em-preset-strength input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.18)}
+.em-preset-strength input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-3.5px;border-radius:50%;background:#fff;border:1.5px solid var(--accent,#3aa8ff)}
+.em-preset-strength output{flex:none;min-width:34px;text-align:right;font-size:10.5px;color:#c4c8d2;font-variant-numeric:tabular-nums}
 .em-presets{display:block;margin:2px 0 4px}
 .em-preset-group{margin-bottom:6px}
 .em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:6px 1px 4px}
@@ -2658,8 +2665,13 @@ body.emdrag *{cursor:col-resize!important}
      <span class="em-clip hi" id="emClipHi" role="status" aria-label="高光溢出 0%" title="高光溢出 0% · 任一通道 ≥ 250 的像素占比"></span>
      <button type="button" class="em-histreset" id="emToneReset" title="重置光色（不含曲线）" aria-label="重置光色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.8v4.2h4.2"/></svg></button>
     </div>
-    <button type="button" class="em-sec em-sec-toggle collapsed" id="emPresetToggle" aria-expanded="false"><span>预设 · 经典胶片</span><span class="em-sec-arrow" id="emPresetArrow">▾</span></button>
+    <button type="button" class="em-sec em-sec-toggle collapsed" id="emPresetToggle" aria-expanded="false"><span>预设 · 风格 / 胶片</span><span class="em-sec-arrow" id="emPresetArrow">▾</span></button>
     <div class="em-preset-body collapsed" id="emPresetBody">
+     <div class="em-preset-strength" id="emPresetStrengthRow">
+      <span class="em-ps-lbl">预设强度</span>
+      <input type="range" id="emPresetStrength" min="0" max="100" step="1" value="100" aria-label="预设强度">
+      <output id="emPresetStrengthVal">100%</output>
+     </div>
      <div class="em-presets" id="emPresets"></div>
      <div class="em-presettools">
       <input type="text" id="emPresetName" class="em-inline" maxlength="24" placeholder="自定义预设名称" aria-label="自定义预设名称">
@@ -2672,7 +2684,7 @@ body.emdrag *{cursor:col-resize!important}
       <button type="button" class="em-chip" id="emPresetExport" title="导出自定义预设为 JSON">导出 JSON</button>
      </div>
       <input type="file" id="emPresetFile" accept=".json,application/json" style="display:none">
-     <div class="em-preset-src">参数参考 peva3/EmulsionPresets (MIT)</div>
+     <div class="em-preset-src">胶片参数参考 peva3/EmulsionPresets (MIT) · iPhone 风格为自制轻量预设</div>
     </div>
     <div id="emToneSliders"></div>
      </div>
@@ -12540,7 +12552,7 @@ function edCurvePayload(){
 const EM_HSL_BANDS=[{id:'red',name:'红',col:'#ff5a5f'},{id:'orange',name:'橙',col:'#ff9d4d'},{id:'yellow',name:'黄',col:'#f2d24b'},{id:'green',name:'绿',col:'#5bd17a'},{id:'aqua',name:'青',col:'#4fd3cf'},{id:'blue',name:'蓝',col:'#579bff'},{id:'purple',name:'紫',col:'#9f7bff'},{id:'magenta',name:'洋红',col:'#f26bc4'}];
 const EM_GRADE_ZONES=[{id:'sh',name:'阴影',h:210},{id:'mid',name:'中间调',h:30},{id:'hi',name:'高光',h:45}];
 const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',ratioW:3,ratioH:2,cropGrid:'thirds',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,fit:1,zoom:1,panX:0,panY:0,_panDrag:null,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
- tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0,sharp:0,nrL:0,nrC:0,ca:0,vig:0,grain:0},hsl:edHslDefault(),grade:edGradeDefault(),curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,maskMove:null,brushR:0.09,selMask:-1,spotR:0.03,baseCanvas:null,_previewFast:false,_thumbTimer:0,
+ tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0,sharp:0,nrL:0,nrC:0,ca:0,vig:0,grain:0},hsl:edHslDefault(),grade:edGradeDefault(),curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetStrength:100,presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,maskMove:null,brushR:0.09,selMask:-1,spotR:0.03,baseCanvas:null,_previewFast:false,_thumbTimer:0,
  compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
  {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
@@ -12554,9 +12566,18 @@ const EM_PRESETS=[
  {id:'cinestill800t',cat:'kodak',name:'CineStill 800T',short:'CineStill 800T',sw:'linear-gradient(135deg,#123b66,#ff6b4a)',tone:{exp:0.75,con:15,hi:-70,sh:50,wh:-30,bl:-15,temp:-14,tint:3,sat:0,vib:0,clar:-8,dehaze:-8},curves:{rgb:[[0,20],[64,55],[128,128],[192,196],[255,235]]}},
  {id:'acros',cat:'mono',name:'富士 Acros 黑白',short:'Acros',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{exp:0,con:18,hi:-30,sh:20,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:8,dehaze:0},curves:{rgb:[[0,0],[60,54],[128,128],[198,206],[255,255]]}},
  {id:'trix400',cat:'mono',name:'柯达 Tri-X 400 黑白',short:'Tri-X 400',sw:'linear-gradient(135deg,#151515,#c9c6bd)',tone:{exp:0,con:35,hi:-14,sh:25,wh:15,bl:-30,temp:0,tint:0,sat:-100,vib:0,clar:0,dehaze:0},curves:{}},
- {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}}
+ {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{exp:0,con:8,hi:-24,sh:16,wh:5,bl:-11,temp:0,tint:0,sat:-100,vib:0,clar:5,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[196,204],[255,250]]}},
+ /* iPhone 风格：借鉴 iPhone 摄影风格的轻量调节思路，幅度比胶片预设克制很多，可再配合「预设强度」滑杆微调 */
+ {id:'ip_vivid',cat:'iphone',name:'iPhone 鲜明',short:'鲜明',sw:'linear-gradient(135deg,#e06a3c,#4fa3d9)',tone:{exp:0.05,con:10,hi:-12,sh:8,wh:3,bl:-6,temp:0,tint:0,sat:8,vib:12,clar:3,dehaze:0},curves:{rgb:[[0,0],[64,62],[128,130],[192,198],[255,255]]}},
+ {id:'ip_natural',cat:'iphone',name:'iPhone 自然',short:'自然',sw:'linear-gradient(135deg,#b9c7b4,#efe4cf)',tone:{exp:0.02,con:3,hi:-8,sh:6,wh:2,bl:-3,temp:1,tint:0,sat:2,vib:4,clar:0,dehaze:0},curves:{}},
+ {id:'ip_warm',cat:'iphone',name:'iPhone 暖色',short:'暖色',sw:'linear-gradient(135deg,#f0b06a,#e5c9a8)',tone:{exp:0.04,con:4,hi:-8,sh:6,wh:2,bl:-2,temp:10,tint:2,sat:4,vib:6,clar:0,dehaze:0},curves:{}},
+ {id:'ip_cool',cat:'iphone',name:'iPhone 冷色',short:'冷色',sw:'linear-gradient(135deg,#7fa9cf,#dbe7f0)',tone:{exp:0.02,con:6,hi:-8,sh:5,wh:2,bl:-3,temp:-10,tint:-1,sat:-1,vib:4,clar:0,dehaze:0},curves:{}},
+ {id:'ip_dramatic',cat:'iphone',name:'iPhone 戏剧',short:'戏剧',sw:'linear-gradient(135deg,#252a33,#9aa3ad)',tone:{exp:0,con:16,hi:-22,sh:10,wh:4,bl:-8,temp:0,tint:0,sat:-6,vib:-3,clar:8,dehaze:0},curves:{rgb:[[0,0],[64,58],[128,130],[192,202],[255,255]]}},
+ {id:'ip_mono',cat:'iphone',name:'iPhone 单色',short:'单色',sw:'linear-gradient(135deg,#1d1d1f,#cfcfd2)',tone:{exp:0,con:8,hi:-12,sh:8,wh:6,bl:-8,temp:0,tint:0,sat:-100,vib:0,clar:4,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[192,198],[255,250]]}},
+ {id:'ip_silver',cat:'iphone',name:'iPhone 银灰',short:'银灰',sw:'linear-gradient(135deg,#56616d,#d7dde3)',tone:{exp:0,con:6,hi:-10,sh:7,wh:4,bl:-6,temp:-3,tint:0,sat:-88,vib:-10,clar:3,dehaze:0},curves:{rgb:[[0,4],[64,61],[128,131],[192,199],[255,251]],b:[[0,3],[128,132],[255,251]]}}
 ];
 const EM_PRESET_GROUPS=[
+ {id:'iphone',name:'iPhone 风格'},
  {id:'fuji',name:'富士 FUJIFILM'},
  {id:'kodak',name:'柯达 KODAK'},
  {id:'mono',name:'黑白 MONO'}
@@ -12661,18 +12682,39 @@ function edSyncPresetButtons(){
 function edSyncPresetToolState(){
  const d=$('emPresetDel');
  if(d){const on=String(ED.preset||'').startsWith('u:'); d.disabled=!on; d.style.opacity=on?'1':'.45'; d.style.cursor=on?'pointer':'not-allowed';}
+ const row=$('emPresetStrengthRow'), on=!!ED.preset;
+ if(row)row.classList.toggle('show',on);
+ if(on&&$('emPresetStrength')){
+  const v=Math.max(0,Math.min(100,Math.round(ED.presetStrength==null?100:+ED.presetStrength)));
+  $('emPresetStrength').value=v; $('emPresetStrengthVal').textContent=v+'%';
+ }
 }
-function edApplyPreset(id){
+/* 按 0–1 强度把预设参数收敛回默认值：0 = 原图，1 = 预设满强度 */
+function edPresetLook(p,k){
+ k=Math.max(0,Math.min(1,k==null?1:+k||0));
+ const tone=edToneDefault();
+ if(p&&p.tone)Object.keys(p.tone).forEach(key=>{const v=+p.tone[key]||0; tone[key]=(key==='exp')?Math.round(v*k*100)/100:Math.round(v*k);});
+ const curves=emCurveDefault(), pc=(p&&p.curves)||{};
+ ['rgb','r','g','b'].forEach(ch=>{const pts=pc[ch]; if(Array.isArray(pts)&&pts.length>1)curves[ch]=pts.map(pt=>{const x=+pt[0]||0,y=pt.length>1?(+pt[1]||0):x;return [x,Math.round(x+(y-x)*k)];});});
+ const hsl=edHslDefault();
+ if(p&&p.hsl&&typeof p.hsl==='object')EM_HSL_BANDS.forEach(b=>{const d=p.hsl[b.id]||{};['h','s','l'].forEach(key=>{hsl[b.id][key]=Math.round((+d[key]||0)*k*10)/10;});});
+ const grade=edGradeDefault();
+ if(p&&p.grade&&typeof p.grade==='object')EM_GRADE_ZONES.forEach(z=>{const d=p.grade[z.id]||{};const h=+d.h;grade[z.id].h=isFinite(h)?h:grade[z.id].h;grade[z.id].s=Math.round((+d.s||0)*k*10)/10;});
+ return {tone:tone,curves:curves,hsl:hsl,grade:grade};
+}
+function edApplyPreset(id,opt){
+ opt=opt||{};
  if(!ED.open)return;
  const p=edAllPresets().find(x=>x.id===id); if(!p)return;
- ED.tone=Object.assign(edToneDefault(),p.tone||{});
- ED.curves=emCurveClone(p.curves||emCurveDefault());
- ED.hsl=edHslNorm(p.hsl); ED.grade=edGradeNorm(p.grade);
+ if(!opt.keepStrength)ED.presetStrength=100;
+ const k=Math.max(0,Math.min(100,ED.presetStrength==null?100:+ED.presetStrength))/100;
+ const look=edPresetLook(p,k);
+ ED.tone=look.tone; ED.curves=emCurveClone(look.curves); ED.hsl=look.hsl; ED.grade=look.grade;
  ED.preset=id;
  edCancelCropMode();
  edSyncToneControls(); edSyncPresetButtons(); edSyncPresetToolState(); edPaintCurve(); edRenderHslUi(); edRenderGradeUi();
  edSchedulePreview();
- edPushHistory('preset:'+id+':'+Date.now());
+ if(!opt.noHistory)edPushHistory('preset:'+id+':'+Date.now());
 }
 function edClearPreset(){
  if(!ED.preset)return;
@@ -12688,7 +12730,7 @@ function edSaveCurrentPreset(){
   sw:'linear-gradient(135deg,#3c5a73,#d9c3a0)',tone:edClone(Object.assign(edToneDefault(),ED.tone||{})),curves:curves,
   hsl:edHslNorm(ED.hsl),grade:edGradeNorm(ED.grade)};
  custom.push(item); edSaveCustomPresets(custom);
- ED.preset='u:'+item.id; edRenderPresetPanel(); if(nameEl)nameEl.value='';
+ ED.preset='u:'+item.id; ED.presetStrength=100; edRenderPresetPanel(); if(nameEl)nameEl.value='';
  edSchedulePresetThumbs(60); edSyncPresetButtons(); edSyncPresetToolState();
  edPushHistory('preset-save:'+item.id);
  toast('已保存自定义预设：'+item.name);
@@ -13167,7 +13209,7 @@ function edApplyHistory(s){
  ED.rot=+st.rot||0; ED.flipH=!!st.flipH; ED.flipV=!!st.flipV; ED.angle=+st.angle||0; ED.ratio=st.ratio||'free';
  ED.ratioW=+st.ratioW||3; ED.ratioH=+st.ratioH||2;
  ED.crop=st.crop?{x:+st.crop.x,y:+st.crop.y,w:+st.crop.w,h:+st.crop.h}:{x:0,y:0,w:1,h:1};
- ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||'';
+ ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||''; ED.presetStrength=100;
  ED.pmode=false; ED.pdrag=null; ED.cropMode=(ED.railTool==='crop'&&!edAdjCollapsed('geom')); ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
  if(ED.cropMode)edCropSnapTake();
  ED._histTag='';
@@ -14494,10 +14536,10 @@ function edResetAll(){
  if(!ED.open||!ED.img)return;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=(ED.railTool==='crop'&&!edAdjCollapsed('geom'));
  ED.dist=false; ED.corrCanvas=null;
- ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.preset=''; ED.curveDrag=null;
+ ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.preset=''; ED.presetStrength=100; ED.curveDrag=null;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED._maskEdit=null; ED.selMask=-1; ED.zoom=1; ED.panX=0; ED.panY=0;
  edPerspDrop();
- edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
+ edSyncToneControls(); edSyncPresetButtons(); edSyncPresetToolState(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
  edRender(); edPaintCrop();
  if(ED.cropMode)edCropSnapTake();
  edPushHistory('reset');
@@ -14595,7 +14637,7 @@ function openEditor(x){
  if(/^(ARW|CR2|CR3|NEF|NRW|DNG|RAF|ORF|RW2|SRW|PEF|X3F)$/.test(ext)){toast('RAW 原片暂不支持直接编辑，请切到同名 JPEG（按 W）后再试');return}
  ED.open=true; ED.id=x.id; ED.x=x; ED.img=null; ED.cw=ED.ch=ED.bw=ED.bh=0;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
- ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset='';
+ ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset=''; ED.presetStrength=100;
  ED.ratioW=3; ED.ratioH=2; ED.cropGrid=edPrefGet('pw.em.cropGrid','thirds')==='off'?'off':(edPrefGet('pw.em.cropGrid','thirds')==='golden'?'golden':'thirds');
  ED.zoom=1; ED.panX=0; ED.panY=0; ED.fit=1; ED._panDrag=null; ED.selMask=-1; ED._maskEdit=null; ED.brushR=0.09;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
@@ -15049,8 +15091,8 @@ function edApplyLookPayload(p){
  ED.curves=cv;
  ED.masks=edClone(Array.isArray(p.masks)?p.masks.slice(0,8):[]);
  ED.spots=edClone(Array.isArray(p.spots)?p.spots.slice(0,40):[]);
- ED.preset=''; ED.selMask=-1; ED._maskEdit=null; ED.tool=null; ED.maskDrag=null; ED.curveDrag=null;
- edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists(); edPaintMasks();
+ ED.preset=''; ED.presetStrength=100; ED.selMask=-1; ED._maskEdit=null; ED.tool=null; ED.maskDrag=null; ED.curveDrag=null;
+ edSyncToneControls(); edSyncPresetButtons(); edSyncPresetToolState(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists(); edPaintMasks();
  edSchedulePreview();
  return true;
 }
@@ -15271,6 +15313,11 @@ async function copyExportToClipboard(){
   });
  });
  /* 自定义预设工具 */
+ const pstr=$('emPresetStrength');
+ if(pstr){
+  pstr.oninput=()=>{if(!ED.open||!ED.preset)return; ED.presetStrength=Math.max(0,Math.min(100,+pstr.value||0)); edApplyPreset(ED.preset,{keepStrength:true,noHistory:true});};
+  pstr.onchange=()=>{if(ED.open&&ED.preset)edPushHistory('preset-strength:'+ED.presetStrength);};
+ }
  const psave=$('emPresetSave'); if(psave)psave.onclick=()=>edSaveCurrentPreset();
  const pmore=$('emPresetMore'), pmoremenu=$('emPresetMoreMenu');
  if(pmore&&pmoremenu)pmore.onclick=e=>{e.stopPropagation(); const sh=!pmoremenu.classList.contains('show'); pmoremenu.classList.toggle('show',sh); pmore.setAttribute('aria-expanded',sh?'true':'false');};
@@ -15351,8 +15398,8 @@ async function copyExportToClipboard(){
  };
  $('emToneReset').onclick=()=>{
   if(!ED.open)return;
-  ED.tone=edToneDefault(); ED.preset='';
-  edSyncToneControls(); edSyncPresetButtons(); edSchedulePreview(); edPushHistory('tone:reset');
+  ED.tone=edToneDefault(); ED.preset=''; ED.presetStrength=100;
+  edSyncToneControls(); edSyncPresetButtons(); edSyncPresetToolState(); edSchedulePreview(); edPushHistory('tone:reset');
  };
  document.querySelectorAll('#emCurveChips [data-ch]').forEach(b=>{
   b.onclick=()=>{if(!ED.open)return; ED.curveCh=b.dataset.ch||'rgb'; ED.curveDrag=null; edPaintCurve();};
