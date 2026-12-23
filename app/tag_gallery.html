@@ -2076,6 +2076,15 @@ body.emdrag *{cursor:col-resize!important}
 .em-clip.lo.on{background:rgba(86,156,255,.16);border-color:rgba(86,156,255,.55);color:#8fc0ff;font-weight:600}
 .em-clip.hi.on{background:rgba(255,145,72,.16);border-color:rgba(255,145,72,.55);color:#ffb27b;font-weight:600}
 .em-sec:first-of-type{margin-top:2px}
+.em-adjsec{border-top:1px solid rgba(255,255,255,.07)}
+.em-adjsec:first-child{border-top:0}
+.em-adjhead{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px;border:0;background:transparent;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
+.em-adjhead:hover{color:#fff}
+.em-adjhead .em-adjarrow{font-size:11px;color:#8f95a3;transition:transform .15s}
+.em-adjsec.collapsed .em-adjarrow{transform:rotate(-90deg)}
+.em-adjsec.collapsed .em-adjbody{display:none}
+.em-adjsec:first-child .em-adjhead{padding-top:2px}
+.em-adjsec:last-child{padding-bottom:4px}
 .em-trow{display:flex;align-items:center;gap:6px;margin:var(--em-row-gap,8px) 0}
 .em-trow .em-tl{flex:none;width:56px;font-size:10.5px;color:#c4c8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-trow .tl{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cfd3dc;margin-bottom:3px}
@@ -2562,9 +2571,7 @@ body.emdrag *{cursor:col-resize!important}
   <aside class="em-panel" id="emPanel">
    <div class="em-tabs">
     <button type="button" class="em-tab" id="emTabGeom">几何</button>
-    <button type="button" class="em-tab on" id="emTabTone">光色</button>
-    <button type="button" class="em-tab" id="emTabCurve">曲线</button>
-    <button type="button" class="em-tab" id="emTabLocal">局部</button>
+    <button type="button" class="em-tab on" id="emTabAdjust">调整</button>
    </div>
    <div class="em-pane" id="emGeomPane" style="display:none">
    <div class="em-subtabs" id="emGeomTabs" role="tablist" aria-label="几何工具">
@@ -2624,7 +2631,10 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-hint">在照片上拖画 2 条竖线或 2 条横线，再点「完成」应用；Esc 取消。</div>
     </section>
    </div>
-   <div class="em-pane" id="emTonePane">
+   <div class="em-pane" id="emAdjustPane">
+    <section class="em-adjsec" data-adjsec="tone">
+     <button type="button" class="em-adjhead" data-adj="tone" aria-expanded="true"><span>光色</span><span class="em-adjarrow">▾</span></button>
+     <div class="em-adjbody" id="emTonePane">
     <canvas id="emHist" width="264" height="82"></canvas>
     <div class="em-cliprow"><span class="em-clip lo" id="emClipLo" title="任一通道 ≤ 5 的像素占比">阴影溢出 0%</span><span class="em-clip hi" id="emClipHi" title="任一通道 ≥ 250 的像素占比">高光溢出 0%</span></div>
     <div class="em-histhead"><span>直方图 · 实时预览</span><button type="button" class="em-zero" id="emToneReset" title="清空全部光色参数（不含曲线）">重置光色</button></div>
@@ -2642,8 +2652,11 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-preset-src">参考 GitHub peva3/EmulsionPresets（MIT）换算 · 支持导入导出 JSON</div>
     </div>
     <div id="emToneSliders"></div>
-   </div>
-   <div class="em-pane" id="emCurvePane" style="display:none">
+     </div>
+    </section>
+    <section class="em-adjsec" data-adjsec="curve">
+     <button type="button" class="em-adjhead" data-adj="curve" aria-expanded="true"><span>曲线</span><span class="em-adjarrow">▾</span></button>
+     <div class="em-adjbody" id="emCurvePane">
     <div class="em-curvebox">
      <svg id="emCurveSvg" viewBox="0 0 270 180" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
@@ -2655,8 +2668,11 @@ body.emdrag *{cursor:col-resize!important}
     </div>
     <div class="em-hint">点空白处加点，拖动控制点调整，双击内部点删除；两端点可上下拖动。曲线在光色之后、局部蒙版之前生效。</div>
     <div class="em-curvefoot"><span id="emCurveInfo">RGB · 2 个点</span><span><button type="button" class="em-zero" id="emCurveResetCh">重置当前</button> <button type="button" class="em-zero" id="emCurveResetAll">重置全部</button></span></div>
-   </div>
-   <div class="em-pane" id="emLocalPane" style="display:none">
+     </div>
+    </section>
+    <section class="em-adjsec" data-adjsec="local">
+     <button type="button" class="em-adjhead" data-adj="local" aria-expanded="true"><span>局部</span><span class="em-adjarrow">▾</span></button>
+     <div class="em-adjbody" id="emLocalPane">
     <div class="em-localbtns">
      <button type="button" class="em-chip" id="emAddLinear" data-tool="linear">渐变蒙版</button>
      <button type="button" class="em-chip" id="emAddRadial" data-tool="radial">径向蒙版</button>
@@ -2673,6 +2689,8 @@ body.emdrag *{cursor:col-resize!important}
     <div class="em-hint" id="emLocalHint">选工具后在照片上拖动：渐变/径向拖出范围；画笔在照片上涂抹；修复/去红眼点一下即可。空白处拖蒙版可移动，拖手柄/端点可缩放。</div>
     <div id="emMaskList"></div>
     <div id="emSpotList"></div>
+     </div>
+    </section>
    </div>
   </aside>
  </div>
@@ -12949,8 +12967,8 @@ function edCurveDbl(e){
 function edSetTab(tab,keepCrop){
  if(!ED.open)return;
  if(ED.pmode&&tab!=='geom')edPerspCancel();
- const ntab=(tab==='local'||tab==='curve'||tab==='geom')?tab:'tone';
- const oldTab=ED.tab||'tone';
+ const ntab=tab==='geom'?'geom':'adjust';
+ const oldTab=ED.tab||'adjust';
  if(ntab!==oldTab){
   const oldEl=$(EM_PANE_ID[oldTab]);
   if(oldEl)edPrefSet('pw.em.scroll.'+oldTab, oldEl.scrollTop);
@@ -12962,22 +12980,17 @@ function edSetTab(tab,keepCrop){
   else if(ED.railTool!=='crop'&&ED.cropMode)edCancelCropMode();
  }else if(!keepCrop)edCancelCropMode();
  $('emTabGeom').classList.toggle('on',ED.tab==='geom');
- $('emTabTone').classList.toggle('on',ED.tab==='tone');
- $('emTabCurve').classList.toggle('on',ED.tab==='curve');
- $('emTabLocal').classList.toggle('on',ED.tab==='local');
+ $('emTabAdjust').classList.toggle('on',ED.tab==='adjust');
  $('emGeomPane').style.display=ED.tab==='geom'?'':'none';
- $('emTonePane').style.display=ED.tab==='tone'?'':'none';
- $('emCurvePane').style.display=ED.tab==='curve'?'':'none';
- $('emLocalPane').style.display=ED.tab==='local'?'':'none';
- edCancelTool();
+ $('emAdjustPane').style.display=ED.tab==='adjust'?'':'none';
+ if(ED.tab==='geom')edCancelTool();
  edPaintCrop();
  edPaintMasks();
- if(ED.tab==='curve')edPaintCurve();
+ if(ED.tab==='adjust'){edDrawHistogram(); edPaintCurve();}
  if(ED.tab==='geom')edSyncTools();
  const npEl=$(EM_PANE_ID[ED.tab]);
  if(npEl){const sv=+edPrefGet('pw.em.scroll.'+ED.tab,0)||0; if(Math.abs(npEl.scrollTop-sv)>1)npEl.scrollTop=sv;}
- if(ED.tab==='local'&&((ED.masks&&ED.masks.length)||(ED.spots&&ED.spots.length)))edSchedulePreview();
- if(ED.tab==='tone'||ED.tab==='curve')edSchedulePreview();
+ if(ED.tab==='adjust')edSchedulePreview();
 }
 function edCancelTool(){
  if(!ED.tool&&!ED.maskDrag)return;
@@ -12987,7 +13000,7 @@ function edCancelTool(){
 /* ===== 编辑器偏好：页签、各页滚动位置、预设区折叠 ===== */
 function edPrefGet(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch(e){return def}}
 function edPrefSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-const EM_PANE_ID={geom:'emGeomPane',tone:'emTonePane',curve:'emCurvePane',local:'emLocalPane'};
+const EM_PANE_ID={geom:'emGeomPane',adjust:'emAdjustPane'};
 /* ===== 编辑器布局：左侧工具栏/工具面板、右侧可调宽度调整面板 ===== */
 const EM_RAIL_TOOLS=['crop','geom','lens','persp'];
 function edClampPanelW(w){
@@ -12999,7 +13012,7 @@ function edSetPanelWidth(w,save){
  const v=edClampPanelW(w); ED.panelW=v;
  m.style.setProperty('--em-panel-w',v+'px');
  const sp=$('emVSplit'); if(sp)sp.setAttribute('aria-valuenow',String(v));
- if(ED.open){edLayout(); if(ED.tab==='tone')edDrawHistogram();}
+ if(ED.open){edLayout(); if(ED.tab==='adjust')edDrawHistogram();}
  if(save!==false)edPrefSet('pw.em.panelW',v);
 }
 function edSyncTools(){
@@ -13038,7 +13051,15 @@ function edSyncPresetCollapse(){
  btn.setAttribute('aria-expanded',col?'false':'true');
  body.classList.toggle('collapsed',col);
 }
-function edSavePrefTab(tab){edPrefSet('pw.em.tab',(tab==='local'||tab==='curve'||tab==='geom')?tab:'tone')}
+function edAdjCollapsed(k){return edPrefGet('pw.em.adj.'+k,'0')==='1';}
+function edSyncAdjustCollapse(){
+ document.querySelectorAll('#emAdjustPane .em-adjsec').forEach(sec=>{
+  const k=sec.dataset.adjsec, col=edAdjCollapsed(k);
+  sec.classList.toggle('collapsed',col);
+  const h=sec.querySelector('.em-adjhead'); if(h)h.setAttribute('aria-expanded',col?'false':'true');
+ });
+}
+function edSavePrefTab(tab){edPrefSet('pw.em.tab',tab==='geom'?'geom':'adjust')}
 /* ===== 前后对比（按住看原图 / 分屏对比） ===== */
 function edPaintCompare(){
  const cv=$('emCompareCanvas'), rl=$('emCmpL'), rr=$('emCmpR'), sl=$('emSplitLine');
@@ -13775,10 +13796,11 @@ function edPaintMasks(){
  const layer=$('emMaskLayer'),svg=$('emMaskSvg'),hint=$('emMaskHint');
  if(!layer||!svg)return;
  if(!ED.open||!ED.img){layer.classList.remove('show','draw');svg.innerHTML='';if(hint)hint.style.display='none';return}
- const show=ED.tab==='local'||!!ED.tool;
+ const adjLocal=ED.tab==='adjust'&&!edAdjCollapsed('local');
+ const show=adjLocal||!!ED.tool;
  layer.classList.toggle('show',show);
  layer.classList.toggle('draw',!!ED.tool);
- layer.classList.toggle('edit',!ED.tool&&ED.tab==='local');
+ layer.classList.toggle('edit',!ED.tool&&adjLocal);
  if(!show){svg.innerHTML='';if(hint)hint.style.display='none';return}
  const dw=Math.max(1,ED.dw||1),dh=Math.max(1,ED.dh||1),crop=ED.crop||{x:0,y:0,w:1,h:1}, cpxW=crop.w*dw, cpxH=crop.h*dh, cmin=Math.min(cpxW,cpxH);
  svg.setAttribute('viewBox','0 0 '+dw.toFixed(2)+' '+dh.toFixed(2));
@@ -13905,15 +13927,12 @@ function edPickWhiteBalance(ou,ov){
 }
 function edRenderEditorPanel(){
  edInitPresetPanel(); edInitTonePanel(); edSyncToneControls(); edSyncPresetButtons();
- const tab=ED.tab||'tone';
+ const tab=ED.tab||'adjust';
  $('emTabGeom').classList.toggle('on',tab==='geom');
- $('emTabTone').classList.toggle('on',tab==='tone');
- $('emTabCurve').classList.toggle('on',tab==='curve');
- $('emTabLocal').classList.toggle('on',tab==='local');
+ $('emTabAdjust').classList.toggle('on',tab==='adjust');
  $('emGeomPane').style.display=tab==='geom'?'':'none';
- $('emTonePane').style.display=tab==='tone'?'':'none';
- $('emCurvePane').style.display=tab==='curve'?'':'none';
- $('emLocalPane').style.display=tab==='local'?'':'none';
+ $('emAdjustPane').style.display=tab==='adjust'?'':'none';
+ edSyncAdjustCollapse();
  const sr=Math.round((ED.spotR||.03)*100);
  $('emSpotR').value=String(sr);
  $('emSpotRVal').value=String(sr);
@@ -14563,7 +14582,7 @@ function openEditor(x){
  ED.ratioW=3; ED.ratioH=2; ED.cropGrid=edPrefGet('pw.em.cropGrid','thirds')==='off'?'off':(edPrefGet('pw.em.cropGrid','thirds')==='golden'?'golden':'thirds');
  ED.zoom=1; ED.panX=0; ED.panY=0; ED.fit=1; ED._panDrag=null; ED.selMask=-1; ED._maskEdit=null; ED.brushR=0.09;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
- const savedTab=edPrefGet('pw.em.tab','geom'); ED.tab=(savedTab==='local'||savedTab==='curve'||savedTab==='geom')?savedTab:'tone';
+ const savedTab=edPrefGet('pw.em.tab','geom'); ED.tab=(savedTab==='geom')?'geom':'adjust';
  ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false;
  const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.cropMode=(ED.tab==='geom'&&ED.railTool==='crop');
  ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
@@ -15155,6 +15174,19 @@ async function copyExportToClipboard(){
   edPrefSet('pw.em.presetOpen',col?'1':'0');
   edSyncPresetCollapse();
  });
+ document.querySelectorAll('#emAdjustPane .em-adjhead').forEach(b=>{
+  b.addEventListener('click',()=>{
+   const k=b.dataset.adj; if(!k)return;
+   const col=!edAdjCollapsed(k);
+   edPrefSet('pw.em.adj.'+k,col?'1':'0');
+   edSyncAdjustCollapse();
+   if(!col){
+    if(k==='tone')edDrawHistogram();
+    else if(k==='curve')edPaintCurve();
+    else if(k==='local')edPaintMasks();
+   }
+  });
+ });
  /* 自定义预设工具 */
  const psave=$('emPresetSave'); if(psave)psave.onclick=()=>edSaveCurrentPreset();
  const pdel=$('emPresetDel'); if(pdel)pdel.onclick=()=>edDeleteCurrentPreset();
@@ -15236,9 +15268,7 @@ async function copyExportToClipboard(){
   openExportModal('single',[ED.id],edBuildPayload());
  };
  $('emTabGeom').onclick=()=>edSetTab('geom');
- $('emTabTone').onclick=()=>edSetTab('tone');
- $('emTabCurve').onclick=()=>edSetTab('curve');
- $('emTabLocal').onclick=()=>edSetTab('local');
+ $('emTabAdjust').onclick=()=>edSetTab('adjust');
  $('emToneReset').onclick=()=>{
   if(!ED.open)return;
   ED.tone=edToneDefault(); ED.preset='';
@@ -15414,7 +15444,7 @@ async function copyExportToClipboard(){
     edRenderLocalLists(); edSchedulePreview(); edPaintMasks();
     edPushHistory('spot:add:'+Date.now()); return;
    }
-   if(ED.tab!=='local')return;
+   if(ED.tab!=='adjust'||edAdjCollapsed('local'))return;
    const pxU=Math.max(1,ED.dw*crop.w), pxV=Math.max(1,ED.dh*crop.h), pxMin=Math.min(pxU,pxV);
    for(let i=(ED.masks||[]).length-1;i>=0;i--){
     const m=ED.masks[i]; let mode=null;
