@@ -2341,7 +2341,7 @@ body.emdrag *{cursor:col-resize!important}
     <button class="opt on" id="popDynamic">动态</button>
   </div>
   <div class="grp"><label>缩放</label>
-    <div class="zoom2"><button id="popZoomOut">−</button><input type="range" id="popZoom" min="100" max="360" step="10" value="180"><button id="popZoomIn">+</button><output id="popSizeVal">180px</output></div>
+    <div class="zoom2"><button id="popZoomOut">−</button><input type="range" id="popZoom" min="100" max="720" step="10" value="180"><button id="popZoomIn">+</button><output id="popSizeVal">180px</output></div>
   </div>
 </div>
 
@@ -3073,6 +3073,7 @@ body.emdrag *{cursor:col-resize!important}
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <div id="editMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <script>
+const THUMB_MAX=720;   /* 布局面板「缩放」最大卡片宽度（px）；大卡片按需向服务端取更大缩略图 */
 /* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
    这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
@@ -3098,7 +3099,7 @@ function isTallId(id){
 function thumbPx(){
  if(view&&view.layout==='list')return 160;
  const px=colW()*2;
- return Math.min(560,Math.max(160,Math.ceil(px/80)*80));
+ return Math.min(1200,Math.max(160,Math.ceil(px/80)*80));
 }
 /* 编辑过的图片把源文件 mtime + 编辑次数拼进 URL：图片接口按 URL 长缓存，
    CACHE_EPOCH 重启后会回到常量，不换 URL 就会从浏览器缓存里拿回编辑前的旧图。 */
@@ -3120,7 +3121,7 @@ function thumbUrl(id,w){
  const rv=editRevQuery(id);
  if(w===undefined&&isTallId(id))return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+rv+'&lr=1';
  const q=(w===undefined?thumbPx():w);
- return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+rv+(q&&q<560?'&w='+q:'');
+ return '/thumb/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+rv+(q&&q!==560?'&w='+q:'');
 }
 function imageUrl(id,full){return '/image/'+id+'?v='+THUMB_VER+'&e='+CACHE_EPOCH+editRevQuery(id)+(full?'&full=1':'')}
 /* 视频 0s 首帧：起播前盖层和网页占位都用它，跟 mpv 首帧对得上，不再跳位置 */
@@ -4052,7 +4053,7 @@ function refreshInfoRows(){
  try{if($('lb').classList.contains('show')&&shown[cur])drawExif(shown[cur])}catch(e){}
 }
 function applySettings(){
- const s=Math.max(100,Math.min(360,+settings.thumbSize||180));
+ const s=Math.max(100,Math.min(THUMB_MAX,+settings.thumbSize||180));
  document.documentElement.style.setProperty('--col-w',s+'px');
  if(settings.theme==='system')document.documentElement.removeAttribute('data-theme');
  else document.documentElement.setAttribute('data-theme',settings.theme);
@@ -4307,7 +4308,7 @@ function applyView(){
  /* 现在每种排序依据都会分组（类型/大小/尺寸/评分…），这组开关管的是"组标签放墙里还是浮在顶上" */
  if($('grpDate'))$('grpDate').style.display=view.layout!=='list'?'':'none';
  syncSortUI();syncInfoUI();
- $('popZoom').value=Math.max(100,Math.min(360,+settings.thumbSize||180));
+ $('popZoom').value=Math.max(100,Math.min(THUMB_MAX,+settings.thumbSize||180));
 }
 /* toast 可以带一个动作按钮（目前只有"撤销上次移动"用）：act={label,fn,keep(ms)} */
 function toast(msg,act){
@@ -4553,7 +4554,7 @@ function dateGroupOf(x){
  if(/^(01_拍摄照片|02_拍摄视频|04_其他视频)$/.test(lbl))return{key:'d_unknown',label:'未标日期',year:'',sort:'0000'};
  return{key:'d_cat_'+x.cat,label:lbl||'未标日期',year:'',sort:x.cat||'zzz'};
 }
-function colW(){return Math.max(100,Math.min(360,+settings.thumbSize||180))}
+function colW(){return Math.max(100,Math.min(THUMB_MAX,+settings.thumbSize||180))}
 /* 间距：两种密度各一份可调值（开发者面板），没设过就用定稿的 18 / 6 */
 function gapPx(){
  const def=view.density==='compact'?6:view.density==='cozy'?18:16;
@@ -10817,7 +10818,7 @@ $('lcExt').onchange=e=>setListCol('ext',e.target.checked);
 $('lcRating').onchange=e=>setListCol('rating',e.target.checked);
 $('lcAlbum').onchange=e=>setListCol('album',e.target.checked);
 $('lcPlace').onchange=e=>setListCol('place',e.target.checked);
-function setThumb(v){settings.thumbSize=Math.max(100,Math.min(360,+v||180));applySettings();saveSettings();render()}
+function setThumb(v){settings.thumbSize=Math.max(100,Math.min(THUMB_MAX,+v||180));applySettings();saveSettings();render()}
 $('popZoom').oninput=e=>setThumb(+e.target.value);
 $('popZoomOut').onclick=()=>setThumb((+settings.thumbSize||180)-20);
 $('popZoomIn').onclick=()=>setThumb((+settings.thumbSize||180)+20);

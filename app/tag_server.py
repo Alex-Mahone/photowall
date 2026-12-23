@@ -3768,9 +3768,76 @@ _small_inflight = {}
 _small_lock = threading.Lock()
 
 
+_large_inflight = {}
+_large_lock = threading.Lock()
+
+
+def large_thumb(path, w):
+    """大卡片（网格缩放 360~720px）按需取大缩略图，落盘缓存，不影响 560 主缩略图。
+    从原图按目标边长生成，避免把 560 小图硬放大后发糊；视频直接用首帧缩略图。"""
+    w = max(600, min(1200, int(w or 0)))
+    base = make_thumb(path)
+    ext = os.path.splitext(path)[1].lower()
+    if ext in VIDEO_EXT:
+        return base
+    os.makedirs(SMALLTHUMBS, exist_ok=True)
+    tp = os.path.join(SMALLTHUMBS, fid(path) + "_L" + str(w) + ".jpg")
+    try:
+        if os.path.exists(tp) and os.path.getmtime(tp) >= os.path.getmtime(base):
+            return tp
+    except OSError:
+        pass
+    key = ("L", fid(path), w)
+    with _large_lock:
+        ev = _large_inflight.get(key)
+        owner = ev is None
+        if owner:
+            ev = threading.Event()
+            _large_inflight[key] = ev
+    if not owner:
+        ev.wait(15)
+        return tp if os.path.exists(tp) else base
+    ok = False
+    try:
+        if ext in RAW_EXTS:
+            im = raw_image(path, half=True) or arw_preview(path)
+        elif ext == ".gif":
+            im = Image.open(path)
+            im.seek(0)
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        else:
+            im = Image.open(path)
+            try:
+                if im.format in ("JPEG", "MPO") and not (im.size[1] > im.size[0] * 2.8):
+                    im.draft("RGB", (w * 2, w * 2))
+            except Exception:
+                pass
+            im = ImageOps.exif_transpose(im).convert("RGB")
+        if im is not None:
+            w0, h0 = im.size
+            if h0 > w0 * 2.8:
+                im.thumbnail((w, 16000), Image.LANCZOS)
+            else:
+                im = ImageOps.contain(im, (w, w))
+            tmp = "%s.%d.tmp" % (tp, threading.get_ident())
+            im.save(tmp, "JPEG", quality=82)
+            os.replace(tmp, tp)
+            ok = True
+    except Exception:
+        ok = False
+    finally:
+        with _large_lock:
+            if _large_inflight.get(key) is ev:
+                _large_inflight.pop(key, None)
+            ev.set()
+    return tp if ok and os.path.exists(tp) else base
+
+
 def small_thumb(path, w):
     """按小格子宽度再缩一档（从已落盘的 560 主缩略图缩，不动主缓存）。
     小格子（160px 档）解码 320px 比 560px 少约 3/4 像素，滚动/搜索刷新时不再一帧解十几张大图。"""
+    if w > 560:
+        return large_thumb(path, w)
     if w >= 560 or w < 160:
         return make_thumb(path)
     base = make_thumb(path)
