@@ -1997,26 +1997,10 @@ body.trashview #reviewBar{display:none!important}
 .em-guide svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 .em-guide-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 12px;border-radius:999px;background:rgba(13,14,17,.8);border:1px solid rgba(255,255,255,.16);color:#f0f2f6;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;backdrop-filter:blur(8px)}
 /* ---------- 图片编辑器左侧工具栏 + 右侧光色/局部面板 ---------- */
-.em-rail{flex:none;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;box-sizing:border-box;background:#151619;border-right:1px solid rgba(255,255,255,.07);z-index:5}
-.em-railbtn{position:relative;width:44px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:9px;background:transparent;color:#8d93a1;font:inherit;font-size:10px;line-height:1;cursor:pointer;transition:background .12s,color .12s}
-.em-railbtn span{white-space:nowrap}
-.em-railbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.em-railbtn:hover{background:rgba(255,255,255,.07);color:#e8eaf0}
-.em-railbtn.on{background:rgba(58,168,255,.16);color:#9fd4ff}
-.em-railbtn.on::before{content:"";position:absolute;left:-4px;top:12px;bottom:12px;width:2px;border-radius:2px;background:#3aa8ff}
-.em-tools{flex:none;width:232px;display:flex;flex-direction:column;min-height:0;box-sizing:border-box;background:#141518;border-right:1px solid rgba(255,255,255,.07);z-index:4}
-.em-tools.collapsed{display:none}
-.em-tools-head{flex:none;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;color:#eceef3}
-.em-tools-head b{font-weight:600;letter-spacing:.02em}
-.em-tools-fold{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#8f95a3;cursor:pointer;font-size:17px;line-height:1}
-.em-tools-fold:hover{background:rgba(255,255,255,.08);color:#fff}
-.em-subtabs{flex:none;display:flex;gap:3px;padding:8px 10px 7px;border-bottom:1px solid rgba(255,255,255,.06)}
-.em-subtab{flex:1;height:26px;padding:0;white-space:nowrap;border-radius:6px;border:0;background:transparent;color:#9da2ae;font:inherit;font-size:12px;cursor:pointer;transition:background .12s,color .12s}
+.em-subtabs{display:flex;gap:3px;margin:0 0 11px;padding:0 0 9px;border-bottom:1px solid rgba(255,255,255,.06)}
+.em-subtab{flex:1;height:26px;padding:0;white-space:nowrap;border-radius:6px;border:0;background:rgba(255,255,255,.035);color:#9da2ae;font:inherit;font-size:12px;cursor:pointer;transition:background .12s,color .12s}
 .em-subtab:hover{color:#e6e8ee}
 .em-subtab.on{background:rgba(58,168,255,.18);color:#9fd4ff;font-weight:600}
-.em-tools-body{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 16px;box-sizing:border-box}
-.em-tools-body::-webkit-scrollbar{width:8px}
-.em-tools-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
 .em-sectlbl{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:2px 1px 7px}
 .em-sectlbl+.em-sectlbl{margin-top:12px}
 .em-toolbig{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:14px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#e6e8ee;font:inherit;font-size:12.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
@@ -2056,16 +2040,16 @@ body.trashview #reviewBar{display:none!important}
 .em-crop-dims{padding:7px 9px;border-radius:6px;background:rgba(255,255,255,.035);font-variant-numeric:tabular-nums;color:#a9aeba}
 .em-geomgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
 .em-geomgrid .em-btn{width:100%;height:34px}
-.em-tools .em-slwrap{display:flex;align-items:center;gap:6px;margin:0;width:100%}
-.em-tools .em-slwrap .em-zero{margin-left:auto}
-.em-tools #emAngle{flex:1;min-width:58px;width:auto}
-.em-tools #emAngleVal{width:42px}
-.em-tools .em-lensinfo{display:block;max-width:none;white-space:normal;word-break:break-word;font-size:11px;line-height:1.45;margin:4px 0 10px;color:#a7acb8}
-.em-tools .em-lensbtn{width:100%;height:30px;border-radius:8px;padding:0 10px}
-.em-tools .em-actions{display:flex;align-items:center;gap:6px;margin-bottom:8px}
-.em-tools .em-actions .em-lensbtn{flex:1;width:auto;min-width:0}
-.em-tools #emPerspInfo{width:auto;min-width:0;max-width:none;margin:0 0 8px}
-.em-tools #emPerspInfo:empty{display:none}
+#emGeomPane .em-slwrap{display:flex;align-items:center;gap:6px;margin:0;width:100%}
+#emGeomPane .em-slwrap .em-zero{margin-left:auto}
+#emGeomPane #emAngle{flex:1;min-width:58px;width:auto}
+#emGeomPane #emAngleVal{width:42px}
+#emGeomPane .em-lensinfo{display:block;max-width:none;white-space:normal;word-break:break-word;font-size:11px;line-height:1.45;margin:4px 0 10px;color:#a7acb8}
+#emGeomPane .em-lensbtn{width:100%;height:30px;border-radius:8px;padding:0 10px}
+#emGeomPane .em-actions{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+#emGeomPane .em-actions .em-lensbtn{flex:1;width:auto;min-width:0}
+#emGeomPane #emPerspInfo{width:auto;min-width:0;max-width:none;margin:0 0 8px}
+#emGeomPane #emPerspInfo:empty{display:none}
 .em-panel{flex:none;width:var(--em-panel-w,296px);min-width:252px;max-width:520px;background:#17181b;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .em-vsplit{flex:none;position:relative;width:10px;margin:0 -5px;z-index:7;cursor:col-resize;touch-action:none;background:transparent}
 .em-vsplit:focus{outline:none}
@@ -2543,20 +2527,52 @@ body.emdrag *{cursor:col-resize!important}
   <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）">保存</button>
  </div>
  <div class="em-stage" id="emStage">
-  <nav class="em-rail" id="emRail" aria-label="编辑工具">
-   <button type="button" class="em-railbtn on" id="emRailGeom" data-tool="geom" title="几何调整：裁剪、校正、镜头与透视">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span>几何</span>
-   </button>
-  </nav>
-  <aside class="em-tools" id="emTools">
-   <div class="em-tools-head"><b id="emToolsTitle">几何</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
+  <div class="em-view" id="emView">
+   <div class="em-loading" id="emLoading">正在载入图片…</div>
+   <div class="em-wrap" id="emCanvasWrap" style="display:none">
+    <canvas id="emCanvas"></canvas>
+    <canvas id="emGlCanvas" class="em-glcanvas"></canvas>
+    <canvas id="emCompareCanvas" class="em-comparecanvas"></canvas>
+    <div class="em-cmptag l" id="emCmpL">原图</div>
+    <div class="em-cmptag r" id="emCmpR">编辑后</div>
+    <div class="em-splitline" id="emSplitLine" role="slider" tabindex="0" aria-label="分屏对比位置" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" title="拖动调节分屏位置，双击回到中间"></div>
+    <div class="em-crop" id="emCrop">
+     <div class="em-grid"></div>
+     <span class="em-h em-h-nw" data-h="nw"></span><span class="em-h em-h-n" data-h="n"></span><span class="em-h em-h-ne" data-h="ne"></span><span class="em-h em-h-e" data-h="e"></span><span class="em-h em-h-se" data-h="se"></span><span class="em-h em-h-s" data-h="s"></span><span class="em-h em-h-sw" data-h="sw"></span><span class="em-h em-h-w" data-h="w"></span>
+    </div>
+    <div class="em-guide" id="emGuide">
+     <svg id="emGuideSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+     <div class="em-guide-hint" id="emGuideHint">拖画 2 条竖线（或 2 条横线）· 拖端点微调 · 点「完成」应用</div>
+    </div>
+    <div class="em-masklayer" id="emMaskLayer">
+     <svg id="emMaskSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+     <div class="em-guide-hint" id="emMaskHint" style="display:none"></div>
+    </div>
+   </div>
+   <div class="em-zoomctl" id="emZoomCtl" aria-label="画布缩放">
+    <button type="button" id="emZoomOut" title="缩小（-）" aria-label="缩小">−</button>
+    <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">适应</button>
+    <button type="button" id="emZoomIn" title="放大（+）" aria-label="放大">+</button>
+    <button type="button" id="emZoom100" title="按 100% 查看（0）">100%</button>
+    <button type="button" id="emZoomFit" title="适应窗口（0）">适应</button>
+   </div>
+   <div class="em-filmstrip" id="emFilmStrip" aria-label="照片胶片条"></div>
+  </div>
+  <div class="em-vsplit" id="emVSplit" role="separator" tabindex="0" aria-label="调整右侧面板宽度" aria-orientation="vertical" aria-valuemin="252" aria-valuemax="520" aria-valuenow="296" title="左右拖动调整调整面板宽度，双击恢复默认"></div>
+  <aside class="em-panel" id="emPanel">
+   <div class="em-tabs">
+    <button type="button" class="em-tab" id="emTabGeom">几何</button>
+    <button type="button" class="em-tab on" id="emTabTone">光色</button>
+    <button type="button" class="em-tab" id="emTabCurve">曲线</button>
+    <button type="button" class="em-tab" id="emTabLocal">局部</button>
+   </div>
+   <div class="em-pane" id="emGeomPane" style="display:none">
    <div class="em-subtabs" id="emGeomTabs" role="tablist" aria-label="几何工具">
     <button type="button" class="em-subtab on" data-subtool="crop" role="tab" aria-selected="true">裁剪</button>
     <button type="button" class="em-subtab" data-subtool="geom" role="tab" aria-selected="false">校正</button>
     <button type="button" class="em-subtab" data-subtool="lens" role="tab" aria-selected="false">镜头</button>
     <button type="button" class="em-subtab" data-subtool="persp" role="tab" aria-selected="false">透视</button>
    </div>
-   <div class="em-tools-body">
     <section class="em-toolsec" data-toolsec="crop">
      <div class="em-sectlbl-row"><div class="em-sectlbl">画幅比例</div><button type="button" class="em-linkbtn" id="emRatioCustomBtn" title="输入自定义宽高比">自定义…</button></div>
      <div class="em-ratio-grid" id="emRatioGrid" role="group" aria-label="画幅比例">
@@ -2607,45 +2623,6 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-hint" id="emPerspInfo"></div>
      <div class="em-hint">在照片上拖画 2 条竖线或 2 条横线，再点「完成」应用；Esc 取消。</div>
     </section>
-   </div>
-  </aside>
-  <div class="em-view" id="emView">
-   <div class="em-loading" id="emLoading">正在载入图片…</div>
-   <div class="em-wrap" id="emCanvasWrap" style="display:none">
-    <canvas id="emCanvas"></canvas>
-    <canvas id="emGlCanvas" class="em-glcanvas"></canvas>
-    <canvas id="emCompareCanvas" class="em-comparecanvas"></canvas>
-    <div class="em-cmptag l" id="emCmpL">原图</div>
-    <div class="em-cmptag r" id="emCmpR">编辑后</div>
-    <div class="em-splitline" id="emSplitLine" role="slider" tabindex="0" aria-label="分屏对比位置" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" title="拖动调节分屏位置，双击回到中间"></div>
-    <div class="em-crop" id="emCrop">
-     <div class="em-grid"></div>
-     <span class="em-h em-h-nw" data-h="nw"></span><span class="em-h em-h-n" data-h="n"></span><span class="em-h em-h-ne" data-h="ne"></span><span class="em-h em-h-e" data-h="e"></span><span class="em-h em-h-se" data-h="se"></span><span class="em-h em-h-s" data-h="s"></span><span class="em-h em-h-sw" data-h="sw"></span><span class="em-h em-h-w" data-h="w"></span>
-    </div>
-    <div class="em-guide" id="emGuide">
-     <svg id="emGuideSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-     <div class="em-guide-hint" id="emGuideHint">拖画 2 条竖线（或 2 条横线）· 拖端点微调 · 点「完成」应用</div>
-    </div>
-    <div class="em-masklayer" id="emMaskLayer">
-     <svg id="emMaskSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-     <div class="em-guide-hint" id="emMaskHint" style="display:none"></div>
-    </div>
-   </div>
-   <div class="em-zoomctl" id="emZoomCtl" aria-label="画布缩放">
-    <button type="button" id="emZoomOut" title="缩小（-）" aria-label="缩小">−</button>
-    <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">适应</button>
-    <button type="button" id="emZoomIn" title="放大（+）" aria-label="放大">+</button>
-    <button type="button" id="emZoom100" title="按 100% 查看（0）">100%</button>
-    <button type="button" id="emZoomFit" title="适应窗口（0）">适应</button>
-   </div>
-   <div class="em-filmstrip" id="emFilmStrip" aria-label="照片胶片条"></div>
-  </div>
-  <div class="em-vsplit" id="emVSplit" role="separator" tabindex="0" aria-label="调整右侧面板宽度" aria-orientation="vertical" aria-valuemin="252" aria-valuemax="520" aria-valuenow="296" title="左右拖动调整调整面板宽度，双击恢复默认"></div>
-  <aside class="em-panel" id="emPanel">
-   <div class="em-tabs">
-    <button type="button" class="em-tab on" id="emTabTone">光色</button>
-    <button type="button" class="em-tab" id="emTabCurve">曲线</button>
-    <button type="button" class="em-tab" id="emTabLocal">局部</button>
    </div>
    <div class="em-pane" id="emTonePane">
     <canvas id="emHist" width="264" height="82"></canvas>
@@ -12498,7 +12475,7 @@ const EM_HSL_BANDS=[{id:'red',name:'红',col:'#ff5a5f'},{id:'orange',name:'橙',
 const EM_GRADE_ZONES=[{id:'sh',name:'阴影',h:210},{id:'mid',name:'中间调',h:30},{id:'hi',name:'高光',h:45}];
 const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',ratioW:3,ratioH:2,cropGrid:'thirds',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,fit:1,zoom:1,panX:0,panY:0,_panDrag:null,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
  tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0,sharp:0,nrL:0,nrC:0,ca:0,vig:0,grain:0},hsl:edHslDefault(),grade:edGradeDefault(),curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,maskMove:null,brushR:0.09,selMask:-1,spotR:0.03,tab:'tone',baseCanvas:null,_previewFast:false,_thumbTimer:0,
- compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',toolOpen:true,panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
+ compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
  {id:'chrome',cat:'fuji',name:'富士 Classic Chrome',short:'Classic Chrome',sw:'linear-gradient(135deg,#6f8fa2,#c7b39b)',tone:{exp:0,con:22,hi:-50,sh:-22,wh:0,bl:-22,temp:-6,tint:-1,sat:-8,vib:-3,clar:0,dehaze:0},curves:{rgb:[[0,0],[55,47],[128,125],[200,205],[255,255]],b:[[0,0],[64,68],[128,130],[255,250]]}},
  {id:'classicneg',cat:'fuji',name:'富士 Classic Neg',short:'Classic Neg',sw:'linear-gradient(135deg,#4f7d86,#d1a77f)',tone:{exp:0.15,con:24,hi:-38,sh:15,wh:0,bl:-5,temp:3,tint:3,sat:5,vib:0,clar:0,dehaze:0},curves:{rgb:[[0,8],[62,54],[128,132],[198,207],[255,248]],b:[[0,5],[64,56],[128,126],[255,252]]}},
@@ -12828,7 +12805,6 @@ function edCropDone(){
  if(edCropSnapDiffers())edPushHistory('crop:apply');
  ED._cropSnap=null;
  ED.cropMode=false;
- if(ED.railTool==='crop'){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
  edSyncTools(); edPaintCrop(true); edSyncControls();
  toast('裁剪已确认，保存后写入文件');
 }
@@ -12840,7 +12816,6 @@ function edCropUndo(){
   edPaintCrop(true); edPushHistory('crop:cancel');
  }
  ED._cropSnap=null; ED.drag=null; ED.cropMode=false;
- if(ED.railTool==='crop'){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
  edSyncTools(); edPaintCrop(true); edSyncControls();
  toast(s?'已取消裁剪':'已退出裁剪');
 }
@@ -12973,8 +12948,8 @@ function edCurveDbl(e){
 }
 function edSetTab(tab,keepCrop){
  if(!ED.open)return;
- if(ED.pmode&&tab!=='tone')edPerspCancel();
- const ntab=tab==='local'?'local':(tab==='curve'?'curve':'tone');
+ if(ED.pmode&&tab!=='geom')edPerspCancel();
+ const ntab=(tab==='local'||tab==='curve'||tab==='geom')?tab:'tone';
  const oldTab=ED.tab||'tone';
  if(ntab!==oldTab){
   const oldEl=$(EM_PANE_ID[oldTab]);
@@ -12982,10 +12957,15 @@ function edSetTab(tab,keepCrop){
  }
  ED.tab=ntab;
  edPrefSet('pw.em.tab',ED.tab);
- if(!keepCrop)edCancelCropMode();
+ if(ntab==='geom'){
+  if(oldTab!=='geom'&&ED.railTool==='crop'){ED.cropMode=true; edCropSnapTake();}
+  else if(ED.railTool!=='crop'&&ED.cropMode)edCancelCropMode();
+ }else if(!keepCrop)edCancelCropMode();
+ $('emTabGeom').classList.toggle('on',ED.tab==='geom');
  $('emTabTone').classList.toggle('on',ED.tab==='tone');
  $('emTabCurve').classList.toggle('on',ED.tab==='curve');
  $('emTabLocal').classList.toggle('on',ED.tab==='local');
+ $('emGeomPane').style.display=ED.tab==='geom'?'':'none';
  $('emTonePane').style.display=ED.tab==='tone'?'':'none';
  $('emCurvePane').style.display=ED.tab==='curve'?'':'none';
  $('emLocalPane').style.display=ED.tab==='local'?'':'none';
@@ -12993,6 +12973,7 @@ function edSetTab(tab,keepCrop){
  edPaintCrop();
  edPaintMasks();
  if(ED.tab==='curve')edPaintCurve();
+ if(ED.tab==='geom')edSyncTools();
  const npEl=$(EM_PANE_ID[ED.tab]);
  if(npEl){const sv=+edPrefGet('pw.em.scroll.'+ED.tab,0)||0; if(Math.abs(npEl.scrollTop-sv)>1)npEl.scrollTop=sv;}
  if(ED.tab==='local'&&((ED.masks&&ED.masks.length)||(ED.spots&&ED.spots.length)))edSchedulePreview();
@@ -13006,7 +12987,7 @@ function edCancelTool(){
 /* ===== 编辑器偏好：页签、各页滚动位置、预设区折叠 ===== */
 function edPrefGet(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch(e){return def}}
 function edPrefSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-const EM_PANE_ID={tone:'emTonePane',curve:'emCurvePane',local:'emLocalPane'};
+const EM_PANE_ID={geom:'emGeomPane',tone:'emTonePane',curve:'emCurvePane',local:'emLocalPane'};
 /* ===== 编辑器布局：左侧工具栏/工具面板、右侧可调宽度调整面板 ===== */
 const EM_RAIL_TOOLS=['crop','geom','lens','persp'];
 function edClampPanelW(w){
@@ -13023,12 +13004,8 @@ function edSetPanelWidth(w,save){
 }
 function edSyncTools(){
  const tool=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
- const open=ED.toolOpen!==false;
- const tools=$('emTools'); if(tools)tools.classList.toggle('collapsed',!open);
  document.querySelectorAll('#emGeomTabs .em-subtab').forEach(b=>{const on=b.dataset.subtool===tool; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');});
- document.querySelectorAll('#emTools .em-toolsec').forEach(sec=>{sec.style.display=sec.dataset.toolsec===tool?'':'none';});
- const tt=$('emToolsTitle'); if(tt)tt.textContent='几何';
- const fold=$('emToolsFold'); if(fold)fold.title=open?'收起工具面板':'展开工具面板';
+ document.querySelectorAll('#emGeomPane .em-toolsec').forEach(sec=>{sec.style.display=sec.dataset.toolsec===tool?'':'none';});
  edSyncCropBtn();
  if(ED.open)edLayout();
 }
@@ -13036,11 +13013,11 @@ function edSelectRailTool(tool){
  if(!ED.open||!ED.img||!EM_RAIL_TOOLS.includes(tool))return;
  if(ED.pmode&&tool!=='persp')edPerspCancel();
  if(tool==='crop'){
+  if(!ED.cropMode)edCropSnapTake();
   ED.cropMode=true;
-  edCropSnapTake();
  }else if(ED.cropMode)edCancelCropMode();
- ED.railTool=tool; ED.toolOpen=true;
- edPrefSet('pw.em.tool',tool); edPrefSet('pw.em.toolOpen','1');
+ ED.railTool=tool;
+ edPrefSet('pw.em.tool',tool);
  edSyncTools(); edPaintCrop(); edSyncControls();
 }
 function edSaveScroll(){
@@ -13061,7 +13038,7 @@ function edSyncPresetCollapse(){
  btn.setAttribute('aria-expanded',col?'false':'true');
  body.classList.toggle('collapsed',col);
 }
-function edSavePrefTab(tab){edPrefSet('pw.em.tab',tab==='local'?'local':(tab==='curve'?'curve':'tone'))}
+function edSavePrefTab(tab){edPrefSet('pw.em.tab',(tab==='local'||tab==='curve'||tab==='geom')?tab:'tone')}
 /* ===== 前后对比（按住看原图 / 分屏对比） ===== */
 function edPaintCompare(){
  const cv=$('emCompareCanvas'), rl=$('emCmpL'), rr=$('emCmpR'), sl=$('emSplitLine');
@@ -13153,7 +13130,7 @@ function edApplyHistory(s){
  ED.ratioW=+st.ratioW||3; ED.ratioH=+st.ratioH||2;
  ED.crop=st.crop?{x:+st.crop.x,y:+st.crop.y,w:+st.crop.w,h:+st.crop.h}:{x:0,y:0,w:1,h:1};
  ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||'';
- ED.pmode=false; ED.pdrag=null; ED.cropMode=ED.railTool==='crop'; ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
+ ED.pmode=false; ED.pdrag=null; ED.cropMode=(ED.tab==='geom'&&ED.railTool==='crop'); ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
  if(ED.cropMode)edCropSnapTake();
  ED._histTag='';
  if(ED.dist&&!ED.corrCanvas){try{edBuildCorrected()}catch(e){}}
@@ -13929,9 +13906,11 @@ function edPickWhiteBalance(ou,ov){
 function edRenderEditorPanel(){
  edInitPresetPanel(); edInitTonePanel(); edSyncToneControls(); edSyncPresetButtons();
  const tab=ED.tab||'tone';
+ $('emTabGeom').classList.toggle('on',tab==='geom');
  $('emTabTone').classList.toggle('on',tab==='tone');
  $('emTabCurve').classList.toggle('on',tab==='curve');
  $('emTabLocal').classList.toggle('on',tab==='local');
+ $('emGeomPane').style.display=tab==='geom'?'':'none';
  $('emTonePane').style.display=tab==='tone'?'':'none';
  $('emCurvePane').style.display=tab==='curve'?'':'none';
  $('emLocalPane').style.display=tab==='local'?'':'none';
@@ -14477,13 +14456,14 @@ function edSyncControls(){
 }
 function edResetAll(){
  if(!ED.open||!ED.img)return;
- ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=ED.railTool==='crop';
+ ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=(ED.tab==='geom'&&ED.railTool==='crop');
  ED.dist=false; ED.corrCanvas=null;
  ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.preset=''; ED.curveDrag=null;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED._maskEdit=null; ED.selMask=-1; ED.zoom=1; ED.panX=0; ED.panY=0;
  edPerspDrop();
  edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
  edRender(); edPaintCrop();
+ if(ED.cropMode)edCropSnapTake();
  edPushHistory('reset');
 }
 function edRotate(dir){
@@ -14500,6 +14480,7 @@ function edRotate(dir){
 }
 function edSetRatio(k){
  if(!ED.open||!ED.img)return;
+ if(!ED.cropMode)edCropSnapTake();
  ED.ratio=k; ED.cropMode=true;
  if(k!=='free'){
   const r=edRatioValue();
@@ -14582,9 +14563,9 @@ function openEditor(x){
  ED.ratioW=3; ED.ratioH=2; ED.cropGrid=edPrefGet('pw.em.cropGrid','thirds')==='off'?'off':(edPrefGet('pw.em.cropGrid','thirds')==='golden'?'golden':'thirds');
  ED.zoom=1; ED.panX=0; ED.panY=0; ED.fit=1; ED._panDrag=null; ED.selMask=-1; ED._maskEdit=null; ED.brushR=0.09;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
- const savedTab=edPrefGet('pw.em.tab','tone'); ED.tab=(savedTab==='local'||savedTab==='curve')?savedTab:'tone';
+ const savedTab=edPrefGet('pw.em.tab','geom'); ED.tab=(savedTab==='local'||savedTab==='curve'||savedTab==='geom')?savedTab:'tone';
  ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false;
- const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.toolOpen=edPrefGet('pw.em.toolOpen','1')!=='0'; ED.cropMode=ED.railTool==='crop';
+ const savedRail=edPrefGet('pw.em.tool','crop'); ED.railTool=EM_RAIL_TOOLS.includes(savedRail)?savedRail:'crop'; ED.cropMode=(ED.tab==='geom'&&ED.railTool==='crop');
  ED.history=[]; ED.hIndex=-1; ED._histTag=''; ED._histT=0; ED.dirty=false;
  ED._glActive=false; if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
  ED.presetThumbs=null; ED._previewFast=false; if(ED._thumbTimer){clearTimeout(ED._thumbTimer);ED._thumbTimer=0;}
@@ -15112,42 +15093,17 @@ async function copyExportToClipboard(){
    e.preventDefault(); ED.splitX=Math.max(.05,Math.min(.95,x)); edPaintCompare();
   });
  }
- /* 左侧几何入口、子页签与工具面板折叠 */
- const geomRail=$('emRailGeom');
- if(geomRail)geomRail.addEventListener('click',()=>{
-  if(!ED.open||!ED.img)return;
-  const cur=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
-  const open=ED.toolOpen!==false;
-  if(!open){
-   ED.toolOpen=true;
-   if(cur==='crop'){ED.cropMode=true; edCropSnapTake();}
-   edPrefSet('pw.em.toolOpen','1');
-   edSyncTools(); edPaintCrop(); edSyncControls();
-  }else if(cur==='crop'){
-   /* 裁剪框默认随裁剪工具显示；再点一次只收起工具面板，不再把裁剪框藏掉 */
-   const was=!!ED.cropMode; ED.cropMode=true;
-   if(was){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
-   else edCropSnapTake();
-   edSyncTools(); edPaintCrop(); edSyncControls();
-  }else if(!ED.pmode){
-   ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
-  }
- });
+ /* 几何面板内的裁剪 / 校正 / 镜头 / 透视子页签 */
  document.querySelectorAll('#emGeomTabs .em-subtab').forEach(b=>{
   b.addEventListener('click',()=>{
    if(!ED.open||!ED.img)return;
    const tool=b.dataset.subtool||'crop';
-   if(tool===ED.railTool&&ED.toolOpen!==false){
+   if(tool===ED.railTool){
     if(tool==='crop'&&!ED.cropMode){ED.cropMode=true; edCropSnapTake(); edSyncTools(); edPaintCrop(); edSyncControls();}
     return;
    }
    edSelectRailTool(tool);
   });
- });
- const foldBtn=$('emToolsFold');
- if(foldBtn)foldBtn.addEventListener('click',()=>{
-  if(ED.pmode)return;
-  ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
  });
  /* 右侧调整面板宽度拖拽条 */
  const vsplit=$('emVSplit');
@@ -15279,6 +15235,7 @@ async function copyExportToClipboard(){
   if(ED.pmode&&!edPerspApply())return;
   openExportModal('single',[ED.id],edBuildPayload());
  };
+ $('emTabGeom').onclick=()=>edSetTab('geom');
  $('emTabTone').onclick=()=>edSetTab('tone');
  $('emTabCurve').onclick=()=>edSetTab('curve');
  $('emTabLocal').onclick=()=>edSetTab('local');
@@ -15576,6 +15533,7 @@ async function copyExportToClipboard(){
  });
  const enterCustomRatio=()=>{
   if(!ED.open||!ED.img)return;
+  if(!ED.cropMode)edCropSnapTake();
   let w0=parseInt($('emRatioW').value,10), h0=parseInt($('emRatioH').value,10);
   if(!isFinite(w0)||w0<1)w0=3; if(!isFinite(h0)||h0<1)h0=2;
   ED.ratioW=Math.max(1,Math.min(100,w0)); ED.ratioH=Math.max(1,Math.min(100,h0));
@@ -15606,6 +15564,7 @@ async function copyExportToClipboard(){
  const cr=$('emCropReset');
  if(cr)cr.onclick=()=>{
   if(!ED.open||!ED.img)return;
+  if(!ED.cropMode)edCropSnapTake();
   ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.cropMode=true; ED.crop=edAutoCrop();
   edPaintCrop(); edPushHistory('crop:reset');
  };
