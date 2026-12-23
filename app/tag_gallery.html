@@ -3591,7 +3591,7 @@ function progSync(wake){
     w:Math.round(r.width),h:Math.round(r.height),
     vw:window.innerWidth,vh:window.innerHeight,
     paused:!!mpvPauseUI,vol:(mpvMuted?0:(mpvLastVol||100)),
-    pos:seekNow(),dur:seekA.dur||0,pal:progPal(),mode:mpvPlayMode})}).catch(()=>{});
+    pos:seekNow(),dur:seekA.dur||0,rate:seekA.rate||1,pal:progPal(),mode:mpvPlayMode})}).catch(()=>{});
  }catch(e){}
 }
 async function mpvOpen(x,tok){

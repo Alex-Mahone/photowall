@@ -1890,13 +1890,24 @@ class ProgressOverlay:
 
     # ---- 外部接口 ----
     def update(self, x, y, w, h, vw, vh, pos, dur, paused, vol, wake=False, pal=None,
-               playmode="stop"):
+               playmode="stop", rate=None):
         """页面每 500ms 推一次：几何 + 进度 + 播放态 + 音量 + 主题色。
         wake=True 表示"这次要主动亮出来"（刚进全屏、刚点全屏按钮）。
-        pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。"""
+        pal = {'card','fg','sub','border','accent'} 五个 hex，让全屏进度条和窗口进度条同色。
+        rate = 页面根据 mpv 真实 time-pos 实测的播放速率（虚拟声卡偏慢时约 0.65）。"""
         if playmode in ("stop", "loop", "next"):
             self._playmode = playmode
         now = time.time()
+        use_page_rate = False
+        if rate is not None:
+            try:
+                rr = float(rate)
+                if 0.15 < rr < 4.0:
+                    self._rate = rr
+                    self._rateInit = True
+                    use_page_rate = True
+            except Exception:
+                pass
         local_hold = (now - self._localPauseAt) <= 1.2
         self._vw = max(1.0, vw)
         old_dur = self._dur
@@ -1932,8 +1943,8 @@ class ProgressOverlay:
                 cur = self._disp_pos(now)
                 self._pos = cur
                 self._clear_corr()
-                # 根据页面推来的进度实测实际播放速率（页面已是平滑外推后的值）
-                if self._nposPrev is not None:
+                # 页面已带实测速率时直接用；没有时退回按页面推送的进度自己估
+                if not use_page_rate and self._nposPrev is not None:
                     dw = now - self._nposAt
                     dpos = npos - self._nposPrev
                     if dw > 0.15 and dpos > 0.015:
