@@ -1923,10 +1923,14 @@ body.trashview #reviewBar{display:none!important}
 .em-topbtn.primary{background:#3aa8ff;border-color:#3aa8ff;color:#04131f;font-weight:600}
 .em-topbtn.primary:hover{background:#58b6ff}
 .em-topbtn:disabled{opacity:.55;cursor:default}
+.em-topgroup{display:inline-flex;align-items:center;gap:4px}
+.em-tdiv{width:1px;height:16px;background:rgba(255,255,255,.13);margin:0 3px}
 .em-viewseg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1)}
 .em-viewseg .em-topbtn{height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#aeb4c0;font-size:11.5px}
+.em-viewseg .em-topbtn.em-iconbtn{width:26px;padding:0}
 .em-viewseg .em-topbtn:hover{background:rgba(255,255,255,.08);color:#fff}
 .em-viewseg .em-topbtn.on{background:#3aa8ff;color:#04131f;font-weight:600}
+.em-topbtn.arm{border-color:#ff9f43;background:rgba(255,159,67,.14);color:#ffb86b}
 .em-stage{position:relative;flex:1;min-height:0;display:flex;align-items:stretch;overflow:hidden;background:#111214}
 .em-view{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1b1c20 0,#0c0d0f 74%)}
 .em-loading{font-size:13px;color:#9ba0aa;letter-spacing:.02em}
@@ -2001,7 +2005,7 @@ body.trashview #reviewBar{display:none!important}
 .em-subtab{flex:1;height:26px;padding:0;white-space:nowrap;border-radius:6px;border:0;background:rgba(255,255,255,.035);color:#9da2ae;font:inherit;font-size:12px;cursor:pointer;transition:background .12s,color .12s}
 .em-subtab:hover{color:#e6e8ee}
 .em-subtab.on{background:rgba(58,168,255,.18);color:#9fd4ff;font-weight:600}
-.em-sectlbl{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:2px 1px 7px}
+.em-sectlbl{font-size:11px;letter-spacing:.05em;color:#9096a4;margin:2px 1px 7px}
 .em-sectlbl+.em-sectlbl{margin-top:12px}
 .em-toolbig{width:100%;height:34px;display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:14px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.045);color:#e6e8ee;font:inherit;font-size:12.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
 .em-toolbig:hover{background:rgba(255,255,255,.1)}
@@ -2055,31 +2059,33 @@ body.trashview #reviewBar{display:none!important}
 .em-vsplit:focus{outline:none}
 body.emdrag{cursor:col-resize!important;user-select:none!important}
 body.emdrag *{cursor:col-resize!important}
-.em-pane{flex:1;min-height:0;overflow-y:auto;padding:10px 12px 16px;box-sizing:border-box}
+.em-pane{flex:1;min-height:0;overflow-y:auto;padding:0 12px 16px;box-sizing:border-box}
 .em-pane::-webkit-scrollbar{width:8px}
 .em-pane::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
 #emHist{display:block;width:100%;height:82px;border-radius:7px;background:#0e0f11;border:1px solid rgba(255,255,255,.07);box-sizing:border-box}
-.em-histhead{display:flex;align-items:center;justify-content:space-between;margin:7px 1px 8px;font-size:11px;color:#8f939e}
-.em-histhead .em-zero{height:23px;padding:0 8px;font-size:10.5px}
-.em-sec{font-size:10.5px;letter-spacing:.08em;color:#6f7480;margin:var(--em-sec-gap,16px) 1px 5px}
-.em-sec-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 1px;border:0;background:transparent;color:#7d8390;cursor:pointer;font-family:inherit;text-align:left}
-.em-sec-toggle:hover{color:#c6cad4}
+.em-sec{font-size:11px;letter-spacing:.05em;color:#9096a4;margin:var(--em-sec-gap,16px) 1px 6px}
+.em-sec-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 1px;border:0;background:transparent;color:#959ba8;cursor:pointer;font-family:inherit;text-align:left}
+.em-sec-toggle:hover{color:#d6dae3}
 .em-sec-arrow{font-size:11px;transition:transform .15s}
 .em-sec-toggle.collapsed .em-sec-arrow{transform:rotate(-90deg)}
 .em-preset-body.collapsed{display:none}
-.em-cliprow{display:flex;align-items:center;gap:10px;margin:0 1px 2px;min-height:16px}
-.em-clip{font-size:10px;line-height:1.3;padding:1px 6px;border-radius:999px;border:1px solid transparent;color:#777c88;white-space:nowrap;font-variant-numeric:tabular-nums}
-.em-clip.lo.on{background:rgba(86,156,255,.16);border-color:rgba(86,156,255,.55);color:#8fc0ff;font-weight:600}
-.em-clip.hi.on{background:rgba(255,145,72,.16);border-color:rgba(255,145,72,.55);color:#ffb27b;font-weight:600}
+.em-histwrap{position:relative;margin:0 0 10px}
+.em-histreset{position:absolute;right:22px;top:5px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:6px;background:rgba(14,15,18,.72);color:#9aa0ad;cursor:pointer}
+.em-histreset:hover{background:rgba(255,255,255,.12);color:#fff}
+.em-histreset svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.em-clip{position:absolute;top:1px;width:13px;height:13px;opacity:.3;background:#9aa1ae;transition:opacity .12s,background .12s}
+.em-clip.lo{left:1px;clip-path:polygon(0 0,100% 0,0 100%)}
+.em-clip.hi{right:1px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.em-clip.lo.on{opacity:1;background:#5aa0ff}
+.em-clip.hi.on{opacity:1;background:#ff9a4d}
 .em-sec:first-of-type{margin-top:2px}
-.em-adjsec{border-top:1px solid rgba(255,255,255,.07)}
-.em-adjsec:first-child{border-top:0}
-.em-adjhead{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px;border:0;background:transparent;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
+.em-adjsec{border-top:0}
+.em-adjhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 1px 9px;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:#17181b;color:#d5d9e2;font:inherit;font-size:12px;font-weight:600;letter-spacing:.03em;cursor:pointer;text-align:left}
 .em-adjhead:hover{color:#fff}
-.em-adjhead .em-adjarrow{font-size:11px;color:#8f95a3;transition:transform .15s}
+.em-adjhead .em-adjarrow{font-size:11px;color:#9298a6;transition:transform .15s}
 .em-adjsec.collapsed .em-adjarrow{transform:rotate(-90deg)}
 .em-adjsec.collapsed .em-adjbody{display:none}
-.em-adjsec:first-child .em-adjhead{padding-top:2px}
+.em-adjsec:first-child .em-adjhead{padding-top:12px}
 .em-adjsec:last-child{padding-bottom:4px}
 .em-trow{display:flex;align-items:center;gap:6px;margin:var(--em-row-gap,8px) 0}
 .em-trow .em-tl{flex:none;width:56px;font-size:10.5px;color:#c4c8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2099,17 +2105,20 @@ body.emdrag *{cursor:col-resize!important}
 .em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
-.em-presets{display:block;margin:2px 0 3px}
-.em-preset-group{margin-bottom:5px}
-.em-preset-cat{font-size:9.5px;letter-spacing:.04em;color:#7e8491;margin:5px 1px 4px}
-.em-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
-.em-preset{position:relative;display:block;min-width:0;height:62px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s}
+.em-presets{display:block;margin:2px 0 4px}
+.em-preset-group{margin-bottom:6px}
+.em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:6px 1px 4px}
+.em-preset-grid{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:1px 1px 4px}
+.em-preset-grid::-webkit-scrollbar{height:5px}
+.em-preset-grid::-webkit-scrollbar-track{background:transparent}
+.em-preset-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+.em-preset{position:relative;flex:none;display:block;width:70px;height:56px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
 .em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
 .em-preset .pv{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
 .em-preset .pn{position:absolute;left:0;right:0;bottom:0;height:17px;line-height:17px;padding:0 5px;font-size:9.5px;color:#f5f6f9;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.28));text-shadow:0 1px 2px rgba(0,0,0,.95);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-preset.on .pn{background:linear-gradient(to top,rgba(26,92,148,.96),rgba(26,92,148,.58))}
-.em-preset-src{font-size:9px;line-height:1.3;margin:0 0 4px;color:#646975}
+.em-preset-src{font-size:9.5px;line-height:1.35;margin:0 0 4px;color:#7b8090}
 .em-curvebox{position:relative;height:180px;margin:1px 0 8px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#0e0f11;overflow:hidden}
 #emCurveSvg{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .em-curvechips{display:flex;gap:5px;margin:0 0 7px}
@@ -2121,7 +2130,7 @@ body.emdrag *{cursor:col-resize!important}
 .em-spotrow{display:flex;align-items:center;gap:6px;margin:var(--em-row-gap,8px) 0 4px;font-size:10.5px;color:#9da2ae}
 .em-spotrow input[type=range]{flex:1;min-width:0}
 .em-spotrow .em-num{width:38px}
-.em-hint{font-size:10.5px;line-height:1.45;color:#808591;margin:3px 1px 6px}
+.em-hint{font-size:10.5px;line-height:1.45;color:#8d93a0;margin:3px 1px 6px}
 .em-listitem{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:9px;padding:6px 8px;margin-top:calc(var(--em-row-gap,8px)*.9)}
 .em-lihead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#e2e5ec;margin-bottom:2px}
 .em-listitem .em-zero{height:20px;padding:0 7px;font-size:10px}
@@ -2143,10 +2152,12 @@ body.emdrag *{cursor:col-resize!important}
 .em-spotrow input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:14px;cursor:pointer;margin:0;padding:0}
 .em-spotrow input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:rgba(255,255,255,.2)}
 .em-spotrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-4px;border-radius:50%;background:#3aa8ff;border:0;box-shadow:0 0 0 1px rgba(58,168,255,.28)}
-.em-presettools{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:5px 0 5px}
-.em-presettools .em-inline{flex:1;min-width:88px;height:25px;box-sizing:border-box;padding:0 7px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#111214;color:#e6e8ef;font:inherit;font-size:10.5px;outline:none}
+.em-presettools{display:flex;align-items:center;gap:4px;margin:5px 0 4px}
+.em-presettools .em-inline{flex:1;min-width:0;height:25px;box-sizing:border-box;padding:0 7px;border-radius:6px;border:1px solid rgba(255,255,255,.13);background:#111214;color:#e6e8ef;font:inherit;font-size:10.5px;outline:none}
 .em-presettools .em-inline:focus{border-color:#3aa8ff}
-.em-presettools .em-chip{height:24px;padding:0 7px;font-size:10.5px}
+.em-presettools .em-chip,.em-presetmore .em-chip{height:24px;padding:0 8px;font-size:10.5px;white-space:nowrap}
+.em-presetmore{display:none;gap:4px;margin:0 0 4px;flex-wrap:wrap}
+.em-presetmore.show{display:flex}
 .em-zoomctl{position:absolute;right:12px;top:10px;z-index:9;display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:rgba(14,15,18,.8);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(8px);opacity:.88}
 .em-zoomctl:hover{opacity:1}
 .em-zoomctl button{height:24px;min-width:26px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:#c5c9d3;font-size:11px;cursor:pointer;font-family:inherit}
@@ -2515,21 +2526,28 @@ body.emdrag *{cursor:col-resize!important}
 <!-- 图片编辑：裁剪 + 校正（旋转 / 翻转 / 拉直）+ 光色 / 局部 -->
 <div id="editModal" aria-hidden="true">
  <div class="em-top">
-  <button type="button" class="em-topbtn" id="emCancel" title="取消（Esc）">取消</button>
-  <button type="button" class="em-topbtn em-iconbtn" id="emUndo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5 4 11l4.5 4.5"/><path d="M4 11h10.5a5 5 0 0 1 0 10H12"/></svg></button>
-  <button type="button" class="em-topbtn em-iconbtn" id="emRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5 20 11l-4.5 4.5"/><path d="M20 11H9.5a5 5 0 0 0 0 10H12"/></svg></button>
+  <div class="em-topgroup">
+   <button type="button" class="em-topbtn" id="emCancel" title="取消（Esc）">取消</button>
+   <span class="em-tdiv"></span>
+   <button type="button" class="em-topbtn em-iconbtn" id="emUndo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5 4 11l4.5 4.5"/><path d="M4 11h10.5a5 5 0 0 1 0 10H12"/></svg></button>
+   <button type="button" class="em-topbtn em-iconbtn" id="emRedo" title="重做 (Ctrl+Y)" aria-label="重做" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5 20 11l-4.5 4.5"/><path d="M20 11H9.5a5 5 0 0 0 0 10H12"/></svg></button>
+  </div>
   <div class="em-title"><b>编辑图片</b><span id="emName"></span></div>
   <div class="em-viewseg">
    <button type="button" class="em-topbtn em-iconbtn" id="emPrev" title="上一张（Alt+←）" aria-label="上一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
    <button type="button" class="em-topbtn em-iconbtn" id="emNext" title="下一张（Alt+→）" aria-label="下一张"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+   <span class="em-tdiv"></span>
    <button type="button" class="em-topbtn em-iconbtn" id="emCopyParams" title="复制当前全部编辑参数" aria-label="复制参数"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h9"/></svg></button>
    <button type="button" class="em-topbtn em-iconbtn" id="emPasteParams" title="粘贴已复制的编辑参数" aria-label="粘贴参数"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V4h6v1M9 11h6M9 15h4"/></svg></button>
-   <button type="button" class="em-topbtn" id="emHoldOrig" title="按住查看未调色的原图">按住看原图</button>
-   <button type="button" class="em-topbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后">分屏对比</button>
+   <span class="em-tdiv"></span>
+   <button type="button" class="em-topbtn em-iconbtn" id="emHoldOrig" title="按住查看未调色的原图" aria-label="按住看原图" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 12s3.6-6 9.4-6 9.4 6 9.4 6-3.6 6-9.4 6-9.4-6-9.4-6z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
+   <button type="button" class="em-topbtn em-iconbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后" aria-label="分屏对比" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14" stroke-dasharray="2 2.6"/></svg></button>
   </div>
-  <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）">导出…</button>
-  <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数">重置</button>
-  <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）">保存</button>
+  <div class="em-topgroup">
+   <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）">导出…</button>
+   <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数（需再点一次确认）">重置</button>
+   <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）">保存</button>
+  </div>
  </div>
  <div class="em-stage" id="emStage">
   <div class="em-view" id="emView">
@@ -2556,10 +2574,8 @@ body.emdrag *{cursor:col-resize!important}
    </div>
    <div class="em-zoomctl" id="emZoomCtl" aria-label="画布缩放">
     <button type="button" id="emZoomOut" title="缩小（-）" aria-label="缩小">−</button>
-    <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">适应</button>
+    <button type="button" id="emZoomPct" title="点击切换适应窗口 / 100%">100%</button>
     <button type="button" id="emZoomIn" title="放大（+）" aria-label="放大">+</button>
-    <button type="button" id="emZoom100" title="按 100% 查看（0）">100%</button>
-    <button type="button" id="emZoomFit" title="适应窗口（0）">适应</button>
    </div>
    <div class="em-filmstrip" id="emFilmStrip" aria-label="照片胶片条"></div>
   </div>
@@ -2611,7 +2627,7 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-sectlbl">拉直角度</div>
      <div class="em-slwrap"><input type="range" id="emAngle" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度"></div>
      <div class="em-slwrap" style="margin-top:7px"><input type="number" id="emAngleVal" class="em-num" min="-15" max="15" step="0.1" value="0" aria-label="拉直角度数值"><span class="em-unit">°</span><button type="button" class="em-zero" id="emAngle0" title="角度归零">归零</button></div>
-     <div class="em-hint" style="margin-top:10px">拖动滑杆或直接输入角度（-15° ~ 15°），自动裁掉旋转后的黑边。</div>
+     <div class="em-hint" style="margin-top:10px">拖动或输入角度（-15° ~ 15°），自动裁掉黑边。</div>
     </section>
     <section class="em-toolsec" data-toolsec="lens" style="display:none">
      <div class="em-sectlbl">镜头配置</div>
@@ -2630,21 +2646,27 @@ body.emdrag *{cursor:col-resize!important}
     <section class="em-adjsec" data-adjsec="tone">
      <button type="button" class="em-adjhead" data-adj="tone" aria-expanded="true"><span>光色</span><span class="em-adjarrow">▾</span></button>
      <div class="em-adjbody" id="emTonePane">
-    <canvas id="emHist" width="264" height="82"></canvas>
-    <div class="em-cliprow"><span class="em-clip lo" id="emClipLo" title="任一通道 ≤ 5 的像素占比">阴影溢出 0%</span><span class="em-clip hi" id="emClipHi" title="任一通道 ≥ 250 的像素占比">高光溢出 0%</span></div>
-    <div class="em-histhead"><span>直方图 · 实时预览</span><button type="button" class="em-zero" id="emToneReset" title="清空全部光色参数（不含曲线）">重置光色</button></div>
-    <button type="button" class="em-sec em-sec-toggle" id="emPresetToggle" aria-expanded="true"><span>预设 · 经典胶片</span><span class="em-sec-arrow" id="emPresetArrow">▾</span></button>
-    <div class="em-preset-body" id="emPresetBody">
+    <div class="em-histwrap">
+     <canvas id="emHist" width="264" height="82"></canvas>
+     <span class="em-clip lo" id="emClipLo" role="status" aria-label="阴影溢出 0%" title="阴影溢出 0% · 任一通道 ≤ 5 的像素占比"></span>
+     <span class="em-clip hi" id="emClipHi" role="status" aria-label="高光溢出 0%" title="高光溢出 0% · 任一通道 ≥ 250 的像素占比"></span>
+     <button type="button" class="em-histreset" id="emToneReset" title="重置光色（不含曲线）" aria-label="重置光色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.8v4.2h4.2"/></svg></button>
+    </div>
+    <button type="button" class="em-sec em-sec-toggle collapsed" id="emPresetToggle" aria-expanded="false"><span>预设 · 经典胶片</span><span class="em-sec-arrow" id="emPresetArrow">▾</span></button>
+    <div class="em-preset-body collapsed" id="emPresetBody">
      <div class="em-presets" id="emPresets"></div>
      <div class="em-presettools">
       <input type="text" id="emPresetName" class="em-inline" maxlength="24" placeholder="自定义预设名称" aria-label="自定义预设名称">
       <button type="button" class="em-chip" id="emPresetSave" title="把当前光色 / HSL / 色彩分级 / 曲线保存为预设">保存当前</button>
-      <button type="button" class="em-chip" id="emPresetDel" title="删除选中的自定义预设">删除</button>
-      <button type="button" class="em-chip" id="emPresetImport" title="从 JSON 导入自定义预设">导入</button>
-      <button type="button" class="em-chip" id="emPresetExport" title="导出自定义预设为 JSON">导出</button>
-      <input type="file" id="emPresetFile" accept=".json,application/json" style="display:none">
+     <button type="button" class="em-chip" id="emPresetMore" title="更多预设操作" aria-haspopup="true" aria-expanded="false">⋯</button>
      </div>
-     <div class="em-preset-src">参考 GitHub peva3/EmulsionPresets（MIT）换算 · 支持导入导出 JSON</div>
+    <div class="em-presetmore" id="emPresetMoreMenu">
+      <button type="button" class="em-chip" id="emPresetDel" title="删除选中的自定义预设">删除选中</button>
+      <button type="button" class="em-chip" id="emPresetImport" title="从 JSON 导入自定义预设">导入 JSON</button>
+      <button type="button" class="em-chip" id="emPresetExport" title="导出自定义预设为 JSON">导出 JSON</button>
+     </div>
+      <input type="file" id="emPresetFile" accept=".json,application/json" style="display:none">
+     <div class="em-preset-src">参数参考 peva3/EmulsionPresets (MIT)</div>
     </div>
     <div id="emToneSliders"></div>
      </div>
@@ -2661,7 +2683,7 @@ body.emdrag *{cursor:col-resize!important}
      <button type="button" class="em-chip" data-ch="g">绿</button>
      <button type="button" class="em-chip" data-ch="b">蓝</button>
     </div>
-    <div class="em-hint">点空白处加点，拖动控制点调整，双击内部点删除；两端点可上下拖动。曲线在光色之后、局部蒙版之前生效。</div>
+    <div class="em-hint">点空白处加点，拖动调整，双击内部点删除。曲线在光色之后、局部蒙版之前生效。</div>
     <div class="em-curvefoot"><span id="emCurveInfo">RGB · 2 个点</span><span><button type="button" class="em-zero" id="emCurveResetCh">重置当前</button> <button type="button" class="em-zero" id="emCurveResetAll">重置全部</button></span></div>
      </div>
     </section>
@@ -2681,7 +2703,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="em-spotrow">
      <span class="em-tl" style="width:34px">画笔</span><input type="range" id="emBrushR" min="2" max="24" step="1" value="9" aria-label="画笔蒙版半径"><span class="em-vwrap" style="width:52px"><input type="number" class="em-num" id="emBrushRVal" min="2" max="24" step="1" value="9" aria-label="画笔蒙版半径数值"><span class="em-unit">%</span></span>
     </div>
-    <div class="em-hint" id="emLocalHint">选工具后在照片上拖动：渐变/径向拖出范围；画笔在照片上涂抹；修复/去红眼点一下即可。空白处拖蒙版可移动，拖手柄/端点可缩放。</div>
+    <div class="em-hint" id="emLocalHint">选工具后在照片上拖画；空白处拖蒙版可移动，拖手柄/端点可缩放。</div>
     <div id="emMaskList"></div>
     <div id="emSpotList"></div>
      </div>
@@ -13011,7 +13033,7 @@ function edRestoreScroll(){
 function edSyncPresetCollapse(){
  const btn=$('emPresetToggle'),body=$('emPresetBody');
  if(!btn||!body)return;
- const col=edPrefGet('pw.em.presetOpen','1')==='0';
+ const col=edPrefGet('pw.em.presetOpen','0')==='0';
  btn.classList.toggle('collapsed',col);
  btn.setAttribute('aria-expanded',col?'false':'true');
  body.classList.toggle('collapsed',col);
@@ -13030,8 +13052,8 @@ function edPaintCompare(){
  if(!cv)return;
  const hold=!!ED.holdOrig, split=!(ED.holdOrig)&&ED.compare==='split'&&!!ED.baseCanvas;
  const bo=$('emHoldOrig'), bs=$('emCompare');
- if(bo)bo.classList.toggle('on',hold);
- if(bs)bs.classList.toggle('on',ED.compare==='split');
+ if(bo){bo.classList.toggle('on',hold); bo.setAttribute('aria-pressed',hold?'true':'false');}
+ if(bs){bs.classList.toggle('on',ED.compare==='split'); bs.setAttribute('aria-pressed',ED.compare==='split'?'true':'false');}
  if(!ED.open||!ED.baseCanvas||!(hold||split)){
   cv.style.display='none'; cv.style.clipPath='';
   if(rl)rl.style.display='none'; if(rr)rr.style.display='none'; if(sl)sl.style.display='none';
@@ -13137,8 +13159,9 @@ function edRedo(){
 function edSetClipInfo(lo,hi){
  const a=$('emClipLo'), b=$('emClipHi'); if(!a||!b)return;
  const lp=+lo||0, hp=+hi||0;
- a.textContent='阴影溢出 '+(lp>0?lp.toFixed(1):'0')+'%';
- b.textContent='高光溢出 '+(hp>0?hp.toFixed(1):'0')+'%';
+ const lt='阴影溢出 '+(lp>0?lp.toFixed(1):'0')+'%', ht='高光溢出 '+(hp>0?hp.toFixed(1):'0')+'%';
+ a.title=lt+' · 任一通道 ≤ 5 的像素占比'; a.setAttribute('aria-label',lt);
+ b.title=ht+' · 任一通道 ≥ 250 的像素占比'; b.setAttribute('aria-label',ht);
  a.classList.toggle('on',lp>=0.05); b.classList.toggle('on',hp>=0.05);
 }
 /* ===== WebGL2 高清实时预览：光色 / 曲线 / 蒙版 / 清晰度 / 去朦胧 / 污点近似 ===== */
@@ -14261,9 +14284,9 @@ function edRender(){
 function edSyncZoomUi(){
  const btn=$('emZoomPct'), v=$('emView'); if(!btn)return;
  const z=+ED.zoom||1, fit=+ED.fit||1;
- if(Math.abs(z-1)<0.006)btn.textContent='适应';
- else if(Math.abs(fit*z-1)<0.015)btn.textContent='100%';
- else btn.textContent=Math.round(fit*z*100)+'%';
+ const pct=Math.max(1,Math.round(fit*z*100));
+ btn.textContent=pct+'%';
+ btn.title='当前缩放 '+pct+'% · 点击切换适应窗口 / 100%';
  if(v)v.classList.toggle('zoomed',!!(ED.open&&z>1.006));
 }
 function edClampPan(){
@@ -14574,6 +14597,7 @@ function openEditor(x){
  edHideGl(); edPaintCompare(); edHideDiscard();
  const sb=$('emSave'); sb.disabled=false; sb.textContent='保存';
  $('emCancel').disabled=false; $('emReset').disabled=false;
+ {const rb=$('emReset'); if(rb){clearTimeout(rb._armT); delete rb.dataset.arm; rb.classList.remove('arm'); rb.textContent='重置';}}
  edRenderEditorPanel();
  edSyncPresetCollapse();
  edSyncTools();
@@ -15008,7 +15032,18 @@ async function copyExportToClipboard(){
  const CUR={nw:'nwse-resize',ne:'nesw-resize',se:'nwse-resize',sw:'nesw-resize',n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',move:'move'};
  $('btnEditPic').onclick=()=>{const x=shown[cur];if(x)openEditor(x)};
  $('emCancel').onclick=()=>edRequestClose();
- $('emReset').onclick=()=>edResetAll();
+ $('emReset').onclick=()=>{
+  if(!ED.open)return;
+  const b=$('emReset');
+  if(b.dataset.arm==='1'){
+   clearTimeout(b._armT); delete b.dataset.arm; b.classList.remove('arm'); b.textContent='重置';
+   edResetAll();
+  }else{
+   b.dataset.arm='1'; b.classList.add('arm'); b.textContent='确认重置？';
+   clearTimeout(b._armT);
+   b._armT=setTimeout(()=>{delete b.dataset.arm; b.classList.remove('arm'); b.textContent='重置';},3000);
+  }
+ };
  $('emSave').onclick=()=>edSave();
  $('emUndo').onclick=()=>edUndo();
  $('emRedo').onclick=()=>edRedo();
@@ -15128,7 +15163,7 @@ async function copyExportToClipboard(){
  $('emDiscardMask').addEventListener('pointerdown',e=>{if(e.target===$('emDiscardMask'))edHideDiscard();});
  const pt=$('emPresetToggle');
  if(pt)pt.addEventListener('click',()=>{
-  const col=edPrefGet('pw.em.presetOpen','1')==='0';
+  const col=edPrefGet('pw.em.presetOpen','0')==='0';
   edPrefSet('pw.em.presetOpen',col?'1':'0');
   edSyncPresetCollapse();
  });
@@ -15156,6 +15191,8 @@ async function copyExportToClipboard(){
  });
  /* 自定义预设工具 */
  const psave=$('emPresetSave'); if(psave)psave.onclick=()=>edSaveCurrentPreset();
+ const pmore=$('emPresetMore'), pmoremenu=$('emPresetMoreMenu');
+ if(pmore&&pmoremenu)pmore.onclick=e=>{e.stopPropagation(); const sh=!pmoremenu.classList.contains('show'); pmoremenu.classList.toggle('show',sh); pmore.setAttribute('aria-expanded',sh?'true':'false');};
  const pdel=$('emPresetDel'); if(pdel)pdel.onclick=()=>edDeleteCurrentPreset();
  const pexp=$('emPresetExport'); if(pexp)pexp.onclick=()=>edExportCustomPresets();
  const pim=$('emPresetImport'), pfile=$('emPresetFile');
@@ -15195,12 +15232,10 @@ async function copyExportToClipboard(){
   viewEl.addEventListener('pointercancel',endPan);
   viewEl.addEventListener('lostpointercapture',()=>{if(ED._panDrag){ED._panDrag=null;viewEl.classList.remove('panning');}});
  }
- const zi=$('emZoomIn'), zo=$('emZoomOut'), zp=$('emZoomPct'), z100=$('emZoom100'), zf=$('emZoomFit');
+ const zi=$('emZoomIn'), zo=$('emZoomOut'), zp=$('emZoomPct');
  if(zi)zi.onclick=()=>edZoomSet((+ED.zoom||1)*1.25);
  if(zo)zo.onclick=()=>edZoomSet((+ED.zoom||1)/1.25);
  if(zp)zp.onclick=()=>{if(!ED.open)return; const fit=+ED.fit||1, z100v=1/Math.max(.001,fit); if(Math.abs((ED.zoom||1)-z100v)<0.03)edZoomSet(1); else edZoom100();};
- if(z100)z100.onclick=()=>edZoom100();
- if(zf)zf.onclick=()=>edZoomFit();
  const prevB=$('emPrev'), nextB=$('emNext');
  if(prevB)prevB.onclick=()=>edSwitchPhoto(-1);
  if(nextB)nextB.onclick=()=>edSwitchPhoto(1);
