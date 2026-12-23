@@ -10821,8 +10821,33 @@ $('lcExt').onchange=e=>setListCol('ext',e.target.checked);
 $('lcRating').onchange=e=>setListCol('rating',e.target.checked);
 $('lcAlbum').onchange=e=>setListCol('album',e.target.checked);
 $('lcPlace').onchange=e=>setListCol('place',e.target.checked);
-function setThumb(v){settings.thumbSize=Math.max(100,Math.min(THUMB_MAX,+v||180));applySettings();saveSettings();render()}
-$('popZoom').oninput=e=>setThumb(+e.target.value);
+function thumbSizeVar(s){
+ settings.thumbSize=s;
+ document.documentElement.style.setProperty('--col-w',s+'px');
+ if($('popZoom'))$('popZoom').value=s;
+ if($('popSizeVal'))$('popSizeVal').textContent=s+'px';
+ if($('setSizeVal'))$('setSizeVal').textContent=s+'px';
+}
+function setThumb(v){thumbSizeVar(Math.max(100,Math.min(THUMB_MAX,+v||180)));applySettings();saveSettings();render()}
+/* 拖缩放滑杆：整墙重排（27k 张全量 render 约 50~90ms）比 input 事件慢，逐个 input 都走
+   applySettings + saveSettings + render 会连续掉帧（真库实测 10 次拖动 10 次长任务）。
+   拖动期间只在 rAF 里合并重排，且复用已经筛好排好的 shown，不重筛、不重排、不重建标签条；
+   松手（change）再统一落盘一次。 */
+let _thumbRaf=0;
+function setThumbLive(v){
+ thumbSizeVar(Math.max(100,Math.min(THUMB_MAX,+v||180)));
+ if(_thumbRaf)return;
+ _thumbRaf=requestAnimationFrame(()=>{_thumbRaf=0;relayoutThumb()});
+}
+function relayoutThumb(){
+ if(!POS.length){render();return}
+ const anchor=anchorNow(),prevY=window.scrollY;
+ buildGroups();computeLayout();paint(true,false);
+ if(anchor)restoreAnchor(anchor);else window.scrollTo(0,prevY);
+ lastShownKey=shownKey();measureLayout();syncFloat();
+}
+$('popZoom').oninput=e=>setThumbLive(+e.target.value);
+$('popZoom').onchange=()=>saveSettings();
 $('popZoomOut').onclick=()=>setThumb((+settings.thumbSize||180)-20);
 $('popZoomIn').onclick=()=>setThumb((+settings.thumbSize||180)+20);
 /* 设置面板 */

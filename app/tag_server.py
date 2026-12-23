@@ -3146,7 +3146,9 @@ def get_settings():
 def save_settings(d):
     v = {}
     try:
-        v["thumbSize"] = min(360, max(100, int(d.get("thumbSize", 180))))
+        # 上限跟前端 THUMB_MAX 对齐（v1.4.1 布局缩放从 360 提到 720）：还按 360 夹会把用户
+        # 拖到 720 的设置在落盘时悄悄缩回 360，重启就丢
+        v["thumbSize"] = min(720, max(100, int(d.get("thumbSize", 180))))
     except Exception:
         v["thumbSize"] = 180
     v["confirmDelete"] = bool(d.get("confirmDelete", True))
