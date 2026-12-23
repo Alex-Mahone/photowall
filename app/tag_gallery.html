@@ -13273,23 +13273,34 @@ uniform int u_spotCount; uniform vec4 u_spot[12];
 float curveVal(sampler2D tex,int ch,float v){ int idx=int(floor(clamp(v,0.0,1.0)*255.0+0.5)); return texelFetch(tex,ivec2(idx,ch),0).r; }
 vec3 rgb2hsv(vec3 c){ float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),d=mx-mn; float h=0.0; if(d>1e-5){ if(mx==c.r)h=mod((c.g-c.b)/d,6.0); else if(mx==c.g)h=(c.b-c.r)/d+2.0; else h=(c.r-c.g)/d+4.0; h/=6.0; if(h<0.0)h+=1.0; } return vec3(h,mx>1e-5?d/mx:0.0,mx); }
 vec3 hsv2rgb(vec3 c){ vec3 p=abs(fract(c.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0); return c.z*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),c.y); }
+float emTanh(float x){ if(x>10.0)return 1.0; if(x<-10.0)return -1.0; float e=exp(2.0*x); return (e-1.0)/(e+1.0); }
+float emSoftOut(float v){ if(v<0.02)return 0.02*exp((v-0.02)/0.02); if(v>0.95)return 0.95+0.045*(1.0-exp(-(v-0.95)/0.045)); return v; }
 void main(){
  vec2 cc0=v_uv-0.5;
  vec3 c=texture(u_src,v_uv).rgb;
  if(abs(u_ca)>1e-4){ float kk=u_ca*0.0015; vec3 c0=c; c.r=texture(u_src,cc0*(1.0-kk)+0.5).r; c.b=texture(u_src,cc0*(1.0+kk)+0.5).b; if(abs(kk)<1e-5)c=c0; }
  if(abs(u_temp)>1e-4||abs(u_tint)>1e-4){ c.r*=1.0+.28*u_temp+.10*u_tint; c.g*=1.0+.04*u_temp-.22*u_tint; c.b*=1.0-.28*u_temp+.10*u_tint; }
  if(abs(u_exp)>1e-4){ c*=exp2(u_exp); }
- if(abs(u_con)>1e-4){ c=0.5+(c-0.5)*(1.0+.75*u_con); }
- float L=clamp(dot(c,vec3(.2126,.7152,.0722)),0.0,1.0);
+ if(abs(u_con)>1e-4){
+  if(u_con>0.0){ float aa=2.4*u_con; float tt=emTanh(aa); c=vec3(0.5)+0.5*vec3(emTanh(aa*(2.0*c.r-1.0)),emTanh(aa*(2.0*c.g-1.0)),emTanh(aa*(2.0*c.b-1.0)))/tt; }
+  else { c=0.5+(c-0.5)*(1.0+.75*u_con); }
+ }
+ float Lraw=dot(c,vec3(.2126,.7152,.0722));
+ float L=clamp(Lraw,0.0,1.0);
  if(abs(u_hi)+abs(u_sh)+abs(u_wh)+abs(u_bl)>1e-4){
-  float dl=0.0;
-  if(abs(u_hi)>1e-4){ float t=clamp((L-.55)/.45,0.0,1.0); float w=smoothstep(0.0,1.0,t); dl+=u_hi*.3*w*(1.0-.5*L); }
-  if(abs(u_sh)>1e-4){ float t=clamp(L/.5,0.0,1.0); float w=1.0-smoothstep(0.0,1.0,t); dl+=u_sh*.3*w*(.25+.75*(1.0-L)); }
-  if(abs(u_wh)>1e-4){ float t=clamp((L-.65)/.35,0.0,1.0); float w=smoothstep(0.0,1.0,t); dl+=u_wh*.28*w; }
-  if(abs(u_bl)>1e-4){ float t=clamp(L/.35,0.0,1.0); float w=1.0-smoothstep(0.0,1.0,t); dl+=u_bl*.28*w; }
-  c+=vec3(dl);
+  float Lden=min(1.0,Lraw);
+  if(abs(u_hi)>1e-4){ float t=clamp((L-.55)/.45,0.0,1.0); float w=smoothstep(0.0,1.0,t); if(u_hi<0.0)L*=1.0+u_hi*.16*w; else L=L+u_hi*.16*w*(1.0-L); }
+  if(abs(u_sh)>1e-4){ float t=clamp(L/.5,0.0,1.0); float w=1.0-smoothstep(0.0,1.0,t); if(u_sh<0.0)L*=1.0+u_sh*.30*w; else L=L+u_sh*.30*w*(1.0-L); }
+  if(abs(u_wh)>1e-4){ float t=clamp((L-.65)/.35,0.0,1.0); float w=smoothstep(0.0,1.0,t); if(u_wh<0.0)L*=1.0+u_wh*.35*w; else L=L+u_wh*.35*w*(1.0-L); }
+  if(abs(u_bl)>1e-4){ float t=clamp(L/.35,0.0,1.0); float w=1.0-smoothstep(0.0,1.0,t); if(u_bl<0.0)L*=max(0.05,1.0+u_bl*.75*w); else L=L+u_bl*.75*w*(1.0-L); }
+  L=clamp(L,0.0,1.0);
+  if(Lden>1e-5){ c*=L/Lden; } else { c=vec3(0.0); }
+ }
+ if(abs(u_exp)+abs(u_con)+abs(u_hi)+abs(u_sh)+abs(u_wh)+abs(u_bl)>1e-4){
+  vec3 v=max(c-vec3(0.95),vec3(0.0)); c=min(c,vec3(0.95))+0.045*(vec3(1.0)-exp(-v/0.045));
  }
  c=clamp(c,0.0,1.0);
+ L=dot(c,vec3(.2126,.7152,.0722));
  if(abs(u_sat)+abs(u_vib)>1e-4){
   float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));
   float cs=mx>1e-4?(mx-mn)/mx:0.0;
@@ -13382,7 +13393,7 @@ void main(){
   if(abs(u_nrC)>1e-4){ float ll2=dot(c,vec3(.2126,.7152,.0722)); float fc=clamp(1.0-u_nrC*0.7,0.0,1.0); c=ll2+(c-ll2)*fc; }
   if(abs(u_sharp)>1e-4){ float ll3=dot(c,vec3(.2126,.7152,.0722)); c+=vec3((ll3-bl3)*u_sharp*1.1); }
  }
- outColor=vec4(clamp(c,0.0,1.0),1.0);
+ outColor=vec4(emSoftOut(c.r),emSoftOut(c.g),emSoftOut(c.b),1.0);
 }`;
   const prog=gl.createProgram();
   gl.attachShader(prog,edGlShader(gl,gl.VERTEX_SHADER,vs));
@@ -13685,7 +13696,7 @@ function edApplyLook(cv,opts){
  const crop=ED.crop||{x:0,y:0,w:1,h:1};
  const gains=[1+.28*tn.temp+.10*tn.tint,1+.04*tn.temp-.22*tn.tint,1-.28*tn.temp+.10*tn.tint];
  const evMul=Math.pow(2,tn.exp), conFac=1+.75*tn.con;
- const hi=tn.hi*.3, shv=tn.sh*.3, wh=tn.wh*.28, blv=tn.bl*.28;
+ const conA=2.4*tn.con, conT=tn.con>0?Math.tanh(conA):1;
  const doWB=Math.abs(tn.temp)>1e-4||Math.abs(tn.tint)>1e-4;
  const doEV=Math.abs(tn.exp)>1e-4, doCon=Math.abs(tn.con)>1e-4;
  const doHS=Math.abs(tn.hi)>1e-4||Math.abs(tn.sh)>1e-4||Math.abs(tn.wh)>1e-4||Math.abs(tn.bl)>1e-4;
@@ -13708,17 +13719,28 @@ function edApplyLook(cv,opts){
    }
    if(doWB){r*=gains[0];g*=gains[1];b*=gains[2];}
    if(doEV){r*=evMul;g*=evMul;b*=evMul;}
-   if(doCon){r=.5+(r-.5)*conFac;g=.5+(g-.5)*conFac;b=.5+(b-.5)*conFac;}
-   let L=.2126*r+.7152*g+.0722*b; L=L<0?0:L>1?1:L;
-   if(doHS){
-    let dl=0;
-    if(Math.abs(tn.hi)>1e-4){const t=Math.max(0,Math.min(1,(L-.55)/.45)); const w=t*t*(3-2*t); dl+=hi*w*(1-.5*L);}
-    if(Math.abs(tn.sh)>1e-4){const t=Math.max(0,Math.min(1,L/.5)); const w=1-t*t*(3-2*t); dl+=shv*w*(.25+.75*(1-L));}
-    if(Math.abs(tn.wh)>1e-4){const t=Math.max(0,Math.min(1,(L-.65)/.35)); const w=t*t*(3-2*t); dl+=wh*w;}
-    if(Math.abs(tn.bl)>1e-4){const t=Math.max(0,Math.min(1,L/.35)); const w=1-t*t*(3-2*t); dl+=blv*w;}
-    r+=dl;g+=dl;b+=dl;
+   if(doCon){
+    if(tn.con>0){r=.5+.5*Math.tanh(conA*(2*r-1))/conT;g=.5+.5*Math.tanh(conA*(2*g-1))/conT;b=.5+.5*Math.tanh(conA*(2*b-1))/conT;}
+    else{r=.5+(r-.5)*conFac;g=.5+(g-.5)*conFac;b=.5+(b-.5)*conFac;}
    }
-   r=r<0?0:r>1?1:r; g=g<0?0:g>1?1:g; b=b<0?0:b>1?1:b;
+   let Lraw=.2126*r+.7152*g+.0722*b;
+   let L=Math.max(0,Math.min(1,Lraw));
+   if(doHS){
+    const Lden=Math.min(1,Lraw);
+    if(Math.abs(tn.hi)>1e-4){const t=Math.max(0,Math.min(1,(L-.55)/.45));const w=t*t*(3-2*t); if(tn.hi<0)L*=1+tn.hi*.16*w; else L=L+tn.hi*.16*w*(1-L);}
+    if(Math.abs(tn.sh)>1e-4){const t=Math.max(0,Math.min(1,L/.5));const w=1-t*t*(3-2*t); if(tn.sh<0)L*=1+tn.sh*.30*w; else L=L+tn.sh*.30*w*(1-L);}
+    if(Math.abs(tn.wh)>1e-4){const t=Math.max(0,Math.min(1,(L-.65)/.35));const w=t*t*(3-2*t); if(tn.wh<0)L*=1+tn.wh*.35*w; else L=L+tn.wh*.35*w*(1-L);}
+    if(Math.abs(tn.bl)>1e-4){const t=Math.max(0,Math.min(1,L/.35));const w=1-t*t*(3-2*t); if(tn.bl<0)L*=Math.max(.05,1+tn.bl*.75*w); else L=L+tn.bl*.75*w*(1-L);}
+    L=Math.max(0,Math.min(1,L));
+    if(Lden>1e-5){const ratio=L/Lden;r*=ratio;g*=ratio;b*=ratio;}else{r=0;g=0;b=0;}
+   }
+   if(doEV||doCon||doHS){
+    if(r>.95)r=.95+.045*(1-Math.exp(-(r-.95)/.045));
+    if(g>.95)g=.95+.045*(1-Math.exp(-(g-.95)/.045));
+    if(b>.95)b=.95+.045*(1-Math.exp(-(b-.95)/.045));
+   }
+   r=r<0?0:r>=1?1:r; g=g<0?0:g>=1?1:g; b=b<0?0:b>=1?1:b;
+   L=.2126*r+.7152*g+.0722*b;
    if(doSV){
     const mx=Math.max(r,g,b),mn=Math.min(r,g,b), cs=mx>1e-4?(mx-mn)/mx:0;
     let fac=1+.85*tn.sat+.90*tn.vib*(1-cs); fac=Math.max(0,Math.min(3,fac)); if(tn.sat<=-0.999)fac=0;
@@ -13799,6 +13821,9 @@ function edApplyLook(cv,opts){
     if(doNrC){const fc=Math.max(0,Math.min(1,1-tn.nrC*.7)); r=ll+(r-ll)*fc;g=ll+(g-ll)*fc;b=ll+(b-ll)*fc; ll=.2126*r+.7152*g+.0722*b;}
     if(doSharp){const dd=(ll-blr)*tn.sharp*1.1; r+=dd;g+=dd;b+=dd;}
    }
+   r=r<.02?.02*Math.exp((r-.02)/.02):r>.95?.95+.045*(1-Math.exp(-(r-.95)/.045)):r;
+   g=g<.02?.02*Math.exp((g-.02)/.02):g>.95?.95+.045*(1-Math.exp(-(g-.95)/.045)):g;
+   b=b<.02?.02*Math.exp((b-.02)/.02):b>.95?.95+.045*(1-Math.exp(-(b-.95)/.045)):b;
    d[di]=Math.max(0,Math.min(255,r*255+.5));
    d[di+1]=Math.max(0,Math.min(255,g*255+.5));
    d[di+2]=Math.max(0,Math.min(255,b*255+.5));
