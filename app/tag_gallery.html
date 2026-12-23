@@ -2010,6 +2010,10 @@ body.trashview #reviewBar{display:none!important}
 .em-tools-head b{font-weight:600;letter-spacing:.02em}
 .em-tools-fold{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#8f95a3;cursor:pointer;font-size:17px;line-height:1}
 .em-tools-fold:hover{background:rgba(255,255,255,.08);color:#fff}
+.em-subtabs{flex:none;display:flex;gap:3px;padding:8px 10px 7px;border-bottom:1px solid rgba(255,255,255,.06)}
+.em-subtab{flex:1;height:26px;padding:0;white-space:nowrap;border-radius:6px;border:0;background:transparent;color:#9da2ae;font:inherit;font-size:12px;cursor:pointer;transition:background .12s,color .12s}
+.em-subtab:hover{color:#e6e8ee}
+.em-subtab.on{background:rgba(58,168,255,.18);color:#9fd4ff;font-weight:600}
 .em-tools-body{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 16px;box-sizing:border-box}
 .em-tools-body::-webkit-scrollbar{width:8px}
 .em-tools-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
@@ -2540,21 +2544,18 @@ body.emdrag *{cursor:col-resize!important}
  </div>
  <div class="em-stage" id="emStage">
   <nav class="em-rail" id="emRail" aria-label="编辑工具">
-   <button type="button" class="em-railbtn on" id="emRailCrop" data-tool="crop" title="裁剪与比例">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span>裁剪</span>
-   </button>
-   <button type="button" class="em-railbtn" id="emRailGeom" data-tool="geom" title="旋转、翻转与拉直">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 12a8.4 8.4 0 1 0 2.46-5.94"/><path d="M3.6 3.9v4.5h4.5"/></svg><span>校正</span>
-   </button>
-   <button type="button" class="em-railbtn" id="emRailLens" data-tool="lens" title="镜头畸变校正">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.8M12 17.6v2.8M3.6 12h2.8M17.6 12h2.8"/></svg><span>镜头</span>
-   </button>
-   <button type="button" class="em-railbtn" id="emRailPersp" data-tool="persp" title="引导线透视校正">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 20 4v16L4 17.5z"/><path d="M12 5.2v13.6M4 12h16"/></svg><span>透视</span>
+   <button type="button" class="em-railbtn on" id="emRailGeom" data-tool="geom" title="几何调整：裁剪、校正、镜头与透视">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h12a2 2 0 0 1 2 2v12"/></svg><span>几何</span>
    </button>
   </nav>
   <aside class="em-tools" id="emTools">
-   <div class="em-tools-head"><b id="emToolsTitle">裁剪</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
+   <div class="em-tools-head"><b id="emToolsTitle">几何</b><button type="button" class="em-tools-fold" id="emToolsFold" title="收起工具面板" aria-label="收起工具面板">‹</button></div>
+   <div class="em-subtabs" id="emGeomTabs" role="tablist" aria-label="几何工具">
+    <button type="button" class="em-subtab on" data-subtool="crop" role="tab" aria-selected="true">裁剪</button>
+    <button type="button" class="em-subtab" data-subtool="geom" role="tab" aria-selected="false">校正</button>
+    <button type="button" class="em-subtab" data-subtool="lens" role="tab" aria-selected="false">镜头</button>
+    <button type="button" class="em-subtab" data-subtool="persp" role="tab" aria-selected="false">透视</button>
+   </div>
    <div class="em-tools-body">
     <section class="em-toolsec" data-toolsec="crop">
      <div class="em-sectlbl-row"><div class="em-sectlbl">画幅比例</div><button type="button" class="em-linkbtn" id="emRatioCustomBtn" title="输入自定义宽高比">自定义…</button></div>
@@ -13008,7 +13009,6 @@ function edPrefSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 const EM_PANE_ID={tone:'emTonePane',curve:'emCurvePane',local:'emLocalPane'};
 /* ===== 编辑器布局：左侧工具栏/工具面板、右侧可调宽度调整面板 ===== */
 const EM_RAIL_TOOLS=['crop','geom','lens','persp'];
-const EM_RAIL_TITLE={crop:'裁剪',geom:'校正',lens:'镜头',persp:'透视'};
 function edClampPanelW(w){
  const max=Math.max(252,Math.min(520,window.innerWidth-560));
  return Math.max(252,Math.min(max,Math.round(+w||296)));
@@ -13025,9 +13025,9 @@ function edSyncTools(){
  const tool=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
  const open=ED.toolOpen!==false;
  const tools=$('emTools'); if(tools)tools.classList.toggle('collapsed',!open);
- document.querySelectorAll('#emRail .em-railbtn').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
+ document.querySelectorAll('#emGeomTabs .em-subtab').forEach(b=>{const on=b.dataset.subtool===tool; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false');});
  document.querySelectorAll('#emTools .em-toolsec').forEach(sec=>{sec.style.display=sec.dataset.toolsec===tool?'':'none';});
- const tt=$('emToolsTitle'); if(tt)tt.textContent=EM_RAIL_TITLE[tool]||'工具';
+ const tt=$('emToolsTitle'); if(tt)tt.textContent='几何';
  const fold=$('emToolsFold'); if(fold)fold.title=open?'收起工具面板':'展开工具面板';
  edSyncCropBtn();
  if(ED.open)edLayout();
@@ -15112,30 +15112,36 @@ async function copyExportToClipboard(){
    e.preventDefault(); ED.splitX=Math.max(.05,Math.min(.95,x)); edPaintCompare();
   });
  }
- /* 左侧工具栏与工具面板折叠 */
- document.querySelectorAll('#emRail .em-railbtn').forEach(b=>{
+ /* 左侧几何入口、子页签与工具面板折叠 */
+ const geomRail=$('emRailGeom');
+ if(geomRail)geomRail.addEventListener('click',()=>{
+  if(!ED.open||!ED.img)return;
+  const cur=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
+  const open=ED.toolOpen!==false;
+  if(!open){
+   ED.toolOpen=true;
+   if(cur==='crop'){ED.cropMode=true; edCropSnapTake();}
+   edPrefSet('pw.em.toolOpen','1');
+   edSyncTools(); edPaintCrop(); edSyncControls();
+  }else if(cur==='crop'){
+   /* 裁剪框默认随裁剪工具显示；再点一次只收起工具面板，不再把裁剪框藏掉 */
+   const was=!!ED.cropMode; ED.cropMode=true;
+   if(was){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
+   else edCropSnapTake();
+   edSyncTools(); edPaintCrop(); edSyncControls();
+  }else if(!ED.pmode){
+   ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
+  }
+ });
+ document.querySelectorAll('#emGeomTabs .em-subtab').forEach(b=>{
   b.addEventListener('click',()=>{
    if(!ED.open||!ED.img)return;
-   const tool=b.dataset.tool||'crop';
-   const cur=EM_RAIL_TOOLS.includes(ED.railTool)?ED.railTool:'crop';
-   const open=ED.toolOpen!==false;
-   if(tool===cur){
-    if(!open){
-     ED.toolOpen=true;
-     if(tool==='crop'){ED.cropMode=true; edCropSnapTake();}
-     edPrefSet('pw.em.toolOpen','1');
-     edSyncTools(); edPaintCrop(); edSyncControls();
-    }else if(tool==='crop'){
-     /* 裁剪框默认随裁剪工具显示；再点一次只收起右侧面板，不再把裁剪框藏掉 */
-     const was=!!ED.cropMode; ED.cropMode=true;
-     if(was){ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0');}
-     edSyncTools(); edPaintCrop(); edSyncControls();
-    }else if(!ED.pmode){
-     ED.toolOpen=false; edPrefSet('pw.em.toolOpen','0'); edSyncTools();
-    }
-   }else{
-    edSelectRailTool(tool);
+   const tool=b.dataset.subtool||'crop';
+   if(tool===ED.railTool&&ED.toolOpen!==false){
+    if(tool==='crop'&&!ED.cropMode){ED.cropMode=true; edCropSnapTake(); edSyncTools(); edPaintCrop(); edSyncControls();}
+    return;
    }
+   edSelectRailTool(tool);
   });
  });
  const foldBtn=$('emToolsFold');
