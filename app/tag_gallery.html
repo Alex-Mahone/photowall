@@ -2681,7 +2681,7 @@ body.emdrag *{cursor:col-resize!important}
       <button type="button" class="em-chip" id="emPresetExport" title="导出自定义预设为 JSON">导出 JSON</button>
      </div>
       <input type="file" id="emPresetFile" accept=".json,application/json" style="display:none">
-     <div class="em-preset-src">胶片参数按 peva3/EmulsionPresets (MIT) 原版 XMP 换算 · iPhone 风格为自制轻量预设</div>
+     <div class="em-preset-src">胶片参数按 peva3/EmulsionPresets (MIT) 原版 XMP 换算 · iPhone 滤镜为按官方 9 款特征拟合</div>
     </div>
     <div id="emToneSliders"></div>
      </div>
@@ -12564,17 +12564,19 @@ const EM_PRESETS=[
  {id:'acros',cat:'mono',name:'富士 Acros 黑白',short:'Acros',sw:'linear-gradient(135deg,#1e1e1e,#d9d9d9)',tone:{con:18,hi:-30,sh:20,wh:15,bl:-30,sat:-100,sharp:10,grain:20}},
  {id:'trix400',cat:'mono',name:'柯达 Tri-X 400 黑白',short:'Tri-X 400',sw:'linear-gradient(135deg,#151515,#c9c6bd)',tone:{con:35,hi:-13.8,sh:25,wh:15,bl:-30,sat:-100,sharp:10,grain:55}},
  {id:'hp5',cat:'mono',name:'伊尔福 HP5 黑白',short:'HP5 Plus',sw:'linear-gradient(135deg,#2c2b29,#cfcabb)',tone:{con:7.5,hi:-23.8,sh:16.3,wh:5,bl:-11.3,sat:-100,sharp:10,grain:36.3},grade:{sh:{h:230,s:8},hi:{h:50,s:5}}},
- /* iPhone 风格：借鉴 iPhone 摄影风格的轻量调节思路，幅度比胶片预设克制很多，可再配合「预设强度」滑杆微调 */
- {id:'ip_vivid',cat:'iphone',name:'iPhone 鲜明',short:'鲜明',sw:'linear-gradient(135deg,#e06a3c,#4fa3d9)',tone:{exp:0.05,con:10,hi:-12,sh:8,wh:3,bl:-6,temp:0,tint:0,sat:8,vib:12,clar:3,dehaze:0},curves:{rgb:[[0,0],[64,62],[128,130],[192,198],[255,255]]}},
- {id:'ip_natural',cat:'iphone',name:'iPhone 自然',short:'自然',sw:'linear-gradient(135deg,#b9c7b4,#efe4cf)',tone:{exp:0.02,con:3,hi:-8,sh:6,wh:2,bl:-3,temp:1,tint:0,sat:2,vib:4,clar:0,dehaze:0},curves:{}},
- {id:'ip_warm',cat:'iphone',name:'iPhone 暖色',short:'暖色',sw:'linear-gradient(135deg,#f0b06a,#e5c9a8)',tone:{exp:0.04,con:4,hi:-8,sh:6,wh:2,bl:-2,temp:10,tint:2,sat:4,vib:6,clar:0,dehaze:0},curves:{}},
- {id:'ip_cool',cat:'iphone',name:'iPhone 冷色',short:'冷色',sw:'linear-gradient(135deg,#7fa9cf,#dbe7f0)',tone:{exp:0.02,con:6,hi:-8,sh:5,wh:2,bl:-3,temp:-10,tint:-1,sat:-1,vib:4,clar:0,dehaze:0},curves:{}},
- {id:'ip_dramatic',cat:'iphone',name:'iPhone 戏剧',short:'戏剧',sw:'linear-gradient(135deg,#252a33,#9aa3ad)',tone:{exp:0,con:16,hi:-22,sh:10,wh:4,bl:-8,temp:0,tint:0,sat:-6,vib:-3,clar:8,dehaze:0},curves:{rgb:[[0,0],[64,58],[128,130],[192,202],[255,255]]}},
- {id:'ip_mono',cat:'iphone',name:'iPhone 单色',short:'单色',sw:'linear-gradient(135deg,#1d1d1f,#cfcfd2)',tone:{exp:0,con:8,hi:-12,sh:8,wh:6,bl:-8,temp:0,tint:0,sat:-100,vib:0,clar:4,dehaze:0},curves:{rgb:[[0,4],[64,62],[128,130],[192,198],[255,250]]}},
- {id:'ip_silver',cat:'iphone',name:'iPhone 银灰',short:'银灰',sw:'linear-gradient(135deg,#56616d,#d7dde3)',tone:{exp:0,con:6,hi:-10,sh:7,wh:4,bl:-6,temp:-3,tint:0,sat:-88,vib:-10,clar:3,dehaze:0},curves:{rgb:[[0,4],[64,61],[128,131],[192,199],[255,251]],b:[[0,3],[128,132],[255,251]]}}
+ /* iPhone 滤镜：对应官方 9 款滤镜（鲜明/鲜暖色/鲜冷色/反差色/反差暖/反差冷/单色/银色/黑白），按公开特征拟合，非 Apple 官方算法；可配合「预设强度」滑杆微调 */
+ {id:'ip_vivid',cat:'iphone',name:'iPhone 鲜明',short:'鲜明',sw:'linear-gradient(135deg,#e06a3c,#4fa3d9)',tone:{exp:0.04,con:18,hi:-10,sh:6,wh:4,bl:-6,temp:0,tint:0,sat:12,vib:14,clar:4},curves:{rgb:[[0,0],[64,60],[128,130],[192,199],[255,255]]}},
+ {id:'ip_vivid_warm',cat:'iphone',name:'iPhone 鲜暖色',short:'鲜暖色',sw:'linear-gradient(135deg,#f0a35c,#e8c49e)',tone:{exp:0.04,con:16,hi:-10,sh:6,wh:3,bl:-5,temp:12,tint:2,sat:9,vib:13,clar:3},curves:{rgb:[[0,0],[64,60],[128,130],[192,198],[255,255]]},grade:{hi:{h:45,s:6}}},
+ {id:'ip_vivid_cool',cat:'iphone',name:'iPhone 鲜冷色',short:'鲜冷色',sw:'linear-gradient(135deg,#6fa8d8,#d8e6f2)',tone:{exp:0.03,con:16,hi:-10,sh:6,wh:3,bl:-5,temp:-12,tint:-1,sat:8,vib:13,clar:3},curves:{rgb:[[0,0],[64,60],[128,130],[192,198],[255,255]]},grade:{sh:{h:220,s:6},hi:{h:210,s:4}}},
+ {id:'ip_dramatic',cat:'iphone',name:'iPhone 反差色',short:'反差色',sw:'linear-gradient(135deg,#59616b,#b8bcc2)',tone:{exp:0,con:24,hi:-14,sh:-10,wh:5,bl:-14,temp:0,tint:0,sat:-30,vib:-8,clar:4},curves:{rgb:[[0,0],[52,42],[128,127],[202,208],[255,250]]}},
+ {id:'ip_dramatic_warm',cat:'iphone',name:'iPhone 反差暖',short:'反差暖',sw:'linear-gradient(135deg,#a58b6a,#d8c4a6)',tone:{exp:0,con:23,hi:-14,sh:-10,wh:5,bl:-13,temp:12,tint:2,sat:-24,vib:-8,clar:4},curves:{rgb:[[0,0],[52,42],[128,127],[202,207],[255,250]]},grade:{sh:{h:32,s:4},hi:{h:45,s:8}}},
+ {id:'ip_dramatic_cool',cat:'iphone',name:'iPhone 反差冷',short:'反差冷',sw:'linear-gradient(135deg,#667b86,#b9c7cc)',tone:{exp:0,con:23,hi:-14,sh:-10,wh:5,bl:-13,temp:-10,tint:-3,sat:-24,vib:-8,clar:4},curves:{rgb:[[0,0],[52,42],[128,127],[202,207],[255,250]]},grade:{sh:{h:195,s:8},hi:{h:210,s:4}}},
+ {id:'ip_mono',cat:'iphone',name:'iPhone 单色',short:'单色',sw:'linear-gradient(135deg,#1d1d1f,#cfcfd2)',tone:{exp:0,con:10,hi:-8,sh:6,wh:2,bl:-4,temp:0,tint:0,sat:-100,vib:0,clar:2},curves:{rgb:[[0,0],[64,62],[128,128],[192,196],[255,255]]}},
+ {id:'ip_silver',cat:'iphone',name:'iPhone 银色',short:'银色',sw:'linear-gradient(135deg,#6b5f52,#d8cdbc)',tone:{exp:0.02,con:6,hi:-10,sh:8,wh:2,bl:-4,temp:0,tint:0,sat:-100,vib:0,clar:2},curves:{rgb:[[0,2],[64,66],[128,130],[192,196],[255,252]]},grade:{sh:{h:32,s:10},mid:{h:36,s:8},hi:{h:45,s:14}}},
+ {id:'ip_noir',cat:'iphone',name:'iPhone 黑白',short:'黑白',sw:'linear-gradient(135deg,#111214,#d9d9dc)',tone:{exp:0,con:30,hi:-12,sh:10,wh:10,bl:-26,temp:0,tint:0,sat:-100,vib:0,clar:6},curves:{rgb:[[0,0],[56,40],[128,130],[196,210],[255,255]]}}
 ];
 const EM_PRESET_GROUPS=[
- {id:'iphone',name:'iPhone 风格'},
+ {id:'iphone',name:'iPhone 滤镜'},
  {id:'fuji',name:'富士 FUJIFILM'},
  {id:'kodak',name:'柯达 KODAK'},
  {id:'mono',name:'黑白 MONO'}
@@ -12624,7 +12626,7 @@ function edRenderPresetPanel(){
  let html=EM_PRESET_GROUPS.map(g=>{
   const list=EM_PRESETS.filter(p=>p.cat===g.id);
   return '<div class="em-preset-group"><div class="em-preset-cat">'+g.name+'</div><div class="em-preset-grid">'+
-   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+' · 参数按 GitHub peva3/EmulsionPresets (MIT) 原版 XMP 换算"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
+   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+(p.cat==='iphone'?' · 按 iPhone 官方滤镜特征拟合':' · 参数按 GitHub peva3/EmulsionPresets (MIT) 原版 XMP 换算')+'"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
    '</div></div>';
  }).join('');
  if(custom.length){
@@ -13286,7 +13288,7 @@ void main(){
  if(abs(u_sat)+abs(u_vib)>1e-4){
   float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));
   float cs=mx>1e-4?(mx-mn)/mx:0.0;
-  float fac=clamp(1.0+.85*u_sat+.90*u_vib*(1.0-cs),0.0,3.0);
+  float fac=clamp(1.0+.85*u_sat+.90*u_vib*(1.0-cs),0.0,3.0); if(u_sat<=-0.999)fac=0.0;
   c=L+(c-L)*fac;
  }
  if((abs(u_clar)>1e-4||abs(u_dehaze)>1e-4)&&u_hasBlur>0.5){
@@ -13711,7 +13713,7 @@ function edApplyLook(cv,opts){
    }
    if(doSV){
     const mx=Math.max(r,g,b),mn=Math.min(r,g,b), cs=mx>1e-4?(mx-mn)/mx:0;
-    let fac=1+.85*tn.sat+.90*tn.vib*(1-cs); fac=Math.max(0,Math.min(3,fac));
+    let fac=1+.85*tn.sat+.90*tn.vib*(1-cs); fac=Math.max(0,Math.min(3,fac)); if(tn.sat<=-0.999)fac=0;
     r=L+(r-L)*fac;g=L+(g-L)*fac;b=L+(b-L)*fac;
    }
    if(doClar||doDH){
