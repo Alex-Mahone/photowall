@@ -937,6 +937,11 @@ class ProgressOverlay:
         self._corr0 = 0.0
         self._corrAt = 0.0
         self._corrDur = 0.0
+        # 实测播放速率：虚拟音频设备时钟偏慢时 mpv 实际只有 0.6x，进度条不能固定按 1x 外推
+        self._rate = 1.0
+        self._rateInit = False
+        self._nposPrev = None
+        self._nposAt = 0.0
         self._pal = None           # 页面推来的主题色 {'card','fg','sub','border','accent'}
         self._geom = (0, 0, 0, 0)
         self._last = None
@@ -1173,7 +1178,7 @@ class ProgressOverlay:
             else:
                 corr = self._corr0 * max(0.0, p)
         dt = max(0.0, now - self._lastUpd)
-        return max(0.0, min(self._dur, pos + dt + corr))
+        return max(0.0, min(self._dur, pos + dt * self._rate + corr))
 
     def _log(self, msg):
         """出问题时的唯一线索：这些覆盖层的异常都是静默吞的，留个日志好查。
@@ -1906,24 +1911,55 @@ class ProgressOverlay:
                 # 这段时间按本地显示值续走，不让页面旧状态拉回去，也不能原地冻结。
                 self._pos = self._disp_pos(now)
                 self._clear_corr()
+                self._nposPrev = None
             elif self._paused or new_paused or old_dur <= 0:
                 # 暂停态 / 起播 / 播放状态切换：直接以页面时间为准
                 self._pos = npos
                 self._clear_corr()
+                self._nposPrev = None
+                if old_dur <= 0:
+                    self._rate = 1.0
+                    self._rateInit = False
+            elif npos <= 0.001 and (self._nposPrev is None or self._nposPrev <= 0.001) and npos <= self._pos + 0.05:
+                # 页面在等 mpv 真正开始走 time-pos（起播缓冲），原生条也先停在 0，别自己跑出去
+                self._pos = 0.0
+                self._clear_corr()
+                self._nposPrev = npos
+                self._nposAt = now
             else:
-                # 播放→播放：页面推来的 npos 可能因网络/排队略有落后。
-                # 偏差不直接写回（会回跳），先固定当前显示值，再在 0.35~2.2s 内
-                # 用略微调速的方式平滑吃掉；超过 1.2s 视为循环/外部 seek 才直接跳。
+                # 先用旧速率算当前显示值并固定锚点，再更新实测速率；
+                # 若先改速率再算，会拿新速率重算过去半个轮询周期，进度条瞬间回退。
                 cur = self._disp_pos(now)
-                err = npos - cur
                 self._pos = cur
-                if abs(err) > 1.2:
+                self._clear_corr()
+                # 根据页面推来的进度实测实际播放速率（页面已是平滑外推后的值）
+                if self._nposPrev is not None:
+                    dw = now - self._nposAt
+                    dpos = npos - self._nposPrev
+                    if dw > 0.15 and dpos > 0.015:
+                        obs = dpos / dw
+                        if 0.15 < obs < 4.0:
+                            a = 0.4 if self._rateInit else 0.75
+                            self._rate = max(0.2, min(4.0, self._rate * (1.0 - a) + obs * a))
+                            self._rateInit = True
+                self._nposPrev = npos
+                self._nposAt = now
+                # 播放→播放：页面推来的 npos 可能因网络/排队略有落后。
+                # 按实测速率外推，偏差先用减速/加速平滑吃掉，只有 >2.5s 的循环/大跨度 seek 才直接跳；
+                # 减速有下限，保证播放中显示值永不倒退。
+                err = npos - cur
+                if abs(err) > 2.5:
                     self._pos = npos
                     self._clear_corr()
                 elif abs(err) > 0.06:
+                    base_rate = max(0.2, self._rate)
+                    if err < 0:
+                        cdur = max(0.35, abs(err) / (base_rate * 0.55))
+                    else:
+                        cdur = max(0.35, min(3.0, err / (base_rate * 0.6)))
                     self._corr0 = err
                     self._corrAt = now
-                    self._corrDur = max(0.35, min(2.2, abs(err) * 2.0))
+                    self._corrDur = cdur
                 else:
                     self._clear_corr()
             self._lastUpd = now

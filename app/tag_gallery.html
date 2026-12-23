@@ -3197,7 +3197,8 @@ function mpvFill(){const s=$('mpvseek');if(!s)return;
    轮询延迟抖动时不能直接把基准改回较旧的 time（会看到回跳/抽搐）：偏差先用
    corr0 在 corrDur 内线性吃掉——领先就稍微快一点追上，落后就稍微慢一点等它，
    全程只改变速度，不改变当前位置，因此显示值在播放中永不倒退。 */
-let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0,corr0:0,corrAt:0,corrDur:0};
+let seekA={on:false,raf:0,dur:0,t:0,at:0,paused:true,sec:-1,hold:0,corr0:0,corrAt:0,corrDur:0,
+ rate:1,rateInit:false,rt:null,rp:0,started:true};
 /* corrDur 以「秒」存，performance.now() 是毫秒，这里统一换算成 ms 再算进度 */
 function seekCorr(now){
  if(seekA.corrDur<=0)return 0;
@@ -3205,12 +3206,41 @@ function seekCorr(now){
  if(p>=1){seekA.t+=seekA.corr0;seekA.corr0=0;seekA.corrDur=0;return 0}
  return seekA.corr0*Math.max(0,p);
 }
+/* 有些机器的默认音频设备（虚拟声卡 WDM2VST 等）音频时钟偏慢，mpv 会按音频时钟把视频
+   放成 0.6x 左右。进度条如果永远假设「1 秒走 1 秒」，每 500ms 轮询都会发现显示超前，
+   于是不断减速/回拉，看着一直抽搐。这里用相邻两次 time-pos 实测播放速率，按实际速率
+   外推；偏差修正也按实际速率限幅，保证只会前进不会倒退。 */
+function seekObserve(realT,sampleP){
+ if(!seekA.rateInit&&seekA.rt===null){seekA.rt=realT;seekA.rp=sampleP;return}
+ if(seekA.rt===null||seekA.rt===undefined){seekA.rt=realT;seekA.rp=sampleP;return}
+ const dw=(sampleP-seekA.rp)/1000,dt=realT-seekA.rt;
+ if(dw<0.15)return;
+ if(dt>0.015){
+  const obs=dt/dw;
+  if(obs>0.15&&obs<4){
+   const a=seekA.rateInit?0.4:0.75;
+   seekA.rate=Math.max(0.2,Math.min(4,seekA.rate*(1-a)+obs*a));
+   seekA.rateInit=true;
+  }
+ }
+ seekA.rt=realT;seekA.rp=sampleP;
+}
+function seekBase(t,at,paused){
+ seekA.corr0=0;seekA.corrDur=0;seekA.t=Math.max(0,t||0);seekA.at=at;seekA.paused=paused;seekA.sec=-1;
+}
+function seekReset(t,at,paused){
+ seekBase(t,at,paused);
+ seekA.rt=null;seekA.rp=0;   /* 显式跳变后重新开始测速，别拿跳变前后两段算速率 */
+}
 function seekNow(){
  const now=performance.now();
  if(!seekA.paused&&seekA.dur>0){
+  /* 起播初期 mpv 可能 pause=false 但 time-pos 还停在 0（等音频/首帧），
+     这时先别自己往前走，否则会先跑出去再被拽回来 */
+  if(!seekA.started)return Math.max(0,Math.min(seekA.dur,seekA.t||0));
   /* 先结算 corr（走完会把 corr0 折进 t），再取 t；顺序反了会在修正结束帧丢掉 corr0 */
   const c=seekCorr(now);
-  const v=seekA.t+(now-seekA.at)/1000+c;
+  const v=seekA.t+(now-seekA.at)/1000*seekA.rate+c;
   return Math.max(0,Math.min(seekA.dur,v));
  }
  return Math.max(0,seekA.t||0);
@@ -3222,9 +3252,6 @@ function seekFold(now){
   seekA.t+=seekA.corr0*p;
  }
  seekA.corr0=0;seekA.corrDur=0;
-}
-function seekReset(t,at,paused){
- seekA.corr0=0;seekA.corrDur=0;seekA.t=Math.max(0,t||0);seekA.at=at;seekA.paused=paused;seekA.sec=-1;
 }
 function seekTick(){
  seekA.raf=0;
@@ -3248,6 +3275,7 @@ function stopSeekAnim(){seekA.on=false;if(seekA.raf){cancelAnimationFrame(seekA.
 function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  clearInterval(mpvPollTimer);mpvPollTimer=null;stopSeekAnim();
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;seekA.corr0=0;seekA.corrDur=0;
+ seekA.rate=1;seekA.rateInit=false;seekA.rt=null;seekA.rp=0;seekA.started=true;
  try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
  const mview=$('mpvview');if(mview)mview.style.backgroundImage='';
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
@@ -3478,20 +3506,46 @@ function mpvPoll(){
     if(oldDur<=0||pausedNow!==oldPaused){
      /* 首次拿到数据、暂停↔恢复状态切换：按真实时间直接重设基准 */
      seekReset(realT,nowP-fullMs/2,pausedNow);
+     if(pausedNow||realT>0.02)seekA.started=true;
     }else if(!pausedNow){
      /* 正在播放：先把当前显示值固定为新基准，再看它和真实时间的偏差。
-        偏差不直接写回（回写旧样本就是每半秒往回抽搐的来源），而是在 corrDur 内
-        用略微调速的方式平滑吃掉：显示值只会匀速前进，永不倒退。 */
-     const cur=seekNow();
-     const videoNow=Math.min(newDur,realT+fullMs/2000);
-     const err=videoNow-cur;
-     seekReset(cur,nowP,false);
-     if(Math.abs(err)>1.2){
-      /* 循环回到片头 / 外部 seek 这类真跳变才允许直接跳 */
-      seekReset(realT,nowP-fullMs/2,false);
-     }else if(Math.abs(err)>0.06){
-      const cdur=Math.max(0.35,Math.min(2.2,Math.abs(err)*2.0));
-      seekA.corr0=err;seekA.corrAt=nowP;seekA.corrDur=cdur;
+        mpv 实际播放速度可能不是 1x（虚拟音频设备时钟会让它慢到 0.6x 左右），
+        所以先按 time-pos 实测速率更新外推速度，再按实际速率修正偏差；
+        显示值只会匀速前进，永不倒退。 */
+     const sampleP=nowP-fullMs/2;
+     if(!seekA.started){
+      if(realT>0.02){
+       const nowNow=performance.now();
+       seekA.started=true;
+       seekBase(0,nowNow,false);
+       seekA.rt=realT;seekA.rp=sampleP;
+       /* 起播若已盘到 1~2s 才首次拿到 time-pos，从 0 平滑快速扫过去，别直接跳一格 */
+       if(realT>0.06){
+        const cdur=Math.max(0.35,Math.min(0.9,Math.sqrt(realT)*0.4));
+        seekA.corr0=realT;seekA.corrAt=nowNow;seekA.corrDur=cdur;
+       }
+      }
+     }else{
+      const nowNow=performance.now();
+      /* 先用旧速率算出当前显示值并固定锚点，再更新实测速率；
+         顺序反了会拿新速率重算过去那段，显示值瞬间回退 */
+      const cur=seekNow();
+      seekObserve(realT,sampleP);
+      const videoNow=Math.min(newDur,realT+(nowNow-sampleP)/1000*seekA.rate);
+      const err=videoNow-cur;
+      seekBase(cur,nowNow,false);
+      if(Math.abs(err)>2.5){
+       /* 循环回到片头 / 外部大跨度 seek 这类真跳变才允许直接跳 */
+       seekBase(realT,sampleP,false);
+       seekA.rt=realT;seekA.rp=sampleP;
+      }else if(Math.abs(err)>0.06){
+       const baseRate=Math.max(0.2,seekA.rate);
+       /* 落后：最多加速到 1.6x；超前：最多减速到 0.45x，绝不出现负速度倒退 */
+       const cdur=err<0
+        ?Math.max(0.35,Math.abs(err)/(baseRate*0.55))
+        :Math.max(0.35,Math.min(3.0,err/(baseRate*0.6)));
+       seekA.corr0=err;seekA.corrAt=nowNow;seekA.corrDur=cdur;
+      }
      }
     }
     /* 两边都是暂停态：位置已经冻结，忽略轮询里略早的采样值，避免暂停时小幅回跳 */
@@ -3557,6 +3611,7 @@ async function mpvOpen(x,tok){
  /* hold 到「新片真正开始播放」：切换后第一次 poll 可能拿到新文件的 0:00 或
     旧片残留的 time，先冻结 1.2s 让 seek 动画保持 0，别让进度条来回跳。 */
  seekReset(0,performance.now(),true);seekA.dur=0;seekA.hold=performance.now()+1200;
+ seekA.started=false;seekA.rate=1;seekA.rateInit=false;seekA.rt=null;seekA.rp=0;
  /* 切视频必须串行 mpvopen：两个请求同时飞时，旧请求晚到会让 mpv 播上一部，
     页面却高亮这一部——正是"选择和视屏对不上 / 时长 00:00"的来源。 */
  const run=async()=>{
