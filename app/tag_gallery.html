@@ -13488,7 +13488,7 @@ void main(){
   if(abs(u_wh)>1e-4){ float t=clamp((L-.65)/.35,0.0,1.0); float w=smoothstep(0.0,1.0,t); if(u_wh<0.0)L*=1.0+u_wh*.35*w; else L=L+u_wh*.35*w*(1.0-L); }
   if(abs(u_bl)>1e-4){ float t=clamp(L/.35,0.0,1.0); float w=1.0-smoothstep(0.0,1.0,t); if(u_bl<0.0)L*=max(0.05,1.0+u_bl*.75*w); else L=L+u_bl*.75*w*(1.0-L); }
   L=clamp(L,0.0,1.0);
-  if(Lden>1e-5){ c*=L/Lden; } else { c=vec3(0.0); }
+  float dl=L-Lden; c+=vec3(dl);
  }
  if(abs(u_exp)+abs(u_con)+abs(u_hi)+abs(u_sh)+abs(u_wh)+abs(u_bl)>1e-4){
   vec3 v=max(c-vec3(0.95),vec3(0.0)); c=min(c,vec3(0.95))+0.045*(vec3(1.0)-exp(-v/0.045));
@@ -13926,7 +13926,7 @@ function edApplyLook(cv,opts){
     if(Math.abs(tn.wh)>1e-4){const t=Math.max(0,Math.min(1,(L-.65)/.35));const w=t*t*(3-2*t); if(tn.wh<0)L*=1+tn.wh*.35*w; else L=L+tn.wh*.35*w*(1-L);}
     if(Math.abs(tn.bl)>1e-4){const t=Math.max(0,Math.min(1,L/.35));const w=1-t*t*(3-2*t); if(tn.bl<0)L*=Math.max(.05,1+tn.bl*.75*w); else L=L+tn.bl*.75*w*(1-L);}
     L=Math.max(0,Math.min(1,L));
-    if(Lden>1e-5){const ratio=L/Lden;r*=ratio;g*=ratio;b*=ratio;}else{r=0;g=0;b=0;}
+    const dl=L-Lden; r+=dl;g+=dl;b+=dl;
    }
    if(doEV||doCon||doHS){
     if(r>.95)r=.95+.045*(1-Math.exp(-(r-.95)/.045));
