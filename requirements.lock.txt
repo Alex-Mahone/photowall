@@ -1,0 +1,12 @@
+# 本机发版/回归验证环境锁定版本（2026-12-24，Python 3.13 venv）
+# 用途：复现构建和自动化测试；requirements.txt 保持宽松范围给普通安装。
+bottle==0.13.5
+numpy==2.5.5
+pillow==13.0.0
+pillow_heif==1.9.0
+playwright==1.65.3
+pyinstaller==6.22.3
+pythonnet==3.2.1
+pywebview==6.2.1
+rawpy==0.28.0
+segno==1.6.6

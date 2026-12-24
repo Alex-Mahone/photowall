@@ -6,6 +6,7 @@ import traceback
 import io
 import re
 import glob
+import gzip
 import json
 import math
 import shutil
@@ -79,6 +80,84 @@ def boot_log(msg):
 
 
 DB = os.path.join(BASE_DIR, "tags.db")
+APP_LOG = os.path.join(BASE_DIR, "app.log")
+_APP_LOG_LOCK = threading.Lock()
+
+
+def app_log(msg, detail=""):
+    """统一错误日志：写 BASE_DIR\\app.log（超过 2MB 轮转一份 .1）。"""
+    try:
+        os.makedirs(BASE_DIR, exist_ok=True)
+        if os.path.exists(APP_LOG) and os.path.getsize(APP_LOG) > 2 * 1024 * 1024:
+            try:
+                os.replace(APP_LOG, APP_LOG + ".1")
+            except Exception:
+                pass
+        now = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+        text = "[%s] %s" % (now, str(msg)[:4000])
+        if detail:
+            text += "\n" + str(detail)[:12000]
+        with _APP_LOG_LOCK:
+            with open(APP_LOG, "a", encoding="utf-8") as f:
+                f.write(text.rstrip() + "\n")
+    except Exception:
+        pass
+
+
+def app_log_exc(prefix):
+    """在 except 块里调用：记录当前异常堆栈到 app.log。"""
+    try:
+        app_log(prefix, traceback.format_exc())
+    except Exception:
+        pass
+
+
+def _thread_excepthook(args):
+    try:
+        detail = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        name = getattr(getattr(args, "thread", None), "name", "?")
+        app_log("后台线程未捕获异常 [%s]" % name, detail)
+    except Exception:
+        pass
+
+
+try:
+    threading.excepthook = _thread_excepthook
+except Exception:
+    pass
+
+
+def _sys_excepthook(exc_type, exc_value, exc_tb):
+    try:
+        detail = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        app_log("主线程未捕获异常", detail)
+    except Exception:
+        pass
+    sys.__excepthook__(exc_type, exc_value, exc_tb)
+
+
+try:
+    sys.excepthook = _sys_excepthook
+except Exception:
+    pass
+
+
+def db_conn(timeout=20):
+    """统一 SQLite 连接：WAL + NORMAL 同步 + busy_timeout，给多个后台线程并发读写用。"""
+    con = sqlite3.connect(DB, timeout=timeout)
+    try:
+        con.execute("PRAGMA busy_timeout=5000")
+        con.execute("PRAGMA synchronous=NORMAL")
+    except Exception:
+        pass
+    return con
+
+
+# 后台元数据补扫（尺寸/原图尺寸/机型/镜头/拍摄日/GPS/视频探测）共用 I/O 闸门：
+# 这些 worker 只在缺缓存时跑，但冷启动/新导入时可能同时扫全库，限制并发读盘避免彼此拖慢。
+_META_IO_GATE = threading.Semaphore(2)
+
+
 SETTINGS = os.path.join(BASE_DIR, "settings.json")
 LIBS_JSON = os.path.join(BASE_DIR, "libs.json")
 XMP_BACKUP = os.path.join(BASE_DIR, "xmp_backup")
@@ -1220,7 +1299,9 @@ def start_live_worker():
             if todo:
                 def one(item):
                     vp, vk, cands = item
-                    return vk, _parse_video_probe(_probe_video_raw(vp))
+                    with _META_IO_GATE:
+                        info = _parse_video_probe(_probe_video_raw(vp))
+                    return vk, info
                 with ThreadPoolExecutor(max_workers=4) as ex:
                     for i, (vk, info) in enumerate(ex.map(one, todo)):
                         with _VLOCK:
@@ -1717,7 +1798,8 @@ def start_dims_worker():
             for p in files:
                 if fid(p) in _dims:
                     continue
-                dim_of(p)
+                with _META_IO_GATE:
+                    dim_of(p)
                 n += 1
                 if n % 300 == 0:
                     save_dims()
@@ -1795,7 +1877,9 @@ def start_origd_worker():
                 k = fid(p)
                 if k in _origd:
                     continue
-                _origd[k] = orig_wh(p)     # 读不出来也记 (0,0)，免得每次开机重试
+                with _META_IO_GATE:
+                    wh = orig_wh(p)     # 读不出来也记 (0,0)，免得每次开机重试
+                _origd[k] = wh
                 n += 1
                 if n % 300 == 0:
                     save_origd()
@@ -1917,7 +2001,8 @@ def start_devs_worker():
                     with _devs_lock:          # 探测本身读文件很慢，别把锁攥在手里
                         if k in _devs:
                             continue
-                    cam = _probe_cam(p)
+                    with _META_IO_GATE:
+                        cam = _probe_cam(p)
                     with _devs_lock:
                         _devs[k] = cam
                     changed = True
@@ -2045,7 +2130,8 @@ def start_lens_worker():
                     with _lenses_lock:
                         if k in _lenses:
                             continue
-                    lens = _probe_lens(p)
+                    with _META_IO_GATE:
+                        lens = _probe_lens(p)
                     with _lenses_lock:
                         _lenses[k] = lens
                     changed = True
@@ -2166,7 +2252,8 @@ def start_shots_worker():
                 with _shots_lock:
                     if k in _shots:
                         continue
-                sd = _probe_shot(p)
+                with _META_IO_GATE:
+                    sd = _probe_shot(p)
                 with _shots_lock:
                     _shots[k] = sd
                 changed = True
@@ -2193,7 +2280,9 @@ def init_db():
     load_gps()
     load_videometa()
     load_live()
-    con = sqlite3.connect(DB)
+    con = db_conn(20)
+    # 持久化 WAL：并发读不挡写、写不挡读；连接级 busy_timeout/synchronous 见 db_conn()
+    con.execute("PRAGMA journal_mode=WAL")
     con.execute("""CREATE TABLE IF NOT EXISTS tags (
         path TEXT PRIMARY KEY,
         tags TEXT NOT NULL DEFAULT '[]',
@@ -2449,7 +2538,7 @@ def _drop_meta(paths):
     # 真正删掉时清理标签行、缩略图、视频缓存（与 /api/delete 一致）
     for p in paths or []:
         try:
-            con = sqlite3.connect(DB)
+            con = db_conn()
             con.execute("delete from tags where path=?", (p,))
             con.execute("delete from ident where path=?", (p,))
             con.commit()
@@ -2467,7 +2556,7 @@ def _drop_meta(paths):
 
 def delete_undo(token):
     """撤销这一批删除：按批次号从内部回收站全部挪回原位（标签一起回来）。"""
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         ids = [r[0] for r in con.execute("select id from trash where batch=?", (token,))]
@@ -2483,7 +2572,7 @@ def delete_undo(token):
 def delete_purge(token):
     """8 秒窗口结束：文件已经在内部回收站里了，这里不用再动，
     留给「最近删除」里由用户决定什么时候彻底删。"""
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         n = con.execute("select count(*) from trash where batch=?", (token,)).fetchone()[0]
@@ -2569,7 +2658,7 @@ def move_files(paths, target):
     smart = tnorm in SMART_CATS
 
     moved, failed = [], []
-    con = sqlite3.connect(DB)
+    con = db_conn()
     try:
         for p in (paths or []):
             p = str(p)
@@ -2665,7 +2754,7 @@ def move_back(pairs):
     if not os.path.isdir(root):
         return {"ok": False, "error": "图库未连接"}
     moved, failed = [], []
-    con = sqlite3.connect(DB)
+    con = db_conn()
     try:
         for item in (pairs or []):
             try:
@@ -2928,7 +3017,7 @@ def _build_files_json(scope):
     # 「导入时间」用身份表里记的首次见到时刻（移动/改名都不变）；没记到的老记录回退文件创建时间
     seen = {}
     try:
-        c2 = sqlite3.connect(DB, timeout=5)
+        c2 = db_conn(5)
         try:
             seen = {r[0]: r[1] for r in c2.execute("select path,seen from ident where seen<>''")}
         finally:
@@ -3186,7 +3275,7 @@ def save_settings(d):
 
 
 def get_tags():
-    con = sqlite3.connect(DB)
+    con = db_conn()
     d = {}
     for path, tags, rating, note, updated in con.execute(
             "select path,tags,rating,note,updated from tags"):
@@ -3202,7 +3291,7 @@ def get_tags():
 def album_list():
     """相册清单 + 每张图所属相册（id 索引，前端一次拿全）。
     支持两级：parent_id=0 为顶层；父相册的 total 把子相册里的图也并进来（同一张只算一次）。"""
-    con = sqlite3.connect(DB)
+    con = db_conn()
     con.row_factory = sqlite3.Row
     rows = con.execute("select id,name,note,cover,created,parent_id from albums order by ord, name, id").fetchall()
     own = {}
@@ -3279,7 +3368,7 @@ def album_action(d):
     """create / rename / delete / add / remove / cover / reorder / purge_empty。"""
     a = str(d.get("action") or "")
     ts = datetime.now().isoformat(timespec="seconds")
-    con = sqlite3.connect(DB)
+    con = db_conn()
     try:
         if a == "create":
             name = str(d.get("name") or "").strip()[:80]
@@ -3420,7 +3509,7 @@ def album_purge(paths):
     if not paths:
         return
     try:
-        con = sqlite3.connect(DB)
+        con = db_conn()
         con.executemany("delete from album_items where path=?", [(p,) for p in paths])
         con.commit()
         con.close()
@@ -4818,7 +4907,8 @@ def start_geo_worker():
                     break
                 for i, p in enumerate(todo):
                     k = fid(p)
-                    g = _probe_gps_coords(p)
+                    with _META_IO_GATE:
+                        g = _probe_gps_coords(p)
                     ent = {"lat": None, "lon": None, "place": "", "area": "", "near": ""}
                     if g and g.get("lat") is not None and g.get("lon") is not None:
                         ent["lat"] = g.get("lat")
@@ -7839,7 +7929,7 @@ def _ntfs_id(path):
 
 def _ident_row(path):
     try:
-        con = sqlite3.connect(DB, timeout=10)
+        con = db_conn(10)
         r = con.execute("select vol,idx,fp,size,mtime,state from ident where path=?",
                         (path,)).fetchone()
         con.close()
@@ -7856,7 +7946,7 @@ def ident_touch(path, st=None, fp=None, state="ok"):
         if fp is None:
             fp = _file_fp(path, st) or ""
         vol, idx = _ntfs_id(path)
-        con = sqlite3.connect(DB, timeout=10)
+        con = db_conn(10)
         con.execute("insert into ident(path,vol,idx,fp,size,mtime,state,updated,seen)"
                     " values(?,?,?,?,?,?,?,?,?)"
                     " on conflict(path) do update set vol=excluded.vol,idx=excluded.idx,fp=excluded.fp,"
@@ -7874,7 +7964,7 @@ def ident_touch(path, st=None, fp=None, state="ok"):
 
 def ident_relocate(old, new):
     """文件换了位置：把 ident 与 tags / album_items / 相册封面里的路径一起迁过去。"""
-    con = sqlite3.connect(DB, timeout=10)
+    con = db_conn(10)
     try:
         con.execute("delete from ident where path=?", (new,))
         con.execute("update or ignore ident set path=? where path=?", (new, old))
@@ -7899,7 +7989,7 @@ def ident_forget(paths):
     paths = [str(p) for p in (paths or [])]
     if not paths:
         return 0
-    con = sqlite3.connect(DB, timeout=10)
+    con = db_conn(10)
     try:
         n = 0
         for p in paths:
@@ -7919,7 +8009,7 @@ def _ident_files_build(files, limit=None):
     整趟只开一个连接、每 100 个提交一次——一个文件一次 connect+commit 会让 7000 张的
     首轮建库从半分钟拖到三分钟以上。"""
     changed = []
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         rows = {r[0]: (r[1], r[2], r[3], r[4], r[5], r[6])
                 for r in con.execute("select path,vol,idx,fp,size,mtime,seen from ident")}
@@ -8025,7 +8115,7 @@ def _ident_reconcile_job():
         IDENT_PROG.update({"phase": "build", "done": 0, "total": len(files),
                            "msg": "正在核对文件身份…"})
         _ident_files_build(files, limit=None)
-        con = sqlite3.connect(DB, timeout=10)
+        con = db_conn(10)
         rows = con.execute("select path,vol,idx,fp,size,mtime,state from ident").fetchall()
         con.close()
         cur = set(PATHSET)
@@ -8035,7 +8125,7 @@ def _ident_reconcile_job():
         cur_rows = [r for r in rows if r[0] in cur]
         lost = [r for r in rows if r[0] not in cur]
         # 目标路径自己已经有标签的，不能悄悄覆盖，退回到"疑似"让人决定
-        con = sqlite3.connect(DB, timeout=10)
+        con = db_conn(10)
         try:
             tagged = {r[0] for r in con.execute("select path from tags")}
         finally:
@@ -8085,7 +8175,7 @@ def _ident_reconcile_job():
                 unresolved.append({"path": p0, "size": int(size or 0),
                                    "mtime": float(mt or 0)})
         # 落库：找不回的标 lost，下次还能继续接
-        con = sqlite3.connect(DB, timeout=10)
+        con = db_conn(10)
         try:
             con.executemany("update ident set state='lost' where path=?",
                             [(u["path"],) for u in unresolved])
@@ -8120,7 +8210,7 @@ def start_ident_reconcile():
 def ident_status():
     with _ident_lock:
         try:
-            con = sqlite3.connect(DB, timeout=10)
+            con = db_conn(10)
             total = con.execute("select count(*) from ident").fetchone()[0]
             lost = con.execute("select count(*) from ident where state='lost'").fetchone()[0]
             con.close()
@@ -9207,7 +9297,7 @@ def snap_make(tag="auto"):
         name = "tags-%s-%s.db" % (datetime.now().strftime("%Y%m%d-%H%M%S"), tag)
         dst = os.path.join(d, name)
         try:
-            src = sqlite3.connect(DB, timeout=20)
+            src = db_conn(20)
             out = sqlite3.connect(dst)
             try:
                 src.backup(out)
@@ -9265,7 +9355,7 @@ def snap_restore(name):
     snap_make("before-restore")      # 回滚本身也要能反悔
     try:
         src = sqlite3.connect(p, timeout=20)
-        dst = sqlite3.connect(DB, timeout=20)
+        dst = db_conn(20)
         try:
             src.backup(dst)
         finally:
@@ -9322,7 +9412,7 @@ def trash_send(paths, batch=""):
     batch = batch or datetime.now().strftime("%Y%m%d-%H%M%S")
     moved, failed = [], []
     root = trash_root()
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         for p in paths or []:
@@ -9370,7 +9460,7 @@ def trash_send(paths, batch=""):
 
 
 def trash_list():
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         rows = con.execute("select id,path,name,ts,batch,tags,rating,note,size,stage,mode "
@@ -9392,7 +9482,7 @@ def trash_list():
 def trash_restore(ids):
     ids = [int(i) for i in (ids or [])]
     back, failed = [], []
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         for rid in ids:
@@ -9444,7 +9534,7 @@ def trash_purge(ids):
     合并失败（比如某个文件被占用）再逐个回退，保证其余文件照样清掉。"""
     ids = [int(i) for i in (ids or [])]
     gone, failed = [], []
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         _trash_init(con)
         live = []          # (rid, 原路径, 暂存文件)
@@ -9501,7 +9591,7 @@ def progress_stats():
     """整理进度：按标签行统计已打标 / 已评分 / 有备注，并按年份拆开。
     年份只认「路径里的年份目录」和 shots.json 里的 EXIF 拍摄日——文件名里
     IMG_2097 这种数字不能当年份（否则统计里会冒出 2097 年）。"""
-    con = sqlite3.connect(DB, timeout=20)
+    con = db_conn(20)
     try:
         rows = {r[0]: (r[1], r[2], r[3])
                 for r in con.execute("select path,tags,rating,note from tags")}
@@ -10150,6 +10240,8 @@ class ShareHandler(BaseHTTPRequestHandler):
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"   # 长连接复用：缩略图/接口连发少建 TCP；所有响应都带 Content-Length
+
     def log_message(self, *args):
         pass
 
@@ -10157,6 +10249,10 @@ class Handler(BaseHTTPRequestHandler):
         b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if len(b) > 65536 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+            b = gzip.compress(b, compresslevel=3)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
@@ -10174,13 +10270,17 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def send_file(self, p, ctype, cache=True):
+    def send_file(self, p, ctype, cache=True, etag=None):
         with open(p, "rb") as f:
             b = f.read()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
-        if cache:
+        if etag:
+            self.send_header("ETag", etag)
+            # 可缓存但每次回源校验：命中 If-None-Match 时走 304，不重传 1MB 页面
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
+        elif cache:
             # 缩略图内容不会变，长缓存提速
             self.send_header("Cache-Control", "max-age=86400")
         else:
@@ -10241,7 +10341,19 @@ class Handler(BaseHTTPRequestHandler):
             _LAST_ACT[0] = time.time()
         q = parse_qs(u.query)
         if path in ("/", "/index.html"):
-            self.send_file(HTML, "text/html; charset=utf-8", cache=False)
+            try:
+                stt = os.stat(HTML)
+                etag = '"%s"' % hashlib.sha1(("%d-%d" % (stt.st_mtime_ns, stt.st_size)).encode()).hexdigest()
+                inm = self.headers.get("If-None-Match") or ""
+                if etag in inm:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-cache, must-revalidate")
+                    self.end_headers()
+                    return
+            except Exception:
+                etag = None
+            self.send_file(HTML, "text/html; charset=utf-8", cache=False, etag=etag)
             return
         if path == "/api/folders":
             self.send_json({"ok": True, "root": os.path.basename(os.path.normpath(lib_root())),
@@ -10283,7 +10395,7 @@ class Handler(BaseHTTPRequestHandler):
             rid = path.split("/")[-1]
             tp = ""
             try:
-                con = sqlite3.connect(DB, timeout=10)
+                con = db_conn(10)
                 _trash_init(con)
                 row = con.execute("select path from trash where id=?", (int(rid),)).fetchone()
                 con.commit()
@@ -10302,7 +10414,7 @@ class Handler(BaseHTTPRequestHandler):
             rid = path.split("/")[-1].split("?")[0]
             fp = ""
             try:
-                con = sqlite3.connect(DB, timeout=10)
+                con = db_conn(10)
                 _trash_init(con)
                 row = con.execute("select path,stage from trash where id=?", (int(rid),)).fetchone()
                 con.commit()
@@ -10669,6 +10781,20 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n).decode("utf-8")
         now = datetime.now().isoformat(timespec="seconds")
+        if u.path == "/api/client_log":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            if not isinstance(d, dict):
+                d = {}
+            lvl = str(d.get("level") or "error")[:20]
+            msg = str(d.get("msg") or "")[:1000]
+            stack = str(d.get("stack") or "")[:6000]
+            src = str(d.get("src") or self.headers.get("Referer") or "")[:500]
+            app_log("前端[%s] %s @ %s" % (lvl, msg, src), stack)
+            self.send_json({"ok": True})
+            return
         if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup", "/api/prog", "/api/progcmd"):
             try:
                 d = json.loads(body) if body.strip() else {}
@@ -10921,7 +11047,7 @@ class Handler(BaseHTTPRequestHandler):
             tags_new = [str(t).strip() for t in tags_new if str(t or "").strip()]
             note_new = str(d.get("note") or "")
             sibs = pair_siblings(p)
-            con = sqlite3.connect(DB)
+            con = db_conn()
             synced = []
             try:
                 # 按"差异"同步到同源的另一份（JPEG ↔ RAW）：这次新加的标签两边都加，
@@ -10974,7 +11100,7 @@ class Handler(BaseHTTPRequestHandler):
             if not snap:
                 self.send_json({"ok": False, "error": "清除前快照失败，已取消"})
                 return
-            con = sqlite3.connect(DB, timeout=20)
+            con = db_conn(20)
             try:
                 rows = con.execute("select tags from tags").fetchall()
                 n = 0
@@ -11311,7 +11437,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path == "/api/import":
             d = json.loads(body)
-            con = sqlite3.connect(DB)
+            con = db_conn()
             cnt = 0
             for p, v in d.items():
                 if p in PATHSET:
@@ -11383,7 +11509,7 @@ class Handler(BaseHTTPRequestHandler):
             paths = d.get("paths") if isinstance(d.get("paths"), list) else None
             if not paths:
                 # 不传就清所有失联记录（文件确实不在了的那批）
-                con = sqlite3.connect(DB, timeout=10)
+                con = db_conn(10)
                 try:
                     paths = [r[0] for r in con.execute("select path from ident where state='lost'")]
                 finally:
@@ -11472,9 +11598,16 @@ except Exception:
     traceback.print_exc()
 
 
+class PhotoWallHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        app_log_exc("HTTP 请求异常 %s" % (client_address,))
+
+
 if __name__ == "__main__":
     init_db()
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    srv = PhotoWallHTTPServer(("127.0.0.1", PORT), Handler)
     url = "http://127.0.0.1:%d" % PORT
     print("FILES", len(FILES), flush=True)
     print("OPEN", url, flush=True)

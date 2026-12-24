@@ -14,17 +14,19 @@
 
 ## 接下来（P1）
 
-- [ ] **纯函数回归测试**：用原生 `node --test` 覆盖 `rawStem` / RAW 配对、筛选谓词、时长分桶、整理进度的格子数计算。
-- [ ] **UI smoke 截图回归**：用无头浏览器跑主界面、设置、整理页、列表视图、灯箱，留存基线截图，改 CSS 时能自动对比明显回归。
-- [ ] **依赖可复现**：发版时锁定 Python 依赖版本（requirements 锁文件或明确版本号），保证换机器打包结果一致。
-- [ ] **错误日志收口**：前端异常、后端关键失败写入同一条本地日志并限制体积，排查问题不靠翻终端。
+- [x] **纯函数回归测试**：`tests/pure_logic.test.cjs`（`node --test`）覆盖 `rawStem`、时长格式化与分桶；`tests/bench_large_search.cjs` 用合成 27,000 条元数据测冷建/缓存命中耗时。已接入 `check_all.py`。
+- [x] **UI smoke 截图回归**：外部 `C:\Users\Jeff\Code\tests\projects\photowall_visual` 留存基线截图并自动对比；`photowall_ui` / `photowall_webview` / `photowall_fluency` 覆盖页面交互与真机窗口。
+- [x] **依赖可复现**：新增 `requirements.lock.txt` 锁定当前发版/回归环境的 Python 依赖版本。
+- [x] **错误日志收口**：后端写 `DATA_DIR/app.log`（>2MB 轮转 `.1`），收 `threading.excepthook` / `sys.excepthook` / 请求线程未捕获异常；前端 `clientLog()` 上报 `POST /api/client_log`，`apiFetch()` 统一超时与错误上报。
+- [x] **基础性能与稳定性**：SQLite 开启 WAL + 统一 `db_conn()`（busy_timeout/synchronous=NORMAL）；后台元数据探测经 `_META_IO_GATE` 限并发；首次空闲分片预热搜索串；首页带 ETag/304、HTTP/1.1 长连接、大 JSON 响应 gzip；文档路径与运行目录 HTML 哈希纳入同步门禁。
 
 ## 以后（P2，等新功能顺势做）
 
-- [ ] **前端模块化**：新增「相似图选优」「地图」这类独立模块前，把 `tag_gallery.html` 拆成 `core / layout / lightbox / panels` 四个原生 ES module；不上框架，保留零构建或极薄构建。
+- [x] **前端模块化起步**：不一次性重写；请求统一走 `apiFetch()`，新增纯逻辑优先写无 DOM 函数并配回归测试，边界与拆分顺序见 `docs/ADR-001-单文件前端与拆分边界.md`。
 - [ ] **地图/位置浏览**：按 GPS 聚类看照片，支持按地点筛图。
 - [ ] **相似图选优**：连拍/相似组里快速保留一张，其余批量处理。
-- [ ] **流程文档轻量化**：把关键架构决策记成短 ADR（为什么单文件、为什么不上框架、何时拆），避免以后反复争论。
+- [ ] **增量索引**：`/api/files` 从全目录遍历改为按目录 mtime + 新增/删除队列增量更新，降低 2.7 万张库的启动扫描成本。
+- [ ] **流程文档轻量化**：关键架构决策已落地 `docs/ADR-001-单文件前端与拆分边界.md`，后续新增决策继续记短 ADR。
 
 ## 暂时不做
 

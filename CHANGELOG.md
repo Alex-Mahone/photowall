@@ -8,6 +8,16 @@
 
 > v1.4.0 已打标签归档并发布，之后的改动都算这一版。
 
+### 多角度优化收口：日志 / WAL / 缓存 / 请求封装 / 回归与文档
+
+- 修（文档与同步门禁）：`docs\交给豆包.md`、`docs\交接说明.md` 中的旧路径改为真实的 `apps\photowall\src`、`run` 与 `Code\tests`；`check_all.py` 新增 `run_run_sync_check`，校验 `run\tag_gallery.html` 与 `run\_internal\tag_gallery.html` 的 SHA-256 均与源码一致，缺失或不一致直接 FAIL。
+- 加（错误日志收口）：后端新增 `app.log`（位于数据目录，超 2MB 轮转 `.1`）、`app_log()` / `app_log_exc()`、`threading.excepthook` / `sys.excepthook` 与 `PhotoWallHTTPServer.handle_error`；前端新增 `clientLog()` 与全局 `error` / `unhandledrejection` 监听，经 `POST /api/client_log` 写入同一日志；110 处裸 `fetch` 统一改为 `apiFetch()`（默认 120s 超时，HTTP 失败/超时/断网自动记日志，`client_log` 自身不递归）。
+- 加（SQLite 稳定性）：`init_db()` 开启持久化 `journal_mode=WAL`；新增统一 `db_conn()` 设置 `busy_timeout=5000` 与 `synchronous=NORMAL`，34 处数据库连接全部替换（快照源/外部库除外）；实测 `tags.db` 已为 WAL。
+- 加（后台扫描限流）：尺寸/原图尺寸/机型/镜头/拍摄日/GPS/视频探测等后台元数据 worker 共用 `_META_IO_GATE`（并发上限 2），避免冷启动/新导入同时扫全库互相拖慢。
+- 加（静态资源与传输）：Handler 启用 HTTP/1.1 长连接；首页按 mtime_ns+size 生成强 ETag，`If-None-Match` 命中返回 304（实测 200→304）；>64KB JSON 且客户端支持 gzip 时压缩（实测 `/api/files` 返回 `Content-Encoding: gzip`）；文件响应继续保留原长缓存/禁缓存策略。
+- 加（搜索预热）：新增 `scheduleSearchWarm()`，空闲时分片（每片约 6ms）把 2.7 万条搜索串预建进现有 `_searchHay` WeakMap；`load()` / `bootLoad()` 后触发，DATA 换代自动作废旧任务。
+- 测（回归与基准）：新增 `tests\pure_logic.test.cjs`（`node --test` 覆盖 `fmtDur`、`durBucketOf`、`rawStem`）、`tests\bench_large_search.cjs`（合成 27,000 条元数据，冷建约 17ms、缓存命中约 5–8ms）并接入 `check_all.py`；新增 `requirements.lock.txt` 与 `docs\ADR-001-单文件前端与拆分边界.md`，更新 `ROADMAP.md`。
+- 验证：`check_all.py --skip-build --strict` 6/6；外部自动化 `C:\Users\Jeff\Code\tests\检查.bat --with-window` 接口 101/101、UI 18/18、真机 WebView2 19/19、流畅度 6/6；视觉 16/16（顺带固定测试夹具 mtime 解决卡片顺序抖动并刷新过期基线）；实际重启新包确认日志/304/gzip/WAL 生效。
 ### 灯箱缩放下限放宽到 5%
 
 - 修：大图灯箱缩放下限原固定为 20%，大图适应窗口约 20% 时继续缩小/拖缩放条会被卡住。现将 `ZMIN` 从 0.2 放宽到 0.05，缩放条改为 5%–200% 对数刻度，滚轮与缩放条均可继续缩到比适应窗口更小；实测 6000×4000 图片从适应 20% 可缩到 5%（盒 300×200），滚轮向下可从 20% 降到 18%。

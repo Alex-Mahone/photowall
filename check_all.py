@@ -31,6 +31,7 @@ except Exception:
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 HTML_SRC = os.path.join(ROOT, "app", "tag_gallery.html")
+RUN_DIR = os.path.normpath(os.path.join(ROOT, "..", "run"))
 CHECK_BUILD = os.path.join(ROOT, "check_build.py")
 VENV_PY = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
 
@@ -99,6 +100,15 @@ def run_build_check(res, strict=False):
         res.add(False, "check_build.py", tail or ("exit=%d" % p.returncode))
 
 
+def sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def run_js_check(res):
     node = find_node()
     if not node:
@@ -128,6 +138,59 @@ def run_js_check(res):
             os.remove(path)
         except OSError:
             pass
+
+
+def run_run_sync_check(res):
+    """源码里的 tag_gallery.html 必须与 run 目录（含 _internal）完全一致。
+
+    以前改完源码只同步 run 一份、忘了 _internal，或者根本没同步，程序仍然跑旧页面。
+    """
+    if not os.path.isdir(RUN_DIR):
+        res.add(True, "运行目录页面同步", "未找到 run 目录，跳过")
+        return
+    if not os.path.isfile(HTML_SRC):
+        res.add(False, "运行目录页面同步", "源码页面不存在：%s" % HTML_SRC)
+        return
+    src_hash = sha256_file(HTML_SRC)
+    targets = [
+        ("run", os.path.join(RUN_DIR, "tag_gallery.html")),
+        ("run/_internal", os.path.join(RUN_DIR, "_internal", "tag_gallery.html")),
+    ]
+    missing = [name for name, p in targets if not os.path.isfile(p)]
+    if missing:
+        res.add(False, "运行目录页面同步", "缺少：" + "、".join(missing))
+        return
+    stale = [name for name, p in targets if sha256_file(p) != src_hash]
+    if stale:
+        res.add(False, "运行目录页面同步",
+                "未同步：" + "、".join(stale) + "（请复制源码页面到 run 与 run/_internal）")
+    else:
+        res.add(True, "运行目录页面同步", "run 与 _internal 均与源码一致（%s）" % src_hash[:12])
+
+
+def run_pure_logic_tests(res):
+    node = find_node()
+    if not node:
+        res.add(False, "纯函数回归测试", "找不到 node（可设 PW_NODE_EXE）")
+        return
+    test_file = os.path.join(ROOT, "tests", "pure_logic.test.cjs")
+    if not os.path.isfile(test_file):
+        res.add(False, "纯函数回归测试", "缺少 %s" % test_file)
+        return
+    try:
+        p = subprocess.run([node, "--test", test_file], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30)
+    except Exception as e:
+        res.add(False, "纯函数回归测试", "跑不起来：%s" % e)
+        return
+    lines = [l for l in (p.stdout or "").splitlines() if l.strip()]
+    tail = lines[-1] if lines else ""
+    if p.returncode == 0:
+        res.add(True, "纯函数回归测试", tail or "node --test 通过")
+    else:
+        print((p.stdout or "")[-2000:])
+        print((p.stderr or "")[-1000:])
+        res.add(False, "纯函数回归测试", tail or ("exit=%d" % p.returncode))
 
 
 def http_get(url, timeout=10):
@@ -197,7 +260,9 @@ def main():
     res = Result()
     if not args.skip_build:
         run_build_check(res, args.strict)
+    run_run_sync_check(res)
     run_js_check(res)
+    run_pure_logic_tests(res)
     run_smoke(res, args.url)
 
     bad = res.failed()

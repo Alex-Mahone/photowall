@@ -3207,6 +3207,56 @@ body.emdrag *{cursor:col-resize!important}
 <div id="lbMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <div id="editMenu" class="ctxmenu" role="menu" aria-hidden="true"></div>
 <script>
+const _nativeFetch=(typeof window.fetch==='function')?window.fetch.bind(window):null;
+/* 前端异常/请求失败统一上报到后端 app.log；走原生 fetch，避免和 apiFetch 互相递归 */
+function clientLog(level,msg,stack){
+ try{
+  const payload=JSON.stringify({level:level||'error',msg:String(msg||'').slice(0,1000),
+   stack:String(stack||'').slice(0,6000),src:location.href});
+  if(!_nativeFetch)return;
+  let ok=false;
+  try{
+   if(navigator.sendBeacon){
+    const b=new Blob([payload],{type:'application/json'});
+    ok=navigator.sendBeacon('/api/client_log',b);
+   }
+  }catch(e){}
+  if(!ok)_nativeFetch('/api/client_log',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:payload,keepalive:true}).catch(()=>{});
+ }catch(e){}
+}
+window.addEventListener('error',e=>{
+ if(!e||!e.message)return;
+ clientLog('error',e.message,(e.error&&e.error.stack)||((e.filename||'')+':'+(e.lineno||0)+':'+(e.colno||0)));
+},true);
+window.addEventListener('unhandledrejection',e=>{
+ const r=e&&e.reason;
+ clientLog('error','未处理的 Promise 拒绝: '+((r&&r.message)||String(r||'')),(r&&r.stack)||'');
+});
+/* 统一请求入口：默认 120s 超时、失败记入 app.log；保留 fetch 原始返回值与调用方式 */
+function apiFetch(url,opt){
+ opt=opt||{};
+ if(!_nativeFetch)return Promise.reject(new Error('fetch unavailable'));
+ let timer=0,o=opt;
+ if(!opt.signal&&typeof AbortController!=='undefined'){
+  const ctl=new AbortController();
+  o=Object.assign({},opt,{signal:ctl.signal});
+  timer=setTimeout(()=>{try{ctl.abort()}catch(e){}},opt.timeout||120000);
+ }
+ return _nativeFetch(url,o).then(r=>{
+  if(timer)clearTimeout(timer);
+  if(!r.ok&&!opt.quiet&&String(url).indexOf('/api/client_log')<0)
+   clientLog('warn','HTTP '+r.status+' '+String(url));
+  return r;
+ },err=>{
+  if(timer)clearTimeout(timer);
+  if(!opt.quiet&&String(url).indexOf('/api/client_log')<0){
+   const ab=err&&err.name==='AbortError';
+   clientLog(ab?'error':'warn',(ab?'请求超时 ':'请求失败 ')+String(url)+' '+((err&&err.message)||''),err&&err.stack||'');
+  }
+  throw err;
+ });
+}
 const THUMB_MAX=720;   /* 布局面板「缩放」最大卡片宽度（px）；大卡片按需向服务端取更大缩略图 */
 /* 标准五角星：字体字符 ★ 在不同机器上字形差异很大（有的横角长、斜角短像缺角），
    这里统一用 SVG path 自绘，保证任何机器都是规则五角星。on=实心橙，off=空心灰。 */
@@ -3397,7 +3447,7 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  seekA.dur=0;seekA.t=0;seekA.paused=true;seekA.sec=-1;seekA.corr0=0;seekA.corrDur=0;
  seekA.rate=1;seekA.rateInit=false;seekA.rt=null;seekA.rp=0;seekA.started=true;
  mpvAudioOff=false;
- try{fetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
+ try{apiFetch('/api/volpopup',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"show":false}'}).catch(()=>{})}catch(e){}
  const mview=$('mpvview');if(mview)mview.style.backgroundImage='';
  const w=$('mpvwrap'),bar=$('mpvbar');if(w)w.style.display='none';if(bar)bar.classList.remove('paused','muted');
  /* 控制栏和视频态标记一起收掉：原来只藏了画面容器，横栏还挂在预览区底部，
@@ -3415,8 +3465,8 @@ function mpvClose(){mpvSeq++;clearInterval(mpvSyncTimer);mpvSyncTimer=null;
  if(c)c.textContent='00:00';if(d)d.textContent='00:00';
  mpvMuted=false;mpvLastVol=100;mpvCurrent=null;mpvDead=false;
  mpvEofSeen=false;mpvEofAdvancing=false;
- try{fetch('/api/mpvclose',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}}
-function mpvCmd(c,extra){try{fetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
+ try{apiFetch('/api/mpvclose',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{})}catch(e){}}
+function mpvCmd(c,extra){try{apiFetch('/api/mpvcmd',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify(Object.assign({cmd:c},extra||{}))}).catch(()=>{})}catch(e){}}
 /* 音量：滑块就在控制栏里（网页自绘），悬停/拖动/滚轮都走网页这一层；
    原生 WinForms 浮层已不再使用（见 volPopup）。 */
@@ -3523,7 +3573,7 @@ function mpvRect(poster){
  const rw=Math.max(1,Math.round(r.width)),rh=Math.max(1,Math.round(r.height));
  const body={x:rx,y:ry,w:rw,h:rh,vw:window.innerWidth,vh:window.innerHeight};
  if(poster&&mpvCurrent)body.poster=mpvCurrent.id;   /* 只在起播前那次传：外壳据此盖缩略图等首帧 */
- try{return fetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
+ try{return apiFetch('/api/mpvrect',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(body)}).catch(()=>{})}
  catch(e){return Promise.resolve()}
 }
@@ -3560,7 +3610,7 @@ function mpvPoll(){
  if(mpvPollBusy)return;
  mpvPollBusy=true;
  const my=mpvSeq,tk=lbSeq,sentAt=performance.now();
- fetch('/api/mpvpos',{cache:'no-store'}).then(r=>r.json()).then(j=>{
+ apiFetch('/api/mpvpos',{cache:'no-store'}).then(r=>r.json()).then(j=>{
   /* 切视频后丢弃旧轮询结果，否则会把上一部的 00:00/0:03 时长写回新画面 */
   if(my!==mpvSeq||tk!==lbSeq)return;
   if(!j||!j.running){
@@ -3703,12 +3753,12 @@ function progPal(){
 }
 function progSync(wake){
  try{
-  if(wake===false){fetch('/api/prog',{method:'POST',headers:{'Content-Type':'application/json'},
+  if(wake===false){apiFetch('/api/prog',{method:'POST',headers:{'Content-Type':'application/json'},
    body:'{"show":false}'}).catch(()=>{});return}
   if(!immersive||!mpvCurrent)return;
   const v=$('mpvview');if(!v)return;
   const r=v.getBoundingClientRect();
-  fetch('/api/prog',{method:'POST',headers:{'Content-Type':'application/json'},
+  apiFetch('/api/prog',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({show:true,wake:!!wake,x:Math.round(r.left),y:Math.round(r.top),
     w:Math.round(r.width),h:Math.round(r.height),
     vw:window.innerWidth,vh:window.innerHeight,
@@ -3741,7 +3791,7 @@ async function mpvOpen(x,tok){
   clearInterval(mpvPollTimer);mpvPollTimer=null;
   await mpvRect(true);                       /* 面板先到位并盖缩略图，mpv 出首帧后外壳自己收 */
   if(tok!==lbSeq||my!==mpvSeq)return;   /* 排队期间已被新视频取代：别发请求 */
-  const r=await fetch('/api/mpvopen',{method:'POST',headers:{'Content-Type':'application/json'},
+  const r=await apiFetch('/api/mpvopen',{method:'POST',headers:{'Content-Type':'application/json'},
    /* 静音是 volume=0 实现的：新 mpv 进程默认 volume=100，不带过去就会
       "UI 还显示静音、下一个视频却有声"。把当前音量随 open 请求一起下发。 */
    body:JSON.stringify({id:x.id,name:x.name,seq:my,volume:mpvMuted?0:mpvLastVol,mode:mpvPlayMode})});
@@ -3873,7 +3923,7 @@ async function initSettings(){
     WebView2 的 localStorage 会在退出时被快速回收，偶发丢掉最后一次切换；而服务端
     文件与 user data 目录无关，能保证"打开时就是上次关闭前的布局"。
     服务端没有的键（如 moreMotion，后端白名单不存）必须保留本地值。 */
- try{const r=await fetch('/api/settings');if(r.ok){const j=await r.json();
+ try{const r=await apiFetch('/api/settings');if(r.ok){const j=await r.json();
   const sv=j&&j.view;if(j)delete j.view;
   settings=Object.assign({},DEFAULTS,settings,j||{});
   if(sv){view=normalizeView(Object.assign({},view,sv));saveView();applyView()}
@@ -3883,16 +3933,16 @@ async function initSettings(){
 }
 function saveSettings(){
  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(e){}
- fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
+ apiFetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
 }
 function saveView(){
  try{localStorage.setItem(VIEW_KEY,JSON.stringify(view))}catch(e){}
- fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
+ apiFetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},settings,{view:view}))}).catch(()=>{});
 }
 /* 关窗那一瞬 setView 的 POST 可能还在飞：pagehide 补一次 keepalive，
    外壳随即关掉 WebView2，也能把最后一次布局切到 settings.json。 */
 window.addEventListener('pagehide',()=>{
- try{fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+ try{apiFetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(Object.assign({},settings,{view:view})),keepalive:true}).catch(()=>{})}catch(e){}
 });
 /* 左栏宽度可拖动（清单第 22 条）：拖 #splitL 改 --plw，松手落 settings.treeW。
@@ -5309,6 +5359,25 @@ function searchHay(x){
  _searchHay.set(x,{name:x.name,cat:x.cat,ext:x.ext,note:x.note,tags:tags.slice(),place:x.place,near:x.near,cam:x.cam,lens:x.lens,h});
  return h;
 }
+/* 空闲时把搜索串预建进 WeakMap：首次输入不必一次拼 2.7 万条，避免第一下键盘 120ms 长任务。
+   分片每片最多约 6ms，用 requestIdleCallback 让出主线程；DATA 换代时旧任务自动作废。 */
+let _searchWarmGen=0;
+function scheduleSearchWarm(){
+ const data=DATA;
+ if(!data||!data.length)return;
+ const gen=++_searchWarmGen;
+ let i=0;
+ const step=()=>{
+  if(gen!==_searchWarmGen||data!==DATA)return;
+  const t0=performance.now();
+  while(i<data.length&&performance.now()-t0<6){const x=data[i++];if(x)searchHay(x)}
+  if(i>=data.length)return;
+  if(typeof requestIdleCallback==='function')requestIdleCallback(step,{timeout:120});
+  else setTimeout(step,24);
+ };
+ if(typeof requestIdleCallback==='function')requestIdleCallback(step,{timeout:500});
+ else setTimeout(step,400);
+}
 function wallMatch(x,q,albumNone,opt){
  /* 相册是独立范围：进了相册就只看相册里的图，左栏目录 / 顶部目录 chips 都不再参与筛选。
    进相册时这两项本来也会被清掉（见 albumEnter），这里再压一道，别处漏改也不会把相册里的图筛没 */
@@ -5562,7 +5631,7 @@ function dragIdsFor(x){
  return ids.slice(0,50);
 }
 function dragOut(ids){
- fetch('/api/dragout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})})
+ apiFetch('/api/dragout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})})
   .then(r=>r.json()).then(j=>{if(!j.ok&&j.error)toast(j.error)})
   .catch(()=>toast('拖出失败'));
 }
@@ -6260,7 +6329,7 @@ async function pollLocations(){
  const tick=async()=>{
   locPollTimer=null;
   let j=null;
-  try{j=await (await fetch('/api/locations')).json()}catch(e){}
+  try{j=await (await apiFetch('/api/locations')).json()}catch(e){}
   if(!j){locPollTimer=setTimeout(tick,5000);return}
   LOC_SCANNING=!j.done;
   if(!j.done){
@@ -6269,7 +6338,7 @@ async function pollLocations(){
   }
   LOC_SCANNING=false;locPollDone=true;
   try{
-   const r=await fetch('/api/files?scope='+scope);
+   const r=await apiFetch('/api/files?scope='+scope);
    if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
   }catch(e){}
  };
@@ -6283,12 +6352,12 @@ async function pollLive(){
  const tick=async()=>{
   livePollTimer=null;
   let j=null;
-  try{j=await (await fetch('/api/live')).json()}catch(e){}
+  try{j=await (await apiFetch('/api/live')).json()}catch(e){}
   if(!j){livePollTimer=setTimeout(tick,5000);return}
   if(!j.done){livePollTimer=setTimeout(tick,2500);return}
   livePollDone=true;
   try{
-   const r=await fetch('/api/files?scope='+scope);
+   const r=await apiFetch('/api/files?scope='+scope);
    if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();renderAlbums();render({soft:true});updateScopeInfo();
     if($('fDurPop')&&$('fDurPop').classList.contains('show'))renderDurPop();
     try{TREE=null;const t=await loadTree();if(t)renderTree(t)}catch(e){}
@@ -6303,12 +6372,12 @@ async function pollDevices(){
  const tick=async()=>{
   devPollTimer=null;
   let j=null;
-  try{j=await (await fetch('/api/devices')).json()}catch(e){}
+  try{j=await (await apiFetch('/api/devices')).json()}catch(e){}
   if(!j){devPollTimer=setTimeout(tick,5000);return}
   if(!j.done){devPollTimer=setTimeout(tick,2500);return}
   devPollDone=true;
   try{
-   const r=await fetch('/api/files?scope='+scope);
+   const r=await apiFetch('/api/files?scope='+scope);
    if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
   }catch(e){}
  };
@@ -6320,12 +6389,12 @@ async function pollLens(){
  const tick=async()=>{
   lensPollTimer=null;
   let j=null;
-  try{j=await (await fetch('/api/lens')).json()}catch(e){}
+  try{j=await (await apiFetch('/api/lens')).json()}catch(e){}
   if(!j){lensPollTimer=setTimeout(tick,5000);return}
   if(!j.done){lensPollTimer=setTimeout(tick,2500);return}
   lensPollDone=true;
   try{
-   const r=await fetch('/api/files?scope='+scope);
+   const r=await apiFetch('/api/files?scope='+scope);
    if(r.ok){DATA=await r.json();buildDevs();buildLocs();buildExts();buildChips();buildTags();render({soft:true});updateScopeInfo()}
   }catch(e){}
  };
@@ -6623,9 +6692,9 @@ function openDup(){
  $('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';
  setDupTab('same');
  /* 先看上次的结果：还热着就直接铺，不用每次开窗都重扫 */
- fetch('/api/dups').then(r=>r.json()).then(j=>{
+ apiFetch('/api/dups').then(r=>r.json()).then(j=>{
   if(j&&(j.running||j.groups.length))paintDup(j);
-  else return fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})})
+  else return apiFetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})})
    .then(r=>r.json()).then(x=>paintDup(x));
  }).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'});
 }
@@ -6637,7 +6706,7 @@ function closeDup(){
 }
 function pollDup(){
  DUP_TIMER=0;
- fetch('/api/dups').then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{DUP_TIMER=setTimeout(pollDup,1500)});
+ apiFetch('/api/dups').then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{DUP_TIMER=setTimeout(pollDup,1500)});
 }
 function paintDup(j){
  if(!j||!$('dupDlg').classList.contains('show'))return;
@@ -6776,7 +6845,7 @@ async function cmpDelete(side){
  if(!await confirmDelete('把这一份送进回收站？\n\n'+it.name,1,{anchor:$(side==='A'?'cmpADel':'cmpBDel')}))return;
  CMP_BUSY=true;
  try{
-  const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:it.path})});
+  const r=await apiFetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:it.path})});
   const j=await r.json();
   if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
   toast('已送入回收站：'+it.name);
@@ -6799,7 +6868,7 @@ async function dupDelete(){
  try{
   for(let i=0;i<paths.length;i+=10){
    const chunk=paths.slice(i,i+10);
-   const r=await fetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:chunk})});
+   const r=await apiFetch('/api/delete_batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:chunk})});
    const j=await r.json();
    if(!j.ok){failN+=chunk.length;firstErr=firstErr||(j.error||'未知错误');continue}
    okN+=(j.deleted||[]).length;
@@ -6816,7 +6885,7 @@ async function dupDelete(){
  }
 }
 async function load(){
- const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+ const [r0,rs]=await Promise.all([apiFetch('/api/files?scope='+scope),apiFetch('/api/thumbstat')]);
  DATA=await r0.json();
  try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
  cat='';tagFilter='';folderFilter='';albumFilter=0;albumUnfiled=false;albumPrevScope=null;noAlbumOnly=false;smartFilter='';TREE=null;treeOpen=new Set(['']);selected.clear();
@@ -6826,12 +6895,13 @@ async function load(){
  updateScopeInfo();
  if(!$('panelL').classList.contains('show'))applyPin();
  openTree();   /* 左栏常驻：启动/换库后树要自己长出来 */
+ scheduleSearchWarm();
 }
 /* 删除后轻量刷新：重拉文件列表并重建树计数，但保留当前目录/标签/相册筛选与树的展开状态。
    不能调 load()——它会把 folderFilter/tagFilter/treeOpen 全部清空，看着像跳回全部。 */
 async function refreshAfterDelete(){
  try{
-  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+  const [r0,rs]=await Promise.all([apiFetch('/api/files?scope='+scope),apiFetch('/api/thumbstat')]);
   DATA=await r0.json();
   try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
   const ids=new Set(DATA.map(x=>x.id));
@@ -6864,11 +6934,11 @@ function applyLib(){
  if(d)d.innerHTML='当前 <b>'+esc(LIBINFO.path||'—')+'</b><br>'+(on?('在线 · <span class="numtip" title="文件数：图库索引里的全部图片/视频文件数，含配套 RAW、实况 MOV 等；不等于墙上实际展示的格子数">文件数 '+LIBINFO.files.toLocaleString()+'</span>'):'未连接：移动硬盘没插，或目录被改名');
 }
 async function loadLib(){
- try{const r=await fetch('/api/lib');if(r.ok){LIBINFO=await r.json();applyLib()}}catch(e){}
+ try{const r=await apiFetch('/api/lib');if(r.ok){LIBINFO=await r.json();applyLib()}}catch(e){}
 }
 async function postLib(body){
  try{
-  const r=await fetch('/api/lib',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await apiFetch('/api/lib',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json();
   if(!j.ok){toast('操作失败：'+(j.error||'未知错误'));return}
   LIBINFO=j;applyLib();
@@ -6964,7 +7034,7 @@ function setLeftTab(which){
 }
 async function loadTree(){
  if(TREE&&TREE_SCOPE===scope)return TREE;
- const r=await fetch('/api/tree?scope='+scope);
+ const r=await apiFetch('/api/tree?scope='+scope);
  TREE=await r.json();TREE_SCOPE=scope;return TREE;
 }
 /* 四个顶级目录（01–04）的图标与配色：导入完成那四格和左栏树共用一套，
@@ -7163,14 +7233,14 @@ function albumScopeIds(id){return albumIdsOf(id)}
 function albumTotal(a){return (a.total!=null?a.total:a.count)||0}
 async function loadAlbums(){
  try{
-  const r=await fetch('/api/albums');const j=await r.json();
+  const r=await apiFetch('/api/albums');const j=await r.json();
   albums=j.albums||[];albumMap=j.map||{};albumScopeCache={};
   if(albumFilter&&!albums.some(a=>a.id===albumFilter))albumExit();
  }catch(e){albums=[];albumMap={};albumScopeCache={}}
 }
 async function postAlbum(body){
  try{
-  const r=await fetch('/api/album',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await apiFetch('/api/album',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json();
   if(!j.ok){toast('相册操作失败：'+(j.error||'未知错误'));return null}
   await loadAlbums();
@@ -7719,7 +7789,7 @@ async function openMovePicker(mode,btn){
  $('movePop').classList.add('show','placing');   /* placing：读到真目录前先不显示，免得先在下边闪一下再跳上去 */
  placeMovePop();
  let j=null;
- try{j=await (await fetch('/api/folders')).json()}catch(e){}
+ try{j=await (await apiFetch('/api/folders')).json()}catch(e){}
  if(!$('movePop').classList.contains('show'))return;
  const folders=((j&&j.folders)||[]).filter(f=>f.depth<=1&&MOVE_CATS.includes(f.name));
  window.__moveFolders=folders;
@@ -7815,7 +7885,7 @@ async function undoLastMove(){
  const m=lastMove;
  let j=null;
  try{
-  j=await (await fetch('/api/move_undo',{method:'POST',headers:{'Content-Type':'application/json'},
+  j=await (await apiFetch('/api/move_undo',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({pairs:m.pairs})})).json();
  }catch(e){toast('撤销失败：'+e);return}
  if(!j||!j.ok){toast('撤销失败：'+((j&&j.error)||'未知错误'));return}
@@ -7842,7 +7912,7 @@ async function doMove(target){
  if(!paths.length){toast('先选中图片');return}
  let j=null;
  try{
-  j=await (await fetch('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},
+  j=await (await apiFetch('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({paths:paths,target:target})})).json();
  }catch(e){toast('移动失败：'+e);return}
  if(!j||!j.ok){toast('移动失败：'+((j&&j.error)||'未知错误'));return}
@@ -8152,7 +8222,7 @@ async function ensureVideoPreview(x,vid,tok){
  for(let i=0;i<240;i++){
   if(tok!==lbSeq)return;
   let j=null;
-  try{const r=await fetch('/api/videostat/'+x.id);if(r.ok)j=await r.json()}catch(e){}
+  try{const r=await apiFetch('/api/videostat/'+x.id);if(r.ok)j=await r.json()}catch(e){}
   if(!j){await new Promise(r=>setTimeout(r,900));continue}
   if(tok!==lbSeq)return;
   if(j.status==='ready'){
@@ -8223,12 +8293,12 @@ async function toggleLive(){
  v.onended=()=>{if(tok===liveTok)stopLive()};
  v.onclick=()=>{if(tok===liveTok)stopLive()};
  try{
-  let j=await (await fetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  let j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
   if(tok!==liveTok)return;
   for(let i=0;i<180&&j&&j.status==='preparing';i++){
    await new Promise(r=>setTimeout(r,400));
    if(tok!==liveTok)return;
-   j=await (await fetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+   j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
   }
   if(tok!==liveTok)return;
   if(!j||j.status!=='ready'){finishErr();return}
@@ -8606,7 +8676,7 @@ const ICO_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path 
 /* GPS 地点名：后端按 4 位小数缓存逆地理结果；exifHtml 先用已知值，未命中再异步补。 */
 const GPS_PLACE=new Map(),GPS_PENDING=new Set();
 function openGpsMap(lat,lon){
- fetch('/api/openmap?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon))
+ apiFetch('/api/openmap?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon))
   .then(r=>r.json()).then(j=>{if(!j||!j.ok)toast('打不开地图')}).catch(()=>toast('打不开地图'));
 }
 function fillGpsPlaces(root){
@@ -8616,7 +8686,7 @@ function fillGpsPlaces(root){
   if(GPS_PLACE.has(key)){el.textContent=GPS_PLACE.get(key)||'地点未识别';return}
   if(GPS_PENDING.has(key))return;
   GPS_PENDING.add(key);
-  fetch('/api/geo?lat='+encodeURIComponent(el.dataset.lat)+'&lon='+encodeURIComponent(el.dataset.lon))
+  apiFetch('/api/geo?lat='+encodeURIComponent(el.dataset.lat)+'&lon='+encodeURIComponent(el.dataset.lon))
    .then(r=>r.json()).then(j=>{
     const place=(j&&j.place)||'';
     GPS_PLACE.set(key,place);
@@ -8744,7 +8814,7 @@ function pumpExif(){
  if(exifBusy||!exifQ.length)return;
  exifBusy=true;
  const id=exifQ.shift();exifPending.add(id);
- fetch('/api/exif/'+id).then(r=>r.ok?r.json():Promise.reject()).then(d=>cacheExif(id,d))
+ apiFetch('/api/exif/'+id).then(r=>r.ok?r.json():Promise.reject()).then(d=>cacheExif(id,d))
   .catch(()=>{}).finally(()=>{exifPending.delete(id);exifBusy=false;setTimeout(pumpExif,40)});
 }
 function exifWarm(id){
@@ -8769,7 +8839,7 @@ async function drawExif(x){
  const hit=EXIF_CACHE.get(x.id);
  if(hit){box.innerHTML=hit;placeRatingRow();fillGpsPlaces(box);return}
  try{
-  const r=await fetch('/api/exif/'+x.id);
+  const r=await apiFetch('/api/exif/'+x.id);
   if(!r.ok)throw 0;
   const d=await r.json();
   const html=cacheExif(x.id,d);
@@ -8780,7 +8850,7 @@ async function drawExif(x){
  }
 }
 async function saveMeta(x,patch,silent){const body=Object.assign({path:x.path,tags:x.tags||[],rating:x.rating||0,note:x.note||''},patch);
- const r=await fetch('/api/tag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
+ const r=await apiFetch('/api/tag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
  if(!j.ok){toast('保存失败：'+(j.error||'未知错误'));return false}
  const id=x.id;Object.assign(x,body);
  /* 后端把这次改动按差异同步到了同源的另一份（JPEG ↔ RAW），返回的是它合并后的值，
@@ -9271,7 +9341,7 @@ function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSe
  lbRawOn=false;lbRawId=null;
  if(scrFull){
   scrFull=false;$('btnScreenFull').classList.remove('on');
-  try{fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'}).catch(()=>{})}catch(e){}
+  try{apiFetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'}).catch(()=>{})}catch(e){}
   if(document.fullscreenElement){try{document.exitFullscreen().catch(()=>{})}catch(e){}}
  }
  if(immersive)setImmersive(false);
@@ -9309,7 +9379,7 @@ function ctlPollStart(){
  ctlX=null;ctlY=null;
  ctlPoll=setInterval(()=>{
   if(!immersive||!mpvCurrent){ctlPollStop();return}
-  fetch('/api/cursor').then(r=>r.json()).then(j=>{
+  apiFetch('/api/cursor').then(r=>r.json()).then(j=>{
    if(typeof j.x!=='number')return;
    /* 只有"光标在窗口内 + 本程序在前台"才算用户在看画面。
       不满足时只是不再刷新计时器 —— 原来这里直接 ctlHide()，鼠标一滑出窗口
@@ -9355,7 +9425,7 @@ function dragPollStart(){
  dragPct=-1;
  dragPoll=setInterval(()=>{
   if(!immersive||!mpvCurrent){endDrag();dragPollStop();return}
-  fetch('/api/cursor').then(r=>r.json()).then(j=>{
+  apiFetch('/api/cursor').then(r=>r.json()).then(j=>{
    if(typeof j.x!=='number')return;
    const v=$('mpvview');if(!v)return;
    const r=v.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
@@ -9396,7 +9466,7 @@ function applyWindowCorner(r){
  __winCornerLast=r;
  const send=tries=>{
   try{
-   fetch('/api/winradius',{method:'POST',headers:{'Content-Type':'application/json'},
+   apiFetch('/api/winradius',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({radius:r})})
     .then(res=>res.json().catch(()=>null))
     .then(j=>{
@@ -9411,7 +9481,7 @@ function applyWindowCorner(r){
 function winTitlebar(on){
  if(!(window.chrome&&window.chrome.webview))return Promise.resolve();
  try{
-  return fetch('/api/wintitlebar',{method:'POST',headers:{'Content-Type':'application/json'},
+  return apiFetch('/api/wintitlebar',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({on:!!on})}).catch(()=>{});
  }catch(e){return Promise.resolve()}
 }
@@ -9475,7 +9545,7 @@ async function toggleScreenFull(force){
   }
   let native=false;
   try{
-   const r=await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})});
+   const r=await apiFetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})});
    const j=await r.json();native=!!(j&&j.native&&j.on);
   }catch(e){}
   if(!native){toast('屏幕全屏不可用：外壳没有响应')}
@@ -9483,7 +9553,7 @@ async function toggleScreenFull(force){
   $('btnScreenFull').classList.add('on');
   if(native)toast('屏幕全屏：再点一次或按 Esc 退出');
  }else{
-  try{await fetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})})}catch(e){}
+  try{await apiFetch('/api/winfullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:false})})}catch(e){}
   if(document.fullscreenElement){try{await document.exitFullscreen()}catch(e){}}
   scrFull=false;
   $('btnScreenFull').classList.remove('on');
@@ -9549,7 +9619,7 @@ async function delCurrent(){const x=shown[cur];if(!x)return;
  delBusy=true;
  const wasSim=!!SIM_SEL;
  try{
-  const r=await fetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:x.path})});
+  const r=await apiFetch('/api/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:x.path})});
   const j=await r.json();if(!j.ok){toast('删除失败：'+(j.error||'未知错误'));return}
   toast('已送入回收站：'+x.name);
   DATA=DATA.filter(y=>y.id!==x.id);
@@ -9614,7 +9684,7 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;hideWithUndo(x)};
  function addSep(){menu.appendChild(document.createElement('hr'))}
  async function copyPath(t){
   try{
-   const r=await fetch('/api/copypath',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   const r=await apiFetch('/api/copypath',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
    const j=await r.json();
    toast(j.ok?'路径已复制':('复制失败：'+(j.error||'未知错误')));
   }catch(e){
@@ -9623,14 +9693,14 @@ $('btnHide').onclick=()=>{const x=shown[cur];if(!x)return;hideWithUndo(x)};
  }
  async function copyFileToClip(t){
   try{
-   const r=await fetch('/api/copyfile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   const r=await apiFetch('/api/copyfile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
    const j=await r.json();
    toast(j.ok?'已复制文件：'+t.name:('复制失败：'+(j.error||'未知错误')));
   }catch(e){toast('复制失败：'+e)}
  }
  async function revealInExplorer(t){
   try{
-   await fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
+   await apiFetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:t.path})});
    toast('已在资源管理器中定位');
   }catch(e){toast('定位失败：'+e)}
  }
@@ -9694,7 +9764,7 @@ function edSelText(el){
 async function edWrite(s){
  if(!s)return false;
  try{
-  const j=await fetch('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},
+  const j=await apiFetch('/api/clipboard',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({text:s})}).then(r=>r.json());
   if(j&&j.ok)return true;
  }catch(e){}
@@ -9722,7 +9792,7 @@ async function edCut(el){
 async function edPaste(el){
  if(el.readOnly||el.disabled){toast('这个框不能改');return}
  try{
-  const r=await fetch('/api/clipboard',{cache:'no-store'}).then(r=>r.json());
+  const r=await apiFetch('/api/clipboard',{cache:'no-store'}).then(r=>r.json());
   let s='';
   if(r.files&&r.files.length)s=(el.tagName==='INPUT')?r.files[0]:r.files.join('\n');
   else if(r.text)s=r.text;
@@ -9968,15 +10038,15 @@ $('fMonBtn').onclick=e=>{e.stopPropagation();if(!DATE_SEL.y)return;if(!$('fMonPo
 $('setDupBtn').onclick=()=>{closeSettings();setTimeout(openDup,120)};
 $('dupClose').onclick=()=>closeDup();
 $('dupDlg').addEventListener('click',e=>{if(e.target===$('dupDlg'))closeDup()});
-$('dupRescan').onclick=()=>{DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';$('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';fetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'})};
+$('dupRescan').onclick=()=>{DUP_J=null;DUP_SEL.clear();$('dupList').innerHTML='';$('dupDel').disabled=true;$('dupHint').textContent='';$('dupScan').style.display='';$('dupScan').textContent='正在按内容比对…';apiFetch('/api/dups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start'})}).then(r=>r.json()).then(j=>paintDup(j)).catch(()=>{$('dupScan').innerHTML='<b style="color:var(--danger)">扫描失败</b>'})};
 $('dupKeepFirst').onclick=()=>{if(DUP_J){dupDefaultSel(DUP_J);renderDupGroups()}};
 $('dupDel').onclick=()=>dupDelete();
 $('cmpClose').onclick=()=>closeCmp();
 $('cmpDlg').addEventListener('click',e=>{if(e.target===$('cmpDlg'))closeCmp()});
 $('cmpADel').onclick=()=>cmpDelete('A');
 $('cmpBDel').onclick=()=>cmpDelete('B');
-$('cmpAReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.a.path})}).catch(()=>{})};
-$('cmpBReveal').onclick=()=>{if(CMP)fetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
+$('cmpAReveal').onclick=()=>{if(CMP)apiFetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.a.path})}).catch(()=>{})};
+$('cmpBReveal').onclick=()=>{if(CMP)apiFetch('/api/reveal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:CMP.b.path})}).catch(()=>{})};
 $('fRatingBtn').onclick=e=>{e.stopPropagation();if(!$('fRatingPop').classList.contains('show'))renderRatePop();togglePop('fRatingPop','fRatingBtn')};
 syncRateUI();renderRatePop();
 $('fReset').onclick=()=>{resetFilterConditions();render()};
@@ -10148,7 +10218,7 @@ function flushPendingDelete(){
  if(t.token)postDeleteApi('/api/delete_purge',{token:t.token}).then(()=>refreshTrashCount());
 }
 function postDeleteApi(url,body){
- return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ return apiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   .then(r=>r.json()).catch(()=>({ok:false}));
 }
 function schedulePurge(token){
@@ -10183,7 +10253,7 @@ function resetShareUI(){
  $('shareStop').disabled=true;
 }
 function postShare(url,body){
- return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ return apiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   .then(r=>r.json()).catch(()=>({ok:false,error:'网络请求失败'}));
 }
 async function stopActiveShare(){
@@ -10281,7 +10351,7 @@ $('batchDel').onclick=async()=>{
 /* 关窗口/刷新前把还没归档的那笔收尾（撤不回来了，但别留在暂存目录里） */
 window.addEventListener('beforeunload',()=>{try{flushPendingDelete()}catch(e){}});
 $('btnDel').onclick=delCurrent;
-$('btnExport').onclick=async()=>{const r=await fetch('/api/export');const j=await r.json();
+$('btnExport').onclick=async()=>{const r=await apiFetch('/api/export');const j=await r.json();
  const b=new Blob([JSON.stringify(j,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photo_tags.json';a.click();URL.revokeObjectURL(a.href)};
 $('btnImport').onclick=()=>$('fileImport').click();
 $('btnClearAllTags').onclick=async()=>{
@@ -10289,7 +10359,7 @@ $('btnClearAllTags').onclick=async()=>{
  if(!await confirmDelete('清除所有图片的标签？\n\n会清空全部照片和视频上的标签；评分和备注保留。清空前会自动拍一张库快照，可在「库快照」里回滚。',0,{anchor:b,okText:'确认清除',force:true}))return;
  b.disabled=true;const old=b.textContent;b.textContent='清除中…';
  try{
-  const r=await fetch('/api/clear_tags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:'CLEAR_ALL_TAGS'})});
+  const r=await apiFetch('/api/clear_tags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:'CLEAR_ALL_TAGS'})});
   const j=await r.json();
   if(!j.ok){toast('清除失败：'+(j.error||'未知错误'));return}
   TAG_SEL.clear();tagFilter='';
@@ -10302,11 +10372,11 @@ $('btnClearAllTags').onclick=async()=>{
  finally{b.disabled=false;b.textContent=old}
 };
 $('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();
- const r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});const j=await r.json();toast('导入 '+j.imported+' 条标签');load()};
+ const r=await apiFetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:txt});const j=await r.json();toast('导入 '+j.imported+' 条标签');load()};
 $('btnSync').onclick=async()=>{
  const box=$('syncbox');box.classList.add('show');box.innerHTML='正在检查 Billfish 状态并预览同步…';
  try{
-  const r=await fetch('/api/sync_preview');const j=await r.json();
+  const r=await apiFetch('/api/sync_preview');const j=await r.json();
   if(!j.ok){box.innerHTML='<b style="color:var(--danger)">无法同步：</b>'+esc(j.error);return}
   box.innerHTML='<b>同步预览</b> · Billfish 文件 '+j.billfish_files+' · 标签 '+j.billfish_tags+' · 本地标签记录 '+j.own_records+
    '<br>Billfish → 本工具：<b>'+j.from_billfish+'</b> 条'+(j.samples_from.length?'（'+j.samples_from.map(s=>esc(s[0])+'['+esc(s[1].join(','))+']').join('、')+'）':'')+
@@ -10315,7 +10385,7 @@ $('btnSync').onclick=async()=>{
    '<br><button class="primary" id="syncGo" style="margin-top:8px">确认同步</button> <button id="syncCancel">取消</button>';
   $('syncGo').onclick=async()=>{
    $('syncGo').disabled=true;$('syncGo').textContent='同步中…';
-   const r2=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const r2=await apiFetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    const j2=await r2.json();
    if(!j2.ok){box.innerHTML='<b style="color:var(--danger)">同步失败：</b>'+esc(j2.error);return}
    box.innerHTML='<b style="color:var(--ok)">同步完成</b> · Billfish → 本工具 '+j2.from_billfish+' 条 · 本工具 → Billfish '+j2.to_billfish+' 条';
@@ -10327,7 +10397,7 @@ $('btnSync').onclick=async()=>{
 $('btnLrSync').onclick=async()=>{
  const box=$('lrbbox');box.classList.add('show');box.innerHTML='正在统计拍摄照片的 XMP 侧车…';
  try{
-  const r=await fetch('/api/lr_preview');const j=await r.json();
+  const r=await apiFetch('/api/lr_preview');const j=await r.json();
   if(!j.ok){box.innerHTML='<b style="color:var(--danger)">无法预览：</b>'+esc(j.error);return}
   box.innerHTML='<b>Lightroom XMP 同步预览</b> · 拍摄照片 '+j.photos+' 张 · 现有侧车 '+j.xmp_existing+' 个'+
    '<br>照片墙 → XMP：<b>'+j.to_xmp+'</b> 张'+(j.samples_to.length?'（'+j.samples_to.map(s=>esc(s[0])+'['+esc(s[1].join(','))+']').join('、')+'）':'')+
@@ -10337,7 +10407,7 @@ $('btnLrSync').onclick=async()=>{
    '<br><button class="primary" id="lrGo" style="margin-top:8px"'+(j.lightroom_running?' disabled':'')+'>确认同步</button> <button id="lrCancel">取消</button>';
   $('lrGo').onclick=async()=>{
    const btn=$('lrGo');btn.disabled=true;btn.textContent='同步中…';
-   const r2=await fetch('/api/lr_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const r2=await apiFetch('/api/lr_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    const j2=await r2.json();
    if(!j2.ok){box.innerHTML='<b style="color:var(--danger)">同步失败：</b>'+esc(j2.error);return}
    box.innerHTML='<b style="color:var(--ok)">同步完成</b> · 写入 XMP '+j2.applied_xmp+' 张 · 读回标签 '+j2.applied_db+' 张'+
@@ -10360,7 +10430,7 @@ let PH_TIMER=null,PH_PICK=null;
 
 async function phPickPoll(){
  if(!PH_PICK)return;
- let j={};try{j=await (await fetch('/api/phone/pick_state')).json()}catch(e){}
+ let j={};try{j=await (await apiFetch('/api/phone/pick_state')).json()}catch(e){}
  const m=String(j.sig||'').split('/'),n=m[0],b=Number(m[1]||0);
  const sz=b>=1073741824?(b/1073741824).toFixed(2)+' GB':Math.max(0,Math.round(b/1048576))+' MB';
  if(j.stage==='picking'){setTimeout(phPickPoll,700);return}
@@ -10394,7 +10464,7 @@ async function phPickPoll(){
 function phStart(){if(PH_TIMER)clearInterval(PH_TIMER);PH_TIMER=setInterval(()=>{},2000)}
 function phStop(){if(PH_TIMER){clearInterval(PH_TIMER);PH_TIMER=null}}
 /* 暂存目录用完就清：选手机时会自己清，关掉导入框也清一次，别让临时文件在图库里留一堆 */
-function phStageClean(){try{fetch('/api/phone/stage_clean',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}}
+function phStageClean(){try{apiFetch('/api/phone/stage_clean',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}}
 function impStep(n){
  IMP.step=n;
  [1,2,3].forEach(i=>{const s=$('impStep'+i);if(s)s.style.display=(i===n?'':'none')});
@@ -10433,7 +10503,7 @@ function closeImport(){
  /* 手机那边还在等勾选：送一个空名单过去，让 PowerShell 直接退出，别挂着等 30 分钟 */
  if(IMP.phoneMode){
   if(!IMP.phoneV2){
-   try{fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
+   try{apiFetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
   }
   IMP.phoneMode=false;
  }
@@ -10473,7 +10543,7 @@ async function impScan(dirs,auto){
  setRuleCounts(null,{skipped:0,cam_stub:0});
  impStep(1);
  try{
-  const r=await fetch('/api/import_scan',{method:'POST',headers:{'Content-Type':'application/json'},
+  const r=await apiFetch('/api/import_scan',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({dirs:list,only_new:IMP.onlyNew})});
   const j=await r.json();
   if(IMP.path!==dir)return;              /* 统计期间路径又变了，这次结果作废 */
@@ -10531,7 +10601,7 @@ function setRuleCounts(job,j){
 }
 /* 轮询后台「按归类规则逐张跑一遍」的进度，边跑边更新每一行的张数 */
 function pollImpPlan(){
- fetch('/api/import_plan').then(r=>r.json()).then(j=>{
+ apiFetch('/api/import_plan').then(r=>r.json()).then(j=>{
   if(!IMP.found)return;
   setRuleCounts(j);
   if(j.running){setTimeout(pollImpPlan,1200);return}
@@ -10544,7 +10614,7 @@ async function impFs(p){
  impStep(2);
  $('fbList').innerHTML='<div class="fb-empty">正在读取…</div>';
  let j=null;
- try{const r=await fetch('/api/import_fs?path='+encodeURIComponent(p||''));j=await r.json()}catch(e){}
+ try{const r=await apiFetch('/api/import_fs?path='+encodeURIComponent(p||''));j=await r.json()}catch(e){}
  if(!j){IMP.fbDirs=[];$('fbList').innerHTML='<div class="fb-empty">读取失败，这个目录可能没有权限。</div>';impSelPaint();return}
  IMP.fbPath=j.path||'';IMP.fbParent=j.parent||'';
  $('fbPath').value=IMP.fbPath;$('fbPath').title=IMP.fbPath;
@@ -10576,7 +10646,7 @@ async function phoneLoadFolders(){
  $('fbList').innerHTML='<div class="fb-empty">正在读手机里的文件夹…（第一次要几秒，别拔线，也别重复点）</div>';
  $('fbSel').innerHTML='';
  try{
-  const r=await fetch('/api/phone/folders');const j=await r.json();
+  const r=await apiFetch('/api/phone/folders');const j=await r.json();
   if(!j.ok){
    $('fbList').innerHTML='<div class="fb-empty">'+esc(j.error||'没读到手机里的文件夹')+'</div>';
    return;
@@ -10610,9 +10680,9 @@ async function phoneCopyStart(names){
  PH_PICK={stage:'copying'};
  try{
   if(IMP.phoneV2){
-   await fetch('/api/phone/copy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
+   await apiFetch('/api/phone/copy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
   }else{
-   await fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
+   await apiFetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:names})});
   }
  }catch(e){}
  setTimeout(phPickPoll,700);
@@ -10636,7 +10706,7 @@ function impPoll(){
  if(IMP.timer)clearInterval(IMP.timer);
  IMP.timer=setInterval(async()=>{
   try{
-   const r=await fetch('/api/import_progress');const j=await r.json();
+   const r=await apiFetch('/api/import_progress');const j=await r.json();
    if(j.state==='idle')return;
    impPaint(j);
    if(j.state!=='running'){clearInterval(IMP.timer);IMP.timer=null;impFinish(j)}
@@ -10650,7 +10720,7 @@ async function impStartImport(){
  if(dirs[0].indexOf('phone_stage')<0)localStorage.setItem('implast',dirs[0]);
  const go=$('impGo');go.disabled=true;go.textContent='准备中…';
  try{
-  const r=await fetch('/api/import_start',{method:'POST',headers:{'Content-Type':'application/json'},
+  const r=await apiFetch('/api/import_start',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({dirs:dirs,only_new:IMP.onlyNew,delete_src:!!$('impDelSrc').checked,
     delete_dup:!!$('impDelDup').checked})});
   const j=await r.json();
@@ -10707,7 +10777,7 @@ function _impIssueTime(ts){
 }
 async function loadImportIssue(){
  try{
-  const r=await fetch('/api/import_issue');const j=await r.json();
+  const r=await apiFetch('/api/import_issue');const j=await r.json();
   const w=$('impWarn');if(!w)return;
   IMPORT_ISSUE=(j&&j.issue)||null;
   if(!IMPORT_ISSUE){w.classList.remove('show');return}
@@ -10721,12 +10791,12 @@ async function loadImportIssue(){
  }catch(e){}
 }
 async function dismissImportIssue(){
- try{await fetch('/api/import_issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dismiss'})})}catch(e){}
+ try{await apiFetch('/api/import_issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dismiss'})})}catch(e){}
  IMPORT_ISSUE=null;const w=$('impWarn');if(w)w.classList.remove('show');
 }
 async function refreshAfterImport(scrollTop){
  try{
-  const [r0,rs]=await Promise.all([fetch('/api/files?scope='+scope),fetch('/api/thumbstat')]);
+  const [r0,rs]=await Promise.all([apiFetch('/api/files?scope='+scope),apiFetch('/api/thumbstat')]);
   DATA=await r0.json();
   try{const js=await rs.json();if(js&&js.ver)THUMB_VER=String(js.ver)}catch(e){}
   TREE=null;
@@ -10756,7 +10826,7 @@ $('impCancel').onclick=()=>{
  if(IMP.step===2){
   if(IMP.phoneMode){
    /* 手机这次勾选作废：给脚本送个空名单，它会写 cancelled 退出 */
-   try{fetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
+   try{apiFetch('/api/phone/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[]})})}catch(e){}
    IMP.phoneMode=false;IMP.sel=[];
    impStep(1);$('impScan').textContent='已取消，没选文件夹';
    return;
@@ -10781,7 +10851,7 @@ $('impGo').onclick=()=>{
  }
  if(IMP.step===3){
   if(IMP.running){
-   fetch('/api/import_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   apiFetch('/api/import_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    $('impGo').disabled=true;$('impHint').textContent='正在停下，最后一张复制完就结束…';
   }else closeImport();
   return;
@@ -11313,7 +11383,7 @@ $('panel').addEventListener('scroll',replacePops,{passive:true});
 let thumbTimer=null,thumbWasRunning=false;
 async function refreshThumbStat(){
  try{
-  const r=await fetch('/api/thumbstat');if(!r.ok)return;
+  const r=await apiFetch('/api/thumbstat');if(!r.ok)return;
   const j=await r.json();
   const el=$('thumbStatText');if(!el)return;
   if(j.running){
@@ -11330,7 +11400,7 @@ async function refreshThumbStat(){
 }
 $('btnRebuildThumbs').onclick=async()=>{
  try{
-  const r=await fetch('/api/rebuild_thumbs',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const r=await apiFetch('/api/rebuild_thumbs',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   const j=await r.json();
   if(!j.ok){toast('重建失败');return}
   toast('已在后台开始重建缩略图');
@@ -11342,7 +11412,7 @@ $('btnRebuildThumbs').onclick=async()=>{
 const fmtBytes=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(0)+' MB':Math.max(0,Math.round(b/1024))+' KB';
 async function refreshOrphanStat(){
  try{
-  const j=await(await fetch('/api/cache_orphans')).json();
+  const j=await(await apiFetch('/api/cache_orphans')).json();
   const el=$('orphStatText');if(!el||!j.ok)return;
   if(!j.files&&!j.json){el.textContent='没有孤儿缓存';return}
   const parts=(j.dirs||[]).map(d=>d.name+' '+d.n);
@@ -11353,7 +11423,7 @@ $('btnCleanOrphans').onclick=async()=>{
  const b=$('btnCleanOrphans');if(b.disabled)return;
  b.disabled=true;
  try{
-  const j=await(await fetch('/api/cache_clean_orphans',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+  const j=await(await apiFetch('/api/cache_clean_orphans',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
   if(!j.ok){toast('清除失败');return}
   if(!j.files&&!j.json){toast('没有孤儿缓存，不用清');}
   else{
@@ -11369,7 +11439,7 @@ let identTimer=null,identWasRunning=false;
 const baseName=p=>String(p||'').split(/[\\/]/).pop();
 async function refreshIdent(){
  try{
-  const j=await fetch('/api/ident').then(r=>r.json());
+  const j=await apiFetch('/api/ident').then(r=>r.json());
   const t=$('identStatText'),box=$('identbox');if(!t)return;
   const pr=j.prog||{},last=j.last||{},st=last.stats||{},cnt=j.count||{};
   if(pr.running){
@@ -11402,7 +11472,7 @@ async function refreshIdent(){
 }
 async function identPost(path,body){
  try{
-  const j=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json());
+  const j=await apiFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json());
   if(!j.ok){toast('体检任务正在跑，等它跑完');return false}
   identWasRunning=true;refreshIdent();
   return true;
@@ -11426,7 +11496,7 @@ if($('btnIdentForget'))$('btnIdentForget').onclick=async()=>{
  }
  forgetArmed=0;b.textContent='丢弃失联记录';
  try{
-  const j=await fetch('/api/ident_forget',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());
+  const j=await apiFetch('/api/ident_forget',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json());
   toast(j.ok?('已丢弃 '+j.forgot+' 条失联记录'):'丢弃失败');
   refreshIdent();
  }catch(e){toast('丢弃失败：'+e.message)}
@@ -11444,7 +11514,7 @@ $('btnLibRetry').onclick=()=>postLib({action:'rescan'});
 $('btnResetSettings').onclick=()=>{settings=Object.assign({},DEFAULTS);view=Object.assign({},VIEW_DEFAULTS);saveSettings();saveView();applySettings();applyView();render();toast('设置已恢复默认')};
 /* ==================== 整理：进度 / 回收站 / 相似图 / 时间轴 / RAW 配对 ==================== */
 function postJson(url,body){
- return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+ return apiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
   .then(r=>r.json()).catch(()=>({ok:false}));
 }
 
@@ -11935,7 +12005,7 @@ function progressGridStats(){
 }
 async function loadProgress(){
  try{
-  const j=await (await fetch('/api/progress')).json();
+  const j=await (await apiFetch('/api/progress')).json();
   if(!j.ok)return;
   const hasData=!!(typeof DATA!=='undefined'&&DATA&&DATA.length);
   const gs=hasData?progressGridStats():null;
@@ -12011,7 +12081,7 @@ $('btnTrashEntry').onclick=trashToggle;
 /* 只刷左栏「最近删除」那个数字：删完图不用点进去才看到张数变化。
    整表重建交给 loadTrash（只有真进了回收站视图才需要） */
 function refreshTrashCount(){
- fetch('/api/trash').then(r=>r.json()).then(j=>{
+ apiFetch('/api/trash').then(r=>r.json()).then(j=>{
   if(!j||!j.ok)return;
   const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
   if(TRASH_ON)loadTrash();
@@ -12061,7 +12131,7 @@ function showTrashSamples(){
 }
 async function loadTrash(){
  try{
-  const j=await (await fetch('/api/trash')).json();
+  const j=await (await apiFetch('/api/trash')).json();
   if(!j.ok)return;
   const n=$('trashEntryN');if(n)n.textContent=(j.count||0).toLocaleString();
   if(!TRASH_ON)return;
@@ -12224,7 +12294,7 @@ $('devTrashSamples').onclick=()=>showTrashSamples();
 let simTimer=null;
 async function loadSimilar(){
  try{
-  const j=await (await fetch('/api/similar')).json();
+  const j=await (await apiFetch('/api/similar')).json();
   if(!j.ok)return;
   const open=$('dupDlg').classList.contains('show')&&$('dupSim').style.display!=='none';
   if(j.running){
@@ -12473,7 +12543,7 @@ async function reviewRate(n){
 /* ---------- 库快照（设置面板）---------- */
 async function loadSnapshots(){
  try{
-  const j=await (await fetch('/api/snapshots')).json();
+  const j=await (await apiFetch('/api/snapshots')).json();
   if(!j.ok)return;
   const items=j.items||[];
   $('snapStat').textContent=items.length?(String(items[0].at).replace('T',' ')+' · 共 '+items.length+' 张'):'还没有快照';
@@ -12520,7 +12590,7 @@ initSettings().then(()=>render());
 const __BOOT_LOGGED={};
 function bootLog(ev){
  if(__BOOT_LOGGED[ev])return;__BOOT_LOGGED[ev]=1;
- try{fetch('/api/boot_log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:ev})})}catch(e){}
+ try{apiFetch('/api/boot_log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:ev})})}catch(e){}
 }
 async function bootLoad(){
  const c=$('count');if(c)c.textContent='正在载入图库…';
@@ -12535,6 +12605,7 @@ async function bootLoad(){
  BOOT_LOADING=false;
  bootLog('data: ready');
  render();applyStartFolder();
+ scheduleSearchWarm();
  loadImportIssue();
  let __painted=false;
  const __markPaint=()=>{if(__painted)return;__painted=true;bootLog('ui: first_paint')};
@@ -14812,7 +14883,7 @@ function openEditor(x){
  ED._availW=0; ED._availH=0;
  edRenderFilmStrip(); edSyncZoomUi();
  const tok=++ED.loadTok;
- fetch('/api/lens_profile/'+encodeURIComponent(x.id)).then(r=>r.json()).then(j=>{
+ apiFetch('/api/lens_profile/'+encodeURIComponent(x.id)).then(r=>r.json()).then(j=>{
   if(!ED.open||tok!==ED.loadTok)return;
   ED.lensLoading=false;
   if(j&&j.ok&&j.supported&&j.a!==undefined){ED.lens=j;ED.lensReason='';}
@@ -14922,7 +14993,7 @@ async function edSave(){
  btn.disabled=true; emBtnLabel('emSave','保存中…'); cancel.disabled=true; reset.disabled=true;
  const payload=edBuildPayload();
  try{
-  const resp=await fetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const resp=await apiFetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const j=await resp.json().catch(()=>null);
   if(!j||!j.ok)throw new Error((j&&j.error)||'保存失败');
   const id=ED.id;
@@ -14992,7 +15063,7 @@ async function reloadEditHistory(selectCurrent){
  if(!id)return;
  let j=null;
  try{
-  const r=await fetch('/api/edit_history/'+encodeURIComponent(id),{cache:'no-store'});
+  const r=await apiFetch('/api/edit_history/'+encodeURIComponent(id),{cache:'no-store'});
   j=await r.json();
  }catch(e){j=null}
  if(tok!==EH.tok||id!==EH.id)return;
@@ -15099,7 +15170,7 @@ async function ehRestore(){
  const id=EH.id,idx=(v.i!==undefined?v.i:EH.sel),tok=EH.tok;
  EH.busy=true;btn.disabled=true;btn.textContent='正在恢复…';
  try{
-  const r=await fetch('/api/edit_restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,index:idx})});
+  const r=await apiFetch('/api/edit_restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,index:idx})});
   const j=await r.json().catch(()=>null);
   if(!j||!j.ok)throw new Error((j&&j.error)||'恢复失败');
   toast('已恢复到「'+(v.label||('版本 '+(EH.sel+1)))+'」');
@@ -15215,7 +15286,7 @@ async function doExportNow(){
   }else{
    url='/api/export_batch'; body={ids:EXPORT.ids,opts:opts}; fallback='PhotoWall-导出.zip';
   }
-  const resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const resp=await apiFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!resp.ok){
    let j=null; try{j=await resp.json()}catch(e){}
    throw new Error((j&&j.error)||('导出失败（HTTP '+resp.status+'）'));
@@ -15275,7 +15346,7 @@ async function edBatchPasteEdit(){
  if(!(await edConfirm('把复制的调整参数同步到所选 '+ids.length+' 张照片？\n会覆盖它们现有的光色 / HSL / 色彩分级 / 曲线 / 局部蒙版与修复点；不改裁剪、旋转和透视。',{title:'同步调整参数',okText:'确定同步'})))return;
  toast('正在同步 '+ids.length+' 张照片…');
  try{
-  const resp=await fetch('/api/edit_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids,edit:p})});
+  const resp=await apiFetch('/api/edit_sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids,edit:p})});
   const j=await resp.json().catch(()=>null);
   if(!j||!j.ok)throw new Error((j&&j.error)||'同步失败');
   const done=j.done||0, failed=j.failed||[];
@@ -15294,7 +15365,7 @@ async function copyExportToClipboard(){
  try{
   if(!navigator.clipboard||typeof ClipboardItem==='undefined')throw new Error('当前环境不支持图片剪贴板，请改用「导出」');
   const body={id:EXPORT.ids[0],opts:opts}; if(EXPORT.edit)body.edit=EXPORT.edit;
-  const resp=await fetch('/api/export_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const resp=await apiFetch('/api/export_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!resp.ok){let j=null;try{j=await resp.json()}catch(e){} throw new Error((j&&j.error)||('生成失败（HTTP '+resp.status+'）'));}
   const blob=await resp.blob();
   const png=new Blob([await blob.arrayBuffer()],{type:'image/png'});
