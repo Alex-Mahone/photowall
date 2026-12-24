@@ -2135,12 +2135,12 @@ body.emdrag *{cursor:col-resize!important}
 .em-pnav svg,.em-pexpand svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
 .em-preset-group.open .em-pexpand svg{transform:rotate(180deg)}
 /* 每组默认只占一行，3 张刚好铺满当前宽度，多出来的横向滚动；点展开箭头临时换成多行全显 */
-.em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:86px;grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
+.em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:var(--em-preset-w,86px);grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
 .em-preset-grid::-webkit-scrollbar{height:4px}
 .em-preset-grid::-webkit-scrollbar-track{background:transparent}
 .em-preset-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
 .em-preset-grid:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.38)}
-.em-preset-group.open .em-preset-grid{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));grid-auto-columns:auto;grid-template-rows:none;overflow:visible;padding:2px 1px 3px}
+.em-preset-group.open .em-preset-grid{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(var(--em-preset-min,68px),1fr));grid-auto-columns:auto;grid-template-rows:none;overflow:visible;padding:2px 1px 3px}
 .em-preset-group.open .em-preset-grid::-webkit-scrollbar{display:none}
 .em-preset{position:relative;display:block;width:auto;min-width:0;height:auto;aspect-ratio:1/1;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
@@ -2989,6 +2989,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="dv-row" title="编辑器右侧调整项（曝光、对比度等）之间的上下间距"><span class="dv-k">行距 <b id="devEmRowGapVal">8px</b></span><input type="range" id="devEmRowGap" min="2" max="18" step="1" value="8"></div>
     <div class="dv-row" title="编辑器右侧各分组（基础 / 色彩 / 细节等）之间的间距"><span class="dv-k">分组间距 <b id="devEmSecGapVal">16px</b></span><input type="range" id="devEmSecGap" min="6" max="32" step="1" value="16"></div>
     <div class="dv-row" title="编辑器右侧分节标题下的光效线长度（占面板宽度的百分比，可超过100%延伸到面板边缘），居中向两端延伸"><span class="dv-k">光效线长度 <b id="devEmLineLenVal">100%</b></span><input type="range" id="devEmLineLen" min="20" max="140" step="1" value="100"></div>
+    <div class="dv-row" title="编辑器预设面板里每张方形预览图的大小（px）；默认 86px 一行显示 3 张，面板拉宽多显示不拉伸"><span class="dv-k">预设图大小 <b id="devEmPresetSizeVal">86px</b></span><input type="range" id="devEmPresetSize" min="48" max="140" step="1" value="86"></div>
     <div class="dv-row" title="打开编辑器时，底部显示当前目录照片的缩略图选择条"><span class="dv-k">底部选择条 <b id="devEmFilmVal">开</b></span><label class="switch"><input type="checkbox" id="devEmFilm" checked><span class="slider"></span></label></div>
 
     <div class="dv-sec">二级相册抽屉</div>
@@ -3805,12 +3806,12 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -4277,13 +4278,17 @@ function applySettings(){
  const erg=Math.max(2,Math.min(18,settings.emRowGap==null?8:+settings.emRowGap||8));
  const esg=Math.max(6,Math.min(32,settings.emSecGap==null?16:+settings.emSecGap||16));
  const ell=Math.max(20,Math.min(140,Math.round(settings.emLineLen==null?100:+settings.emLineLen||100)));
+ const eps=Math.max(48,Math.min(140,Math.round(settings.emPresetSize==null?86:+settings.emPresetSize||86)));
  document.documentElement.style.setProperty('--em-row-gap',erg+'px');
  document.documentElement.style.setProperty('--em-sec-gap',esg+'px');
  document.documentElement.style.setProperty('--em-line-len',ell+'%');
+ document.documentElement.style.setProperty('--em-preset-w',eps+'px');
+ document.documentElement.style.setProperty('--em-preset-min',Math.max(44,eps-18)+'px');
  if($('devEmRowGap')){
   $('devEmRowGap').value=erg;$('devEmRowGapVal').textContent=erg+'px';
   $('devEmSecGap').value=esg;$('devEmSecGapVal').textContent=esg+'px';
   $('devEmLineLen').value=ell;$('devEmLineLenVal').textContent=ell+'%';
+  $('devEmPresetSize').value=eps;$('devEmPresetSizeVal').textContent=eps+'px';
  }
  /* 筛选菜单（大小/格式/设备）中间那段留白：名字与右侧张数之间的距离，只喂一个变量 */
  const pg=Math.max(0,Math.min(60,settings.selPopGap==null?35:+settings.selPopGap||0));
@@ -11138,6 +11143,7 @@ $('devSelPopGap').oninput=e=>{settings.selPopGap=+e.target.value;saveSettings();
 $('devEmRowGap').oninput=e=>{settings.emRowGap=+e.target.value;saveSettings();applySettings()};
 $('devEmSecGap').oninput=e=>{settings.emSecGap=+e.target.value;saveSettings();applySettings()};
 $('devEmLineLen').oninput=e=>{settings.emLineLen=+e.target.value;saveSettings();applySettings()};
+$('devEmPresetSize').oninput=e=>{settings.emPresetSize=+e.target.value;saveSettings();applySettings()};
 /* 主题色：取色器直接改、预设点一下改、「跟随主题」清空回浅蓝/亮蓝 */
 $('devAccent').oninput=e=>{settings.accent=e.target.value;saveSettings();applySettings()};
 $('devAccentReset').onclick=()=>{settings.accent='';saveSettings();applySettings()};
@@ -12688,6 +12694,12 @@ function edSyncPresetArrowsAll(){
  const root=$('emPresets'); if(!root)return;
  root.querySelectorAll('.em-preset-group').forEach(edSyncPresetArrows);
 }
+function edSetPresetThumb(pv,u){
+ if(!pv)return;
+ pv.style.backgroundImage=u?'url("'+u+'")':'';
+ /* 模板里用 background 简写铺了渐变，直接改 backgroundImage 会把简写重排成缺省 background-size:auto，必须显式补回 cover/center */
+ pv.style.backgroundSize='cover'; pv.style.backgroundPosition='center'; pv.style.backgroundRepeat='no-repeat';
+}
 function edRenderPresetPanel(){
  const root=$('emPresets'); if(!root)return;
  const custom=edLoadCustomPresets();
@@ -12714,7 +12726,7 @@ function edRenderPresetPanel(){
   grid.addEventListener('scroll',()=>edSyncPresetArrows(g),{passive:true});
  });
  if(ED.presetThumbs){
-  root.querySelectorAll('[data-preset]').forEach(b=>{const u=ED.presetThumbs[b.dataset.preset],pv=b.querySelector('.pv');if(u&&pv)pv.style.backgroundImage='url("'+u+'")';});
+  root.querySelectorAll('[data-preset]').forEach(b=>{const u=ED.presetThumbs[b.dataset.preset],pv=b.querySelector('.pv');if(u)edSetPresetThumb(pv,u);});
  }
  edSyncPresetButtons(); edSyncPresetToolState();
  requestAnimationFrame(edSyncPresetArrowsAll);
@@ -12746,7 +12758,7 @@ function edRefreshPresetThumbs(){
  ED.presetThumbs=thumbs;
  document.querySelectorAll('#emPresets [data-preset]').forEach(b=>{
   const u=thumbs[b.dataset.preset], pv=b.querySelector('.pv');
-  if(u&&pv)pv.style.backgroundImage='url("'+u+'")';
+  if(u)edSetPresetThumb(pv,u);
  });
 }
 function edSchedulePresetThumbs(delay){

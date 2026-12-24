@@ -8,6 +8,12 @@
 
 > v1.4.0 已打标签归档并发布，之后的改动都算这一版。
 
+### 修复预设缩略图显示偏左上；预设图大小加入开发者自定义
+
+- 修：预设卡片内联 `style="background:渐变"` 后脚本只改 `backgroundImage` 时，浏览器把内联简写重排成 `background: url(...)` 并重置 `background-size:auto`，172×172 缩略图按原始尺寸贴在 86×86 卡片里只露出左上角，看起来「取景不是照片中心」。新增 `edSetPresetThumb(pv,u)`，设置缩略图时同时显式写入 `background-size:cover / background-position:center / background-repeat:no-repeat`；修复后卡片显示整张中心方形缩略图，原图中心裁切结果与缩略图一致。
+- 新：开发者面板「编辑器」分组新增「预设图大小」滑杆（`settings.emPresetSize`，48–140px，默认 86px），写 CSS 变量 `--em-preset-w` 与 `--em-preset-min`（展开最小列宽为设定值 − 18px、下限 44px）；单行与展开网格都跟随，改完立即生效并写入设置/自定义默认/重置默认。
+- 验证：无头实测默认卡片 86×86px、一行完整 3 张、`background-size:cover`；滑杆调到 120px 后卡片 120×120px、一行 2 张，调回 86px 恢复 3 张；预设面板截图缩略图恢复照片中心取景；check_all --strict 5/5。
+
 ### 光效线长度上限放宽到 140%
 
 - 改：开发者面板「光效线长度」滑杆上限由 100% 放宽到 140%，设置读取/应用时的钳制范围同步改为 20%–140%；超过 100% 的部分向两侧延伸到编辑面板边缘并裁切，同时给 `.em-pane` 明确加 `overflow-x:hidden`，避免出现横向滚动条。
