@@ -2679,7 +2679,7 @@ body.emdrag *{cursor:col-resize!important}
     </section>
     <section class="em-toolsec" data-toolsec="persp" style="display:none">
      <div class="em-sectlbl">引导线透视</div>
-     <div class="em-actions"><button type="button" class="em-chip em-lensbtn" id="emPerspBtn" title="画引导线校正仰拍/俯拍透视">引导线校正</button><button type="button" class="em-zero" id="emPerspClear" style="visibility:hidden" title="清除透视引导线">清除</button></div>
+     <div class="em-actions"><button type="button" class="em-chip em-lensbtn" id="emPerspBtn" title="画引导线校正仰拍/俯拍透视">引导线校正</button><button type="button" class="em-zero" id="emPerspClear" style="display:none" title="清除透视引导线">清除</button></div>
      <div class="em-hint" id="emPerspInfo"></div>
      <div class="em-hint">在照片上拖画 2 条竖线或 2 条横线，再点「完成」应用；Esc 取消。</div>
     </section>
@@ -14676,8 +14676,7 @@ function edSyncControls(){
  }
  if(pc){
   const show=!!(ED.persp||ED.plines.length);
-  pc.style.visibility=show?'visible':'hidden';
-  pc.style.pointerEvents=show?'auto':'none';
+  pc.style.display=show?'':'none';
  }
  if(pi){
   if(ED.pmode){
