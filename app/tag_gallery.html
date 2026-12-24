@@ -11531,7 +11531,7 @@ function renderRail(){
  const railH=railTrackH();
  const dayMode=TL_MODE==='d';
  rail.classList.toggle('tl-day',dayMode);
- const MIN_GAP=20;
+ const MIN_GAP=20,PADH=16;
  let prevPx=-1e9;
  TL_TICKS.forEach(p=>{
   const d=document.createElement('div');
@@ -11539,7 +11539,8 @@ function renderRail(){
   d.textContent=p.label;
   d.dataset.k=p.key;
   d.dataset.y=p.y;
-  const px=Math.max(0,Math.min(railH,p.y/H*railH));
+  /* 上下各留 16px：首个刻度不再贴在工具栏下沿/顶到窗口边，末尾刻度也不贴底 */
+  const px=Math.max(PADH,Math.min(railH-PADH,p.y/H*railH));
   const keep=(px-prevPx)>=MIN_GAP;      /* 和上一个「已显示」的刻度不够 20px，就不显示它 */
   p._px=px;
   p._show=keep;
