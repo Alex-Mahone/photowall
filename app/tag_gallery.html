@@ -2114,8 +2114,7 @@ body.emdrag *{cursor:col-resize!important}
 .em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
-.em-preset-strength{display:none;align-items:center;gap:7px;margin:2px 0 6px}
-.em-preset-strength.show{display:flex}
+.em-preset-strength{display:flex;align-items:center;gap:7px;margin:2px 0 6px}
 .em-preset-strength .em-ps-lbl{flex:none;font-size:10.5px;color:#9096a4}
 .em-preset-strength input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:14px;background:transparent;cursor:pointer;margin:0}
 .em-preset-strength input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.18)}
@@ -12782,9 +12781,8 @@ function edSyncPresetButtons(){
 function edSyncPresetToolState(){
  const d=$('emPresetDel');
  if(d){const on=String(ED.preset||'').startsWith('u:'); d.disabled=!on; d.style.opacity=on?'1':'.45'; d.style.cursor=on?'pointer':'not-allowed';}
- const row=$('emPresetStrengthRow'), on=!!ED.preset;
- if(row)row.classList.toggle('show',on);
- if(on&&$('emPresetStrength')){
+ /* 预设强度条始终显示，选中/取消预设时面板高度保持不变 */
+ if($('emPresetStrength')){
   const v=Math.max(0,Math.min(100,Math.round(ED.presetStrength==null?100:+ED.presetStrength)));
   $('emPresetStrength').value=v; $('emPresetStrengthVal').textContent=v+'%';
  }

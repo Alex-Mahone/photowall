@@ -8,6 +8,11 @@
 
 > v1.4.0 已打标签归档并发布，之后的改动都算这一版。
 
+### 预设强度条始终显示，选中预设时面板高度不再跳动
+
+- 改：`.em-preset-strength` 由默认 `display:none` 改为始终 `display:flex`，`edSyncPresetToolState()` 不再按是否选中预设切换 `.show`；强度数值始终同步显示（默认 100%）。
+- 验证：无头实测未选预设 / 选中「鲜明」/ 清除预设三种状态下强度条均显示、高 16px，预设区高度始终 533px 不变；check_all --strict 5/5。
+
 ### 修复预设缩略图显示偏左上；预设图大小加入开发者自定义
 
 - 修：预设卡片内联 `style="background:渐变"` 后脚本只改 `backgroundImage` 时，浏览器把内联简写重排成 `background: url(...)` 并重置 `background-size:auto`，172×172 缩略图按原始尺寸贴在 86×86 卡片里只露出左上角，看起来「取景不是照片中心」。新增 `edSetPresetThumb(pv,u)`，设置缩略图时同时显式写入 `background-size:cover / background-position:center / background-repeat:no-repeat`；修复后卡片显示整张中心方形缩略图，原图中心裁切结果与缩略图一致。
