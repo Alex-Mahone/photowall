@@ -1038,6 +1038,8 @@ html.tag-plain #taglist .tagx:hover{color:var(--accent);filter:none}
 .starpick span{cursor:pointer;font-size:0;line-height:0;color:var(--border)}
 .starpick svg{width:16px;height:16px;display:block}
 .starpick svg path{fill:none;stroke:var(--border);stroke-width:1.4;stroke-linejoin:miter;stroke-miterlimit:2}
+/* 暗色模式空星描边：--border(#3a3a3a) 在卡片底 #2b2b2b 上几乎看不见，单独提亮一档 */
+:root[data-theme="dark"] .starpick svg:not(.on):not(.pv):not(.pv-gray) path{stroke:#757575}
 .starpick svg.on path{fill:#f59e0b;stroke:none}
 /* 评分悬停预览：移到第 N 颗，前 N 颗变黄（跟点击后的颜色一致，鼠标停下就能看出会打成几星），
    第 N 颗之后仍是灰——灰实心，看得清"这些不会被打分"。移开清掉就恢复真实评分。 */
