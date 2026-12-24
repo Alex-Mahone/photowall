@@ -2119,9 +2119,14 @@ body.emdrag *{cursor:col-resize!important}
 .em-preset-strength input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-3.5px;border-radius:50%;background:#fff;border:1.5px solid var(--accent,#3aa8ff)}
 .em-preset-strength output{flex:none;min-width:34px;text-align:right;font-size:10.5px;color:#c4c8d2;font-variant-numeric:tabular-nums}
 .em-presets{display:block;margin:2px 0 4px}
-.em-preset-group{margin-bottom:6px}
-.em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:6px 1px 4px}
-.em-preset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible;padding:1px 1px 2px}
+.em-preset-group{margin-bottom:4px}
+.em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:4px 1px 3px}
+/* 每组只占一行，4 张刚好铺满当前宽度，多出来的横向滚动 */
+.em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 15px)/4 - 4px);grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
+.em-preset-grid::-webkit-scrollbar{height:4px}
+.em-preset-grid::-webkit-scrollbar-track{background:transparent}
+.em-preset-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
+.em-preset-grid:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.38)}
 .em-preset{position:relative;display:block;width:auto;min-width:0;height:54px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
 .em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
@@ -12667,7 +12672,16 @@ function edSchedulePresetThumbs(delay){
  ED._thumbTimer=setTimeout(()=>{ED._thumbTimer=0;edRefreshPresetThumbs();},delay||180);
 }
 function edSyncPresetButtons(){
- document.querySelectorAll('#emPresets [data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===ED.preset));
+ document.querySelectorAll('#emPresets [data-preset]').forEach(b=>{
+  const on=b.dataset.preset===ED.preset;
+  b.classList.toggle('on',on);
+  if(!on)return;
+  /* 选中项被横向滚出视野时拉回来：多长出一行的预设组也能看见当前选中 */
+  const grid=b.closest('.em-preset-grid'); if(!grid||!grid.clientWidth)return;
+  const gr=grid.getBoundingClientRect(), br=b.getBoundingClientRect();
+  if(br.left<gr.left) grid.scrollLeft=Math.max(0,grid.scrollLeft-(gr.left-br.left)-4);
+  else if(br.right>gr.right) grid.scrollLeft+=br.right-gr.right+4;
+ });
 }
 function edSyncPresetToolState(){
  const d=$('emPresetDel');
@@ -15309,7 +15323,21 @@ async function copyExportToClipboard(){
   const col=edPrefGet('pw.em.presetOpen','0')==='0';
   edPrefSet('pw.em.presetOpen',col?'1':'0');
   edSyncPresetCollapse();
+  if(col)edSyncPresetButtons();
  });
+ /* 预设组横向滚动：滚轮上下滚转成横向（触控板横滑/Shift+滚轮直接用原生 deltaX），
+    已经滚到两端后不再拦截，竖直滚动继续交给右侧面板 */
+ (function(){
+  const root=$('emPresets'); if(!root)return;
+  root.addEventListener('wheel',e=>{
+   const grid=e.target.closest('.em-preset-grid'); if(!grid)return;
+   if(Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+   const max=grid.scrollWidth-grid.clientWidth; if(max<=1)return;
+   const before=grid.scrollLeft;
+   grid.scrollLeft=before+e.deltaY;
+   if(grid.scrollLeft!==before)e.preventDefault();
+  },{passive:false});
+ })();
  document.querySelectorAll('#emAdjustPane .em-adjhead').forEach(b=>{
   b.addEventListener('click',()=>{
    const k=b.dataset.adj; if(!k)return;
