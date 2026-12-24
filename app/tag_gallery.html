@@ -1900,7 +1900,7 @@ body.trashview #reviewBar{display:none!important}
 .tl-yr.on{color:var(--fg);font-weight:600}
 /* 挤不下（和上一个年份不足 20px）的年份直接不显示，保证数字之间永远留得开 */
 .tl-yr.hid{display:none}
-/* 日刻度最多一个月 31 天，按最小间距顺次挪开后都要显示，行高收紧一点省出空间 */
+/* 日刻度用更轻的行高，同样按 20px 最小间距筛选，过密的日期不显示 */
 #tlRail.tl-day .tl-yr{padding:1px 0}
 /* 小横条压到某个年份上时，那个数字先让位（照片应用也是这样，位置被把手占住就不显示年份了） */
 .tl-yr.off{opacity:0;pointer-events:none}
@@ -11525,36 +11525,23 @@ function renderRail(){
  TL_TICKS=tk.ticks;
  TL_YEARS=TL_TICKS;
  const frag=document.createDocumentFragment();
- /* 刻度按内容比例落位。年/月级挤不下（和上一个差了不足 20px）就隐藏，避免叠字。
-    日模式一个月最多 31 天，改为把刻度按最小间距顺次挪开、让每个有照片的日子都能点到；
-    只有窗口极矮、连最小间距都放不下时才退回旧的跳过规则。 */
+ /* 刻度一律按内容真实比例落位。和上一个「已显示」的刻度不足最小间距（20px）
+    就隐藏这个刻度，不往下顶、也不压缩间距——日刻度同样遵守，宁可少显示几个
+    日期数字，也不让日期挤成一排；被隐藏的日期仍可通过悬停气泡和点击右缘定位。 */
  railSyncGeom();
  const railH=railTrackH();
  const dayMode=TL_MODE==='d';
  rail.classList.toggle('tl-day',dayMode);
- const n=TL_TICKS.length;
- const MIN_GAP=20,PADH=7;
- const avail=Math.max(0,railH-2*PADH);
- const gapDay=(dayMode&&n>1)?Math.min(MIN_GAP,avail/(n-1)):MIN_GAP;
- const relax=dayMode&&n>1&&gapDay>=11;
- let ys=null;
- if(relax){
-  ys=TL_TICKS.map(p=>Math.max(PADH,Math.min(railH-PADH,p.y/H*railH)));
-  for(let i=1;i<n;i++){if(ys[i]<ys[i-1]+gapDay)ys[i]=ys[i-1]+gapDay}
-  if(ys[n-1]>railH-PADH){
-   for(let i=n-2;i>=0;i--){if(ys[i]>ys[i+1]-gapDay)ys[i]=ys[i+1]-gapDay}
-   if(ys[0]<PADH){const step=avail/(n-1);for(let i=0;i<n;i++)ys[i]=PADH+i*step}
-  }
- }
+ const MIN_GAP=20;
  let prevPx=-1e9;
- TL_TICKS.forEach((p,i)=>{
+ TL_TICKS.forEach(p=>{
   const d=document.createElement('div');
   d.className='tl-yr';
   d.textContent=p.label;
   d.dataset.k=p.key;
   d.dataset.y=p.y;
-  const px=relax?ys[i]:Math.max(0,Math.min(railH,p.y/H*railH));
-  const keep=relax?true:((px-prevPx)>=MIN_GAP);      /* 和上一个「已显示」的刻度不够 20px，就不显示它 */
+  const px=Math.max(0,Math.min(railH,p.y/H*railH));
+  const keep=(px-prevPx)>=MIN_GAP;      /* 和上一个「已显示」的刻度不够 20px，就不显示它 */
   p._px=px;
   p._show=keep;
   if(keep)prevPx=px;
@@ -11572,8 +11559,7 @@ function renderRail(){
  TL_CUR_YEAR='';
  syncRailNow();
 }
-/* 鼠标正好压在某个露出来的刻度上：返回这个刻度，跳转用它真实的日期位置，
-   而不是屏幕线性换算的内容位置（日刻度密集时会被顺次挪开一点） */
+/* 鼠标正好压在某个露出来的刻度上：返回这个刻度，跳转用它真实的日期位置 */
 function railTickAtRailPx(px){
  let best=null,bd=8.5;
  for(const t of TL_TICKS){
