@@ -2116,14 +2116,10 @@ body.emdrag *{cursor:col-resize!important}
 .em-num:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1)}
 .em-num:focus{background:#111214;border-color:#3aa8ff;color:#fff}
 .em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
-/* 影调面板：标签与数值占一行两端对齐，滑杆单独占下一行铺满整个行宽。
-   这样所有滑杆长度统一，短数值右边也不会留出一块空白。 */
-#emToneSliders .em-trow:has(> input[type=range]){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label value" "slider slider";column-gap:6px;row-gap:2px}
-#emToneSliders .em-trow:has(> input[type=range]) .em-tl{grid-area:label;width:auto}
-#emToneSliders .em-trow:has(> input[type=range]) .em-vwrap{grid-area:value;width:auto;justify-self:end}
-#emToneSliders .em-trow:has(> input[type=range]) input[type=range]{grid-area:slider;width:100%}
-#emToneSliders .em-vwrap{width:auto}
-#emToneSliders .em-num{field-sizing:content;width:auto;min-width:16px;padding:0 2px}
+/* 影调面板单行：滑杆等长，右侧数值固定窄列居中（足够容纳 -2.00），不留大块空白 */
+#emToneSliders .em-trow{gap:4px}
+#emToneSliders .em-vwrap{width:29px}
+#emToneSliders .em-num{width:29px;min-width:0;padding:0 1px;text-align:center}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
 .em-preset-strength{display:flex;align-items:center;gap:7px;margin:2px 0 6px}
@@ -12667,9 +12663,14 @@ const EM_TONE_META=[
 function edToneFmt(k,v){
  const m=EM_TONE_META.find(x=>x.k===k); return m?m.fmt(v):String(v);
 }
+/* 曝光数值显示与其它项一致：整数不补小数（0 就是 0），非整数去掉末尾多余的 0 */
 function edToneNumStr(k,v){
  v=+v||0;
- return k==='exp'?v.toFixed(2):String(Math.round(v));
+ if(k==='exp'){
+  if(Number.isInteger(v))return String(v);
+  return String(Math.round(v*100)/100);
+ }
+ return String(Math.round(v));
 }
 const EM_CUSTOM_KEY='pw.em.customPresets';
 function edLoadCustomPresets(){try{const a=JSON.parse(localStorage.getItem(EM_CUSTOM_KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.id&&x.name):[]}catch(e){return []}}
