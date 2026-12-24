@@ -2120,13 +2120,22 @@ body.emdrag *{cursor:col-resize!important}
 .em-preset-strength output{flex:none;min-width:34px;text-align:right;font-size:10.5px;color:#c4c8d2;font-variant-numeric:tabular-nums}
 .em-presets{display:block;margin:2px 0 4px}
 .em-preset-group{margin-bottom:4px}
-.em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:4px 1px 3px}
-/* 每组只占一行，4 张刚好铺满当前宽度，多出来的横向滚动 */
+.em-preset-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 1px 3px;min-height:16px}
+.em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:0;flex:1;min-width:0;line-height:16px}
+.em-preset-ctl{display:flex;align-items:center;gap:1px;flex:none}
+.em-pnav,.em-pexpand{display:none;align-items:center;justify-content:center;width:18px;height:16px;min-width:0;padding:0;margin:0;border:0;border-radius:4px;background:transparent;color:#8f95a3;cursor:pointer;line-height:1;transition:background .12s,color .12s}
+.em-pnav.show,.em-pexpand.show{display:inline-flex}
+.em-pnav:hover,.em-pexpand:hover{background:rgba(255,255,255,.1);color:#f1f3f7}
+.em-pnav svg,.em-pexpand svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
+.em-preset-group.open .em-pexpand svg{transform:rotate(180deg)}
+/* 每组默认只占一行，4 张刚好铺满当前宽度，多出来的横向滚动；点展开箭头临时换成多行全显 */
 .em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 15px)/4 - 4px);grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
 .em-preset-grid::-webkit-scrollbar{height:4px}
 .em-preset-grid::-webkit-scrollbar-track{background:transparent}
 .em-preset-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
 .em-preset-grid:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.38)}
+.em-preset-group.open .em-preset-grid{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-columns:auto;grid-template-rows:none;overflow:visible;padding:2px 1px 3px}
+.em-preset-group.open .em-preset-grid::-webkit-scrollbar{display:none}
 .em-preset{position:relative;display:block;width:auto;min-width:0;height:54px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
 .em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
@@ -12611,26 +12620,63 @@ function edSaveCustomPresets(a){try{localStorage.setItem(EM_CUSTOM_KEY,JSON.stri
 function edAllPresets(){
  return EM_PRESETS.concat(edLoadCustomPresets().map(p=>({id:'u:'+p.id,cat:'user',name:p.name,short:p.short||p.name,sw:p.sw||'linear-gradient(135deg,#50657a,#d8c3a5)',tone:p.tone||{},curves:p.curves||{},hsl:p.hsl||null,grade:p.grade||null})));
 }
+function emPresetCtlHtml(){
+ return '<div class="em-preset-ctl">'
+  +'<button type="button" class="em-pnav" data-dir="-1" title="向左滑动" aria-label="向左滑动"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg></button>'
+  +'<button type="button" class="em-pnav" data-dir="1" title="向右滑动" aria-label="向右滑动"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5 11 8l-4.5 4.5"/></svg></button>'
+  +'<button type="button" class="em-pexpand" title="展开全部" aria-label="展开全部" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button>'
+  +'</div>';
+}
+/* 组头小箭头按需显隐：左右箭头只在对应方向还有内容时出现；展开箭头只在整行放不下时出现 */
+function edSyncPresetArrows(group){
+ if(!group)return;
+ const grid=group.querySelector('.em-preset-grid'); if(!grid)return;
+ const l=group.querySelector('.em-pnav[data-dir="-1"]'),r=group.querySelector('.em-pnav[data-dir="1"]'),ex=group.querySelector('.em-pexpand');
+ const open=group.classList.contains('open');
+ const max=Math.max(0,grid.scrollWidth-grid.clientWidth);
+ if(ex){
+  const need=open||max>1;
+  ex.classList.toggle('show',need);
+  const t=open?'收起为一行':'展开全部';
+  ex.title=t; ex.setAttribute('aria-label',t); ex.setAttribute('aria-expanded',open?'true':'false');
+ }
+ if(l)l.classList.toggle('show',!open&&max>1&&grid.scrollLeft>1);
+ if(r)r.classList.toggle('show',!open&&max>1&&grid.scrollLeft<max-1);
+}
+function edSyncPresetArrowsAll(){
+ const root=$('emPresets'); if(!root)return;
+ root.querySelectorAll('.em-preset-group').forEach(edSyncPresetArrows);
+}
 function edRenderPresetPanel(){
  const root=$('emPresets'); if(!root)return;
  const custom=edLoadCustomPresets();
+ const groupHtml=(cat,items)=>'<div class="em-preset-group"><div class="em-preset-head"><div class="em-preset-cat">'+cat+'</div>'+emPresetCtlHtml()+'</div><div class="em-preset-grid">'+items+'</div></div>';
  let html=EM_PRESET_GROUPS.map(g=>{
   const list=EM_PRESETS.filter(p=>p.cat===g.id);
-  return '<div class="em-preset-group"><div class="em-preset-cat">'+g.name+'</div><div class="em-preset-grid">'+
-   list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+(p.cat==='iphone'?' · 按 iPhone 官方滤镜特征拟合':' · 参数按 GitHub peva3/EmulsionPresets (MIT) 原版 XMP 换算')+'"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join('')+
-   '</div></div>';
+  return groupHtml(g.name,list.map(p=>'<button type="button" class="em-preset" data-preset="'+p.id+'" title="'+p.name+(p.cat==='iphone'?' · 按 iPhone 官方滤镜特征拟合':' · 参数按 GitHub peva3/EmulsionPresets (MIT) 原版 XMP 换算')+'"><span class="pv" style="background:'+p.sw+'"></span><span class="pn">'+p.short+'</span></button>').join(''));
  }).join('');
  if(custom.length){
-  html+='<div class="em-preset-group"><div class="em-preset-cat">我的预设</div><div class="em-preset-grid">'+
-   custom.map(p=>'<button type="button" class="em-preset" data-preset="u:'+p.id+'" title="'+String(p.name).replace(/"/g,'&quot;')+'"><span class="pv" style="background:'+(p.sw||'linear-gradient(135deg,#50657a,#d8c3a5)')+'"></span><span class="pn">'+String(p.short||p.name).replace(/</g,'&lt;')+'</span></button>').join('')+
-   '</div></div>';
+  html+=groupHtml('我的预设',custom.map(p=>'<button type="button" class="em-preset" data-preset="u:'+p.id+'" title="'+String(p.name).replace(/"/g,'&quot;')+'"><span class="pv" style="background:'+(p.sw||'linear-gradient(135deg,#50657a,#d8c3a5)')+'"></span><span class="pn">'+String(p.short||p.name).replace(/</g,'&lt;')+'</span></button>').join(''));
  }
  root.innerHTML=html;
  root.querySelectorAll('[data-preset]').forEach(b=>{b.onclick=()=>edApplyPreset(b.dataset.preset)});
+ root.querySelectorAll('.em-preset-group').forEach(g=>{
+  const grid=g.querySelector('.em-preset-grid');
+  const step=dir=>grid.scrollBy({left:dir*Math.max(120,grid.clientWidth*.72),behavior:'smooth'});
+  g.querySelectorAll('.em-pnav').forEach(b=>{b.onclick=()=>step(+b.dataset.dir||1)});
+  const ex=g.querySelector('.em-pexpand');
+  if(ex)ex.onclick=()=>{
+   g.classList.toggle('open');
+   edSyncPresetArrows(g);
+   if(!g.classList.contains('open'))edSyncPresetButtons();
+  };
+  grid.addEventListener('scroll',()=>edSyncPresetArrows(g),{passive:true});
+ });
  if(ED.presetThumbs){
   root.querySelectorAll('[data-preset]').forEach(b=>{const u=ED.presetThumbs[b.dataset.preset],pv=b.querySelector('.pv');if(u&&pv)pv.style.backgroundImage='url("'+u+'")';});
  }
  edSyncPresetButtons(); edSyncPresetToolState();
+ requestAnimationFrame(edSyncPresetArrowsAll);
 }
 function edInitPresetPanel(){edRenderPresetPanel()}
 function edRefreshPresetThumbs(){
@@ -12681,6 +12727,7 @@ function edSyncPresetButtons(){
   const gr=grid.getBoundingClientRect(), br=b.getBoundingClientRect();
   if(br.left<gr.left) grid.scrollLeft=Math.max(0,grid.scrollLeft-(gr.left-br.left)-4);
   else if(br.right>gr.right) grid.scrollLeft+=br.right-gr.right+4;
+  edSyncPresetArrows(grid.closest('.em-preset-group'));
  });
 }
 function edSyncPresetToolState(){
@@ -15323,7 +15370,7 @@ async function copyExportToClipboard(){
   const col=edPrefGet('pw.em.presetOpen','0')==='0';
   edPrefSet('pw.em.presetOpen',col?'1':'0');
   edSyncPresetCollapse();
-  if(col)edSyncPresetButtons();
+  if(col){edSyncPresetButtons();requestAnimationFrame(edSyncPresetArrowsAll);}
  });
  /* 预设组横向滚动：滚轮上下滚转成横向（触控板横滑/Shift+滚轮直接用原生 deltaX），
     已经滚到两端后不再拦截，竖直滚动继续交给右侧面板 */
@@ -15335,8 +15382,13 @@ async function copyExportToClipboard(){
    const max=grid.scrollWidth-grid.clientWidth; if(max<=1)return;
    const before=grid.scrollLeft;
    grid.scrollLeft=before+e.deltaY;
-   if(grid.scrollLeft!==before)e.preventDefault();
+   if(grid.scrollLeft!==before){e.preventDefault();edSyncPresetArrows(grid.closest('.em-preset-group'));}
   },{passive:false});
+  /* 编辑器右侧面板可拖宽，宽度变了要重算每组是否还有横滑余量 */
+  if(window.ResizeObserver){
+   let raf=0;
+   new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(edSyncPresetArrowsAll)}).observe(root);
+  }
  })();
  document.querySelectorAll('#emAdjustPane .em-adjhead').forEach(b=>{
   b.addEventListener('click',()=>{
