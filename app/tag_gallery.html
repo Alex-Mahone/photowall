@@ -2134,18 +2134,18 @@ body.emdrag *{cursor:col-resize!important}
 .em-pnav:not(:disabled):hover,.em-pexpand:hover{background:rgba(255,255,255,.1);color:#f1f3f7}
 .em-pnav svg,.em-pexpand svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
 .em-preset-group.open .em-pexpand svg{transform:rotate(180deg)}
-/* 每组默认只占一行，4 张刚好铺满当前宽度，多出来的横向滚动；点展开箭头临时换成多行全显 */
-.em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:56px;grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
+/* 每组默认只占一行，3 张刚好铺满当前宽度，多出来的横向滚动；点展开箭头临时换成多行全显 */
+.em-preset-grid{display:grid;grid-auto-flow:column;grid-auto-columns:86px;grid-template-rows:1fr;gap:5px;overflow-x:auto;overflow-y:hidden;padding:2px 1px 3px;overscroll-behavior-x:contain}
 .em-preset-grid::-webkit-scrollbar{height:4px}
 .em-preset-grid::-webkit-scrollbar-track{background:transparent}
 .em-preset-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:2px}
 .em-preset-grid:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.38)}
-.em-preset-group.open .em-preset-grid{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));grid-auto-columns:auto;grid-template-rows:none;overflow:visible;padding:2px 1px 3px}
+.em-preset-group.open .em-preset-grid{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));grid-auto-columns:auto;grid-template-rows:none;overflow:visible;padding:2px 1px 3px}
 .em-preset-group.open .em-preset-grid::-webkit-scrollbar{display:none}
 .em-preset{position:relative;display:block;width:auto;min-width:0;height:54px;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#111214;color:#f1f3f7;font:inherit;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s}
 .em-preset:hover{border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
 .em-preset.on{border-color:#3aa8ff;box-shadow:0 0 0 1px #3aa8ff}
-.em-preset .pv{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+.em-preset .pv{position:absolute;inset:0;background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#111214}
 .em-preset .pn{position:absolute;left:0;right:0;bottom:0;height:17px;line-height:17px;padding:0 5px;font-size:9.5px;color:#f5f6f9;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.28));text-shadow:0 1px 2px rgba(0,0,0,.95);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .em-preset.on .pn{background:linear-gradient(to top,rgba(26,92,148,.96),rgba(26,92,148,.58))}
 .em-preset-src{font-size:9.5px;line-height:1.35;margin:0 0 4px;color:#7b8090}
@@ -12722,17 +12722,13 @@ function edRenderPresetPanel(){
 function edInitPresetPanel(){edRenderPresetPanel()}
 function edRefreshPresetThumbs(){
  if(!ED.open||!ED.baseCanvas||!ED.baseCanvas.width||!ED.baseCanvas.height)return;
- const base=ED.baseCanvas, TW=172, TH=100;
+ const base=ED.baseCanvas, TW=172, TH=108;
  const tmp=document.createElement('canvas'); tmp.width=TW; tmp.height=TH;
  const tctx=tmp.getContext('2d',{willReadFrequently:true});
- const tr=TW/TH;
- const cp=ED.crop||{x:0,y:0,w:1,h:1};
- const rx=Math.max(0,Math.min(base.width-1,Math.round(base.width*Math.max(0,Math.min(1,+cp.x||0)))));
- const ry=Math.max(0,Math.min(base.height-1,Math.round(base.height*Math.max(0,Math.min(1,+cp.y||0)))));
- const rw=Math.max(1,Math.min(base.width-rx,Math.round(base.width*Math.max(1e-4,Math.min(1,+cp.w||1)))));
- const rh=Math.max(1,Math.min(base.height-ry,Math.round(base.height*Math.max(1e-4,Math.min(1,+cp.h||1)))));
- let sx=rx,sy=ry,sw=rw,sh=rh;
- if(rw/rh>tr){sw=Math.max(1,Math.round(rh*tr));sx=rx+Math.round((rw-sw)/2);}else if(rw/rh<tr){sh=Math.max(1,Math.round(rw/tr));sy=ry+Math.round((rh-sh)/2);}
+ /* 缩略图显示整张画面的缩小版：等比完整放进画框，不再按裁剪框或卡片比例二次裁切 */
+ const fit=Math.min(TW/base.width,TH/base.height);
+ const dw=Math.max(1,Math.round(base.width*fit)), dh=Math.max(1,Math.round(base.height*fit));
+ const dx=Math.floor((TW-dw)/2), dy=Math.floor((TH-dh)/2);
  const old={tone:ED.tone,curves:ED.curves,hsl:ED.hsl,grade:ED.grade,masks:ED.masks,spots:ED.spots,preset:ED.preset};
  const thumbs={};
  try{
@@ -12741,7 +12737,8 @@ function edRefreshPresetThumbs(){
    ED.curves=emCurveClone(p.curves||emCurveDefault());
    ED.hsl=edHslNorm(p.hsl); ED.grade=edGradeNorm(p.grade);
    ED.masks=[]; ED.spots=[];
-   tctx.clearRect(0,0,TW,TH); tctx.drawImage(base,sx,sy,sw,sh,0,0,TW,TH);
+   tctx.clearRect(0,0,TW,TH); tctx.fillStyle='#111214'; tctx.fillRect(0,0,TW,TH);
+   tctx.drawImage(base,0,0,base.width,base.height,dx,dy,dw,dh);
    edApplyLook(tmp,{noHist:true});
    thumbs[p.id]=tmp.toDataURL('image/jpeg',0.78);
   }
