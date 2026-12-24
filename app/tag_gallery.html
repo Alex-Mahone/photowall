@@ -11501,10 +11501,9 @@ function railTicksNow(){
  /* 只有一个月：按日排 */
  const days=TL_DAYS||[];
  if(days.length>1){
-  const y0=ms.length?tlYearOf(ms[0].label):'';
   return {mode:'d',ticks:days.map(p=>{
    const s=String(p.label);
-   return {key:s,label:s.replace(/^\d{1,2}月/,'')||s,full:(y0?y0+'年':'')+s,y:p.y,count:p.count||0};
+   return {key:s,label:s.replace(/^\d{1,2}月/,'')||s,full:s,y:p.y,count:p.count||0};
   })};
  }
  return {mode:'m',ticks:ms.map(monTick)};
