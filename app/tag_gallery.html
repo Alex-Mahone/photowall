@@ -8965,10 +8965,10 @@ function fitScale(){
  return Math.min(cw/(rotOdd()?ih:iw),ch/(rotOdd()?iw:ih));
 }
 /* 按 s（每图片像素的屏幕像素）把盒子和图摆好，返回视觉尺寸 */
-/* 缩放条：固定 20%–200% 的绝对值（100% = 原尺寸 1:1），跟右侧「适应/1:1」两档互不影响。
-   轨道用对数刻度（20→200 正好一个数量级）：滑块走 1/10 轨道 ≈ 乘 1.26，低倍区更细腻。
-   视图当前比例落在 20–200 之外（比如大图适应只有 14%）时，滑块贴边，但百分比照实显示。 */
-const ZMIN=0.2,ZMAX=2.0,ZTOTAL=1000;
+/* 缩放条：固定 5%–200% 的绝对值（100% = 原尺寸 1:1），跟右侧「适应/1:1」两档互不影响。
+   轨道用对数刻度（5→200 共 40 倍）：滑块低倍区更细腻，可继续缩到比适应窗口更小。
+   视图当前比例落在 5–200 之外时，滑块贴边，但百分比照实显示。 */
+const ZMIN=0.05,ZMAX=2.0,ZTOTAL=1000;
 function scaleToT(s){const q=Math.max(ZMIN,Math.min(ZMAX,s));return Math.round(Math.log(q/ZMIN)/Math.log(ZMAX/ZMIN)*ZTOTAL)}
 function tToScale(v){return ZMIN*Math.pow(ZMAX/ZMIN,Math.max(0,Math.min(ZTOTAL,v))/ZTOTAL)}
 function syncZoomUI(){
@@ -9114,7 +9114,7 @@ $('lbmain').addEventListener('wheel',e=>{
  /* 顶到上下限也要吃掉这次滚轮：原来 return 在 preventDefault 之前，
     浏览器就把溢出的图整体上下滚一下——看着像「滚轮变成平移照片」 */
  e.preventDefault();
- /* 已经顶到 20% / 200% 就别再动了（否则从「适应 14%」往下滚会反向跳到 20%） */
+ /* 已经顶到 5% / 200% 就别再动了（否则从「适应 4%」往下滚会反向跳到下限） */
  if(e.deltaY<0&&curS>=ZMAX-1e-4)return;
  if(e.deltaY>0&&curS<=ZMIN+1e-4)return;
  const k=e.deltaY<0?1.12:1/1.12;
