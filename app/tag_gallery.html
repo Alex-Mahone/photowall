@@ -2123,9 +2123,12 @@ body.emdrag *{cursor:col-resize!important}
 .em-preset-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 1px 3px;min-height:16px}
 .em-preset-cat{font-size:10px;letter-spacing:.04em;color:#8f95a3;margin:0;flex:1;min-width:0;line-height:16px}
 .em-preset-ctl{display:flex;align-items:center;gap:1px;flex:none}
-.em-pnav,.em-pexpand{display:none;align-items:center;justify-content:center;width:18px;height:16px;min-width:0;padding:0;margin:0;border:0;border-radius:4px;background:transparent;color:#8f95a3;cursor:pointer;line-height:1;transition:background .12s,color .12s}
-.em-pnav.show,.em-pexpand.show{display:inline-flex}
-.em-pnav:hover,.em-pexpand:hover{background:rgba(255,255,255,.1);color:#f1f3f7}
+.em-pnav,.em-pexpand{display:inline-flex;align-items:center;justify-content:center;width:18px;height:16px;min-width:0;padding:0;margin:0;border:0;border-radius:4px;background:transparent;color:#9aa0ad;cursor:pointer;line-height:1;transition:background .12s,color .12s}
+.em-pnav:disabled{color:#4b4f58;cursor:default;background:transparent}
+/* 展开箭头不需要时只隐形不塌陷，三枚按钮在所有分组里都占固定槽位，位置不跳 */
+.em-pexpand{visibility:hidden;pointer-events:none}
+.em-pexpand.show{visibility:visible;pointer-events:auto}
+.em-pnav:not(:disabled):hover,.em-pexpand:hover{background:rgba(255,255,255,.1);color:#f1f3f7}
 .em-pnav svg,.em-pexpand svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
 .em-preset-group.open .em-pexpand svg{transform:rotate(180deg)}
 /* 每组默认只占一行，4 张刚好铺满当前宽度，多出来的横向滚动；点展开箭头临时换成多行全显 */
@@ -12640,8 +12643,9 @@ function edSyncPresetArrows(group){
   const t=open?'收起为一行':'展开全部';
   ex.title=t; ex.setAttribute('aria-label',t); ex.setAttribute('aria-expanded',open?'true':'false');
  }
- if(l)l.classList.toggle('show',!open&&max>1&&grid.scrollLeft>1);
- if(r)r.classList.toggle('show',!open&&max>1&&grid.scrollLeft<max-1);
+ /* 左右箭头始终占位，不能移动时置灰禁用：按钮位置固定，不会随滚动忽隐忽现跳来跳去 */
+ if(l)l.disabled=open||!(max>1&&grid.scrollLeft>1);
+ if(r)r.disabled=open||!(max>1&&grid.scrollLeft<max-2);
 }
 function edSyncPresetArrowsAll(){
  const root=$('emPresets'); if(!root)return;
