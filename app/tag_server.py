@@ -9742,11 +9742,31 @@ def _meta_row(con, path):
     return tags, rating, str(r[2] or "")
 
 
+def sim_visible_paths():
+    """相似组参与文件：排除视频，以及同目录存在同名 JPEG 的 RAW。
+    前端 RAW+JPEG 配对开启时会把这类 RAW 合成到 JPEG 一格；不排除的话
+    相似组缩略图按 ids 显示 2 张，点「只看这组」照片墙过滤掉 RAW 后只剩 1 张。"""
+    jpg_keys = set()
+    for p in FILES:
+        if os.path.splitext(p)[1].lower() in (".jpg", ".jpeg"):
+            jpg_keys.add((os.path.dirname(p), _stem_key(p)))
+    out = []
+    for p in FILES:
+        ext = os.path.splitext(p)[1].lower()
+        if ext in VIDEO_EXT:
+            continue
+        if ext in RAW_EXTS and (os.path.dirname(p), _stem_key(p)) in jpg_keys:
+            continue
+        out.append(p)
+    return out
+
+
 def sim_groups(maxdiff=3):
     """按差分哈希归组。64 位切成 8 段，两图差异 ≤maxdiff 时必有一段完全相同（抽屉原理），
     所以只在同段同值的桶里两两比，17k 张也不用做全量平方级比较。
     maxdiff 实测取 3：7 会把同一场景的不同夜景糊成一大坨，3 基本只留真连拍/真副本。"""
-    items = [(p, _ph.get(p)) for p in FILES if _ph.get(p)]
+    paths = sim_visible_paths()
+    items = [(p, _ph.get(p)) for p in paths if _ph.get(p)]
     buckets = {}
     for p, h in items:
         try:
@@ -9790,15 +9810,16 @@ def sim_groups(maxdiff=3):
 
 def sim_status():
     load_ph()
+    paths = sim_visible_paths()
     id_of = {}
-    for p in FILES:
+    for p in paths:
         id_of[p] = fid(p)
     gs = []
     for g in SIM.get("groups") or []:
         ids = [id_of[p] for p in g if p in id_of]
         if len(ids) >= 2:
             gs.append({"ids": ids, "n": len(ids)})
-    scanned = sum(1 for p in FILES if _ph.get(p))
+    scanned = sum(1 for p in paths if _ph.get(p))
     return {"ok": True, "running": SIM["running"], "done": SIM["done"], "total": SIM["total"],
             "msg": SIM["msg"], "at": SIM["at"], "scanned": scanned,
             "groups": gs}
@@ -9808,13 +9829,7 @@ def sim_start():
     if SIM["running"]:
         return sim_status()
     load_ph()
-    paths = [p for p in FILES if os.path.splitext(p)[1].lower() not in VIDEO_EXT]
-    # 有同名 JPEG 的 RAW 不进相似组：前端 RAW+JPEG 配对只显示 JPEG 那一格，
-    # RAW 留在组里会让「只看这组」的张数对不上（点进去比组头少几张）。
-    jpg_stems = {_stem_key(p) for p in paths
-                 if os.path.splitext(p)[1].lower() in (".jpg", ".jpeg")}
-    paths = [p for p in paths
-             if not (os.path.splitext(p)[1].lower() in RAW_EXTS and _stem_key(p) in jpg_stems)]
+    paths = sim_visible_paths()
     SIM.update(running=True, done=0, total=len(paths), msg="正在读缩略图…")
     if not paths:
         SIM["running"] = False

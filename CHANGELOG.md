@@ -8,6 +8,10 @@
 
 > v1.4.0 已打标签归档并发布，之后的改动都算这一版。
 
+### 修：相似组两张点进去只剩一张（配对 RAW 未过滤）
+
+- 原因：相似组计算/返回把「同目录同名 JPEG 的 RAW」也算进去了（如 `xxx.arw` 与 `xxx_1_100_o.jpeg`）。相似列表缩略图直接按 `ids` 显示两张，但点「只看这组」照片墙会把配对 RAW 隐藏，于是只剩一张；旧 `sim_groups.json` 里已有 67 个受影响组。
+- 修：新增 `sim_visible_paths()` 统一过滤视频与配对 RAW；`sim_groups()`、`sim_start()` 和 `sim_status()` 共用它，旧结果无需重扫立即按可见图过滤，只剩 1 张的组自动消失。
 ### 多角度优化收口：日志 / WAL / 缓存 / 请求封装 / 回归与文档
 
 - 修（文档与同步门禁）：`docs\交给豆包.md`、`docs\交接说明.md` 中的旧路径改为真实的 `apps\photowall\src`、`run` 与 `Code\tests`；`check_all.py` 新增 `run_run_sync_check`，校验 `run\tag_gallery.html` 与 `run\_internal\tag_gallery.html` 的 SHA-256 均与源码一致，缺失或不一致直接 FAIL。
