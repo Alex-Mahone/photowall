@@ -667,7 +667,7 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 
 /* 大图查看：顶部工具条 + 中间图片/贴边信息栏 + 底部胶片条（参照系统「快速查看」的两栏结构）
    配色全部走主题变量：浅色主题下是浅底白栏，深色主题下是深底，不再和网格页两种世界 */
-#lb{display:none;position:fixed;inset:0;width:100%;background:var(--card);color:var(--fg);z-index:100;flex-direction:column}
+#lb{display:none;position:fixed;inset:0;width:100%;background:var(--bg);color:var(--fg);z-index:100;flex-direction:column}
 #lb.show{display:flex}
 .lbtop{flex:0 0 50px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border-bottom:1px solid var(--border)}
 .lbtop .meta{min-width:0;display:flex;align-items:baseline;gap:10px;overflow:hidden}
@@ -926,7 +926,9 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 /* 信息栏：内容超出时才滚，且不显示滚动条（滚轮照常可用），也不再为滚动条预留槽位 */
 /* top:0——.lbbody 现在自己就是定位容器，且已经在 lbtop（50px）下面；
    再写 top:50px 会在信息栏上方平白空出 50px、底部少 50px（d160742 引入的回归）。 */
-.side{position:absolute;top:0;right:0;bottom:0;width:var(--side-w,300px);box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:8px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+/* 信息栏直接贴到窗口底部（含胶片条高度），不再只到 .lbbody 下沿；
+   #lb 为 fixed inset:0，top:50px 与顶栏下方、#lbSplitR 对齐，bottom:0 覆盖右下角。 */
+.side{position:fixed;top:50px;right:0;bottom:0;width:var(--side-w,300px);box-sizing:border-box;background:var(--card);border-left:1px solid var(--border);color:var(--fg);padding:8px 16px 24px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
 .side::-webkit-scrollbar{width:0;height:0;display:none}
 #lb.noside .side{display:none}
 #lb.noside .lbbody,#lb.immersive .lbbody{padding-right:0}
