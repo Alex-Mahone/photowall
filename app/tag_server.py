@@ -9455,7 +9455,18 @@ def trash_send(paths, batch=""):
     finally:
         con.close()
     if moved:
+        # 先算配对 RAW（此时 PATHSET 还含被删路径）；再从索引移除并隐藏旧相似组成员
+        hide = set(moved)
+        for p in moved:
+            try:
+                hide.update(pair_siblings(p))
+            except Exception:
+                pass
         remove_from_index(moved)
+        try:
+            sim_hide_paths(hide)
+        except Exception:
+            app_log_exc("相似组删除过滤失败")
     return moved, failed
 
 
@@ -9525,6 +9536,16 @@ def trash_restore(ids):
     if back:
         scan_lib()
         _invalidate_files()
+        un = set(back)
+        for p in back:
+            try:
+                un.update(pair_siblings(p))
+            except Exception:
+                pass
+        try:
+            sim_unhide_paths(un)
+        except Exception:
+            app_log_exc("相似组撤销恢复失败")
     return {"ok": True, "back": back, "failed": failed}
 
 
@@ -9632,7 +9653,7 @@ PHASH = os.path.join(BASE_DIR, "phashes.json")
 SIM_GROUPS = os.path.join(BASE_DIR, "sim_groups.json")
 _ph = {}
 _ph_loaded = [False]
-SIM = {"running": False, "done": 0, "total": 0, "msg": "", "at": "", "groups": []}
+SIM = {"running": False, "done": 0, "total": 0, "msg": "", "at": "", "groups": [], "hidden": set()}
 
 
 def load_ph():
@@ -9652,6 +9673,22 @@ def load_ph():
         if isinstance(g, dict):
             SIM["groups"] = g.get("groups") or []
             SIM["at"] = g.get("at") or ""
+            SIM["hidden"] = set(g.get("hidden") or [])
+            # 迁移旧结果：旧组同时记了 JPEG 和配对 RAW；若 JPEG 已被删掉，
+            # RAW 不能顶上来继续占着这个组，自动把这类配对 RAW 隐去。
+            allp = set()
+            for gg in SIM["groups"]:
+                allp.update(gg or [])
+            dead_jpg = {}
+            for p in allp:
+                if os.path.splitext(p)[1].lower() in (".jpg", ".jpeg"):
+                    dead_jpg[(os.path.dirname(p), _stem_key(p))] = p
+            for p in allp:
+                if os.path.splitext(p)[1].lower() not in RAW_EXTS:
+                    continue
+                jp = dead_jpg.get((os.path.dirname(p), _stem_key(p)))
+                if jp and not os.path.isfile(jp):
+                    SIM["hidden"].add(p)
     except Exception:
         pass
 
@@ -9670,7 +9707,8 @@ def save_sim_groups():
     tmp = SIM_GROUPS + ".tmp"
     try:
         with io.open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"at": SIM.get("at") or "", "groups": SIM.get("groups") or []},
+            json.dump({"at": SIM.get("at") or "", "groups": SIM.get("groups") or [],
+                       "hidden": sorted(SIM.get("hidden") or ())},
                       f, ensure_ascii=False)
         os.replace(tmp, SIM_GROUPS)
     except Exception:
@@ -9808,9 +9846,36 @@ def sim_groups(maxdiff=3):
     return out
 
 
+def sim_hide_paths(paths):
+    """删图后把被删路径及其配对 RAW 从旧相似组结果里隐去（不删文件）。
+    否则删掉 JPEG 后，同名 RAW 会突然变成可见成员，组看起来一张没少。"""
+    load_ph()
+    gone = set(p for p in (paths or []) if p)
+    if not gone:
+        return
+    before = len(SIM.get("hidden") or ())
+    SIM["hidden"] = set(SIM.get("hidden") or ()) | gone
+    if len(SIM["hidden"]) != before:
+        save_sim_groups()
+
+
+def sim_unhide_paths(paths):
+    """撤销删除时恢复这些路径（及配对 RAW）在旧相似组里的显示。"""
+    load_ph()
+    back = set(p for p in (paths or []) if p)
+    hidden = set(SIM.get("hidden") or ())
+    if not hidden or not back:
+        return
+    left = hidden - back
+    if len(left) != len(hidden):
+        SIM["hidden"] = left
+        save_sim_groups()
+
+
 def sim_status():
     load_ph()
-    paths = sim_visible_paths()
+    hidden = SIM.get("hidden") or set()
+    paths = [p for p in sim_visible_paths() if p not in hidden]
     id_of = {}
     for p in paths:
         id_of[p] = fid(p)
@@ -9852,6 +9917,7 @@ def sim_start():
             save_ph()
             SIM["msg"] = "正在归组…"
             SIM["groups"] = sim_groups()
+            SIM["hidden"] = set()
             SIM["at"] = datetime.now().isoformat(timespec="seconds")
             save_sim_groups()
             SIM["msg"] = "完成"
