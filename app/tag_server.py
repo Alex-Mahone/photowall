@@ -6339,134 +6339,346 @@ def _apply_curves(im, curves):
         return im
 
 
-def _apply_tone_ops(im, tone):
-    """全局影调/色彩：曝光、对比度、高光/阴影、白/黑色阶、色温/色调、饱和/自然饱和、清晰度、去朦胧。"""
-    tone = _norm_tone(tone)
-    if not tone:
-        return im
+def _edit_blur_maps(im):
+    """生成与前端 320px 预览同尺度的模糊亮度/最暗通道图（清晰度、去朦胧、锐化共用）。"""
+    try:
+        import numpy as np
+        rgb = im.convert("RGB")
+        W, H = rgb.size
+        sc = min(1.0, 320.0 / max(1, W, H))
+        sw = max(2, int(round(W * sc)))
+        sh = max(2, int(round(H * sc)))
+        sm = rgb.resize((sw, sh), Image.Resampling.BILINEAR)
+        bs = sm.filter(ImageFilter.GaussianBlur(2.2))
+        a = np.asarray(bs, dtype=np.float32) / 255.0
+        blur_l = 0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2]
+        dark = a.min(axis=2)
+        return blur_l, dark, sw, sh
+    except Exception:
+        traceback.print_exc()
+        return None, None, 0, 0
+
+
+def _hsl_lut_np(hsl):
+    """按前端 edApplyLook 的 8 色相带权重生成 360 项 HSL 查找表；全 0 返回 None。"""
+    import numpy as np
+    if not isinstance(hsl, dict):
+        return None
+    bands = []
+    any_v = False
+    for b in HSL_BANDS:
+        d = hsl.get(b) if isinstance(hsl.get(b), dict) else {}
+        vals = []
+        for k in ("h", "s", "l"):
+            try:
+                v = max(-100.0, min(100.0, float(d.get(k) or 0)))
+            except Exception:
+                v = 0.0
+            if not math.isfinite(v):
+                v = 0.0
+            vals.append(v)
+        if any(abs(v) > 1e-4 for v in vals):
+            any_v = True
+        bands.append(vals)
+    if not any_v:
+        return None
+    centers = (0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 320.0)
+    out = np.zeros((360, 3), dtype=np.float32)
+    for hd in range(360):
+        ah = as_ = al = 0.0
+        for i, c in enumerate(centers):
+            dd = abs(hd - c)
+            dd = min(dd, 360.0 - dd)
+            w = max(0.0, min(1.0, (45.0 - dd) / 45.0))
+            w = w * w * (3.0 - 2.0 * w)
+            if w > 0:
+                ah += bands[i][0] * w
+                as_ += bands[i][1] * w
+                al += bands[i][2] * w
+        out[hd, 0] = ah * 30.0 / 100.0 / 360.0
+        out[hd, 1] = as_ * 0.009
+        out[hd, 2] = al * 0.007
+    return out
+
+
+def _hsv_to_rgb_py(h, s, v):
+    h = ((h % 1.0) + 1.0) % 1.0
+    i = int(h * 6.0)
+    f = h * 6.0 - i
+    p = v * (1.0 - s); q = v * (1.0 - f * s); t = v * (1.0 - (1.0 - f) * s)
+    k = i % 6
+    if k == 0:
+        return v, t, p
+    if k == 1:
+        return q, v, p
+    if k == 2:
+        return p, v, t
+    if k == 3:
+        return p, q, v
+    if k == 4:
+        return t, p, v
+    return v, p, q
+
+
+def _grade_tints_np(grade):
+    """前端分级着色量：HSV(h,1,.5) 与中性灰的差乘 s*0.72；无分级返回 None。"""
+    if not isinstance(grade, dict):
+        return None
+    out = []
+    any_g = False
+    for z in GRADE_ZONES:
+        d = grade.get(z) if isinstance(grade.get(z), dict) else {}
+        try:
+            h = float(d.get("h") or 0)
+            s = float(d.get("s") or 0)
+        except Exception:
+            h = s = 0.0
+        if not (math.isfinite(h) and math.isfinite(s)):
+            h = s = 0.0
+        h = (h % 360.0) / 360.0
+        s = max(0.0, min(100.0, s)) / 100.0
+        if s > 1e-4:
+            any_g = True
+        rr, gg, bb = _hsv_to_rgb_py(h, 1.0, 0.5)
+        out.append(((rr - 0.5) * s * 0.72, (gg - 0.5) * s * 0.72, (bb - 0.5) * s * 0.72))
+    return out if any_g else None
+
+
+def _curve_luts_np(curves):
+    curves = _norm_curves(curves)
+    if not curves:
+        return None
+    import numpy as np
+    luts = {}
+    for ch, pts in curves.items():
+        lut = _curve_lut_pts(pts)
+        if lut:
+            luts[ch] = np.array(lut, dtype=np.int32)
+    return luts or None
+
+
+def _apply_ca_np(arr, ca):
+    """色差校正：红/蓝通道围绕画面中心做轻微径向重采样（与前端一致）。"""
+    import numpy as np
+    H, W = arr.shape[:2]
+    k = ca * 0.0015
+    out = arr.copy()
+    cx = (W - 1) / 2.0; cy = (H - 1) / 2.0
+    xs = np.arange(W, dtype=np.float32)
+    for y0 in range(0, H, 128):
+        y1 = min(H, y0 + 128)
+        Y = np.arange(y0, y1, dtype=np.float32)[:, None]
+        dy = Y - cy
+        for ch, sc in ((0, 1.0 - k), (2, 1.0 + k)):
+            sx = np.clip(cx + (xs[None, :] - cx) * sc, 0.0, W - 1.0)
+            sy = np.clip(cy + dy * sc, 0.0, H - 1.0)
+            xi = np.floor(sx).astype(np.int32); yi = np.floor(sy).astype(np.int32)
+            xj = np.minimum(xi + 1, W - 1); yj = np.minimum(yi + 1, H - 1)
+            fx = (sx - xi).astype(np.float32); fy = (sy - yi).astype(np.float32)
+            a00 = arr[yi, xi, ch].astype(np.float32); a01 = arr[yi, xj, ch].astype(np.float32)
+            a10 = arr[yj, xi, ch].astype(np.float32); a11 = arr[yj, xj, ch].astype(np.float32)
+            top = a00 * (1.0 - fx) + a01 * fx
+            bot = a10 * (1.0 - fx) + a11 * fx
+            v = top * (1.0 - fy) + bot * fy
+            v = np.where(np.abs(sx - cx) + np.abs(sy - cy) > 0.5, v, arr[y0:y1, :, ch].astype(np.float32))
+            out[y0:y1, :, ch] = np.clip(v + 0.5, 0, 255).astype(np.uint8)
+    return out
+
+
+def _apply_look_base(im, tone, hsl, grade, curves, blur_maps):
+    """与前端 CPU 预览一致：曝光/对比/明暗 → 饱和度/清晰度/去朦胧 → 暗角/颗粒 → HSL → 分级 → 曲线。"""
+    tn = _norm_tone(tone)
+    hlut = _hsl_lut_np(hsl)
+    gtints = _grade_tints_np(grade)
+    luts = _curve_luts_np(curves)
+    if not tn and hlut is None and gtints is None and luts is None:
+        return im, False
     try:
         import numpy as np
         has_a = im.mode == "RGBA"
-        alpha = None
-        if has_a:
-            alpha = np.array(im.getchannel("A"))
-        rgb_im = im.convert("RGB")
-        w, h = rgb_im.size
-        arr = np.asarray(rgb_im)
-        out = np.empty((h, w, 3), dtype=np.uint8)
-        exp = tone["exp"]; con = tone["con"] / 100.0
-        hi = tone["hi"] / 100.0; sh = tone["sh"] / 100.0
-        wh = tone["wh"] / 100.0; bl = tone["bl"] / 100.0
-        temp = tone["temp"] / 100.0; tint = tone["tint"] / 100.0
-        sat = tone["sat"] / 100.0; vib = tone["vib"] / 100.0
-        clar = tone["clar"] / 100.0; dehaze = tone["dehaze"] / 100.0
-        ca = tone["ca"] / 100.0; vig = tone["vig"] / 100.0; grain = tone["grain"] / 100.0
-        if ca > 1e-4:
-            # 色差校正：红/蓝通道围绕画面中心做微小的径向重采样（与前端预览一致）
-            k = ca * 0.0015
-            arr = arr.copy()
-            cx = (w - 1) / 2.0; cy = (h - 1) / 2.0
-            xs = np.arange(w, dtype=np.float32)
-            for y0 in range(0, h, 128):
-                y1 = min(h, y0 + 128)
-                Y = np.arange(y0, y1, dtype=np.float32)[:, None]
-                dy = Y - cy
-                for ch, sc in ((0, 1.0 - k), (2, 1.0 + k)):
-                    sx = np.clip(cx + (xs[None, :] - cx) * sc, 0.0, w - 1.0)
-                    sy0 = np.clip(cy + dy * sc, 0.0, h - 1.0)
-                    xi = np.floor(sx).astype(np.int32); yi = np.floor(sy0).astype(np.int32)
-                    xj = np.minimum(xi + 1, w - 1); yj = np.minimum(yi + 1, h - 1)
-                    fx = (sx - xi).astype(np.float32); fy = (sy0 - yi).astype(np.float32)
-                    a00 = arr[yi, xi, ch].astype(np.float32); a01 = arr[yi, xj, ch].astype(np.float32)
-                    a10 = arr[yj, xi, ch].astype(np.float32); a11 = arr[yj, xj, ch].astype(np.float32)
-                    top = a00 * (1.0 - fx) + a01 * fx
-                    bot = a10 * (1.0 - fx) + a11 * fx
-                    arr[y0:y1, :, ch] = np.clip(top * (1.0 - fy) + bot * fy + 0.5, 0, 255).astype(np.uint8)
-        blur_l = dark = None
-        if abs(clar) > 1e-4 or abs(dehaze) > 1e-4:
-            sm = rgb_im.copy()
-            sm.thumbnail((512, 512), Image.Resampling.BILINEAR)
-            bs = sm.filter(ImageFilter.GaussianBlur(2.2))
-            blur_l = np.asarray(bs.convert("L").resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
-            dc_s = np.asarray(bs, dtype=np.float32).min(axis=2) / 255.0
-            dark = np.asarray(Image.fromarray((dc_s * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BILINEAR),
-                              dtype=np.float32) / 255.0
-        gains = (1.0 + 0.28 * temp + 0.10 * tint,
-                 1.0 + 0.04 * temp - 0.22 * tint,
-                 1.0 - 0.28 * temp + 0.10 * tint)
-        do_wb = abs(temp) > 1e-4 or abs(tint) > 1e-4
-        do_ev = abs(exp) > 1e-4
-        do_con = abs(con) > 1e-4
-        do_hs = any(abs(v) > 1e-4 for v in (hi, sh, wh, bl))
-        do_sv = abs(sat) > 1e-4 or abs(vib) > 1e-4
-        do_clar = abs(clar) > 1e-4
-        do_dh = abs(dehaze) > 1e-4
-        do_vig = abs(vig) > 1e-4
-        do_grain = grain > 1e-4
-        rng = np.random.default_rng(20261222) if do_grain else None
-        tile = 160
-        for y0 in range(0, h, tile):
-            y1 = min(h, y0 + tile)
+        alpha = np.array(im.getchannel("A")) if has_a else None
+        arr = np.asarray(im.convert("RGB"))
+        H, W = arr.shape[:2]
+        t = tn or {k: 0.0 for k in TONE_KEYS}
+        exp = t["exp"]; con = t["con"] / 100.0
+        hi = t["hi"] / 100.0; sh = t["sh"] / 100.0
+        wh = t["wh"] / 100.0; bl = t["bl"] / 100.0
+        temp = t["temp"] / 100.0; tint = t["tint"] / 100.0
+        sat = t["sat"] / 100.0; vib = t["vib"] / 100.0
+        clar = t["clar"] / 100.0; dehaze = t["dehaze"] / 100.0
+        ca = t["ca"] / 100.0; vig = t["vig"] / 100.0; grain = t["grain"] / 100.0
+        doCA = abs(ca) > 1e-4
+        if doCA:
+            arr = _apply_ca_np(arr, ca)
+        blur_l, dark, sw, sh_b = blur_maps
+        gains = np.array((1.0 + 0.28 * temp + 0.10 * tint,
+                          1.0 + 0.04 * temp - 0.22 * tint,
+                          1.0 - 0.28 * temp + 0.10 * tint), dtype=np.float32)
+        doWB = abs(temp) > 1e-4 or abs(tint) > 1e-4
+        doEV = abs(exp) > 1e-4
+        doCon = abs(con) > 1e-4
+        doHS = any(abs(v) > 1e-4 for v in (hi, sh, wh, bl))
+        doSV = abs(sat) > 1e-4 or abs(vib) > 1e-4
+        doClar = abs(clar) > 1e-4
+        doDH = abs(dehaze) > 1e-4
+        doVig = abs(vig) > 1e-4
+        doGrain = grain > 1e-4
+        evMul = float(2.0 ** exp)
+        conFac = float(1.0 + 0.75 * con)
+        conA = float(2.4 * con)
+        conT = float(math.tanh(conA)) if con > 0 else 1.0
+        x_idx = (np.arange(W, dtype=np.float32) + 0.5) / max(1, W)
+        vx = (x_idx - 0.5) * 2.0
+        x_small = np.minimum(sw - 1, np.floor(x_idx * sw).astype(np.int32)) if sw else None
+        out = np.empty((H, W, 3), dtype=np.uint8)
+        for y0 in range(0, H, 128):
+            y1 = min(H, y0 + 128)
             x = arr[y0:y1].astype(np.float32) / 255.0
-            if do_wb:
-                x = x * np.array(gains, dtype=np.float32)
-            if do_ev:
-                x = x * (2.0 ** exp)
-            if do_con:
-                x = 0.5 + (x - 0.5) * (1.0 + 0.75 * con)
-            x = np.clip(x, 0.0, 1.0)
-            if do_hs:
-                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
-                delta = np.zeros_like(L)
-                if abs(hi) > 1e-4:
-                    t = np.clip((L - 0.55) / 0.45, 0.0, 1.0); wgt = t * t * (3 - 2 * t)
-                    delta += hi * 0.30 * wgt * (1.0 - 0.5 * L)
-                if abs(sh) > 1e-4:
-                    t = np.clip(L / 0.50, 0.0, 1.0); wgt = 1.0 - t * t * (3 - 2 * t)
-                    delta += sh * 0.30 * wgt * (0.25 + 0.75 * (1.0 - L))
-                if abs(wh) > 1e-4:
-                    t = np.clip((L - 0.65) / 0.35, 0.0, 1.0); wgt = t * t * (3 - 2 * t)
-                    delta += wh * 0.28 * wgt
-                if abs(bl) > 1e-4:
-                    t = np.clip(L / 0.35, 0.0, 1.0); wgt = 1.0 - t * t * (3 - 2 * t)
-                    delta += bl * 0.28 * wgt
-                x = x + delta[..., None]
-            if do_sv:
-                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
-                c = np.clip(x, 0.0, 1.0)
-                mx = c.max(axis=2); mn = c.min(axis=2)
-                cur_sat = np.where(mx > 1e-4, (mx - mn) / np.maximum(mx, 1e-4), 0.0)
-                fac = np.clip(1.0 + 0.85 * sat + 0.90 * vib * (1.0 - cur_sat), 0.0, 3.0)
-                x = L[..., None] + (x - L[..., None]) * fac[..., None]
-            if do_clar:
-                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
-                x = x + ((L - blur_l[y0:y1]) * clar * 0.90)[..., None]
-            if do_dh:
-                dk = dark[y0:y1, :, None]
-                if dehaze > 0:
-                    k = np.clip(dehaze * 0.75 * dk, 0.0, 0.70)
-                    x = (x - k) / (1.0 - k)
-                else:
-                    x = x * (1.0 + dehaze * 0.40) + (-dehaze) * 0.10
-            if do_vig:
-                Yn = (np.arange(y0, y1, dtype=np.float32) + 0.5) / max(1, h)
-                Xn = (np.arange(w, dtype=np.float32) + 0.5) / max(1, w)
-                dx = (Xn[None, :] - 0.5) * 2.0; dy = (Yn[:, None] - 0.5) * 2.0
-                dist = np.sqrt(dx * dx + dy * dy) / 1.41421356
-                edge = _smoothstep_np(0.35, 1.0, dist)
-                fac = np.clip(1.0 - vig * 0.65 * edge, 0.3, 1.8)
-                x = x * fac[..., None]
-            if do_grain:
-                nz = (rng.random((y1 - y0, w), dtype=np.float32) - 0.5) * grain * 0.16
-                x = x + nz[..., None]
+            Lpre = None
+            if tn:
+                if doWB:
+                    x = x * gains[None, None, :]
+                if doEV:
+                    x = x * evMul
+                if doCon:
+                    if con > 0:
+                        x = 0.5 + 0.5 * np.tanh(conA * (2.0 * x - 1.0)) / conT
+                    else:
+                        x = 0.5 + (x - 0.5) * conFac
+                Lraw = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                L = np.clip(Lraw, 0.0, 1.0)
+                Lden = np.minimum(1.0, Lraw)
+                if doHS:
+                    if abs(hi) > 1e-4:
+                        tt = np.clip((L - 0.55) / 0.45, 0.0, 1.0)
+                        ww = tt * tt * (3.0 - 2.0 * tt)
+                        if hi < 0:
+                            L = L * (1.0 + hi * 0.16 * ww)
+                        else:
+                            L = L + hi * 0.16 * ww * (1.0 - L)
+                    if abs(sh) > 1e-4:
+                        tt = np.clip(L / 0.50, 0.0, 1.0)
+                        ww = 1.0 - tt * tt * (3.0 - 2.0 * tt)
+                        if sh < 0:
+                            L = L * (1.0 + sh * 0.30 * ww)
+                        else:
+                            L = L + sh * 0.30 * ww * (1.0 - L)
+                    if abs(wh) > 1e-4:
+                        tt = np.clip((L - 0.65) / 0.35, 0.0, 1.0)
+                        ww = tt * tt * (3.0 - 2.0 * tt)
+                        if wh < 0:
+                            L = L * (1.0 + wh * 0.35 * ww)
+                        else:
+                            L = L + wh * 0.35 * ww * (1.0 - L)
+                    if abs(bl) > 1e-4:
+                        tt = np.clip(L / 0.35, 0.0, 1.0)
+                        ww = 1.0 - tt * tt * (3.0 - 2.0 * tt)
+                        if bl < 0:
+                            L = L * np.maximum(0.05, 1.0 + bl * 0.75 * ww)
+                        else:
+                            L = L + bl * 0.75 * ww * (1.0 - L)
+                    L = np.clip(L, 0.0, 1.0)
+                    dl = L - Lden
+                    x = x + dl[..., None]
+                if doEV or doCon or doHS:
+                    m = x > 0.95
+                    if m.any():
+                        x = np.where(m, 0.95 + 0.045 * (1.0 - np.exp(-np.maximum(0.0, x - 0.95) / 0.045)), x)
+                x = np.clip(x, 0.0, 1.0)
+                Lpre = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+                if doSV:
+                    mx = x.max(axis=2); mn = x.min(axis=2)
+                    cs = np.where(mx > 1e-4, (mx - mn) / np.maximum(mx, 1e-4), 0.0)
+                    fac = 1.0 + 0.85 * sat + 0.90 * vib * (1.0 - cs)
+                    fac = np.clip(fac, 0.0, 3.0)
+                    if sat <= -0.999:
+                        fac = np.zeros_like(fac)
+                    x = Lpre[..., None] + (x - Lpre[..., None]) * fac[..., None]
+                if (doClar or doDH) and blur_l is not None and sw and sh_b:
+                    ys = np.minimum(sh_b - 1, np.floor((np.arange(y0, y1, dtype=np.float32) + 0.5) / max(1, H) * sh_b).astype(np.int32))[:, None]
+                    blr = blur_l[ys, x_small[None, :]]
+                    if doClar:
+                        dd = (Lpre - blr) * (clar * 0.9)
+                        x = x + dd[..., None]
+                    if doDH:
+                        dk = dark[ys, x_small[None, :]][..., None]
+                        if dehaze > 0:
+                            kk2 = np.clip(dehaze * 0.75 * dk, 0.0, 0.70)
+                            x = (x - kk2) / (1.0 - kk2)
+                        else:
+                            x = x * (1.0 + dehaze * 0.40) + (-dehaze) * 0.10
+                if doVig:
+                    yn = (np.arange(y0, y1, dtype=np.float32) + 0.5) / max(1, H)
+                    dy = (yn - 0.5) * 2.0
+                    vd = np.sqrt(vx[None, :] ** 2 + dy[:, None] ** 2) / 1.41421356
+                    sm = np.clip((vd - 0.35) / 0.65, 0.0, 1.0)
+                    sm = sm * sm * (3.0 - 2.0 * sm)
+                    vf = np.clip(1.0 - vig * 0.65 * sm, 0.3, 1.8)
+                    x = x * vf[..., None]
+                if doGrain:
+                    yy = (np.arange(y0, y1, dtype=np.uint64)[:, None] + 1)
+                    xx = (np.arange(W, dtype=np.uint64)[None, :] + 1)
+                    hh = (xx * 374761393 + yy * 668265263) & 0xFFFFFFFF
+                    hh = ((hh ^ (hh >> 13)) * 1274126177) & 0xFFFFFFFF
+                    hh = (hh ^ (hh >> 16)) & 0xFFFFFFFF
+                    nz = (hh.astype(np.float64) / 4294967295.0 - 0.5) * grain * 0.16
+                    x = x + nz[..., None].astype(np.float32)
+            if hlut is not None:
+                r, g, b = x[..., 0], x[..., 1], x[..., 2]
+                mx = np.maximum(np.maximum(r, g), b)
+                mn = np.minimum(np.minimum(r, g), b)
+                dd = mx - mn
+                hh = np.zeros_like(mx)
+                nz = dd > 1e-5
+                rm = nz & (mx == r)
+                gm = nz & (mx == g) & ~rm
+                bm = nz & (mx == b) & ~rm & ~gm
+                hh = np.where(rm, ((g - b) / np.maximum(dd, 1e-5)) % 6.0, hh)
+                hh = np.where(gm, (b - r) / np.maximum(dd, 1e-5) + 2.0, hh)
+                hh = np.where(bm, (r - g) / np.maximum(dd, 1e-5) + 4.0, hh)
+                hh = hh / 6.0
+                hh = np.where(hh < 0, hh + 1.0, hh)
+                cwt = np.clip((dd - 0.045) / 0.175, 0.0, 1.0)
+                cwt = cwt * cwt * (3.0 - 2.0 * cwt)
+                hd = np.floor(hh * 360.0).astype(np.int32) % 360
+                nh = hh + hlut[hd, 0] * cwt
+                nh = nh - np.floor(nh)
+                ns = np.where(mx > 1e-5, dd / np.maximum(mx, 1e-5), 0.0) * (1.0 + hlut[hd, 1] * cwt)
+                ns = np.clip(ns, 0.0, 1.0)
+                nv = np.clip(mx * (1.0 + hlut[hd, 2] * cwt), 0.0, 1.0)
+                h6 = nh * 6.0
+                ii = np.floor(h6).astype(np.int32)
+                ff = h6 - ii
+                pv = nv * (1.0 - ns); qv = nv * (1.0 - ff * ns); tv = nv * (1.0 - (1.0 - ff) * ns)
+                k6 = ii % 6
+                rr = np.select([k6 == 0, k6 == 1, k6 == 2, k6 == 3, k6 == 4, k6 == 5], [nv, qv, pv, pv, tv, nv], default=nv)
+                gg = np.select([k6 == 0, k6 == 1, k6 == 2, k6 == 3, k6 == 4, k6 == 5], [tv, nv, nv, qv, pv, pv], default=nv)
+                bb = np.select([k6 == 0, k6 == 1, k6 == 2, k6 == 3, k6 == 4, k6 == 5], [pv, pv, tv, nv, nv, qv], default=nv)
+                x = np.stack([rr, gg, bb], axis=-1)
+            if gtints is not None:
+                lc = np.clip(0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2], 0.0, 1.0)
+                wsh = (1.0 - lc) * (1.0 - lc); whi = lc * lc; wmid = np.clip(4.0 * lc * (1.0 - lc), 0.0, 1.0)
+                for zi, wgt in enumerate((wsh, wmid, whi)):
+                    tr, tg, tb = gtints[zi]
+                    if abs(tr) + abs(tg) + abs(tb) > 1e-12:
+                        x[..., 0] += tr * wgt; x[..., 1] += tg * wgt; x[..., 2] += tb * wgt
+            if luts is not None:
+                x = np.clip(x, 0.0, 1.0)
+                if "rgb" in luts:
+                    idx = np.floor(x * 255.0 + 0.5).astype(np.int32)
+                    x = luts["rgb"][idx] / 255.0
+                for ch_i, ch in ((0, "r"), (1, "g"), (2, "b")):
+                    if ch in luts:
+                        idx = np.floor(np.clip(x[..., ch_i], 0.0, 1.0) * 255.0 + 0.5).astype(np.int32)
+                        x[..., ch_i] = luts[ch][idx] / 255.0
             out[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
         res = Image.fromarray(out, "RGB")
         if has_a:
             res.putalpha(Image.fromarray(alpha, "L"))
-        return res
+        return res, True
     except Exception:
         traceback.print_exc()
-        return im
+        return im, False
 
 
 def _norm_hsl_grade(hsl, grade):
@@ -6526,81 +6738,8 @@ def _hue_rgb_np(hdeg):
     return r, g, b
 
 
-def _apply_hsl_grade(im, hsl, grade):
-    """HSL 分色与色彩分级：在基础影调之后、曲线之前。"""
-    nh, ng = _norm_hsl_grade(hsl, grade)
-    if not nh and not ng:
-        return im
-    try:
-        import numpy as np
-        has_a = im.mode == "RGBA"
-        alpha = np.array(im.getchannel("A")) if has_a else None
-        arr = np.asarray(im.convert("RGB"))
-        h, w = arr.shape[:2]
-        out = np.empty((h, w, 3), dtype=np.uint8)
-        centers = {"red": 0.0, "orange": 30.0, "yellow": 60.0, "green": 120.0,
-                   "aqua": 180.0, "blue": 240.0, "purple": 270.0, "magenta": 320.0}
-        do_hsl = bool(nh)
-        do_grade = bool(ng)
-        bands = [(centers[b], nh[b]["h"] / 100.0, nh[b]["s"] / 100.0, nh[b]["l"] / 100.0) for b in nh] if do_hsl else []
-        gr = [(ng[z]["h"], ng[z]["s"] / 100.0) for z in GRADE_ZONES if z in ng] if do_grade else []
-        for y0 in range(0, h, 160):
-            y1 = min(h, y0 + 160)
-            x = arr[y0:y1].astype(np.float32) / 255.0
-            if do_hsl:
-                r, g, b = x[..., 0], x[..., 1], x[..., 2]
-                mx = np.maximum(np.maximum(r, g), b)
-                mn = np.minimum(np.minimum(r, g), b)
-                d = mx - mn
-                s = np.where(mx > 1e-5, d / np.maximum(mx, 1e-5), 0.0)
-                hh = np.zeros_like(mx)
-                nz = d > 1e-5
-                rm = nz & (mx == r)
-                gm = nz & (mx == g) & ~rm
-                bm = nz & (mx == b) & ~rm & ~gm
-                hh = np.where(rm, ((g - b) / np.maximum(d, 1e-5)) % 6.0, hh)
-                hh = np.where(gm, (b - r) / np.maximum(d, 1e-5) + 2.0, hh)
-                hh = np.where(bm, (r - g) / np.maximum(d, 1e-5) + 4.0, hh)
-                hh = (hh * 60.0) % 360.0
-                dh = np.zeros_like(hh); ds = np.zeros_like(hh); dl = np.zeros_like(hh)
-                for cdeg, bh, bs, bl in bands:
-                    diff = np.abs(((hh - cdeg + 180.0) % 360.0) - 180.0)
-                    wgt = np.clip((45.0 - diff) / 45.0, 0.0, 1.0)
-                    wgt = wgt * wgt * (3.0 - 2.0 * wgt)
-                    if abs(bh) > 1e-4: dh += bh * 30.0 * wgt
-                    if abs(bs) > 1e-4: ds += bs * wgt
-                    if abs(bl) > 1e-4: dl += bl * wgt
-                hh = (hh + dh) % 360.0
-                s = np.clip(s * (1.0 + 0.9 * ds), 0.0, 1.0)
-                mx = np.clip(mx * (1.0 + 0.7 * dl), 0.0, 1.0)
-                d2 = mx * s
-                mn2 = mx - d2
-                h6 = hh / 60.0
-                rr = np.clip(np.abs(h6 - 3.0) - 1.0, 0.0, 1.0) * d2 + mn2
-                gg = np.clip(2.0 - np.abs(h6 - 2.0), 0.0, 1.0) * d2 + mn2
-                bb = np.clip(2.0 - np.abs(h6 - 4.0), 0.0, 1.0) * d2 + mn2
-                x = np.stack([rr, gg, bb], axis=-1)
-            if do_grade:
-                L = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
-                Lc = np.clip(L, 0.0, 1.0)
-                ws = (1.0 - Lc) ** 2; wm = np.clip(4.0 * Lc * (1.0 - Lc), 0.0, 1.0); wh = Lc ** 2
-                zone_w = {"sh": ws, "mid": wm, "hi": wh}
-                for zname, (hdeg, st) in zip([z for z in GRADE_ZONES if z in ng], gr):
-                    cr, cg, cb = _hue_rgb_np(hdeg)
-                    wgt = zone_w.get(zname) * st * 0.36
-                    x = x + np.stack([(cr - 0.5) * wgt, (cg - 0.5) * wgt, (cb - 0.5) * wgt], axis=-1) * 2.0
-            out[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
-        res = Image.fromarray(out, "RGB")
-        if has_a:
-            res.putalpha(Image.fromarray(alpha, "L"))
-        return res
-    except Exception:
-        traceback.print_exc()
-        return im
-
-
-def _apply_detail_ops(im, tone):
-    """锐化与明度/色彩降噪（在光色、曲线、局部之后做）。"""
+def _apply_detail_ops(im, tone, blur_maps=None):
+    """明度/色彩降噪与锐化；与前端一致，使用输入图的 320px 模糊亮度。"""
     tone = _norm_tone(tone)
     if not tone:
         return im
@@ -6611,33 +6750,62 @@ def _apply_detail_ops(im, tone):
         import numpy as np
         has_a = im.mode == "RGBA"
         alpha = np.array(im.getchannel("A")) if has_a else None
-        rgb = im.convert("RGB")
-        if nrL > 1e-4 or nrC > 1e-4:
-            blur = rgb.filter(ImageFilter.GaussianBlur(1.2))
-            arr = np.asarray(rgb)
-            bar = np.asarray(blur)
-            h, w = arr.shape[:2]
-            out = np.empty_like(arr)
-            for y0 in range(0, h, 256):
-                y1 = min(h, y0 + 256)
-                o = arr[y0:y1].astype(np.float32) / 255.0
-                b = bar[y0:y1].astype(np.float32) / 255.0
-                L = 0.2126 * o[..., 0] + 0.7152 * o[..., 1] + 0.0722 * o[..., 2]
-                bL = 0.2126 * b[..., 0] + 0.7152 * b[..., 1] + 0.0722 * b[..., 2]
-                aL = nrL * 0.8
-                L2 = L * (1.0 - aL) + bL * aL
-                scale = np.where(L > 1e-4, L2 / np.maximum(L, 1e-4), 1.0)
-                o = o * scale[..., None]
-                if nrC > 1e-4:
-                    oc = o - L2[..., None]
-                    bc = b - bL[..., None]
-                    o = L2[..., None] + oc * (1.0 - nrC * 0.7) + bc * (nrC * 0.7)
-                out[y0:y1] = np.clip(o * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
-            res = Image.fromarray(out, "RGB")
-        else:
-            res = rgb
-        if sharp > 1e-4:
-            res = res.filter(ImageFilter.UnsharpMask(radius=1.4, percent=int(round(sharp * 180)), threshold=2))
+        arr = np.asarray(im.convert("RGB"))
+        H, W = arr.shape[:2]
+        if blur_maps is None or blur_maps[0] is None:
+            blur_maps = _edit_blur_maps(im)
+        blur_l, _dark, sw, sh = blur_maps
+        if blur_l is None or not sw or not sh:
+            return im
+        xs = np.minimum(sw - 1, np.floor((np.arange(W, dtype=np.float32) + 0.5) / max(1, W) * sw).astype(np.int32))
+        out = np.empty((H, W, 3), dtype=np.uint8)
+        for y0 in range(0, H, 128):
+            y1 = min(H, y0 + 128)
+            ys = np.minimum(sh - 1, np.floor((np.arange(y0, y1, dtype=np.float32) + 0.5) / max(1, H) * sh).astype(np.int32))[:, None]
+            blr = blur_l[ys, xs[None, :]]
+            x = arr[y0:y1].astype(np.float32) / 255.0
+            ll = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+            if nrL > 1e-4:
+                dd = (blr - ll) * (nrL * 0.8)
+                x = x + dd[..., None]
+                ll = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+            if nrC > 1e-4:
+                fc = max(0.0, min(1.0, 1.0 - nrC * 0.7))
+                x = ll[..., None] + (x - ll[..., None]) * fc
+                ll = 0.2126 * x[..., 0] + 0.7152 * x[..., 1] + 0.0722 * x[..., 2]
+            if sharp > 1e-4:
+                dd = (ll - blr) * (sharp * 1.1)
+                x = x + dd[..., None]
+            out[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
+        res = Image.fromarray(out, "RGB")
+        if has_a:
+            res.putalpha(Image.fromarray(alpha, "L"))
+        return res
+    except Exception:
+        traceback.print_exc()
+        return im
+
+
+def _apply_filmic_knee(im):
+    """前端最后一次高光肩部/暗部抬升：x>.95 或 x<.02 做平滑压缩后量化。"""
+    try:
+        import numpy as np
+        has_a = im.mode == "RGBA"
+        alpha = np.array(im.getchannel("A")) if has_a else None
+        arr = np.asarray(im.convert("RGB"))
+        H, W = arr.shape[:2]
+        out = np.empty((H, W, 3), dtype=np.uint8)
+        for y0 in range(0, H, 256):
+            y1 = min(H, y0 + 256)
+            x = arr[y0:y1].astype(np.float32) / 255.0
+            hi = x > 0.95
+            lo = x < 0.02
+            if hi.any():
+                x = np.where(hi, 0.95 + 0.045 * (1.0 - np.exp(-(x - 0.95) / 0.045)), x)
+            if lo.any():
+                x = np.where(lo, 0.02 * np.exp((x - 0.02) / 0.02), x)
+            out[y0:y1] = np.clip(x * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8)
+        res = Image.fromarray(out, "RGB")
         if has_a:
             res.putalpha(Image.fromarray(alpha, "L"))
         return res
@@ -6907,14 +7075,22 @@ def _apply_edit_ops(im, ops):
     bottom = max(top + 1, min(hc, int(round((cy + ch) * hc))))
     if (left, top, right, bottom) != (0, 0, wc, hc):
         im = im.crop((left, top, right, bottom))
-    # 4) 全局影调/色彩 → HSL/色彩分级 → 曲线 → 局部渐变/画笔蒙版 → 污点修复/去红眼 → 降噪/锐化
+    # 4) 与前端预览同一管线：光色/HSL/分级/曲线（浮点连续）→ 局部蒙版 → 污点修复 → 降噪/锐化 → 末端肩部压缩
     tone = ops.get("tone")
-    im = _apply_tone_ops(im, tone)
-    im = _apply_hsl_grade(im, ops.get("hsl"), ops.get("grade"))
-    im = _apply_curves(im, ops.get("curves"))
-    im = _apply_local_masks(im, ops.get("masks"))
-    im = _apply_spot_ops(im, ops.get("spots"))
-    im = _apply_detail_ops(im, tone)
+    tn = _norm_tone(tone) or {}
+    need_blur = any(abs(tn.get(k, 0.0)) > 1e-4 for k in ("clar", "dehaze", "nrL", "nrC", "sharp"))
+    blur_maps = _edit_blur_maps(im) if need_blur else (None, None, 0, 0)
+    im, any_look = _apply_look_base(im, tone, ops.get("hsl"), ops.get("grade"), ops.get("curves"), blur_maps)
+    masks = ops.get("masks") if isinstance(ops.get("masks"), list) else []
+    spots = ops.get("spots") if isinstance(ops.get("spots"), list) else []
+    if masks:
+        im = _apply_local_masks(im, masks)
+    if spots:
+        im = _apply_spot_ops(im, spots)
+    if tn:
+        im = _apply_detail_ops(im, tone, blur_maps)
+    if any_look or masks or spots:
+        im = _apply_filmic_knee(im)
     return im
 
 
