@@ -3,13 +3,15 @@
 
 用法：
     .venv\\Scripts\\python.exe check_all.py
-    .venv\\Scripts\\python.exe check_all.py --skip-build      # 只查 JS 语法 + 运行中页面
+    .venv\\Scripts\\python.exe check_all.py --skip-build      # 只查 JS 语法 + 滤镜回归 + 运行中页面
+    .venv\\Scripts\\python.exe check_all.py --skip-filters    # 跳过约 50s 的滤镜回归（快速自检）
     .venv\\Scripts\\python.exe check_all.py --url http://127.0.0.1:8765
     .venv\\Scripts\\python.exe check_all.py --strict          # 透传给 check_build.py
 
 说明：
 - check_build.py 需要 dist/run 产物已构建并部署（源码比 exe 新会直接 FAIL）。
 - JS 语法检查用原生 node --check，不引入 ESLint/打包链。
+- filters 用隔离临时图库＋无头 Edge 跑 4×21 预设矩阵、50% 强度、全 21 预设真实导出、多输入/批量导出/编辑组合（约 50s）。
 - smoke 用系统 Edge/Chrome 的无头模式抓真实 DOM，确认首屏计数不是「正在载入图库…」。
 退出码：有任一 FAIL 返回 1，否则 0。
 """
@@ -193,6 +195,39 @@ def run_pure_logic_tests(res):
         res.add(False, "纯函数回归测试", tail or ("exit=%d" % p.returncode))
 
 
+def run_filter_regression(res):
+    """4×21 预设矩阵 + 50% 强度 + 全 21 预设真实导出 + 多输入/批量/编辑组合。"""
+    script = os.path.join(ROOT, "tests", "filter_regression.py")
+    if not os.path.isfile(script):
+        res.add(False, "滤镜回归测试", "缺少 %s" % script)
+        return
+    py = VENV_PY if os.path.exists(VENV_PY) else sys.executable
+    fd, out_json = tempfile.mkstemp(suffix=".json", prefix="pw_filter_reg_")
+    os.close(fd)
+    try:
+        p = subprocess.run([py, script, "--json", out_json], cwd=ROOT, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=300)
+        lines = [l for l in (p.stdout or "").splitlines() if l.strip()]
+        tail = lines[-1] if lines else ""
+        if p.returncode == 0:
+            res.add(True, "滤镜回归测试", tail or "通过")
+        else:
+            fails = [l for l in lines if "[FAIL]" in l or "filter_regression:" in l]
+            print("\n".join(fails[-24:]) or (p.stdout or "")[-3000:])
+            if p.stderr:
+                print((p.stderr or "")[-1000:])
+            res.add(False, "滤镜回归测试", (fails[-1] if fails else tail) or ("exit=%d" % p.returncode))
+    except subprocess.TimeoutExpired:
+        res.add(False, "滤镜回归测试", "超过 300 秒未完成")
+    except Exception as e:
+        res.add(False, "滤镜回归测试", "跑不起来：%s" % e)
+    finally:
+        try:
+            os.remove(out_json)
+        except OSError:
+            pass
+
+
 def http_get(url, timeout=10):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return r.status, r.headers.get("Content-Type", ""), r.read()
@@ -254,6 +289,7 @@ def main():
     ap = argparse.ArgumentParser(description="PhotoWall 一条命令自检")
     ap.add_argument("--url", default="http://127.0.0.1:8765", help="运行中的 PhotoWall 地址")
     ap.add_argument("--skip-build", action="store_true", help="跳过 check_build.py")
+    ap.add_argument("--skip-filters", action="store_true", help="跳过约 50s 的滤镜回归")
     ap.add_argument("--strict", action="store_true", help="check_build.py 用 --strict")
     args = ap.parse_args()
 
@@ -263,6 +299,8 @@ def main():
     run_run_sync_check(res)
     run_js_check(res)
     run_pure_logic_tests(res)
+    if not args.skip_filters:
+        run_filter_regression(res)
     run_smoke(res, args.url)
 
     bad = res.failed()

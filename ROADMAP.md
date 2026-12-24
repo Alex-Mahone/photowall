@@ -17,6 +17,7 @@
 - [x] **纯函数回归测试**：`tests/pure_logic.test.cjs`（`node --test`）覆盖 `rawStem`、时长格式化与分桶；`tests/bench_large_search.cjs` 用合成 27,000 条元数据测冷建/缓存命中耗时。已接入 `check_all.py`。
 - [x] **UI smoke 截图回归**：外部 `C:\Users\Jeff\Code\tests\projects\photowall_visual` 留存基线截图并自动对比；`photowall_ui` / `photowall_webview` / `photowall_fluency` 覆盖页面交互与真机窗口。
 - [x] **依赖可复现**：新增 `requirements.lock.txt` 锁定当前发版/回归环境的 Python 依赖版本。
+- [x] **滤镜回归测试**：`tests/filter_regression.py`（隔离临时图库＋无头 Edge）覆盖 4 典型图×21 预设矩阵（CPU/WebGL/异常指标阈值）、每预设 50% 强度、2 图×21 预设真实 `/api/export_image` 与预览比对、透明 PNG/HEIC/6:1 宽幅/1:6 竖幅/160px 小图/RAW 拦截、JPG/PNG/缩放/批量导出与 3 组编辑组合；已接入 `check_all.py`（可用 `--skip-filters` 跳过）。
 - [x] **错误日志收口**：后端写 `DATA_DIR/app.log`（>2MB 轮转 `.1`），收 `threading.excepthook` / `sys.excepthook` / 请求线程未捕获异常；前端 `clientLog()` 上报 `POST /api/client_log`，`apiFetch()` 统一超时与错误上报。
 - [x] **基础性能与稳定性**：SQLite 开启 WAL + 统一 `db_conn()`（busy_timeout/synchronous=NORMAL）；后台元数据探测经 `_META_IO_GATE` 限并发；首次空闲分片预热搜索串；首页带 ETag/304、HTTP/1.1 长连接、大 JSON 响应 gzip；文档路径与运行目录 HTML 哈希纳入同步门禁。
 

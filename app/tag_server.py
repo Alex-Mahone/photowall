@@ -11508,6 +11508,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not p or p not in PATHSET or not os.path.isfile(p):
                     self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
                     return
+                if os.path.splitext(p)[1].lower() in RAW_EXTS:
+                    self.send_json({"ok": False, "error": "RAW 原片暂不支持直接编辑或导出，请切到同名 JPEG（按 W）后再试"})
+                    return
                 ops = None
                 if isinstance(d.get("edit"), dict):
                     ops, oerr = _parse_edit_ops(d["edit"])
