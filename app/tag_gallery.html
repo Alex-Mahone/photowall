@@ -1417,10 +1417,10 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .set-line input[type=text]{flex:1;min-width:0}
 .set-line output{min-width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
 /* 开发者面板：默认不渲染，html.devmode 才出现（Ctrl+Alt+D）。
-   浮在主界面上、无遮罩、z-index 高于灯箱(100)与侧栏(120)、低于 toast(200)，
+   浮在最上层：z-index 高于灯箱(100)、侧栏(120)和图片编辑器(500)，但低于导出弹窗(560)与 toast(620)，
    这样在主界面和灯箱里都能一边调一边看，不挡操作 */
 /* 「顶栏图标 · 自定义」：从开发者面板弹出来的第二块浮窗，只干这一件事，别挤在长面板里 */
-#icoPanel{position:fixed;top:70px;left:16px;width:330px;z-index:195;display:none;background:var(--card);
+#icoPanel{position:fixed;top:70px;left:16px;width:330px;z-index:512;display:none;background:var(--card);
  border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
 #icoPanel .dv-head{cursor:default}
 #icoPanel .dv-body{gap:0;padding:2px 12px 10px}
@@ -1444,7 +1444,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .filt-ico,.filt-ico *,.dv-ico svg,.dv-ico svg *,.ie-prev svg,.ie-prev svg *{vector-effect:non-scaling-stroke}
 .filt-ico,.dv-ico svg,.ie-prev svg{stroke-width:1.4}
 #icoPanel .dv-ico.add:hover{color:var(--accent);border-color:var(--accent)}
-#icoEdit{position:fixed;left:16px;top:16px;width:330px;z-index:205;display:none;flex-direction:column;
+#icoEdit{position:fixed;left:16px;top:16px;width:330px;z-index:514;display:none;flex-direction:column;
  background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
 #icoEdit.show{display:flex}
 #ieText{height:96px;margin:9px 11px 0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;
@@ -1457,7 +1457,7 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .ie-a button.primary:hover{filter:brightness(1.06)}
 #icoPanel.show{display:flex;flex-direction:column;max-height:74vh}
 #icoPanel .dv-body{overflow:auto}
-#devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:190;display:none;
+#devPanel{position:fixed;top:70px;right:16px;width:238px;z-index:510;display:none;
   background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:11px;
   box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:12px;
   /* 窗口不高时内容会顶出屏幕：整体限高、正文自己滚，别把「重置默认」和最后几项埋掉 */
@@ -1918,9 +1918,12 @@ body.trashview #reviewBar{display:none!important}
 .em-title{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1;padding-left:4px}
 .em-title b{font-size:13.5px;font-weight:600;white-space:nowrap}
 .em-title span{color:#8f95a3;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(46vw,520px)}
-.em-topbtn{height:28px;padding:0 11px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e2e5ec;font-size:12px;cursor:pointer;transition:background .12s,border-color .12s}
+.em-topbtn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 11px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e2e5ec;font-size:12px;cursor:pointer;transition:background .12s,border-color .12s}
 .em-topbtn:hover{background:rgba(255,255,255,.11)}
 .em-topbtn.primary{background:#3aa8ff;border-color:#3aa8ff;color:#04131f;font-weight:600}
+/* 编辑器顶栏三颗动作钮（导出/重置/保存）也可在开发者面板切文字/图标；覆盖通用顶栏钮的胶囊尺寸 */
+#emExport[data-bmode="text"],#emReset[data-bmode="text"],#emSave[data-bmode="text"]{width:auto;height:28px;padding:0 11px;border-radius:7px}
+#emExport[data-bmode="icon"],#emReset[data-bmode="icon"],#emSave[data-bmode="icon"]{width:28px;height:28px;padding:0;border-radius:8px}
 .em-topbtn.primary:hover{background:#58b6ff}
 .em-topbtn:disabled{opacity:.55;cursor:default}
 .em-topgroup{display:inline-flex;align-items:center;gap:4px}
@@ -2576,9 +2579,9 @@ body.emdrag *{cursor:col-resize!important}
    <button type="button" class="em-topbtn em-iconbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后" aria-label="分屏对比" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14" stroke-dasharray="2 2.6"/></svg></button>
   </div>
   <div class="em-topgroup">
-   <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）">导出…</button>
-   <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数（需再点一次确认）">重置</button>
-   <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）">保存</button>
+   <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）" aria-label="导出" data-bmode="text"><span class="filt-txt">导出…</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+   <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数（需再点一次确认）" aria-label="重置" data-bmode="text"><span class="filt-txt">重置</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+   <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）" aria-label="保存" data-bmode="text"><span class="filt-txt">保存</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
   </div>
  </div>
  <div class="em-stage" id="emStage">
@@ -3072,6 +3075,22 @@ body.emdrag *{cursor:col-resize!important}
     <div class="icg" id="icgEditIco">
       <span class="icg-t">编辑</span>
       <div class="icg-icos" id="icoEditIco"></div>
+    </div>
+    <div class="dv-sec">编辑器按钮</div>
+    <div class="icg" id="icgEmExport">
+      <span class="icg-t">导出</span>
+      <div class="icg-icos" id="icoEmExport"></div>
+      <div class="segmented icg-seg" id="devEmExportSeg"><button type="button" data-k="emExport" data-v="0">文字</button><button type="button" data-k="emExport" data-v="1">图标</button></div>
+    </div>
+    <div class="icg" id="icgEmReset">
+      <span class="icg-t">重置</span>
+      <div class="icg-icos" id="icoEmReset"></div>
+      <div class="segmented icg-seg" id="devEmResetSeg"><button type="button" data-k="emReset" data-v="0">文字</button><button type="button" data-k="emReset" data-v="1">图标</button></div>
+    </div>
+    <div class="icg" id="icgEmSave">
+      <span class="icg-t">保存</span>
+      <div class="icg-icos" id="icoEmSave"></div>
+      <div class="segmented icg-seg" id="devEmSaveSeg"><button type="button" data-k="emSave" data-v="0">文字</button><button type="button" data-k="emSave" data-v="1">图标</button></div>
     </div>
     <div class="dv-tip">选「图标」才出候选条，点哪颗就换哪颗；选「文字」这颗钮就变成胶囊。改完即时生效</div>
   </div>
@@ -3788,16 +3807,16 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  albumPill:true,tagPill:true,tagInline:false,
  imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
- sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
- btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},btnIcoSvg:{},infoRows:{}};
+ sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
- sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,
- btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0},infoRows:{}};
+ sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
+ btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},infoRows:{}};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -3992,6 +4011,21 @@ const BTN_ICONS={
   ['加号框','<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3.2"/><path d="M12 8v8M8 12h8"/>'],
   ['下载托盘','<path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/><path d="M12 3.8v11.4M7.8 11.2 12 15.4l4.2-4.2"/>']
  ],
+ emExport:[
+  ['导出托盘','<path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/><path d="M12 15.6V4.2M7.8 8.4 12 4.2l4.2 4.2"/>'],
+  ['分享箭头','<path d="M14 4h6v6"/><path d="M20 4 10.5 13.5"/><path d="M19 14.5v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4.5"/>'],
+  ['下箭托盘','<path d="M4.4 15.4v2.6a2 2 0 0 0 2 2h11.2a2 2 0 0 0 2-2v-2.6"/><path d="M12 3.8v11.4M7.8 11.2 12 15.4l4.2-4.2"/>']
+ ],
+ emReset:[
+  ['逆时针','<path d="M4.6 4.4v5.2h5.2"/><path d="M4.9 9.6a8.2 8.2 0 1 1 2.2 8.5"/>'],
+  ['回转箭头','<path d="M12 4.2a7.8 7.8 0 1 0 7.4 10.2"/><path d="M19.8 5.4v5.2h-5.2"/>'],
+  ['重置滑杆','<path d="M4 7h9.4M18.6 7H20M4 17h3.4M12.6 17H20"/><circle cx="15.8" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']
+ ],
+ emSave:[
+  ['对勾','<path d="M4.6 12.5 9.7 17.6 19.4 7.2"/>'],
+  ['圆圈对勾','<circle cx="12" cy="12" r="8.4"/><path d="M8.2 12.3 11 15.1l4.9-6.3"/>'],
+  ['软盘','<path d="M4.4 4.4h12.8l2.4 2.4v12.8H4.4z"/><path d="M8 4.4v5.2h7V4.4M8 19.6v-6h8v6"/>']
+ ],
  /* 侧栏三行行末那颗小编辑笔的候选（标签 / 相册 / 所属文件夹共用同一颗） */
  edit:[
   ['斜笔','<path d="M4 20h4L20 8a2.4 2.4 0 0 0-3.4-3.4L4.6 16.6 4 20z"/><path d="M15.2 6.2 18 9"/>'],
@@ -4007,6 +4041,9 @@ const BTN_META={
  info:{id:'btnInfo',pick:'icoInfo',seg:'devInfoSeg',flag:'infoIcon',name:'信息'},
  layout:{id:'btnLayout',pick:'icoLayout',seg:'devLayoutSeg',flag:'layoutIcon',name:'布局'},
  import:{id:'btnImportPhotos',pick:'icoImport',seg:'devImportSeg',flag:'importIcon',name:'导入'},
+ emExport:{id:'emExport',pick:'icoEmExport',seg:'devEmExportSeg',flag:'emExportIcon',name:'导出'},
+ emReset:{id:'emReset',pick:'icoEmReset',seg:'devEmResetSeg',flag:'emResetIcon',name:'重置'},
+ emSave:{id:'emSave',pick:'icoEmSave',seg:'devEmSaveSeg',flag:'emSaveIcon',name:'保存'},
  /* 侧栏三行行末的编辑笔：没顶栏按钮、也没有文字态，只给候选条（id 用 null 占位） */
  edit:{id:null,pick:'icoEditIco',seg:null,flag:'editIcon',name:'编辑'}
 };
@@ -14757,9 +14794,9 @@ function openEditor(x){
  $('emLoading').style.display=''; $('emLoading').textContent='正在载入图片…';
  $('emCanvasWrap').style.display='none';
  edHideGl(); edPaintCompare(); edHideDiscard();
- const sb=$('emSave'); sb.disabled=false; sb.textContent='保存';
+ const sb=$('emSave'); sb.disabled=false; emBtnLabel('emSave','保存');
  $('emCancel').disabled=false; $('emReset').disabled=false;
- {const rb=$('emReset'); if(rb){clearTimeout(rb._armT); delete rb.dataset.arm; rb.classList.remove('arm'); rb.textContent='重置';}}
+ {const rb=$('emReset'); if(rb){clearTimeout(rb._armT); delete rb.dataset.arm; rb.classList.remove('arm'); emBtnLabel('emReset','重置');}}
  edRenderEditorPanel();
  edSyncPresetCollapse();
  edSyncTools();
@@ -14841,12 +14878,14 @@ function closeEditor(force){
  $('editModal').classList.remove('show'); $('editModal').setAttribute('aria-hidden','true');
  $('emCanvasWrap').style.display='none';
 }
+/* 编辑器顶栏动作钮文字/图标两态切换：改文案只动 .filt-txt，保留图标 SVG */
+function emBtnLabel(id,txt){const b=$(id);if(!b)return;const s=b.querySelector('.filt-txt');if(s)s.textContent=txt;else b.textContent=txt}
 async function edSave(){
  if(!ED.open||!ED.img||ED.busy)return;
  if(ED.pmode&&!edPerspApply())return;
  ED.busy=true;
  const btn=$('emSave'), cancel=$('emCancel'), reset=$('emReset');
- btn.disabled=true; btn.textContent='保存中…'; cancel.disabled=true; reset.disabled=true;
+ btn.disabled=true; emBtnLabel('emSave','保存中…'); cancel.disabled=true; reset.disabled=true;
  const payload=edBuildPayload();
  try{
   const resp=await fetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -14866,7 +14905,7 @@ async function edSave(){
    }
   }catch(e2){console.warn('refresh after edit failed',e2)}
  }catch(err){
-  ED.busy=false; btn.disabled=false; btn.textContent='保存'; cancel.disabled=false; reset.disabled=false;
+  ED.busy=false; btn.disabled=false; emBtnLabel('emSave','保存'); cancel.disabled=false; reset.disabled=false;
   toast(String((err&&err.message)||err));
  }
 }
@@ -15241,12 +15280,12 @@ async function copyExportToClipboard(){
   if(!ED.open)return;
   const b=$('emReset');
   if(b.dataset.arm==='1'){
-   clearTimeout(b._armT); delete b.dataset.arm; b.classList.remove('arm'); b.textContent='重置';
+   clearTimeout(b._armT); delete b.dataset.arm; b.classList.remove('arm'); emBtnLabel('emReset','重置');
    edResetAll();
   }else{
-   b.dataset.arm='1'; b.classList.add('arm'); b.textContent='确认重置？';
+   b.dataset.arm='1'; b.classList.add('arm'); emBtnLabel('emReset','确认重置？');
    clearTimeout(b._armT);
-   b._armT=setTimeout(()=>{delete b.dataset.arm; b.classList.remove('arm'); b.textContent='重置';},3000);
+   b._armT=setTimeout(()=>{delete b.dataset.arm; b.classList.remove('arm'); emBtnLabel('emReset','重置');},3000);
   }
  };
  $('emSave').onclick=()=>edSave();
