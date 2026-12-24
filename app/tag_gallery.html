@@ -2116,6 +2116,8 @@ body.emdrag *{cursor:col-resize!important}
 .em-num:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1)}
 .em-num:focus{background:#111214;border-color:#3aa8ff;color:#fff}
 .em-vwrap{display:inline-flex;align-items:center;gap:2px;flex:none;width:58px;justify-content:flex-end}
+/* 影调面板的数值列没有单位后缀，收窄到只容纳数字，避免右侧多出一截空白 */
+#emToneSliders .em-vwrap{width:42px}
 .em-unit{font-size:10px;color:#6f7480;min-width:13px}
 .em-cropbtn.on{background:rgba(58,168,255,.2);border-color:#3aa8ff;color:#9fd4ff;font-weight:600}
 .em-preset-strength{display:flex;align-items:center;gap:7px;margin:2px 0 6px}
@@ -12876,10 +12878,9 @@ function edInitTonePanel(){
  let html='', lastG='';
  EM_TONE_META.forEach(m=>{
   if(m.g!==lastG){html+='<div class="em-sec">'+m.g+'</div>'; lastG=m.g;}
-  const unit=m.k==='exp'?'EV':'';
   html+='<div class="em-trow" data-k="'+m.k+'"><span class="em-tl">'+m.label+'</span>'+
         '<input type="range" data-tone="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="0" aria-label="'+m.label+'">'+
-        '<span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"><span class="em-unit">'+unit+'</span></span></div>';
+        '<span class="em-vwrap"><input type="number" class="em-num" data-tone-num="'+m.k+'" min="'+m.min+'" max="'+m.max+'" step="'+m.step+'" value="'+edToneNumStr(m.k,0)+'" aria-label="'+m.label+' 数值"></span></div>';
  });
  html+='<div class="em-sec">白平衡 · 吸管</div><div class="em-trow"><span class="em-tl">中性灰</span><button type="button" class="em-chip" id="emWbPick" style="flex:1;min-width:0;height:24px;padding:0 8px;font-size:11px">点取照片中性色</button><span class="em-vwrap"></span></div>';
  html+='<div class="em-sec">HSL</div><div class="em-hslbands" id="emHslBands"></div><div id="emHslControls"></div>';
