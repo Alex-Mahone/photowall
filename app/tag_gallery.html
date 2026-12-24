@@ -15425,13 +15425,13 @@ async function copyExportToClipboard(){
   edSyncPresetCollapse();
   if(col){edSyncPresetButtons();requestAnimationFrame(edSyncPresetArrowsAll);}
  });
- /* 预设组横向滚动：滚轮上下滚转成横向（触控板横滑/Shift+滚轮直接用原生 deltaX），
-    已经滚到两端后不再拦截，竖直滚动继续交给右侧面板 */
+ /* 预设组：纵向滚轮交给右侧面板竖向滚动，不再把滚轮转成横向位移；
+    横向移动用左右箭头或触控板横滑（Shift+滚轮保留横向滚动）。 */
  (function(){
   const root=$('emPresets'); if(!root)return;
   root.addEventListener('wheel',e=>{
+   if(!e.shiftKey)return;
    const grid=e.target.closest('.em-preset-grid'); if(!grid)return;
-   if(Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
    const max=grid.scrollWidth-grid.clientWidth; if(max<=1)return;
    const before=grid.scrollLeft;
    grid.scrollLeft=before+e.deltaY;
