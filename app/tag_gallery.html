@@ -2066,7 +2066,7 @@ body.trashview #reviewBar{display:none!important}
 .em-vsplit:focus{outline:none}
 body.emdrag{cursor:col-resize!important;user-select:none!important}
 body.emdrag *{cursor:col-resize!important}
-.em-pane{flex:1;min-height:0;overflow-y:auto;padding:0 12px 16px;box-sizing:border-box}
+.em-pane{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 12px 16px;box-sizing:border-box}
 .em-pane::-webkit-scrollbar{width:8px}
 .em-pane::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
 #emHist{display:block;width:100%;height:82px;border-radius:7px;background:#0e0f11;border:1px solid rgba(255,255,255,.07);box-sizing:border-box}
@@ -2988,7 +2988,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="dv-sec">编辑器</div>
     <div class="dv-row" title="编辑器右侧调整项（曝光、对比度等）之间的上下间距"><span class="dv-k">行距 <b id="devEmRowGapVal">8px</b></span><input type="range" id="devEmRowGap" min="2" max="18" step="1" value="8"></div>
     <div class="dv-row" title="编辑器右侧各分组（基础 / 色彩 / 细节等）之间的间距"><span class="dv-k">分组间距 <b id="devEmSecGapVal">16px</b></span><input type="range" id="devEmSecGap" min="6" max="32" step="1" value="16"></div>
-    <div class="dv-row" title="编辑器右侧分节标题下的光效线长度（占面板宽度的百分比），居中向两端延伸"><span class="dv-k">光效线长度 <b id="devEmLineLenVal">100%</b></span><input type="range" id="devEmLineLen" min="20" max="100" step="1" value="100"></div>
+    <div class="dv-row" title="编辑器右侧分节标题下的光效线长度（占面板宽度的百分比，可超过100%延伸到面板边缘），居中向两端延伸"><span class="dv-k">光效线长度 <b id="devEmLineLenVal">100%</b></span><input type="range" id="devEmLineLen" min="20" max="140" step="1" value="100"></div>
     <div class="dv-row" title="打开编辑器时，底部显示当前目录照片的缩略图选择条"><span class="dv-k">底部选择条 <b id="devEmFilmVal">开</b></span><label class="switch"><input type="checkbox" id="devEmFilm" checked><span class="slider"></span></label></div>
 
     <div class="dv-sec">二级相册抽屉</div>
@@ -4276,7 +4276,7 @@ function applySettings(){
  /* 编辑器右侧调整项间距：行距/分组间距只喂 CSS 变量，改完即时作用于已打开的编辑器 */
  const erg=Math.max(2,Math.min(18,settings.emRowGap==null?8:+settings.emRowGap||8));
  const esg=Math.max(6,Math.min(32,settings.emSecGap==null?16:+settings.emSecGap||16));
- const ell=Math.max(20,Math.min(100,Math.round(settings.emLineLen==null?100:+settings.emLineLen||100)));
+ const ell=Math.max(20,Math.min(140,Math.round(settings.emLineLen==null?100:+settings.emLineLen||100)));
  document.documentElement.style.setProperty('--em-row-gap',erg+'px');
  document.documentElement.style.setProperty('--em-sec-gap',esg+'px');
  document.documentElement.style.setProperty('--em-line-len',ell+'%');
