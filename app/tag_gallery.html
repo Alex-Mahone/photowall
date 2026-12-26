@@ -13126,7 +13126,6 @@ function edCropUndo(){
  const s=ED._cropSnap;
  if(s&&edCropSnapDiffers()){
   ED.crop={...s.crop}; ED.ratio=s.ratio; ED.ratioW=s.ratioW; ED.ratioH=s.ratioH;
-  edPushHistory('crop:cancel');
  }
  ED._cropSnap=null; ED.drag=null; ED.cropMode=false; ED.zoom=1; ED.panX=0; ED.panY=0;
  edRefreshView();
@@ -13135,6 +13134,8 @@ function edCropUndo(){
 }
 function edCancelCropMode(){
  if(!ED.cropMode)return;
+ if(ED.img&&edCropSnapDiffers())edPushHistory('crop:apply');
+ ED._cropSnap=null;
  ED.cropMode=false; ED.drag=null; ED.zoom=1; ED.panX=0; ED.panY=0;
  if(ED.baseCanvas)edRefreshView();
  edSyncCropBtn();
@@ -13369,6 +13370,7 @@ function edStateSnap(){
  return JSON.stringify({
   tone:tone,hsl:edHslNorm(ED.hsl),grade:edGradeNorm(ED.grade),curves:curves,masks:ED.masks||[],spots:ED.spots||[],
   rot:ED.rot||0,flipH:!!ED.flipH,flipV:!!ED.flipV,angle:+ED.angle||0,ratio:ED.ratio||'free',ratioW:+ED.ratioW||3,ratioH:+ED.ratioH||2,
+  presetStrength:Math.max(0,Math.min(100,Math.round(ED.presetStrength==null?100:+ED.presetStrength||0))),
   crop:{x:+ED.crop.x,y:+ED.crop.y,w:+ED.crop.w,h:+ED.crop.h},
   dist:!!ED.dist,persp:ED.persp||null,plines:ED.plines||[],preset:ED.preset||''
  });
@@ -13399,6 +13401,7 @@ function edPushHistory(tag){
  const now=Date.now();
  if(ED.history&&ED.hIndex>=0&&tag&&tag===ED._histTag&&now-ED._histT<900){
   ED.history[ED.hIndex]=snap;
+  if(ED.hIndex>0&&ED.history[ED.hIndex-1]===snap){ED.history.pop();ED.hIndex--;}
  }else{
   ED.history=ED.history.slice(0,ED.hIndex+1);
   ED.history.push(snap);
@@ -13412,6 +13415,7 @@ function edApplyHistory(s){
  let st=null; try{st=JSON.parse(s)}catch(e){}
  if(!st)return;
  const gOld=edGeomKey();
+ const wasCropMode=!!ED.cropMode;
  ED.tone=edToneNorm(st.tone);
  ED.hsl=edHslNorm(st.hsl); ED.grade=edGradeNorm(st.grade);
  ED.curves=emCurveClone(st.curves||emCurveDefault());
@@ -13419,9 +13423,10 @@ function edApplyHistory(s){
  ED.rot=+st.rot||0; ED.flipH=!!st.flipH; ED.flipV=!!st.flipV; ED.angle=+st.angle||0; ED.ratio=st.ratio||'free';
  ED.ratioW=+st.ratioW||3; ED.ratioH=+st.ratioH||2;
  ED.crop=st.crop?{x:+st.crop.x,y:+st.crop.y,w:+st.crop.w,h:+st.crop.h}:{x:0,y:0,w:1,h:1};
- ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||''; ED.presetStrength=100;
- ED.pmode=false; ED.pdrag=null; ED.cropMode=(ED.railTool==='crop'&&!edAdjCollapsed('geom')); ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
- if(ED.cropMode)edCropSnapTake();
+ ED.dist=!!st.dist; ED.persp=st.persp||null; ED.plines=st.plines||[]; ED.preset=st.preset||'';
+ ED.presetStrength=st.presetStrength==null?100:Math.max(0,Math.min(100,+st.presetStrength||0));
+ ED.pmode=false; ED.pdrag=null; ED.cropMode=wasCropMode; ED.curveDrag=null; ED.tool=null; ED.maskDrag=null;
+ if(ED.cropMode)edCropSnapTake(); else ED._cropSnap=null;
  ED._histTag='';
  if(ED.dist&&!ED.corrCanvas){try{edBuildCorrected()}catch(e){}}
  edSyncToneControls(); edSyncPresetButtons(); edPaintCurve(); edSyncLocalButtons(); edRenderLocalLists();
@@ -14874,7 +14879,6 @@ function edSetRatio(k){
  }
  if(!wasCrop){ED.zoom=1;ED.panX=0;ED.panY=0;edRefreshView();}
  else edPaintCrop();
- edPushHistory('ratio:'+k);
 }
 function edApplyAngle(v){
  if(!ED.open||!ED.img)return;
@@ -16057,7 +16061,6 @@ async function copyExportToClipboard(){
   if(!ED.cropMode)edCropSnapTake();
   ED.ratio='free'; ED.ratioW=3; ED.ratioH=2; ED.cropMode=true; ED.crop=edAutoCrop();
   if(!was){ED.zoom=1;ED.panX=0;ED.panY=0;edRefreshView();}else edPaintCrop();
-  edPushHistory('crop:reset');
  };
  const capply=$('emCropApply'); if(capply)capply.onclick=edCropDone;
  const ccancel=$('emCropCancel'); if(ccancel)ccancel.onclick=edCropUndo;
@@ -16110,7 +16113,6 @@ async function copyExportToClipboard(){
   ED.drag=null; cropEl.style.cursor='move';
   try{cropEl.releasePointerCapture(e.pointerId)}catch(_){}
   if((ED.masks&&ED.masks.length)||(ED.spots&&ED.spots.length))edSchedulePreview();
-  edPushHistory('crop');
  };
  cropEl.addEventListener('pointerup',endDrag);
  cropEl.addEventListener('pointercancel',endDrag);
