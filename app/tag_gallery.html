@@ -1982,7 +1982,8 @@ body.trashview #reviewBar{display:none!important}
 .em-discard-btns button.primary:hover{filter:brightness(1.12)}
 #emConfirmMask{z-index:30}
 #emConfirmMsg{white-space:pre-line}
-.em-crop{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.56);cursor:move;touch-action:none;z-index:4}
+.em-crop{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,var(--em-crop-dim,.56));cursor:move;touch-action:none;z-index:4}
+.em-crop.dim-off{box-shadow:none}
 .em-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.4) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.4) 1px,transparent 1px);background-size:33.333% 33.333%;opacity:.55}
 .em-h{position:absolute;width:16px;height:16px;box-sizing:border-box;z-index:2}
 .em-h::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.6);border-radius:2px}
@@ -2064,6 +2065,20 @@ body.trashview #reviewBar{display:none!important}
 .em-crop-actions button{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;border-radius:7px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#cfd3dc;font:inherit;font-size:11.5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
 .em-crop-actions button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:#fff}
 .em-crop-actions svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.em-crop-dimrow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.em-crop-dimtoggle{flex:none;height:30px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#9aa0ad;font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,color .12s}
+.em-crop-dimtoggle:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:#e6e8ee}
+.em-crop-dimtoggle.on{background:var(--em-accent-soft2);border-color:var(--em-accent);color:var(--em-accent-text);font-weight:600}
+.em-crop-dimrow input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:14px;cursor:pointer;margin:0;padding:0;background:transparent}
+.em-crop-dimrow input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:rgba(255,255,255,.2)}
+.em-crop-dimrow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-4px;border-radius:50%;background:var(--em-accent);border:0;box-shadow:0 0 0 1px color-mix(in srgb,var(--em-accent) 28%,transparent);transition:transform .1s}
+.em-crop-dimrow input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.18)}
+.em-crop-dimrow input[type=range]:focus-visible{outline:none}
+.em-crop-dimrow input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in srgb,var(--em-accent) 28%,transparent)}
+.em-crop-dimrow .em-vwrap{flex:none;width:42px;justify-content:flex-end}
+.em-crop-dimrow .em-num{width:26px;min-width:0;padding:0 2px}
+.em-crop-dimrow.off input[type=range]{opacity:.35;cursor:not-allowed}
+.em-crop-dimrow.off .em-vwrap{opacity:.4}
 .em-crop-dims{padding:7px 9px;border-radius:6px;background:rgba(255,255,255,.035);font-variant-numeric:tabular-nums;color:#a9aeba}
 .em-geomgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
 .em-geomgrid .em-btn{width:100%;height:34px}
@@ -2658,6 +2673,11 @@ body.emdrag *{cursor:col-resize!important}
      <div class="em-crop-actions">
       <button type="button" id="emCropGridToggle" title="切换裁剪网格（三分 / 黄金分割 / 关闭）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/></svg><span id="emCropGridTxt">网格：三分</span></button>
       <button type="button" id="emCropReset" title="重置裁剪框为最大可用范围"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4.5v4.2h4.2"/></svg>重置裁剪</button>
+     </div>
+     <div class="em-crop-dimrow" id="emCropDimRow">
+      <button type="button" id="emCropDimToggle" class="em-crop-dimtoggle on" aria-pressed="true" title="压暗裁剪框外区域（只影响预览，不改变成片）">压暗周边</button>
+      <input type="range" id="emCropDim" min="0" max="100" step="1" value="56" aria-label="周边压暗程度">
+      <span class="em-vwrap"><input type="number" class="em-num" id="emCropDimVal" min="0" max="100" step="1" value="56" aria-label="周边压暗百分比"><span class="em-unit">%</span></span>
      </div>
      <div class="em-crop-confirm">
       <button type="button" id="emCropCancel" title="放弃本次裁剪修改">取消</button>
@@ -12715,7 +12735,7 @@ function edCurvePayload(){
 }
 const EM_HSL_BANDS=[{id:'red',name:'红',col:'#ff5a5f'},{id:'orange',name:'橙',col:'#ff9d4d'},{id:'yellow',name:'黄',col:'#f2d24b'},{id:'green',name:'绿',col:'#5bd17a'},{id:'aqua',name:'青',col:'#4fd3cf'},{id:'blue',name:'蓝',col:'#579bff'},{id:'purple',name:'紫',col:'#9f7bff'},{id:'magenta',name:'洋红',col:'#f26bc4'}];
 const EM_GRADE_ZONES=[{id:'sh',name:'阴影',h:210},{id:'mid',name:'中间调',h:30},{id:'hi',name:'高光',h:45}];
-const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',ratioW:3,ratioH:2,cropGrid:'thirds',crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,fit:1,zoom:1,panX:0,panY:0,_panDrag:null,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
+const ED={open:false,id:null,x:null,img:null,bw:0,bh:0,cw:0,ch:0,rot:0,flipH:false,flipV:false,angle:0,ratio:'free',ratioW:3,ratioH:2,cropGrid:'thirds',cropDim:true,cropDimAmt:56,crop:{x:0,y:0,w:1,h:1},dw:0,dh:0,fit:1,zoom:1,panX:0,panY:0,_panDrag:null,busy:false,drag:null,loadTok:0,lens:null,lensLoading:false,lensBusy:false,lensReason:'',dist:false,corrCanvas:null,plines:[],persp:null,pmode:false,pdrag:null,cropMode:false,
  tone:{exp:0,con:0,hi:0,sh:0,wh:0,bl:0,temp:0,tint:0,sat:0,vib:0,clar:0,dehaze:0,sharp:0,nrL:0,nrC:0,ca:0,vig:0,grain:0},hsl:edHslDefault(),grade:edGradeDefault(),curves:emCurveDefault(),curveCh:'rgb',curveDrag:null,preset:'',presetStrength:100,presetThumbs:null,masks:[],spots:[],tool:null,maskDrag:null,maskMove:null,brushR:0.09,selMask:-1,spotR:0.03,baseCanvas:null,_previewFast:false,_thumbTimer:0,
  compare:'none',holdOrig:false,splitX:.5,_splitDrag:false,railTool:'crop',panelW:296,_panelDrag:false,history:[],hIndex:-1,_histTag:'',_histT:0,dirty:false,_glActive:false,_settleTimer:0};
 const EM_PRESETS=[
@@ -14778,7 +14798,26 @@ function edLayout(){
  edPaintCrop();
  edPaintCompare();
 }
+function edSyncCropDim(){
+ const c=$('emCrop');
+ const on=ED.cropDim!==false;
+ const raw=+ED.cropDimAmt, amt=isFinite(raw)?Math.max(0,Math.min(100,Math.round(raw))):56;
+ if(c){
+  c.classList.toggle('dim-off',!on);
+  c.style.setProperty('--em-crop-dim',(amt/100).toFixed(2));
+ }
+ const dbtn=$('emCropDimToggle'),dr=$('emCropDim'),dv=$('emCropDimVal'),drow=$('emCropDimRow');
+ if(dbtn){
+  dbtn.classList.toggle('on',on);
+  dbtn.setAttribute('aria-pressed',on?'true':'false');
+  dbtn.title=on?'压暗裁剪框外区域（只影响预览，不改变成片）· 点击关闭':'裁剪框外不压暗 · 点击开启';
+ }
+ if(drow)drow.classList.toggle('off',!on);
+ if(dr){dr.disabled=!on; if(+dr.value!==amt)dr.value=String(amt);}
+ if(dv){dv.disabled=!on; if(document.activeElement!==dv&&+dv.value!==amt)dv.value=String(amt);}
+}
 function edSyncCropUi(){
+ edSyncCropDim();
  const gEl=document.querySelector('#emCrop .em-grid');
  if(gEl)gEl.className='em-grid'+(ED.cropGrid==='golden'?' golden':ED.cropGrid==='off'?' off':'');
  const gt=$('emCropGridToggle');
@@ -14981,6 +15020,8 @@ function openEditor(x){
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
  ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset=''; ED.presetStrength=100;
  ED.ratioW=3; ED.ratioH=2; ED.cropGrid=edPrefGet('pw.em.cropGrid','thirds')==='off'?'off':(edPrefGet('pw.em.cropGrid','thirds')==='golden'?'golden':'thirds');
+ ED.cropDim=edPrefGet('pw.em.cropDim','1')!=='0';
+ {const _cda=parseFloat(edPrefGet('pw.em.cropDimAmt','56')); ED.cropDimAmt=isFinite(_cda)?Math.max(0,Math.min(100,Math.round(_cda))):56;}
  ED.zoom=1; ED.panX=0; ED.panY=0; ED.fit=1; ED._panDrag=null; ED.selMask=-1; ED._maskEdit=null; ED.brushR=0.09;
  ED.masks=[]; ED.spots=[]; ED.tool=null; ED.maskDrag=null; ED.spotR=0.03; ED.baseCanvas=null;
  ED.compare='none'; ED.holdOrig=false; ED.splitX=.5; ED._splitDrag=false; ED._panelDrag=false;
@@ -16083,6 +16124,35 @@ async function copyExportToClipboard(){
   edPrefSet('pw.em.cropGrid',ED.cropGrid);
   edSyncCropUi(); toast('裁剪网格：'+(ED.cropGrid==='golden'?'黄金分割':ED.cropGrid==='off'?'关闭':'三分'));
  };
+ const cdt=$('emCropDimToggle');
+ if(cdt)cdt.onclick=()=>{
+  if(!ED.open)return;
+  ED.cropDim=ED.cropDim===false;
+  edPrefSet('pw.em.cropDim',ED.cropDim?'1':'0');
+  edSyncCropDim();
+ };
+ const cdr=$('emCropDim');
+ if(cdr)cdr.addEventListener('input',()=>{
+  if(!ED.open||ED.cropDim===false)return;
+  let v=Math.round(+cdr.value||0); v=Math.max(0,Math.min(100,v));
+  ED.cropDimAmt=v; edPrefSet('pw.em.cropDimAmt',v); edSyncCropDim();
+ });
+ const cdv=$('emCropDimVal');
+ if(cdv){
+  cdv.addEventListener('input',()=>{
+   if(!ED.open||ED.cropDim===false)return;
+   const raw=String(cdv.value||'').trim(); if(!raw)return;
+   let v=Math.round(parseFloat(raw)); if(!isFinite(v))return;
+   v=Math.max(0,Math.min(100,v));
+   ED.cropDimAmt=v; edPrefSet('pw.em.cropDimAmt',v); edSyncCropDim();
+  });
+  cdv.addEventListener('change',()=>{
+   if(!ED.open)return;
+   let v=Math.round(parseFloat(cdv.value)); if(!isFinite(v))v=ED.cropDimAmt;
+   v=Math.max(0,Math.min(100,v)); ED.cropDimAmt=v; edPrefSet('pw.em.cropDimAmt',v);
+   cdv.value=String(v); edSyncCropDim();
+  });
+ }
  const cr=$('emCropReset');
  if(cr)cr.onclick=()=>{
   if(!ED.open||!ED.img)return;
