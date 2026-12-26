@@ -135,6 +135,11 @@ html.tl-rail #tagRow{margin-right:calc(44px - var(--sbw,0px))}   /* 右侧给时
 .chip.tagchip{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 .chip.tagchip.on{background:var(--accent);color:#fff}
 .chip.hidden-chip{opacity:.65;font-style:italic}
+.chip.tagchip.edited-chip{background:var(--card);color:var(--accent);border:1px dashed var(--accent)}
+.chip.tagchip.edited-chip::before{content:"◆";font-size:8px;margin-right:4px;vertical-align:1px}
+.chip.tagchip.edited-chip.on{background:var(--accent);color:#fff;border-style:solid}
+#fTagPop .opt.edited-opt .devn::before{content:"◆";color:var(--accent);font-size:9px;margin-right:5px;vertical-align:1px}
+#fTagPop .opt.edited-opt.on .devn::before{color:#fff}
 /* 筛选区（组合版）：一行「键 + 值」，值可点开下拉、去掉胶囊边框；
    改过的值变主题色，没有任何生效条件时不出现「重置筛选」，避免永远亮着一个无效按钮 */
 .filters{display:none;gap:0;align-items:center;flex-wrap:wrap;row-gap:1px;background:transparent;padding:0;border-radius:0;margin-top:8px}
@@ -3980,6 +3985,13 @@ window.addEventListener('pagehide',()=>{
 })();
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
+/* 「已编辑」是系统生成的虚拟特殊标签：筛选/搜索/计数直接读 x.edited，
+   不写进用户 tags，也不出现在打标快捷标签里。 */
+const EDITED_TAG='已编辑';
+function hasEditedTag(x){return !!(x&&(x.edited||(x.tags||[]).includes(EDITED_TAG)))}
+function visibleTags(x){
+ return (x.tags||[]).filter(v=>(settings.showHidden||v!==hiddenName())&&v!==EDITED_TAG);
+}
 /* 开发者浮窗位置：记住上次拖到的地方；没拖过就用 CSS 里的右上角。
    隐藏时（offsetParent 为空）不写位置，免得量到 0 宽高把窗口挤到边角上 */
 function placeDevPanel(){
@@ -5357,12 +5369,12 @@ function _sameTagList(a,b){
  return true;
 }
 function searchHay(x){
- const tags=x.tags||[];
+ const tags=x.tags||[],ed=hasEditedTag(x);
  const c=_searchHay.get(x);
- if(c&&c.name===x.name&&c.cat===x.cat&&c.ext===x.ext&&c.note===x.note&&
+ if(c&&c.name===x.name&&c.cat===x.cat&&c.ext===x.ext&&c.note===x.note&&c.edited===ed&&
     c.place===x.place&&c.near===x.near&&c.cam===x.cam&&c.lens===x.lens&&_sameTagList(c.tags,tags))return c.h;
- const h=[x.name,x.cat,x.ext,x.note,...tags,x.place||'',x.near||'',x.cam||'',x.lens||''].join(' ').toLowerCase();
- _searchHay.set(x,{name:x.name,cat:x.cat,ext:x.ext,note:x.note,tags:tags.slice(),place:x.place,near:x.near,cam:x.cam,lens:x.lens,h});
+ const h=[x.name,x.cat,x.ext,x.note,...tags,ed?EDITED_TAG:'',x.place||'',x.near||'',x.cam||'',x.lens||''].join(' ').toLowerCase();
+ _searchHay.set(x,{name:x.name,cat:x.cat,ext:x.ext,note:x.note,edited:ed,tags:tags.slice(),place:x.place,near:x.near,cam:x.cam,lens:x.lens,h});
  return h;
 }
 /* 空闲时把搜索串预建进 WeakMap：首次输入不必一次拼 2.7 万条，避免第一下键盘 120ms 长任务。
@@ -6454,7 +6466,11 @@ function tagSelPick(t,on){
 }
 function refreshTagChips(){
  buildTags();
- const tagCount={};DATA.forEach(x=>(x.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+ const tagCount={};let editedCount=0;
+ DATA.forEach(x=>{
+  if(hasEditedTag(x))editedCount++;
+  visibleTags(x).forEach(t=>tagCount[t]=(tagCount[t]||0)+1);
+ });
  const tc=$('tagChips');if(!tc)return;
  tc.innerHTML='';
  mkChip(tc,'全部标签','',!TAG_SEL.size,()=>{
@@ -6462,6 +6478,15 @@ function refreshTagChips(){
   if(s)[...s.options].forEach(o=>o.selected=false);
   syncTagLabel();renderTagPop();render();
  });
+ if(editedCount||TAG_SEL.has(EDITED_TAG)){
+  const on=TAG_SEL.has(EDITED_TAG);
+  const b=document.createElement('div');
+  b.className='chip tagchip edited-chip'+(on?' on':'');
+  b.textContent=EDITED_TAG+' ('+editedCount+')';
+  b.title=on?'再点一下取消「已编辑」':'只看编辑过的照片（特殊标签，可多选）';
+  b.onclick=()=>tagSelPick(EDITED_TAG,!on);
+  tc.appendChild(b);
+ }
  Object.keys(tagCount).sort((a,b)=>tagCount[b]-tagCount[a]).forEach(t=>{
   if(!settings.showHidden&&t===hiddenName())return;
   const on=TAG_SEL.has(t);
@@ -6532,12 +6557,15 @@ function setTagMode(m){
  render();
 }
 function tagList(){
- const cnt={};let none=0;
+ const cnt={};let none=0,edited=0;
  DATA.forEach(x=>{
-  const t=(x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
+  if(hasEditedTag(x))edited++;
+  const t=visibleTags(x);
   if(t.length)t.forEach(v=>cnt[v]=(cnt[v]||0)+1);else none++;
  });
- const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(t=>({v:t,label:t,n:cnt[t]}));
+ const list=[];
+ if(edited)list.push({v:EDITED_TAG,label:EDITED_TAG,n:edited,special:true});
+ list.push(...Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(t=>({v:t,label:t,n:cnt[t]})));
  if(none)list.push({v:TAG_NONE,label:'无标签',n:none});
  return list;
 }
@@ -6578,9 +6606,9 @@ function renderTagPop(){
  });
  modeRow.appendChild(modeLb);modeRow.appendChild(modeSeg);pop.appendChild(modeRow);
  const wrap=document.createElement('div');wrap.className='sl';pop.appendChild(wrap);
- const mk=(v,label,n,isAll)=>{
+ const mk=(v,label,n,isAll,cls)=>{
   const b=document.createElement('button');b.type='button';
-  b.className='opt'+((isAll?!sel.size:sel.has(v))?' on':'');
+  b.className='opt'+((isAll?!sel.size:sel.has(v))?' on':'')+(cls?' '+cls:'');
   b.title=label+'（'+n+' 张）';
   const nm=document.createElement('span');nm.className='devn';nm.textContent=label;
   const ct=document.createElement('span');ct.className='devc';ct.textContent=n;
@@ -6595,7 +6623,7 @@ function renderTagPop(){
   return b;
  };
  wrap.appendChild(mk('','全部',DATA.length,true));
- tagList().forEach(r=>wrap.appendChild(mk(r.v,r.label,r.n,false)));
+ tagList().forEach(r=>wrap.appendChild(mk(r.v,r.label,r.n,false,r.special?'edited-opt':'')));
 }
 /* 日期筛选：优先 EXIF 拍摄日（和对照片分组/排序同一口径），没有拍摄日的截图/下载图
    再退回文件日期（导入时 copy2 保留了原 mtime，也算拍摄/下载日期）。
@@ -8075,16 +8103,17 @@ function passFilter(x,opt){
  if(nv==='yes'&&!x.note)return false;
  if(nv==='no'&&x.note)return false;
  if(TAG_SEL.size&&!(opt&&opt.skipTag)){
-  const tg=(x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
+  const tg=visibleTags(x);
+  const ftg=hasEditedTag(x)?tg.concat(EDITED_TAG):tg;
   let hit;
   if(TAG_MODE==='all'){
    /* 全部：选中的每个具体标签都要有；若同时选了「无标签」，则只匹配真正无标签的（和其它标签合取）
       用 every 逐项检查；只选「无标签」时 need 为空，落到后面的 !tg.length */
    const need=[...TAG_SEL].filter(v=>v!==TAG_NONE);
-   hit=need.every(v=>tg.includes(v))&&(!TAG_SEL.has(TAG_NONE)||!tg.length);
+   hit=need.every(v=>ftg.includes(v))&&(!TAG_SEL.has(TAG_NONE)||!tg.length);
   }else{
    /* 任一：带其中任意一个标签就留下；选「无标签」也算一项，无标签的同样留下 */
-   hit=tg.some(v=>TAG_SEL.has(v))||(TAG_SEL.has(TAG_NONE)&&!tg.length);
+   hit=ftg.some(v=>TAG_SEL.has(v))||(TAG_SEL.has(TAG_NONE)&&!tg.length);
   }
   if(!hit)return false;
  }
