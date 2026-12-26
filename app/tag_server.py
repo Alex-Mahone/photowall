@@ -2845,6 +2845,7 @@ def snapshot():
 _FILES_CACHE = {}          # scope -> (ts, items)
 _FILES_CACHE_TTL = 20.0    # 秒：删/导入/换库/重扫都会主动清，这个 TTL 只是兜底
 _FILES_DISK = os.path.join(BASE_DIR, "files_cache.json")   # 上次退出前的文件列表
+_FILES_DISK_VER = 2        # 条目字段有增改时递增，旧磁盘缓存直接作废重建
 _FILES_DISK_TRIED = [False]    # 磁盘缓存只在第一次请求时读，不占启动时间
 _FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同一份，别重复跑
 
@@ -2863,7 +2864,7 @@ def _files_sig():
 
 def _save_files_disk(scope, items):
     try:
-        data = {"sig": _files_sig(), "scope": scope, "items": items}
+        data = {"ver": _FILES_DISK_VER, "sig": _files_sig(), "scope": scope, "items": items}
         tmp = _FILES_DISK + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
@@ -2881,7 +2882,7 @@ def _load_files_disk():
     except Exception:
         return False
     try:
-        if not isinstance(d, dict) or d.get("sig") != _files_sig():
+        if not isinstance(d, dict) or d.get("ver") != _FILES_DISK_VER or d.get("sig") != _files_sig():
             return False
         items = d.get("items") or []
         if not items:
