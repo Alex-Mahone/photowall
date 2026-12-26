@@ -768,8 +768,8 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 #big{flex:0 0 auto;object-fit:contain;border-radius:3px;background:var(--card);cursor:default;transform-origin:center center}
 /* 实况视频叠在大图上：先保持静态图作为封面，第一帧 loadeddata 出来前视频不可见，避免黑 1~2 秒 */
 #livevid{display:none;position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;border-radius:3px;background:transparent;cursor:pointer}
-/* 图片溢出（长图/超宽图）时左右翻页箭头会跟着内容滚走，先收起，翻页交给键盘和胶片条 */
-.lbmain.overflowing .lbarrow{display:none}
+/* 图片溢出（长图/超宽图）或缩放到 1:1 时，lbmain 会滚动；左右箭头已移出滚动容器，
+   固定在预览区两侧，不跟着内容滚走，也不再因为溢出/缩放被隐藏。 */
 #bigvid{display:none;max-width:100%;max-height:100%;object-fit:contain;background:#000;border-radius:3px}
 /* 视频由 mpv 渲染进主窗口的原生子面板；这里只占一块等比例的黑色区域。
    左右留出箭头空间，面板盖在 WebView2 上面，但不会挡住切换按钮。 */
@@ -863,16 +863,15 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 /* 适应窗口但长图/超宽图溢出的情况也能拖（mousedown 早放行），光标同步提示 */
 .lbmain.overflowing #big{cursor:grab}
 .lbmain.overflowing.pan #big{cursor:grabbing}
-/* 1:1 时图片在滚动容器里，左右箭头会跟着内容一起滚走（截图里箭头飘到画面中间），
-   这会儿翻页交给方向键，箭头先收起 */
-.lbmain.zoom .lbarrow{display:none}
+/* 1:1 / 手动缩放时箭头仍固定在预览区两侧（已挂在 .lbbody 而非滚动容器 .lbmain 内），
+   不随图片一起滚动，翻页按钮始终可见。 */
 /* 居中用 translate 属性而不是 transform：全局 button:active 会写 transform:translateY(1px)，
    以前按下瞬间覆盖掉 translateY(-50%)，按钮就从半高处掉到 50% 线（上下跳 32px） */
 /* 翻页箭头：极简半透明圆钮——去掉浏览器原生 button 外观（那圈亮边+投影就是它，
    写 box-shadow:none 盖不掉），内部 SVG 细线箭头，不用 ‹ › 字形。
    底色固定用半透明黑、图标固定白：灯箱底片经常是夜景/黑背景，
    原来跟着主题色走（浅色主题是深灰图标 + 14% 灰底）在暗图上基本看不见。 */
-.lbarrow{position:absolute;top:50%;translate:0 -50%;width:34px;height:34px;box-sizing:border-box;
+.lbarrow{position:absolute;top:50%;translate:0 -50%;z-index:12;width:34px;height:34px;box-sizing:border-box;
   -webkit-appearance:none;appearance:none;background:rgba(0,0,0,.46);border:0;border-radius:50%;
   color:#fff;padding:0;display:grid;place-items:center;cursor:pointer;
   opacity:0;transition:opacity .15s,background .15s;outline:none;
@@ -880,12 +879,12 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 .lbarrow svg{width:17px;height:17px;display:block;stroke:currentColor;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round;fill:none;
   filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
-.lbmain:hover .lbarrow{opacity:.85}
+#lbmain:hover ~ .lbarrow{opacity:.85}
 /* 清单第33条：沉浸态只留图，翻页只剩方向键太隐晦——箭头常驻（半透明），鼠标靠近更亮 */
-#lb.immersive .lbmain .lbarrow{display:grid;opacity:.62;background:rgba(0,0,0,.42);color:#fff}
-#lb.immersive .lbmain .lbarrow:hover{opacity:1;background:rgba(0,0,0,.66)}
+#lb.immersive .lbarrow{display:grid;opacity:.62;background:rgba(0,0,0,.42);color:#fff}
+#lb.immersive .lbarrow:hover{opacity:1;background:rgba(0,0,0,.66)}
 .lbarrow.l{left:8px}
-.lbarrow.r{right:8px}
+.lbarrow.r{right:calc(var(--side-w,300px) + 8px)}
 /* 沉浸态的关闭键：顶栏被藏了，右上角补一个 ✕（不想要标题栏也能退出） */
 #lbxclose{position:absolute;top:12px;right:12px;z-index:14;width:34px;height:34px;box-sizing:border-box;
   border:0;border-radius:50%;background:rgba(28,28,30,.5);color:#fff;padding:0;display:none;
@@ -937,6 +936,7 @@ html.setopen body,html.lbopen body{padding-right:calc(16px + var(--sbw,0px))}
 .side::-webkit-scrollbar{width:0;height:0;display:none}
 #lb.noside .side{display:none}
 #lb.noside .lbbody,#lb.immersive .lbbody{padding-right:0}
+#lb.noside .lbarrow.r,#lb.immersive .lbarrow.r{right:8px}
 /* 信息栏左缘的拖拽条：大图态且信息栏显示时贴在信息栏边上。
    10px 里大部分放在信息栏这一侧——视频态 mpv 是原生窗口，会盖住预览区最后几个像素，
    拖拽条全放在预览区一侧的话，那一半根本点不到（实测只能点中 3px）。 */
@@ -2555,8 +2555,6 @@ body.emdrag *{cursor:col-resize!important}
     <button class="mbtn" title="沉浸模式：窗口内满屏" aria-label="沉浸模式" onclick="toggleImmersive()"><svg class="ic-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button>
     <button class="mbtn" title="屏幕全屏（F）" aria-label="屏幕全屏" onclick="toggleScreenFull()"><svg class="ic-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="1.6"/><path d="M8.5 21h7M12 17v4"/></svg></button>
    </div></div></div>
-   <button class="lbarrow l" onclick="nav(-1)" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
-   <button class="lbarrow r" onclick="nav(1)" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
    <button id="lbxclose" title="退出沉浸模式（Esc）" aria-label="退出沉浸模式" onclick="exitImmersive()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <aside class="side">
@@ -2578,6 +2576,8 @@ body.emdrag *{cursor:col-resize!important}
      <div class="exifrows" id="exifRows"></div>
    </div>
   </aside>
+  <button class="lbarrow l" onclick="nav(-1)" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+  <button class="lbarrow r" onclick="nav(1)" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
  </div>
  <div id="lbSplitR" title="左右拖动调整信息栏宽度；双击恢复 300"></div>
  <div class="filmwrap" id="filmwrap">
