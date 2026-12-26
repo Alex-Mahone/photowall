@@ -3079,9 +3079,15 @@ def _build_files_json(scope):
             miss_sd += 1               # 还没读 EXIF/容器拍摄日：排序/日分组先拿 mtime 兜
         _eh = _EDIT_HIST.get(fk) or []
         _edn = 0
+        _omt = 0
         for _v in _eh:
             if (_v.get("kind") or "edit") == "edit":
                 _edn += 1
+            elif (_v.get("kind") or "") == "original" and not _omt:
+                try:
+                    _omt = int(_v.get("ts") or 0)
+                except Exception:
+                    _omt = 0
         _erev = len(_eh)
         items.append({
             "id": fk,
@@ -3091,7 +3097,7 @@ def _build_files_json(scope):
             "cat": cat_of(p, root),
             "ext": os.path.splitext(p)[1].lstrip(".").upper(),
             "mb": round(sz / 1048576, 2),
-            "mt": mt, "ct": ct, "add": add_ts,
+            "mt": mt, "ct": ct, "add": add_ts, "omt": _omt or mt,
             "tags": t["tags"],
             "rating": t["rating"],
             "note": t["note"],

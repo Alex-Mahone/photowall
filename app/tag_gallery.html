@@ -2249,10 +2249,11 @@ body.emdrag *{cursor:col-resize!important}
 .ex-msg{min-height:16px;font-size:11px;color:#8f939e}
 .ex-msg.err{color:#ff7b72}
 /* ---------- 已编辑标注 + 编辑历史弹层 ---------- */
-.card .badge-edited{position:absolute;left:7px;bottom:7px;z-index:4;display:inline-flex;align-items:center;gap:4px;line-height:1.5;font-size:10px;font-weight:600;color:var(--accent-ink,#fff);background:color-mix(in srgb,var(--accent) 90%,transparent);border:0;border-radius:4px;padding:1px 6px;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s}
+.card .badge-edited{position:absolute;left:7px;top:7px;bottom:auto;z-index:4;display:inline-flex;align-items:center;gap:4px;line-height:1.5;font-size:10px;font-weight:600;color:var(--accent-ink,#fff);background:color-mix(in srgb,var(--accent) 90%,transparent);border:0;border-radius:4px;padding:1px 6px;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s}
 .card .badge-edited:hover{background:var(--accent)}
 .card .badge-edited:before{content:"";width:5px;height:5px;border-radius:50%;background:#fff;opacity:.92}
-.card.list .badge-edited{left:2px;bottom:2px;font-size:8px;line-height:12px;padding:0 3px;border-radius:4px}
+.card .badge-edited + .badge-hidden{left:auto;right:34px;top:7px}
+.card.list .badge-edited{left:2px;top:2px;bottom:auto;font-size:8px;line-height:12px;padding:0 3px;border-radius:4px}
 .card.list .badge-edited:before{display:none}
 .lb-edited{flex:none;align-self:center;height:22px;padding:0 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;line-height:1}
 .lb-edited:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -4739,7 +4740,7 @@ function shotSd(x){
 function shotFallbackSd(x){
  const s=String((x&&(x.rel||x.path))||'');
  if(!R_MONDIR.test(s)&&!R_YRDIR.test(s))return '';
- const t=+((x&&x.mt)||0);if(!t)return '';
+ const t=+((x&&(x.omt||x.mt))||0);if(!t)return '';
  const d=new Date(t*1000);if(isNaN(d.getTime()))return '';
  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 }
@@ -4747,7 +4748,7 @@ function shotDay(x){return shotSd(x)||shotFallbackSd(x);}
 function shotMo(x){
  const sd=shotSd(x);
  if(sd){const mm=sd.slice(5,7);if(+mm>0&&+mm<13)return mm}
- const t=+x.mt||0;
+ const t=+(x.omt||x.mt)||0;
  return t?('0'+(new Date(t*1000).getMonth()+1)).slice(-2):'';
 }
 /* 月内再标到「日」的门槛：当月太少（一屏就过完）或某天不足 5 张，都不在墙上标日，
@@ -5155,7 +5156,7 @@ function shotKey(x){
  const sd=shotDay(x);
  const c=x&&_skCache.get(x);
  /* 缓存要连 sd/mt 一起验：拍摄日、修改时间都是后台补出来的，补上之后旧键必须失效 */
- if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.mt===(+x.mt||0))return c.v;
+ if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.mt===(+x.mt||0)&&c.omt===(+x.omt||0))return c.v;
  /* 必须只认「年-月」目录这一种：老的 /(\d{4})[-_/](\d{1,2})/ 会把 02_拍摄视频/2024/2024-10
     里的 "2024/2" 当成 2024 年 20 月，于是整个 2024 年的视频排序键全一样、退化成按文件名排，
     月份就散成一团（内联日期因此一行里蹦出好几个月份）。
@@ -5172,7 +5173,7 @@ function shotKey(x){
  else if(mm)v=m[1]+'-'+mm+'-00';
  else if(sd)v=sd;
  else v=y?(y[1]+'-'+(shotMo(x)||'00')+'-00'):'0000-00-00';
- if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,mt:(+x.mt||0),v:v});
+ if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,mt:(+x.mt||0),omt:(+x.omt||0),v:v});
  return v;
 }
 function sortVal(x){
@@ -5195,7 +5196,7 @@ function sortShown(){
  const dir=view.sortDesc?-1:1;
  /* 先给每张图算一次排序键，再按普通值比较：比较函数里现算的话，
    每次比较都要重跑正则/localeCompare，7000 张时是几万次（实测 62ms）。 */
- const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||''),t:+x.mt||0}));
+ const arr=shown.map(x=>({x:x,v:sortVal(x),n:String(x.name||''),t:+(x.omt||x.mt)||0}));
  /* 按拍摄时间排时 v 是 YYYY-MM-DD 纯 ASCII，直接比字符串比 Intl.Collator 快一个量级；
     同天/同秒并列很多，分类相同就不用再调比较器，省下排序里大半开销。 */
  const plainShot=view.sortKey==='shot';
@@ -5207,8 +5208,10 @@ function sortShown(){
   /* 没有年月的素材（网络图片/GIF/表情包）排序键全一样，只按文件名比就会把这几个分类
      打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。 */
   if(!c&&a.x.cat!==b.x.cat)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
-  /* 同一个月份里再按修改时间排：年目录平铺的相册导出文件名是一串 UUID，
-     只按名字比，同一个月里的先后就是乱序的。 */
+  /* 同一个月份里再按原始修改时间排：年目录平铺的相册导出文件名是一串 UUID，
+     只按名字比，同一个月里的先后就是乱序的。已编辑图片照完再改会刷新文件 mtime，
+     这里用后端从编辑历史带出的原图 mtime（omt），避免编辑后在同一天里跳到最前；
+     按修改时间排序（sortKey=mtime）仍使用最新 mt。 */
   if(!c)c=a.t-b.t;
   if(!c&&a.n!==b.n)c=SORT_COLL.compare(a.n,b.n);
   return c*dir;
