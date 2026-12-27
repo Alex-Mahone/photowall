@@ -2374,7 +2374,8 @@ body.kdopen{overflow:hidden}
 .kd-filterbar .filters .freset{color:var(--danger)!important;padding:0 6px!important;background:transparent!important}
 .kd-filterbar .filters .freset:hover{color:var(--danger)!important;background:rgba(220,38,38,.07)!important}
 .kd-progrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:240px;height:34px;border-radius:var(--btn-radius,18px);background:var(--card);border:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
-.kd-prog-label{font-size:12px;color:var(--sub);flex:none;white-space:nowrap}
+.kd-prog-ico{width:14px;height:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--sub)}
+.kd-prog-ico svg{width:14px;height:14px;display:block}
 .kd-prog{flex:1;height:4px;border-radius:99px;background:var(--bg);overflow:hidden}
 .kd-progfill{height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .18s ease}
 .kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -2570,7 +2571,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
  .kd-top{padding:10px 12px;gap:8px;min-height:54px}
  .kd-title{display:none}
  .kd-progrow{position:static;transform:none;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:32px;padding:0 10px;pointer-events:auto}
- .kd-prog-label{display:none}
  .kd-topright{gap:4px}
  .kd-topright .kd-circle{width:30px;height:30px}
  .kd-filterbar{padding:0 12px}
@@ -3455,7 +3455,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <button type="button" class="kd-circle" id="kdTitleIcon" title="整理模式" aria-label="整理模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
     <span class="kd-title">整理模式</span>
     <button type="button" class="kd-typebtn" id="kdTypeBtn" title="切换内容类型"><span id="kdTypeName">照片</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div class="kd-progrow"><span class="kd-prog-label">剩余</span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
+    <div class="kd-progrow"><span class="kd-prog-ico" role="img" aria-label="待整理数量"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="3.8" width="11.5" height="14.2" rx="2.6"/><path d="M16 20.2H6.6A2.6 2.6 0 0 1 4 17.6V7.4"/></svg></span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
     <div class="kd-topright">
      <button type="button" class="kd-circle" id="kdFilterBtn" title="筛选" aria-label="筛选" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
      <button type="button" class="kd-circle" id="kdInfoBtn" title="查看详情（上滑）" aria-label="查看详情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 10.8v5.4"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg></button>
