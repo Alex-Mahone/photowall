@@ -8665,7 +8665,7 @@ function stopLive(){
 
  const v=$('livevid'),im=$('big');
  if(v){v.onended=null;v.onerror=null;v.onclick=null;v.onloadeddata=null;v.onplaying=null;try{v.pause()}catch(e){};v.removeAttribute('src');try{v.load()}catch(e){};v.style.display='none';v.style.opacity=''}
- if(im)im.style.display='';
+ if(im){im.style.display='';im.style.opacity=''}
  livePlaying=false;
  const b=$('btnLive');if(b){b.classList.remove('on');b.title='播放实况照片';b.setAttribute('aria-label','播放实况照片')}
  const st=$('lbstat');if(st&&(st.textContent==='正在加载实况…'||st.textContent==='预览转换中…'))st.textContent='';
@@ -8683,11 +8683,14 @@ async function toggleLive(){
  /* 先保留静态图当封面：视频元素叠在上面但先透明，等 loadeddata 再亮，避免黑屏 */
  im.style.display='';v.style.display='block';v.style.opacity='0';v.muted=false;
  $('lbstat').textContent='正在加载实况…';
- const reveal=()=>{if(tok!==liveTok)return;v.style.opacity='1';const st=$('lbstat');if(st&&st.textContent==='正在加载实况…')st.textContent=''};
+ /* 实况视频真正亮出来后再隐藏静态主图：视频和主图长宽比略有差异（虚化裁剪、旧编辑等）时
+    不会叠成双层画面；停止/出错时 stopLive 会把主图恢复显示。 */
+ const reveal=()=>{if(tok!==liveTok)return;v.style.opacity='1';if(im)im.style.opacity='0';const st=$('lbstat');if(st&&st.textContent==='正在加载实况…')st.textContent=''};
  v.onloadeddata=reveal;v.onplaying=reveal;
  const finishErr=()=>{if(tok!==liveTok)return;stopLive();toast('实况播放失败')};
  v.onended=()=>{if(tok===liveTok)stopLive()};
  v.onclick=()=>{if(tok===liveTok)stopLive()};
+ v.onerror=finishErr;
  try{
   let j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
   if(tok!==liveTok)return;
@@ -9689,6 +9692,7 @@ function rotateBy(deg){
  if(RAW_EXT.has(ext)){toast('RAW 原片暂不支持直接旋转，请切到同名 JPEG 后再转');return}
  if(ext==='gif'){toast('动图暂不支持旋转');return}
  const im=$('big');if(!im.naturalWidth)return;
+ if(livePlaying)stopLive();       /* 旋转保存并重载前不保留旧方向的实况叠加层 */
  if(!lbRotBusy){lbRotBusy=true;lbRotTarget=x.id;lbRotQueue=0}
  lbRotVisual(deg);
  lbRotQueue+=deg;
