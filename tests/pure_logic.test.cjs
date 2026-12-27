@@ -29,11 +29,11 @@ function grabFunction(name) {
   throw new Error("函数提取失败：" + name);
 }
 
-const names = ["fmtDur", "durBucketOf", "rawStem"];
+const names = ["fmtDur", "durBucketOf", "rawStem", "edMatInv3", "edPerspGeom"];
 const src = names.map(grabFunction).join("\n") + "\nmodule.exports={" + names.join(",") + "};";
 const mod = { exports: {} };
-vm.runInNewContext(src, { module: mod, exports: mod.exports });
-const { fmtDur, durBucketOf, rawStem } = mod.exports;
+vm.runInNewContext(src, { module: mod, exports: mod.exports, ED: { cw: 2048, ch: 1365 } });
+const { fmtDur, durBucketOf, rawStem, edPerspGeom } = mod.exports;
 
 test("fmtDur 格式化时长", () => {
   assert.equal(fmtDur(0), "0:00");
@@ -60,4 +60,29 @@ test("rawStem 统一 RAW 与 iOS 导出副本尾巴", () => {
   assert.equal(rawStem("A_1_100_o.jpeg"), "a");
   assert.equal(rawStem("DSC_0001.ARW"), "dsc_0001");
   assert.equal(rawStem("DSC_0001_1_105_c.jpeg"), "dsc_0001");
+});
+
+test("edPerspGeom 不受引导线顺序与端点方向影响", () => {
+  const mk = (kind, x1, y1, x2, y2) => ({
+    kind, x1: x1 / 911, y1: y1 / 583, x2: x2 / 911, y2: y2 / 583,
+  });
+  const v1 = mk("v", 319, 0, 345, 500);
+  const v2 = mk("v", 580, 21, 605, 348);
+  const h1 = mk("h", 103, 128, 910, 65);
+  const h2 = mk("h", 107, 327, 910, 268);
+  const rev = l => ({ ...l, x1: l.x2, y1: l.y2, x2: l.x1, y2: l.y1 });
+  const base = edPerspGeom([v1, v2, h1, h2]);
+  assert.ok(base);
+  const variants = [
+    [v2, v1, h1, h2],
+    [rev(v1), v2, h1, h2],
+    [v1, v2, h2, h1],
+    [v1, rev(v2), rev(h1), rev(h2)],
+  ];
+  for (const ls of variants) {
+    const g = edPerspGeom(ls);
+    assert.ok(g);
+    assert.ok(Math.abs(g.fit - base.fit) < 1e-9);
+    assert.ok(Math.abs(g.mat[0] - base.mat[0]) < 1e-9);
+  }
 });

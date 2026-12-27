@@ -14516,16 +14516,16 @@ function edPerspGeom(lines){
  const vv=vs.length>=2?unit(cross(vs[0],vs[1])):[0,1,0];
  const vh=hs.length>=2?unit(cross(hs[0],hs[1])):[1,0,0];
  if(!vv||!vh)return null;
- const a=vv[0],b=vv[1],c=vv[2], d=vh[0],e=vh[1],f=vh[2];
- let r1=[b,-a], r2=[e,-d];
- const det0=r1[0]*r2[1]-r1[1]*r2[0];
- if(Math.abs(det0)<1e-9)return null;
- if(det0<0)r2=[-r2[0],-r2[1]];
- const det=a*e-b*d;
+ let a=vv[0],b=vv[1],c=vv[2], d=vh[0],e=vh[1],f=vh[2];
+ /* 两条线的先后顺序、端点方向都会翻转消失点齐次坐标的符号；先规范符号，
+    避免 det0<0 时整矩阵翻号把 Wd 变负、被误判成无法计算。 */
+ if(b<0||(Math.abs(b)<1e-9&&-a<0)){a=-a;b=-b;c=-c;}
+ let det=a*e-b*d;
  if(Math.abs(det)<1e-9)return null;
+ if(det<0){d=-d;e=-e;f=-f;det=-det;}
+ const r1=[b,-a], r2=[e,-d];
  const h31=(f*b-c*e)/det, h32=(c*d-a*f)/det;
  const mat=[r1[0],r1[1],0, r2[0],r2[1],0, h31,h32,1];
- if(mat[0]<0||(Math.abs(mat[0])<1e-9&&mat[1]<0))for(let i=0;i<9;i++)mat[i]=-mat[i];
  const ax=W/(2*s), ay=H/(2*s);
  const src=[[-ax,-ay],[ax,-ay],[ax,ay],[-ax,ay]], quad=[];
  for(const p of src){

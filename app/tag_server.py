@@ -6049,21 +6049,21 @@ def _persp_geom(lines, w, h):
         return None
     a, b, c = vv
     d, e, f = vh
-    r1 = [b, -a]
-    r2 = [e, -d]
-    det0 = r1[0] * r2[1] - r1[1] * r2[0]
-    if abs(det0) < 1e-9:
-        return None
-    if det0 < 0:
-        r2 = [-r2[0], -r2[1]]
+    # 两条线的先后顺序、端点方向都会翻转消失点齐次坐标的符号；先规范符号，
+    # 避免 det0<0 时整矩阵翻号把 Wd 变负、被误判成无法计算。
+    if b < 0 or (abs(b) < 1e-9 and -a < 0):
+        a, b, c = -a, -b, -c
     det = a * e - b * d
     if abs(det) < 1e-9:
         return None
+    if det < 0:
+        d, e, f = -d, -e, -f
+        det = -det
+    r1 = [b, -a]
+    r2 = [e, -d]
     h31 = (f * b - c * e) / det
     h32 = (c * d - a * f) / det
     mat = [[r1[0], r1[1], 0.0], [r2[0], r2[1], 0.0], [h31, h32, 1.0]]
-    if mat[0][0] < 0 or (abs(mat[0][0]) < 1e-9 and mat[0][1] < 0):
-        mat = [[-t for t in row] for row in mat]
 
     ax, ay = w / (2.0 * s), h / (2.0 * s)
     quad = []
