@@ -2523,7 +2523,7 @@ body.emdrag *{cursor:col-resize!important}
   <div class="meta"><span id="lbname"></span><span id="lbcats"></span><span id="lbstat"></span><button type="button" id="lbEdited" class="lb-edited" style="display:none" title="查看编辑历史">已编辑</button></div>
   <span class="sp"></span>
   <span class="zoombar" id="zoomBar"><input type="range" id="zoomRange" min="0" max="1000" step="1" value="699" aria-label="缩放比例"><output id="zoomPct">100%</output></span>
-  <button class="tbtn" id="btnRot" title="旋转 90°（R，仅临时查看）" aria-label="旋转查看"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
+  <button class="tbtn" id="btnRot" title="旋转 90° 并保存（R）" aria-label="旋转并保存"><svg viewBox="0 0 24 24"><path d="M20.4 12a8.4 8.4 0 1 1-2.46-5.94"/><path d="M20.4 3.9v4.5h-4.5"/></svg></button>
   <button class="tbtn" id="btnEditPic" title="编辑图片：裁剪 / 校正（E）" aria-label="编辑图片"><svg viewBox="0 0 24 24"><path d="M6.5 3v13.5A1.5 1.5 0 0 0 8 18h13.5"/><path d="M3 6.5h13.5A1.5 1.5 0 0 1 18 8v13.5"/></svg></button>
   <button class="tbtn" id="btnLbPick" title="选中此图（可批量操作）" aria-label="选中此图"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M5 12.2l4.5 5L19 6.8"/></svg></button>
   <div class="zoomseg" id="zoomSeg" role="group" aria-label="查看方式"><button class="zsic on" id="btnFit" title="适应窗口：整张图缩放到窗口里，完整可见（0）" aria-label="适应窗口"><svg viewBox="0 0 24 24"><rect x="3" y="4.8" width="18" height="14.4" rx="2.2"/><path d="M9.2 9.2 11.9 11.9M9.2 9.2h2.7M9.2 9.2v2.7"/><path d="M14.8 14.8 12.1 12.1M14.8 14.8h-2.7M14.8 14.8v-2.7"/></svg></button><button class="zsic" id="btnRaw" title="原尺寸：按 1:1 像素显示，可拖动查看（1）" aria-label="原尺寸 1:1"><svg viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><text x="12" y="15.4" text-anchor="middle" font-size="8.4" font-weight="600" font-family="inherit" fill="currentColor" stroke="none">1:1</text></svg></button><button class="zsic" id="btnImmersive" title="沉浸模式：窗口内满屏，不留边框（Shift+F）" aria-label="沉浸模式"><svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M20 9V5.5A1.5 1.5 0 0 0 18.5 4H15M4 15v3.5A1.5 1.5 0 0 0 5.5 20H9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/></svg></button><button class="zsic" id="btnScreenFull" title="屏幕全屏：铺满整个显示器（F）" aria-label="屏幕全屏"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.2"/><path d="M8.5 21h7M12 17v4"/></svg></button></div>
@@ -9329,16 +9329,71 @@ function syncFilmRaw(){
  b.title=lbRawOn?'当前看 RAW 原片 · 点一下回到 JPEG':'JPEG + RAW 共存 · 点击看 RAW 原片';
 }
 $('btnRot').onclick=()=>rotateBy(90);
-/* 旋转只在看图时有意义：不动原文件，只转当前画面，翻到下一张自动回正 */
-function rotateBy(deg){
- const x=shown[cur];if(!x||isVideo(x))return;
- const im=$('big');if(!im.naturalWidth)return;
+/* 旋转并保存：先本地转画面给即时反馈，再走 /api/edit_image 写回原图并记入编辑历史；
+   连续按 R 会排队累加角度，最终只重新加载一次旋转后的成片。 */
+let lbRotBusy=false, lbRotTarget=null, lbRotQueue=0, lbRotLooping=false;
+function lbRotVisual(deg){
  const m=$('lbmain'),box=$('bigbox');
  const r=box.getBoundingClientRect();
  const cx=r.left+r.width/2, cy=r.top+r.height/2;
  lbRot=(lbRot+deg+360)%360;
  if(!lbZoom){fitBig();return}
  withAnchor(cx,cy,()=>applySize(lbScale));
+}
+function rotateBy(deg){
+ const x=shown[cur];if(!x||isVideo(x))return;
+ if(lbRotBusy&&lbRotTarget!==x.id){toast('正在保存上一张的旋转，请稍候');return}
+ if(lbRawOn){toast('当前看的是 RAW 原片，按 W 切回 JPEG 后再旋转');return}
+ const ext=String(x.ext||'').toLowerCase();
+ if(RAW_EXT.has(ext)){toast('RAW 原片暂不支持直接旋转，请切到同名 JPEG 后再转');return}
+ if(ext==='gif'){toast('动图暂不支持旋转');return}
+ const im=$('big');if(!im.naturalWidth)return;
+ if(!lbRotBusy){lbRotBusy=true;lbRotTarget=x.id;lbRotQueue=0}
+ lbRotVisual(deg);
+ lbRotQueue+=deg;
+ lbRotPump();
+}
+async function lbRotPump(){
+ if(lbRotLooping)return;
+ lbRotLooping=true;
+ const id=lbRotTarget;
+ let changed=false, err=null;
+ try{
+  while(true){
+   while(lbRotQueue){
+    const deg=lbRotQueue;lbRotQueue=0;
+    const rot=((deg%360)+360)%360;
+    if(!rot)continue;
+    const resp=await apiFetch('/api/edit_image',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({id:id,rot:rot,angle:0,flipH:false,flipV:false,crop:{x:0,y:0,w:1,h:1}})});
+    const j=await resp.json().catch(()=>null);
+    if(!resp.ok||!j||!j.ok)throw new Error((j&&j.error)||'旋转保存失败');
+    changed=true;
+    CACHE_EPOCH=String(Date.now());
+   }
+   if(!changed&&!err)break;
+   await refreshAfterDelete();
+   if(lbRotQueue)continue;       /* 刷新期间又按了 R：回到上面继续保存 */
+   break;
+  }
+ }catch(e){err=e;lbRotQueue=0}
+ if(err){
+  try{await refreshAfterDelete()}catch(_){}
+ }
+ try{
+  const still=$('lb').classList.contains('show')&&shown[cur]&&shown[cur].id===id;
+  if(still){
+   try{EXIF_CACHE.delete(id);EXIF_MORE.delete(id)}catch(_){}
+   filmSig='';
+   openLb(id);                    /* 重新载入写回后的原图，并把临时角度归零 */
+  }
+ }finally{
+  lbRotLooping=false;
+  if(lbRotQueue){lbRotPump();return}
+  lbRotBusy=false;lbRotTarget=null;
+ }
+ if(err)toast(String((err&&err.message)||err));
+ else if(changed)toast('已保存旋转');
 }
 function syncViewBtns(){
  $('btnFit').classList.toggle('on',lbMode!=='raw');
