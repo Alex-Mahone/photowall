@@ -2402,6 +2402,13 @@ body.kdopen{overflow:hidden}
 .kd-edgeglow.right{right:0;background:radial-gradient(ellipse 125% 82% at 100% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 100%)}
 .kd-edgeglow.del{--kd-edge:var(--kd-del)}
 .kd-edgeglow.keep{--kd-edge:var(--kd-keep)}
+/* 照片向下拖动：上浮四个功能选项，拖到哪项松开就打开对应功能 */
+.kd-dropmenu{position:absolute;left:50%;bottom:clamp(14px,3vh,26px);z-index:14;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;max-width:calc(100% - 28px);padding:5px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:0 14px 38px rgba(0,0,0,.24),0 2px 8px rgba(0,0,0,.10);opacity:0;pointer-events:none;transform:translate(-50%,22px) scale(.94);transition:opacity .16s ease,transform .18s cubic-bezier(.2,.8,.2,1);will-change:opacity,transform}
+.kd-dropmenu.dragging{transition:none}
+.kd-dropopt{height:38px;padding:0 13px!important;border-radius:999px!important;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;font-size:12px!important;font-weight:600;color:var(--fg)!important;background:transparent!important;border:1px solid transparent!important;white-space:nowrap;flex:none}
+.kd-dropopt svg{width:16px;height:16px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.kd-dropopt.hot{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-ink,#fff)!important;transform:translateY(-2px) scale(1.04);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+.kd-dropopt.hot svg{stroke:var(--accent-ink,#fff)}
 .kd-edgeglow::after{content:"";position:absolute;top:0;bottom:0;width:6px;background:var(--kd-edge);box-shadow:0 0 26px 8px color-mix(in srgb,var(--kd-edge) 80%,transparent);opacity:.95}
 .kd-edgeglow.left::after{left:0}
 .kd-edgeglow.right::after{right:0}
@@ -2521,6 +2528,56 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-info-fav:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .kd-info-fav.on{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
 .kd-info-fav.on:hover{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;filter:brightness(1.06)}
+/* 详情信息直接复用主界面信息栏（图2）的 .exifbox 布局 */
+.kd-exifbox{font-size:12px;line-height:1.65;margin-top:4px;gap:6px 10px;padding:2px 0}
+.kd-exifbox .exifv{user-select:text;-webkit-user-select:text;cursor:text}
+.kd-exifbox .exifk,.kd-exifbox .exifv .starpick,.kd-exifbox .exifv .starpick *{user-select:none;-webkit-user-select:none;cursor:default}
+.kd-exifbox .exifv .starpick{margin-left:-1px}
+.kd-exifbox .pathrow .pv{cursor:text}
+.kd-exifbox .pathrow .copybtn{flex:none}
+/* 下滑四功能：功能面板 */
+.kd-tool-body{padding-top:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.kd-tool-hint{font-size:12px;color:var(--sub);line-height:1.6}
+.kd-tool-load,.kd-tool-empty{color:var(--sub);text-align:center;padding:28px 10px;font-size:12px;line-height:1.7}
+.kd-bigstars{display:flex;align-items:center;justify-content:center;gap:4px;padding:14px 0 4px}
+.kd-bigstars.starpick svg{width:34px;height:34px}
+.kd-bigstars.starpick svg path{stroke-width:1.25}
+.kd-tool-cur{text-align:center;font-size:12px;color:var(--sub);min-height:18px;padding-bottom:6px}
+.kd-taglist{display:flex;flex-wrap:wrap;gap:6px;min-height:26px}
+.kd-tag-empty{font-size:12px;color:var(--sub);line-height:26px}
+.kd-tagchip{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 3px 0 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:500;max-width:100%}
+.kd-tagchip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd-tagchip button{width:20px;height:20px;border-radius:50%!important;color:var(--accent)!important;font-size:14px!important;line-height:1;display:inline-flex!important;align-items:center;justify-content:center;flex:none}
+.kd-tagchip button:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;color:var(--accent)!important}
+.kd-tagentry{display:flex;gap:6px;align-items:center}
+.kd-tagentry input,.kd-albumnew input,.kd-subnew input{flex:1;min-width:0;height:34px;box-sizing:border-box;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px;outline:none}
+.kd-tagentry input:focus,.kd-albumnew input:focus,.kd-subnew input:focus{border-color:var(--accent)}
+.kd-tagentry button,.kd-albumnew button,.kd-subnew button{height:34px;padding:0 14px!important;border-radius:999px!important;background:var(--accent)!important;color:var(--accent-ink,#fff)!important;font-size:12px!important;font-weight:600;flex:none}
+.kd-tagentry button:hover,.kd-albumnew button:hover,.kd-subnew button:hover{filter:brightness(1.06);color:var(--accent-ink,#fff)!important}
+.kd-tagquick{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px}
+.kd-tagopt{height:26px;padding:0 10px!important;border-radius:999px!important;background:var(--bg)!important;border:1px solid var(--border)!important;color:var(--fg)!important;font-size:11.5px!important;white-space:nowrap}
+.kd-tagopt:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+.kd-tagopt.applied{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-ink,#fff)!important}
+.kd-tagopt.more{background:transparent!important;color:var(--sub)!important;border-style:dashed!important}
+.kd-albumlist,.kd-folderlist{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,360px);overflow:auto;overscroll-behavior:contain;padding:1px}
+.kd-albumrow,.kd-folderrow{width:100%;display:flex!important;align-items:center;gap:9px;padding:8px 10px!important;border-radius:11px!important;background:var(--bg)!important;border:1px solid var(--border)!important;color:var(--fg)!important;text-align:left;font-size:12.5px!important;flex:none}
+.kd-albumrow:hover,.kd-folderrow:hover{border-color:var(--accent)!important;background:var(--accent-soft)!important}
+.kd-albumrow.sub{padding-left:20px!important}
+.kd-albumrow.parent{font-weight:600}
+.kd-albumrow.joined{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))!important}
+.kd-albumcover,.kd-folderico{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.kd-albumname,.kd-foldername{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd-albumcnt,.kd-folderhint,.kd-albumdone{flex:none;font-size:11px;color:var(--sub);white-space:nowrap}
+.kd-albumdone{color:var(--accent);font-weight:600}
+.kd-albumcaret{color:var(--sub);font-size:11px;flex:none}
+.kd-folderrow{align-items:flex-start;padding:10px!important}
+.kd-foldername b{display:block;font-weight:600}
+.kd-folderhint{display:block;margin-top:2px;white-space:normal;line-height:1.45;text-align:left}
+.kd-albumnew,.kd-subnew{display:flex;gap:6px;align-items:center;padding:4px 0 2px}
+.kd-albumnew{padding-top:10px;border-top:1px solid var(--border);margin-top:2px}
+.kd-subnew{padding-left:20px}
+.kd-albumnew input,.kd-subnew input{height:32px;font-size:12px}
+.kd-tool-busy{pointer-events:none;opacity:.55}
 /* 结算 */
 .kd-summary{position:absolute;inset:0;z-index:22;background:var(--page-bg,var(--bg));color:var(--fg);display:none;flex-direction:column;padding:26px clamp(20px,4vw,48px) 20px}
 .kd-summary.show{display:flex}
@@ -3482,7 +3539,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     </div>
    </div>
    <div class="kd-filterbar" id="kdFilterBar"></div>
-   <div class="kd-hint" id="kdHint">左滑移除 · 右滑保留 · 上滑详情 · 双击收藏</div>
+   <div class="kd-hint" id="kdHint">左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏</div>
    <div class="kd-stage" id="kdStage">
     <div class="kd-deck" id="kdDeck">
      <div class="kd-cardback" id="kdCardBack"></div>
@@ -3496,6 +3553,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <div class="kd-heartpop" id="kdHeartPop">♥</div>
       <div class="kd-vload" id="kdVLoad">预览转换中…</div>
      </div>
+    </div>
+    <div class="kd-dropmenu" id="kdDropMenu" role="group" aria-label="拖到功能上松开" aria-hidden="true">
+     <button type="button" class="kd-dropopt" data-kdact="rating" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 17.1 6.8 19.9l1-5.9-4.3-4.2 5.9-.8z"/></svg><span>评星级</span></button>
+     <button type="button" class="kd-dropopt" data-kdact="tag" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>加标签</span></button>
+     <button type="button" class="kd-dropopt" data-kdact="album" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 6V4.5h10V6M8 14l3 3 5-6"/></svg><span>加入相册</span></button>
+     <button type="button" class="kd-dropopt" data-kdact="folder" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg><span>加入文件夹</span></button>
     </div>
     <div class="kd-vactions" id="kdVActions">
      <button type="button" class="kd-vbtn" id="kdVLike"><i><svg viewBox="0 0 24 24"><path d="M12 20.2s-7.2-4.4-9.2-8.2C1.2 8.5 3.1 5 6.6 5c2 0 3.8 1.1 5.4 3.1C13.6 6.1 15.4 5 17.4 5c3.5 0 5.4 3.5 3.8 7-2 3.8-9.2 8.2-9.2 8.2Z"/></svg></i><span>喜欢</span></button>
@@ -3528,6 +3591,14 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="kd-sheet-head"><h3 id="kdInfoTitle">照片详情</h3><button type="button" class="kd-x" id="kdInfoClose" title="关闭" aria-label="关闭">×</button></div>
     <div id="kdInfoBody"></div>
     <button type="button" class="kd-info-fav" id="kdInfoFav">♡ 收藏到相册「喜欢」</button>
+   </div>
+  </div>
+
+  <div class="kd-mask" id="kdToolMask" aria-hidden="true">
+   <div class="kd-sheet" id="kdToolSheet" role="dialog" aria-modal="true" aria-label="图片功能">
+    <div class="kd-sheet-handle"></div>
+    <div class="kd-sheet-head"><h3 id="kdToolTitle">图片功能</h3><button type="button" class="kd-x" id="kdToolClose" title="关闭" aria-label="关闭">×</button></div>
+    <div class="kd-tool-body" id="kdToolBody"></div>
    </div>
   </div>
 
@@ -9282,7 +9353,7 @@ function exifHtml(d){
    (sub.length?'<div class="exifdim">'+esc(sub.join(' · '))+'</div>':'')+'</div>');
  }
  cell('format','格式',hasRawPair(d)?'J&R':(d.ext+(d.raw?' · RAW':'')));
- cell('bytes','大小',d.mb+' MB');
+ cell('bytes','大小',d.mb!=null?d.mb+' MB':'');
  /* 位置给完整绝对路径，并且能选中、能一键复制（原来被截成相对路径，想复制还得自己拼） */
  const pth=String(d.path||'');
  if(pth&&infoRowOn('path')){
@@ -17052,7 +17123,8 @@ const KD={
  decisions:new Map(),willDelete:new Map(),deletePool:new Map(),kept:new Map(),history:[],
  busy:false,summary:false,empty:false,tmpOpen:false,dragging:null,dragMoved:false,suppressClick:false,
  seq:0,vidSeq:0,animTimer:null,delBusy:false,favBusy:false,favAid:0,exif:new Map(),infoId:'',
- confirmOpen:false,confirmResolve:null,geoTok:0,filterKey:'',filterSnap:null,filterPendingKey:null,hadOpenFilter:false
+ confirmOpen:false,confirmResolve:null,geoTok:0,filterKey:'',filterSnap:null,filterPendingKey:null,hadOpenFilter:false,
+ tool:'',toolId:'',toolSeq:0,toolBusy:false,tagMore:false,albumClosed:new Set()
 };
 function kdEl(id){return document.getElementById(id)}
 function kdLoadCfg(){
@@ -17405,7 +17477,7 @@ function kdSyncHint(){
  const h=kdEl('kdHint');if(!h)return;
  const x=kdCur();
  if(x&&isVideo(x)){h.textContent='上滑跳过 · 下滑撤销 · 双击收藏';return}
- h.textContent=KD.cfg.dir==='left-del'?'左滑移除 · 右滑保留 · 上滑详情 · 双击收藏':'左滑保留 · 右滑移除 · 上滑详情 · 双击收藏';
+ h.textContent=KD.cfg.dir==='left-del'?'左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏':'左滑保留 · 右滑移除 · 上滑详情 · 下滑功能 · 双击收藏';
 }
 function kdSyncTypeUI(){const e=kdEl('kdTypeName');if(e)e.textContent=kdTypeLabel(KD.kind)}
 function kdFavAid(){
@@ -17464,6 +17536,8 @@ function kdBuildTypePop(){
 function kdCloseInfo(){
  KD.infoId='';KD.geoTok++;
  const m=kdEl('kdInfoMask');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
+ if(typeof closeExifMore==='function'){try{closeExifMore()}catch(e){}}
+ const ep=kdEl('exifMore');if(ep){ep.style.zIndex='';delete ep.dataset.kdSrc;delete ep.dataset.kdId}
 }
 function kdCloseSet(){
  const m=kdEl('kdSetMask');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
@@ -17584,7 +17658,7 @@ function kdStartRound(){
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
  KD.history=[];KD.decisions=new Map();KD.willDelete=new Map();KD.deletePool=new Map();KD.kept=new Map();KD.pos=0;KD.roundIds=[];
  kdSyncTypeUI();kdSyncFilterBtn();kdSyncTrashUI();
- kdStopVideo();kdCloseInfo();kdCloseTypePop();kdHideSummary();kdHideTempTrash();kdHideEmpty();
+ kdStopVideo();kdCloseInfo();kdCloseTypePop();kdCloseTool();kdHideDropMenu();kdHideSummary();kdHideTempTrash();kdHideEmpty();
  const pool=kdOrderedPool(KD.kind);
  const avail=pool.filter(id=>!KD.seen.has(id)&&KD.dataMap.has(id));
  if(!avail.length){kdShowEmpty();return}
@@ -17632,7 +17706,7 @@ function kdRender(){
  const id=KD.roundIds[KD.pos];
  const x=id?KD.dataMap.get(id):null;
  if(!x){kdShowSummary();return}
- kdStopVideo();kdCloseInfo();
+ kdStopVideo();kdCloseInfo();kdCloseTool();kdHideDropMenu();
  const card=kdEl('kdCard');
  kdResetCard('kd-card'+(isVideo(x)?' video':''));
  kdSetStamps(0,0,true);
@@ -17715,7 +17789,7 @@ function kdUndo(){
 function kdShowSummary(){
  KD.summary=true;KD.empty=false;KD.busy=false;KD.seq++;
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
- kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdHideTempTrash();
+ kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdCloseTool();kdHideDropMenu();kdHideTempTrash();
  kdResetCard('kd-card');
  kdSetStamps(0,0,true);
  const s=kdEl('kdSummary');s.classList.add('show');s.setAttribute('aria-hidden','false');
@@ -17890,84 +17964,127 @@ function kdInfoMB(v){
  return mb>=1024?(mb/1024).toFixed(2)+' GB':mb.toFixed(2).replace(/\.?0+$/,'')+' MB';
 }
 function kdInfoTitleOf(x){return isVideo(x)?'视频详情':((x&&x.liveId)?'实况照片详情':'照片详情')}
-function kdInfoHtml(x,d){
- d=d||{};
- const rows=[];
- const row=(k,v)=>{if(v!==''&&v!=null)rows.push('<div class="kd-info-row"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>')};
- row('时间',kdFmtDateTime(d.shot||x.st||x.sd||'')||'未知');
- const gp=kdFmtInfoPlace(x,d);
- if(gp){rows.push(gp.html)}
- const dd=(d.w&&d.h)?[d.w,d.h]:kdDims(x);
- if(dd[0]&&dd[1]){
-  let res=dd[0]+' × '+dd[1];
-  const mp=dd[0]*dd[1]/1000000;
-  if(mp>=0.5)res+=' · '+mp.toFixed(mp>=10?1:2).replace(/\.?0+$/,'')+' MP';
-  row('分辨率',res);
- }
- let fmt=String(d.ext||x.ext||'').toUpperCase();
- if(typeof hasRawPair==='function'&&hasRawPair(x))fmt='JPG + RAW';
- else if(d.raw)fmt+=' · RAW';
- if(x.liveId)fmt='实况照片'+(fmt?' · '+fmt:'');
- row('格式',fmt);
- const mb=d.mb!=null?d.mb:x.mb;
- if(mb!=null)row('大小',kdInfoMB(mb));
- if(isVideo(x)){
-  const dur=d.dur!=null?d.dur:x.dur;if(dur)row('时长',fmtDur(dur));
-  const vc=d.vc||x.vc;if(vc)row('编码',vc);
- }else if(x.liveId&&x.liveDur){row('实况视频','时长 '+fmtDur(x.liveDur))}
- const exp=[];
- if(d.aperture)exp.push(d.aperture);
- if(d.shutter)exp.push(d.shutter);
- if(d.iso)exp.push('ISO '+d.iso);
- if(exp.length)row('曝光',exp.join(' · '));
- if(d.focal)row('焦距',d.focal);
- if(d.mode)row('拍摄模式',d.mode);
- if(d.camera||x.cam)row('相机',d.camera||x.cam);
- if(d.lens||x.lens)row('镜头',d.lens||x.lens);
- const tags=(x.tags||[]).filter(v=>v&&v!==hiddenName());
- if(tags.length)row('标签',tags.join('、'));
- const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));
- if(r)row('评分','★'.repeat(r)+'☆'.repeat(5-r));
- const an=typeof albumNamesOf==='function'?albumNamesOf(x):'';
- if(an)row('相册',an);
- if(typeof hasEditedTag==='function'&&hasEditedTag(x))row('编辑','已编辑'+(x.editN?(' · '+x.editN+' 次'):''));
- if(x.note)row('备注',x.note);
- const extras=(Array.isArray(d.extra)?d.extra:[]).filter(it=>Array.isArray(it)&&it.length>=2&&it[0]!==''&&it[1]!==null&&it[1]!=='');
- if(extras.length){
-  const er=extras.map(it=>'<div class="kd-extra-row"><span class="k">'+esc(it[0])+'</span><span class="v">'+esc(it[1])+'</span></div>').join('');
-  rows.push('<details class="kd-info-more"><summary><span>更多拍摄信息</span><span class="cnt">'+extras.length+' 项</span></summary><div class="kd-extra-list">'+er+'</div></details>');
- }
- if(x.name)row('文件名',x.name);
- const pth=String(x.path||'');
- if(pth)rows.push('<div class="kd-info-path"><div class="kd-info-path-head"><span class="k">位置</span><button type="button" class="kd-info-copy">复制路径</button></div><div class="kd-path-text">'+esc(pth)+'</div></div>');
- return '<div class="kd-info-list">'+(rows.length?rows.join(''):'<div class="kd-info-load">暂无更多信息</div>')+'</div>';
+function kdExifDataFor(x,d){
+ const q=Object.assign({},d||{});
+ if(!q.path)q.path=x.path||'';
+ if(!q.ext)q.ext=String(x.ext||'').toUpperCase();
+ if(q.mb==null)q.mb=x.mb;
+ if(q.raw==null)q.raw=!!x.raw;
+ if(!q._rawId&&x._rawId)q._rawId=x._rawId;
+ if(!q.w||!q.h){const dm=kdDims(x);if(!q.w)q.w=dm[0];if(!q.h)q.h=dm[1]}
+ if(!q.camera&&x.cam)q.camera=x.cam;
+ if(!q.lens&&x.lens)q.lens=x.lens;
+ if(!q.video&&isVideo(x))q.video=true;
+ if(q.dur==null&&x.dur)q.dur=x.dur;
+ if(!q.vc&&x.vc)q.vc=x.vc;
+ return q;
 }
-function kdFillPlaces(){
- document.querySelectorAll('#kdInfoBody .kd-place').forEach(el=>{
-  const key=el.dataset.key;
-  if(typeof GPS_PLACE!=='undefined'&&GPS_PLACE.get(key)){el.textContent=GPS_PLACE.get(key);return}
-  const tok=KD.geoTok;
-  const lat=el.dataset.lat,lon=el.dataset.lon;
-  apiFetch('/api/geo?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)).then(r=>r.json()).then(j=>{
-   const p=(j&&j.place)||'';
-   if(typeof GPS_PLACE!=='undefined')GPS_PLACE.set(key,p);
-   if(tok!==KD.geoTok)return;
-   document.querySelectorAll('#kdInfoBody .kd-place[data-key="'+key+'"]').forEach(e=>{e.textContent=p||'地点未识别'});
-  }).catch(()=>{if(tok===KD.geoTok)el.textContent='地点暂未取到'});
- });
+/* 详情信息直接沿用主界面信息栏（图2）的 exifHtml 渲染，只补上可点的评分星级 */
+function kdInfoHtml(x,d){
+ const q=kdExifDataFor(x,d);
+ let rows='';
+ try{rows=(typeof exifHtml==='function')?exifHtml(q):''}catch(e){rows=''}
+ if(!rows){
+  const allOff=(typeof INFO_ROWS!=='undefined'&&INFO_ROWS.length&&typeof infoRowOn==='function'&&INFO_ROWS.every(([k])=>!infoRowOn(k)));
+  if(!allOff)rows='<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
+ }
+ const showRating=(typeof infoRowOn!=='function')||infoRowOn('rating');
+ return '<div class="exifbox kd-exifbox" id="kdInfoExif"><div class="exifrow" id="kdInfoRatingRow"'+(showRating?'':' style="display:none"')+'><div class="exifk">评分</div><div class="exifv"><div class="starpick" id="kdInfoStars"></div></div></div><div class="exifrows" id="kdInfoRows">'+rows+'</div></div>';
+}
+function kdPlaceInfoRating(){
+ const rows=kdEl('kdInfoRows'),r=kdEl('kdInfoRatingRow');
+ if(!rows||!r)return;
+ const slot=rows.querySelector('[data-slot="rating"]');
+ if(slot&&slot.parentNode===rows)slot.replaceWith(r);
+ else if(!slot&&r.parentNode&&r.parentNode!==rows)rows.insertBefore(r,rows.firstChild);
+}
+function kdFillStars(el,x,onPick){
+ if(!el)return;
+ el.__kdPick=onPick||null;
+ const rating=Math.max(0,Math.min(5,Math.round(+((x&&x.rating)||0))));
+ el.innerHTML='';
+ for(let i=1;i<=5;i++){
+  const s=document.createElement('span');s.dataset.i=i;s.innerHTML=starSVG(i<=rating);s.title=i+' 星';
+  s.onclick=()=>{if(el.__kdPick)el.__kdPick(i)};
+  el.appendChild(s);
+ }
+ if(!el.dataset.kdBound){
+  el.dataset.kdBound='1';
+  el.addEventListener('mousemove',e=>{
+   const sp=e.target.closest&&e.target.closest('span[data-i]');
+   const n=sp?+sp.dataset.i:0;
+   [...el.children].forEach((c,i)=>{const svg=c.querySelector('svg');if(!svg)return;
+    svg.classList.toggle('pv',i<n);
+    svg.classList.toggle('pv-gray',n>0&&i>=n);
+   });
+  });
+  el.addEventListener('mouseleave',()=>{
+   [...el.children].forEach(c=>{const svg=c.querySelector('svg');if(!svg)return;
+    svg.classList.remove('pv');svg.classList.remove('pv-gray');
+   });
+  });
+ }
+ el.__kdX=x;
+}
+function kdRateLabel(x){
+ const r=Math.max(0,Math.min(5,Math.round(+((x&&x.rating)||0))));
+ return r?('已评 '+r+' 星'):'未评分';
+}
+function kdSyncRatingUI(x){
+ if(!x)return;
+ if(KD.infoId===x.id){
+  const st=kdEl('kdInfoStars');
+  if(st)kdFillStars(st,x,i=>kdRateFrom(x,i));
+ }
+ if(KD.tool==='rating'&&KD.toolId===x.id){
+  const st=kdEl('kdToolStars');
+  if(st)kdFillStars(st,x,i=>kdRateFrom(x,i,{closeTool:true}));
+  const val=kdEl('kdToolRateVal');
+  if(val)val.textContent=kdRateLabel(x);
+ }
+}
+function kdMirrorMeta(x){
+ if(!x)return;
+ for(const y of DATA){if(y&&y.id===x.id){y.tags=x.tags||[];y.rating=x.rating||0;y.note=x.note||'';break}}
+}
+async function kdRateFrom(x,i,opts){
+ if(!x||KD.toolBusy)return false;
+ const n=Math.max(1,Math.min(5,Math.round(+i||0)));
+ if(!n)return false;
+ KD.toolBusy=true;
+ try{
+  const prev=Math.max(0,Math.min(5,Math.round(+((x.rating)||0))));
+  if(prev!==n){
+   const ok=await saveMeta(x,{rating:n},true);
+   if(!ok)return false;
+   kdMirrorMeta(x);
+   try{if(typeof buildChips==='function')buildChips()}catch(e){}
+  }
+  kdSyncRatingUI(x);
+  toast('已评 '+n+' 星');
+  if(opts&&opts.closeTool)setTimeout(()=>{if(KD.tool==='rating'&&KD.toolId===x.id)kdCloseTool()},180);
+  return true;
+ }finally{
+  KD.toolBusy=false;
+ }
 }
 function kdRenderInfo(x,d){
  const t=kdEl('kdInfoTitle');if(t)t.textContent=kdInfoTitleOf(x);
- kdEl('kdInfoBody').innerHTML=kdInfoHtml(x,d);
- kdFillPlaces();
+ const body=kdEl('kdInfoBody');if(!body)return;
+ body.innerHTML=kdInfoHtml(x,d);
+ kdPlaceInfoRating();
+ const st=kdEl('kdInfoStars');
+ if(st)kdFillStars(st,x,i=>kdRateFrom(x,i));
+ if(typeof fillGpsPlaces==='function'){try{fillGpsPlaces(body)}catch(e){}}
 }
 function kdOpenInfo(){
  const x=kdCur();
  if(!x||KD.summary||KD.empty)return;
+ kdHideDropMenu();kdCloseTool();if(typeof closeExifMore==='function'){try{closeExifMore()}catch(e){}}
  KD.infoId=x.id;KD.geoTok++;
  const m=kdEl('kdInfoMask');m.classList.add('show');m.setAttribute('aria-hidden','false');
  kdEl('kdInfoTitle').textContent=kdInfoTitleOf(x);
- kdEl('kdInfoBody').innerHTML='<div class="kd-info-load">读取拍摄信息…</div>';
+ kdEl('kdInfoBody').innerHTML='<div class="exifbox kd-exifbox"><div class="exifk">信息</div><div class="exifv">读取拍摄信息…</div></div>';
  kdSyncFavUI(x);
  const id=x.id;
  if(KD.exif.has(id)){kdRenderInfo(x,KD.exif.get(id));return}
@@ -17975,8 +18092,378 @@ function kdOpenInfo(){
   KD.exif.set(id,d);
   if(KD.infoId===id)kdRenderInfo(x,d);
  }).catch(()=>{
-  if(KD.infoId===id)kdEl('kdInfoBody').innerHTML=kdInfoHtml(x,{});
+  if(KD.infoId===id)kdRenderInfo(x,{});
  });
+}
+/* 详情里的「其他拍摄信息 / 拍摄位置」沿用主界面 #exifMore 浮层，层叠到整理模式之上 */
+function kdOpenInfoMore(btn){
+ const x=KD.dataMap.get(KD.infoId);if(!x)return;
+ const d=KD.exif.get(x.id)||{};
+ const p=kdEl('exifMore'),body=kdEl('exifMoreBody'),title=kdEl('exifMoreTitle');
+ if(!p||!body||!title)return;
+ const kind=(btn&&btn.dataset&&btn.dataset.kind==='gps')?'gps':'exif';
+ if(p.classList.contains('show')&&p.dataset.kdSrc===kind&&p.dataset.kdId===x.id){
+  if(typeof closeExifMore==='function')closeExifMore();
+  p.style.zIndex='';return;
+ }
+ if(kind==='gps'){
+  const g=d.gps||null;
+  if(!g||!g.text){toast('这张没有经纬度信息');return}
+  title.textContent='拍摄位置';
+  const ll=Number(g.lat),lo=Number(g.lon),hasLL=isFinite(ll)&&isFinite(lo);
+  body.innerHTML='<div class="k">经纬度</div><div class="v">'+esc(g.text)+'</div>'+(hasLL?'<div class="k">操作</div><div class="v gpsacts"><button class="copybtn" type="button" id="kdGpsCopy">复制坐标</button><button class="gpsmap" type="button" id="kdGpsMap">高德地图</button></div>':'');
+  if(hasLL){
+   const c=kdEl('kdGpsCopy'),mp=kdEl('kdGpsMap');
+   if(c)c.onclick=()=>{if(typeof copyPathText==='function')copyPathText(g.text,'已复制坐标');else navigator.clipboard&&navigator.clipboard.writeText(g.text).catch(()=>{});};
+   if(mp)mp.onclick=()=>{if(typeof openGpsMap==='function')openGpsMap(ll,lo);else window.open('https://uri.amap.com/marker?position='+lo+','+ll,'_blank','noopener')};
+  }
+ }else{
+  title.textContent='其他拍摄信息';
+  const rows=(Array.isArray(d.extra)?d.extra:[]).filter(it=>Array.isArray(it)&&it.length>=2&&it[0]!==''&&it[1]!==null&&it[1]!=='');
+  if(!rows.length){toast('这张没有更多 EXIF 信息');return}
+  body.innerHTML=rows.map(it=>'<div class="k">'+esc(it[0])+'</div><div class="v">'+esc(it[1])+'</div>').join('');
+ }
+ if(typeof closeExifMore==='function'){try{closeExifMore()}catch(e){}}
+ p.dataset.kdSrc=kind;p.dataset.kdId=x.id;
+ p.style.zIndex='190';p.style.maxWidth='min(302px,calc(100vw - 32px))';
+ p.style.visibility='hidden';p.classList.add('show');
+ const br=btn.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
+ let left=br.left-pw-8;
+ if(left<8)left=Math.min(window.innerWidth-pw-8,br.right+8);
+ left=Math.max(8,Math.min(left,window.innerWidth-pw-8));
+ let top=br.top+br.height/2-ph/2;
+ top=Math.max(8,Math.min(top,window.innerHeight-ph-8));
+ p.style.left=Math.round(left)+'px';p.style.top=Math.round(top)+'px';
+ p.style.right='auto';p.style.bottom='auto';p.style.transform='none';p.style.visibility='';
+}
+/* 照片向下拖动时上浮的四个功能选项 */
+function kdHideDropMenu(){
+ const menu=kdEl('kdDropMenu');if(!menu)return;
+ menu.classList.remove('show','dragging');menu.setAttribute('aria-hidden','true');
+ menu.style.opacity='';menu.style.transform='';
+ menu.querySelectorAll('.kd-dropopt').forEach(b=>{b.classList.remove('hot');b.removeAttribute('aria-current')});
+}
+function kdShowDropMenu(p){
+ const menu=kdEl('kdDropMenu');if(!menu)return;
+ const v=Math.max(0,Math.min(1,+p||0));
+ if(v<=0){kdHideDropMenu();return}
+ menu.classList.add('show','dragging');menu.setAttribute('aria-hidden','false');
+ menu.style.opacity=v.toFixed(3);
+ menu.style.transform='translate(-50%,'+Math.round((1-v)*20)+'px) scale('+(0.94+v*0.06).toFixed(3)+')';
+}
+function kdDropHit(x,y){
+ const menu=kdEl('kdDropMenu');
+ if(!menu||!menu.classList.contains('show'))return null;
+ let best=null,bd=1e9;
+ menu.querySelectorAll('.kd-dropopt').forEach(b=>{
+  const r=b.getBoundingClientRect();
+  const cx=Math.max(r.left,Math.min(x,r.right)),cy=Math.max(r.top,Math.min(y,r.bottom));
+  const dist=Math.hypot(x-cx,y-cy);
+  if(dist<=16&&dist<bd){bd=dist;best=b}
+ });
+ return best;
+}
+function kdSetDropHot(key){
+ const menu=kdEl('kdDropMenu');if(!menu)return;
+ menu.querySelectorAll('.kd-dropopt').forEach(b=>{
+  const on=!!key&&b.dataset.kdact===key;
+  b.classList.toggle('hot',on);
+  if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+ });
+}
+/* 四功能弹层：评星级 / 加标签 / 加入相册 / 加入文件夹 */
+const KD_TOOL_TITLES={rating:'评星级',tag:'加标签',album:'加入相册',folder:'加入文件夹'};
+function kdCloseTool(){
+ KD.tool='';KD.toolId='';KD.toolSeq++;KD.toolBusy=false;
+ const m=kdEl('kdToolMask');
+ if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
+ const b=kdEl('kdToolBody');if(b)b.innerHTML='';
+}
+function kdOpenTool(kind,x){
+ if(!KD.open||!x||KD.summary||KD.empty||KD.busy||KD.delBusy)return;
+ if(!KD_TOOL_TITLES[kind])return;
+ kdHideDropMenu();kdCloseInfo();kdCloseSet();kdCloseTypePop();
+ if(typeof closeExifMore==='function'){try{closeExifMore()}catch(e){}}
+ KD.tool=kind;KD.toolId=x.id;KD.toolBusy=false;KD.toolSeq++;
+ const title=kdEl('kdToolTitle');if(title)title.textContent=KD_TOOL_TITLES[kind];
+ const m=kdEl('kdToolMask');if(m){m.classList.add('show');m.setAttribute('aria-hidden','false')}
+ kdRenderTool();
+}
+function kdRenderTool(){
+ const x=KD.dataMap.get(KD.toolId);
+ if(!x||!KD.tool){kdCloseTool();return}
+ const body=kdEl('kdToolBody');if(!body)return;
+ const seq=KD.toolSeq;body.innerHTML='';
+ if(KD.tool==='rating')kdRenderToolRating(x,body);
+ else if(KD.tool==='tag')kdRenderToolTag(x,body);
+ else if(KD.tool==='album')kdShowToolAlbum(x,seq,body);
+ else if(KD.tool==='folder')kdShowToolFolder(x,seq,body);
+}
+function kdRenderToolRating(x,body){
+ body.innerHTML='<div class="kd-tool-hint">给这张照片评星级，点击星星即可保存</div><div class="kd-bigstars starpick" id="kdToolStars"></div><div class="kd-tool-cur" id="kdToolRateVal">'+kdRateLabel(x)+'</div>';
+ kdFillStars(kdEl('kdToolStars'),x,i=>kdRateFrom(x,i,{closeTool:true}));
+}
+function kdToolTagStats(){
+ const cnt={};
+ const hidden=(typeof hiddenName==='function')?hiddenName():'';
+ const list=(KD.dataMap&&KD.dataMap.size)?[...KD.dataMap.values()]:DATA;
+ list.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hidden)cnt[t]=(cnt[t]||0)+1}));
+ return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
+}
+function kdRenderToolTag(x,body){
+ body.innerHTML='<div class="kd-tool-hint">点常用标签快速添加；输入新标签后回车</div><div class="kd-taglist" id="kdToolTagList"></div><div class="kd-tagentry"><input type="text" id="kdTagInput" placeholder="输入标签后回车" autocomplete="off" spellcheck="false"><button type="button" id="kdTagAdd">添加</button></div><div class="kd-tagquick" id="kdToolTagQuick"></div>';
+ kdRenderToolTagList(x);kdRenderToolTagQuick(x);
+ const inp=kdEl('kdTagInput'),go=kdEl('kdTagAdd');
+ const add=async()=>{
+  if(!inp)return;
+  const v=(inp.value||'').trim();if(!v)return;
+  const ok=await kdSaveTags(x,[...(x.tags||[]),v]);
+  if(ok){inp.value='';try{inp.focus()}catch(e){}}
+ };
+ if(go)go.onclick=add;
+ if(inp)inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+ setTimeout(()=>{try{inp&&inp.focus()}catch(e){}},30);
+}
+function kdRenderToolTagList(x){
+ const box=kdEl('kdToolTagList');if(!box)return;
+ const tags=(x.tags||[]).filter(Boolean);
+ box.innerHTML='';
+ if(!tags.length){box.innerHTML='<span class="kd-tag-empty">还没有标签</span>';return}
+ tags.forEach(t=>{
+  const sp=document.createElement('span');sp.className='kd-tagchip';
+  const tx=document.createElement('span');tx.textContent=t;tx.title=t;
+  const b=document.createElement('button');b.type='button';b.title='移除标签';b.setAttribute('aria-label','移除标签 '+t);b.textContent='×';
+  b.onclick=()=>kdSaveTags(x,(x.tags||[]).filter(v=>v!==t));
+  sp.append(tx,b);box.appendChild(sp);
+ });
+}
+function kdRenderToolTagQuick(x){
+ const box=kdEl('kdToolTagQuick');if(!box)return;
+ const all=kdToolTagStats();
+ const list=KD.tagMore?all.slice(0,40):all.slice(0,10);
+ const applied=new Set((x.tags||[]).filter(Boolean));
+ box.innerHTML='';
+ list.forEach(t=>{
+  const b=document.createElement('button');b.type='button';
+  b.className='kd-tagopt'+(applied.has(t)?' applied':'');
+  b.textContent=t;b.title=(applied.has(t)?'再点移除「':'添加「')+t+'」';
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{const has=(x.tags||[]).includes(t);kdSaveTags(x,has?(x.tags||[]).filter(v=>v!==t):[...(x.tags||[]),t])};
+  box.appendChild(b);
+ });
+ if(all.length>10){
+  const m=document.createElement('button');m.type='button';m.className='kd-tagopt more';
+  m.textContent=KD.tagMore?'收起':'更多';m.onmousedown=e=>e.preventDefault();
+  m.onclick=()=>{KD.tagMore=!KD.tagMore;kdRenderToolTagQuick(x)};
+  box.appendChild(m);
+ }
+}
+async function kdSaveTags(x,tags){
+ if(!x||KD.toolBusy)return false;
+ const next=[],seen=new Set();
+ (tags||[]).forEach(t=>{const v=String(t||'').trim();if(v&&!seen.has(v)){seen.add(v);next.push(v)}});
+ const cur=x.tags||[];
+ if(next.length===cur.length&&next.every((v,i)=>v===cur[i]))return true;
+ KD.toolBusy=true;
+ try{
+  const ok=await saveMeta(x,{tags:next},true);
+  if(!ok)return false;
+  kdMirrorMeta(x);
+  try{if(typeof buildChips==='function')buildChips()}catch(e){}
+  kdRenderToolTagList(x);kdRenderToolTagQuick(x);
+  return true;
+ }finally{
+  KD.toolBusy=false;
+ }
+}
+function kdAlbumRow(x,a,curIds,isSub){
+ const joined=curIds.has(a.id);
+ const row=document.createElement('button');row.type='button';
+ row.className='kd-albumrow'+(isSub?' sub':'')+(joined?' joined':'');
+ row.innerHTML='<span class="kd-albumcover">📚</span><span class="kd-albumname">'+esc(a.name)+'</span>'+(joined?'<span class="kd-albumdone">已加入</span>':'')+'<span class="kd-albumcnt">'+albumTotal(a)+'</span>';
+ row.onclick=()=>kdAlbumPick(x,a,joined);
+ return row;
+}
+function kdAlbumPick(x,a,joined){
+ if(KD.toolBusy)return;
+ if(joined){toast('已在相册「'+a.name+'」中');return}
+ kdAlbumAdd(x,a);
+}
+async function kdAlbumAdd(x,a){
+ if(KD.toolBusy)return;
+ KD.toolBusy=true;
+ let ok=false;
+ try{
+  const j=await postAlbum({action:'add',id:a.id,paths:[x.path]});
+  if(j){
+   ok=true;
+   kdSyncFavUI(x);
+   if(typeof renderAlbums==='function'){try{renderAlbums()}catch(e){}}
+  }
+ }finally{
+  KD.toolBusy=false;
+ }
+ if(!ok)return;
+ kdCloseTool();
+ toast('已加入相册「'+a.name+'」',{label:'撤销',keep:8000,fn:async()=>{
+  const r=await postAlbum({action:'remove',id:a.id,paths:[x.path]});
+  if(r){
+   kdSyncFavUI(x);
+   if(typeof renderAlbums==='function'){try{renderAlbums()}catch(e){}}
+   toast('已移出相册「'+a.name+'」');
+  }
+ }});
+}
+async function kdAlbumCreate(x,name,parentId){
+ name=String(name||'').trim();
+ if(!name){toast('先填相册名');return}
+ if(KD.toolBusy)return;
+ KD.toolBusy=true;
+ let ok=false;
+ try{
+  const body={action:'create',name:name,paths:[x.path]};
+  if(parentId)body.parent_id=parentId;
+  const j=await postAlbum(body);
+  if(j){
+   ok=true;
+   kdSyncFavUI(x);
+   if(typeof renderAlbums==='function'){try{renderAlbums()}catch(e){}}
+  }
+ }finally{
+  KD.toolBusy=false;
+ }
+ if(!ok)return;
+ kdCloseTool();
+ toast('已新建相册「'+name+'」并加入这张');
+}
+function kdRenderAlbumPicker(x,seq,body){
+ if(seq!==KD.toolSeq||KD.tool!=='album'||KD.toolId!==x.id)return;
+ const curIds=new Set((typeof albumMap!=='undefined'&&albumMap[x.id])?albumMap[x.id]:[]);
+ body.innerHTML='<div class="kd-tool-hint">点相册即可加入；含二级相册的一级相册可展开后选择</div>';
+ const list=document.createElement('div');list.className='kd-albumlist';
+ if(!albums.length){
+  const empty=document.createElement('div');empty.className='kd-tool-empty';empty.textContent='还没有相册，在下面新建一个。';list.appendChild(empty);
+ }else{
+  const tops=albums.filter(a=>!a.parent_id||!albums.some(b=>b.id===a.parent_id));
+  tops.forEach(a=>{
+   const kids=(typeof albumKids==='function')?albumKids(a.id):albums.filter(b=>b.parent_id===a.id);
+   if(!kids.length){list.appendChild(kdAlbumRow(x,a,curIds,false));return}
+   const closed=!!(KD.albumClosed&&KD.albumClosed.has(a.id));
+   const prow=document.createElement('button');prow.type='button';prow.className='kd-albumrow parent';
+   prow.innerHTML='<span class="kd-albumcover">📚</span><span class="kd-albumname">'+esc(a.name)+'</span><span class="kd-albumcnt">'+albumTotal(a)+'</span><span class="kd-albumcaret">'+(closed?'▸':'▾')+'</span>';
+   prow.onclick=()=>{
+    if(!KD.albumClosed)KD.albumClosed=new Set();
+    if(KD.albumClosed.has(a.id))KD.albumClosed.delete(a.id);else KD.albumClosed.add(a.id);
+    kdRenderAlbumPicker(x,seq,body);
+   };
+   list.appendChild(prow);
+   if(!closed){
+    kids.forEach(k=>list.appendChild(kdAlbumRow(x,k,curIds,true)));
+    const sub=document.createElement('div');sub.className='kd-subnew';
+    sub.innerHTML='<input type="text" maxlength="80" placeholder="新建二级相册，回车创建并加入" autocomplete="off"><button type="button">新建</button>';
+    const inp=sub.querySelector('input'),go=sub.querySelector('button');
+    const doSub=()=>{const name=(inp.value||'').trim();if(!name){inp.focus();return}kdAlbumCreate(x,name,a.id)};
+    go.onclick=doSub;
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doSub()}};
+    list.appendChild(sub);
+   }
+  });
+ }
+ body.appendChild(list);
+ const nw=document.createElement('div');nw.className='kd-albumnew';
+ nw.innerHTML='<input type="text" maxlength="80" placeholder="新建相册，回车创建并加入" autocomplete="off"><button type="button">新建</button>';
+ const inp=nw.querySelector('input'),go=nw.querySelector('button');
+ const doTop=()=>{const name=(inp.value||'').trim();if(!name){inp.focus();return}kdAlbumCreate(x,name,0)};
+ go.onclick=doTop;
+ inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doTop()}};
+ body.appendChild(nw);
+}
+async function kdShowToolAlbum(x,seq,body){
+ body.innerHTML='<div class="kd-tool-load">读取相册…</div>';
+ try{await loadAlbums()}catch(e){}
+ kdRenderAlbumPicker(x,seq,body);
+}
+function kdShowToolFolder(x,seq,body){
+ body.innerHTML='<div class="kd-tool-hint">选择目标分类，文件按软件规则自动归档；标签、评分、相册跟着一起搬。</div><div class="kd-folderlist" id="kdToolFolders"><div class="kd-tool-load">读取文件夹…</div></div>';
+ apiFetch('/api/folders').then(r=>r.ok?r.json():Promise.reject()).then(j=>{
+  if(seq!==KD.toolSeq||KD.tool!=='folder'||KD.toolId!==x.id)return;
+  const box=kdEl('kdToolFolders');if(!box)return;
+  const folders=((j&&j.folders)||[]).filter(f=>f.depth<=1&&MOVE_CATS.includes(f.name));
+  box.innerHTML='';
+  if(!folders.length){box.innerHTML='<div class="kd-tool-empty">没有可用分类</div>';return}
+  folders.forEach(f=>{
+   const btn=document.createElement('button');btn.type='button';btn.className='kd-folderrow';
+   btn.innerHTML='<span class="kd-folderico">📁</span><span class="kd-foldername"><b>'+esc(f.name)+'</b><span class="kd-folderhint">'+esc(MOVE_HINT[f.name]||'')+'</span></span><span class="kd-albumcnt">'+(+f.count||0)+'</span>';
+   btn.onclick=()=>kdMoveToFolder(x,f,btn);
+   box.appendChild(btn);
+  });
+ }).catch(()=>{
+  if(seq!==KD.toolSeq)return;
+  const box=kdEl('kdToolFolders');if(box)box.innerHTML='<div class="kd-tool-empty">读取文件夹失败，请关闭后重试</div>';
+ });
+}
+function kdReplaceCardId(oldId,newId,newRec){
+ if(!oldId||!newId||oldId===newId)return;
+ KD.roundIds=KD.roundIds.map(id=>id===oldId?newId:id);
+ KD.baseIds=KD.baseIds.map(id=>id===oldId?newId:id);
+ if(KD.seen.delete(oldId))KD.seen.add(newId);
+ [KD.decisions,KD.willDelete,KD.deletePool,KD.kept].forEach(m=>{
+  if(m&&m.has(oldId)){const v=m.get(oldId);m.delete(oldId);m.set(newId,(newRec&&newRec.id===newId)?newRec:v)}
+ });
+ KD.exif.delete(oldId);
+ if(KD.infoId===oldId)KD.infoId=newId;
+ if(KD.toolId===oldId)KD.toolId=newId;
+}
+async function kdMoveToFolder(x,f,btn){
+ if(!x||KD.toolBusy)return;
+ KD.toolBusy=true;
+ const list=kdEl('kdToolFolders');if(list)list.classList.add('kd-tool-busy');
+ let j=null;
+ try{
+  const r=await apiFetch('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:[x.path],target:f.path})});
+  j=await r.json();
+ }catch(e){toast('移动失败：'+e.message)}
+ KD.toolBusy=false;if(list)list.classList.remove('kd-tool-busy');
+ if(!j||!j.ok){toast('移动失败：'+((j&&j.error)||'未知错误'));return}
+ const moved=j.moved||[],failed=j.failed||[];
+ if(!moved.length){toast('移动失败：'+((failed[0]&&failed[0][1])||'文件没有移动'));return}
+ const oldId=x.id,oldPath=x.path;
+ const newPath=moved[0][1];
+ try{await refreshAfterDelete()}catch(e){}
+ kdRefreshMap();
+ const nx=DATA.find(v=>v.path===newPath);
+ if(!nx){
+  kdCloseTool();
+  toast('文件已移动，但列表刷新失败，请退出整理后刷新');
+  return;
+ }
+ kdReplaceCardId(oldId,nx.id,nx);
+ KD.favAid=0;
+ kdCloseTool();
+ if(KD.open&&!KD.summary&&!KD.empty)kdRender();
+ kdSyncFavUI(nx);
+ toast('已移动到「'+f.name+'」',{label:'撤销',keep:8000,fn:()=>kdUndoMove([[newPath,oldPath]])});
+}
+async function kdUndoMove(pairs){
+ if(!pairs||!pairs.length)return;
+ const newPath=pairs[0][0],oldPath=pairs[0][1];
+ const curRecBefore=DATA.find(v=>v.path===newPath)||null;
+ const curIdBefore=curRecBefore?curRecBefore.id:(KD.roundIds[KD.pos]||'');
+ let j=null;
+ try{
+  const r=await apiFetch('/api/move_undo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pairs:pairs})});
+  j=await r.json();
+ }catch(e){}
+ if(!j||!j.ok){toast('撤销移动失败：'+((j&&j.error)||'未知错误'));return}
+ try{await refreshAfterDelete()}catch(e){}
+ kdRefreshMap();
+ const backRec=DATA.find(v=>v.path===oldPath);
+ if(curIdBefore&&backRec){
+  kdReplaceCardId(curIdBefore,backRec.id,backRec);
+  if(KD.open&&!KD.summary&&!KD.empty)kdRender();
+  kdSyncFavUI(backRec);
+ }
+ toast('已撤销移动');
 }
 function kdOpenSettings(){
  if(KD.summary)return;
@@ -17995,9 +18482,9 @@ function kdRequestClose(){
 }
 function kdClose(){
  KD.open=false;KD.summary=false;KD.empty=false;KD.busy=false;KD.dragging=null;
- kdClearEdgeGlow();
+ kdClearEdgeGlow();kdHideDropMenu();
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
- kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdDetachFilterBar();kdHideTempTrash();
+ kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdCloseTool();kdHideDropMenu();kdHideTempTrash();kdHideSummary();kdHideEmpty();kdDetachFilterBar();
  const cf=kdEl('kdConfirm');if(cf)cf.classList.remove('show');KD.confirmOpen=false;KD.confirmResolve=null;
  const r=kdEl('kdReview');if(r){r.classList.remove('show');r.setAttribute('aria-hidden','true')}
  document.body.classList.remove('kdopen');
@@ -18044,6 +18531,13 @@ KD.onKey=function(e){
  if(KD.confirmOpen||(cft&&cft.classList.contains('show'))){
   if(e.key==='Escape'){e.preventDefault();kdConfirmDone(false);return true}
   if(e.key==='Enter'){e.preventDefault();kdConfirmDone(true);return true}
+  return true;
+ }
+ const tm=kdEl('kdToolMask');
+ if(tm&&tm.classList.contains('show')){
+  if(e.key==='Escape'){e.preventDefault();kdCloseTool();return true}
+  const tag=(e.target&&e.target.tagName)||'';
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(tag))return false;
   return true;
  }
  if(KD.tmpOpen){
@@ -18129,8 +18623,9 @@ function kdBindEvents(){
  card.addEventListener('pointerdown',e=>{
   if(KD.busy||KD.summary||KD.empty||KD.dragging)return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
-  if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show'))return;
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',t0:performance.now()};
+  if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show')||kdEl('kdToolMask').classList.contains('show'))return;
+  kdHideDropMenu();
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now()};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
   card.classList.add('dragging');
@@ -18149,6 +18644,7 @@ function kdBindEvents(){
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
    if(video&&Math.abs(d.dy)>Math.abs(d.dx)*1.05)d.mode='vnav';
    else if(!video&&d.dy<0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='up';
+   else if(!video&&d.dy>0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='down';
    else d.mode='h';
   }
   if(!d.mode)return;
@@ -18175,6 +18671,17 @@ function kdBindEvents(){
    kdClearEdgeGlow();
    kdSetBackReveal(Math.abs(d.dy)/64);
    kdEl('kdStampUp').style.opacity=0;
+  }else if(d.mode==='down'){
+   card.style.transform='translate('+(d.dx*0.18)+'px,'+d.dy+'px) scale('+(1-Math.min(.04,Math.max(0,d.dy)/2400))+')';
+   kdSetStamps(0,0,false);
+   kdClearEdgeGlow();
+   kdSetBackReveal(0);
+   kdEl('kdStampUp').style.opacity=0;
+   const p=Math.max(0,Math.min(1,(d.dy-14)/56));
+   kdShowDropMenu(p);
+   const hit=p>0.12?kdDropHit(e.clientX,e.clientY):null;
+   const key=hit?hit.dataset.kdact:'';
+   if(key!==d.hot){d.hot=key;kdSetDropHot(key)}
   }
  });
  const endDrag=e=>{
@@ -18184,6 +18691,7 @@ function kdBindEvents(){
   card.classList.remove('dragging');
   const back=kdEl('kdCardBack');if(back)back.classList.remove('dragging');
   kdClearEdgeGlow();
+  kdHideDropMenu();
   if(e.type==='pointercancel'){card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);return}
   const x=kdCur();if(!x){return}
   const w=card.offsetWidth||400;
@@ -18198,6 +18706,10 @@ function kdBindEvents(){
   }else if(d.mode==='vnav'&&Math.abs(d.dy)>=thV){
    if(d.dy<0)kdDecide('keep','up');else kdUndo();
    acted=true;
+  }else if(d.mode==='down'){
+   const hot=d.hot;
+   card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);
+   if(hot){kdOpenTool(hot,x);acted=true}
   }
   if(!acted){card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0)}
   setTimeout(()=>{KD.suppressClick=false},70);
@@ -18209,7 +18721,7 @@ function kdBindEvents(){
   if(KD.busy||KD.summary||KD.empty||KD.dragMoved||KD.suppressClick)return;
   const x=kdCur();if(x)kdToggleFav(x);
  });
- kdEl('kdTitleIcon').onclick=()=>toast('左滑移除 · 右滑保留 · 上滑详情 · 双击收藏');
+ kdEl('kdTitleIcon').onclick=()=>toast('左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏');
  kdEl('kdTypeBtn').onclick=e=>{
   e.stopPropagation();
   if(KD.busy||KD.summary||KD.empty)return;
@@ -18254,7 +18766,9 @@ function kdBindEvents(){
  kdEl('kdInfoClose').onclick=()=>kdCloseInfo();
  kdEl('kdInfoMask').onclick=e=>{if(e.target===kdEl('kdInfoMask'))kdCloseInfo()};
  kdEl('kdInfoBody').addEventListener('click',e=>{
-  const b=e.target&&e.target.closest&&e.target.closest('.kd-info-copy');
+  const ib=e.target&&e.target.closest&&e.target.closest('.ibtn');
+  if(ib){e.preventDefault();e.stopPropagation();kdOpenInfoMore(ib);return}
+  const b=e.target&&e.target.closest&&e.target.closest('.copybtn');
   if(!b)return;
   const x=KD.dataMap.get(KD.infoId);
   if(!x||!x.path)return;
@@ -18262,6 +18776,8 @@ function kdBindEvents(){
   else toast('已复制路径');
  });
  kdEl('kdInfoFav').onclick=()=>{const x=KD.dataMap.get(KD.infoId);if(x)kdToggleFav(x)};
+ kdEl('kdToolClose').onclick=()=>kdCloseTool();
+ kdEl('kdToolMask').onclick=e=>{if(e.target===kdEl('kdToolMask'))kdCloseTool()};
  kdEl('kdSetClose').onclick=()=>kdCloseSet();
  kdEl('kdSetMask').onclick=e=>{if(e.target===kdEl('kdSetMask'))kdCloseSet()};
  kdEl('kdSetDone').onclick=()=>kdCloseSet();
