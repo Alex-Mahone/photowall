@@ -8695,7 +8695,7 @@ async function toggleLive(){
   let j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
   if(tok!==liveTok)return;
   for(let i=0;i<180&&j&&j.status==='preparing';i++){
-   await new Promise(r=>setTimeout(r,400));
+   await new Promise(r=>setTimeout(r,Math.min(400,100+i*50)));
    if(tok!==liveTok)return;
    j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
   }
@@ -8706,7 +8706,7 @@ async function toggleLive(){
   try{await v.play()}catch(e){try{v.muted=true;await v.play()}catch(_){finishErr()}}
  }catch(e){if(tok===liveTok)finishErr()}
 }
-function openLb(id){
+function openLb(id,resumeLive){
  const prev=shown[cur],prevIdx=cur,tok=++lbSeq;
  cur=shown.findIndex(x=>x.id===id);if(cur<0){cur=prevIdx;return}const x=shown[cur];if(!x)return;
  const isVid=isVideo(x);
@@ -8751,7 +8751,7 @@ function openLb(id){
      用户看到的就是"打开大图只有顶上一条、下面是白的"。所以 onload 前先藏着。 */
   im.style.opacity='0';
   im.onload=()=>{if(tok!==lbSeq)return;clearTimeout(lbTimer);lb.classList.remove('loading');im.style.opacity='';fitBig();
-   if(x.liveId&&settings.liveAuto&&!isVid){clearTimeout(liveAutoTimer);liveAutoTimer=setTimeout(()=>{if(tok!==lbSeq||!lb.classList.contains('show'))return;const cx=shown[cur];if(!cx||cx.id!==x.id||livePlaying)return;toggleLive()},120)}
+   if(x.liveId&&(settings.liveAuto||resumeLive)&&!isVid){clearTimeout(liveAutoTimer);liveAutoTimer=setTimeout(()=>{if(tok!==lbSeq||!lb.classList.contains('show'))return;const cx=shown[cur];if(!cx||cx.id!==x.id||livePlaying)return;toggleLive()},resumeLive?30:120)}
   };
   im.onerror=()=>{
    if(tok!==lbSeq)return;
@@ -9675,7 +9675,7 @@ function syncFilmRaw(){
 $('btnRot').onclick=()=>rotateBy(90);
 /* 旋转并保存：先本地转画面给即时反馈，再走 /api/edit_image 写回原图并记入编辑历史；
    连续按 R 会排队累加角度，最终只重新加载一次旋转后的成片。 */
-let lbRotBusy=false, lbRotTarget=null, lbRotQueue=0, lbRotLooping=false;
+let lbRotBusy=false, lbRotTarget=null, lbRotQueue=0, lbRotLooping=false, lbRotResumeLive=false;
 function lbRotVisual(deg){
  const m=$('lbmain'),box=$('bigbox');
  const r=box.getBoundingClientRect();
@@ -9692,7 +9692,7 @@ function rotateBy(deg){
  if(RAW_EXT.has(ext)){toast('RAW 原片暂不支持直接旋转，请切到同名 JPEG 后再转');return}
  if(ext==='gif'){toast('动图暂不支持旋转');return}
  const im=$('big');if(!im.naturalWidth)return;
- if(livePlaying)stopLive();       /* 旋转保存并重载前不保留旧方向的实况叠加层 */
+ if(livePlaying){lbRotResumeLive=true;stopLive()}       /* 旋转保存并重载前不保留旧方向的实况叠加层 */
  if(!lbRotBusy){lbRotBusy=true;lbRotTarget=x.id;lbRotQueue=0}
  lbRotVisual(deg);
  lbRotQueue+=deg;
@@ -9725,12 +9725,14 @@ async function lbRotPump(){
  if(err){
   try{await refreshAfterDelete()}catch(_){}
  }
+ const resumeLive=lbRotResumeLive&&!err;
+ lbRotResumeLive=false;
  try{
   const still=$('lb').classList.contains('show')&&shown[cur]&&shown[cur].id===id;
   if(still){
    try{EXIF_CACHE.delete(id);EXIF_MORE.delete(id)}catch(_){}
    filmSig='';
-   openLb(id);                    /* 重新载入写回后的原图，并把临时角度归零 */
+   openLb(id,resumeLive);          /* 重新载入写回后的原图，并把临时角度归零；播放中的实况自动续播 */
   }
  }finally{
   lbRotLooping=false;

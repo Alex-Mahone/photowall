@@ -1655,43 +1655,78 @@ def _helper_transcode(path, key, vf, out):
     req = _urlreq.Request("http://127.0.0.1:%d/transcode" % HELPER_PORT, data=body,
                           headers={"Content-Type": "application/json"})
     _urlreq.urlopen(req, timeout=10).read()
-    for _ in range(1800):  # 最多 30 分钟
+    delay = 0.08
+    for _ in range(3600):  # 最多约 24 分钟
         st = json.load(_urlreq.urlopen("http://127.0.0.1:%d/status/%s" % (HELPER_PORT, key),
                                        timeout=10))
         if st.get("status") != "preparing":
             if st.get("status") != "ready":
                 raise Exception("helper 转码失败: %s" % st.get("err", ""))
             return
-        time.sleep(1)
+        time.sleep(delay)
+        if delay < 0.4:
+            delay = min(0.4, delay * 1.6)
     raise Exception("helper 转码超时")
+
+
+def _video_source_ver(path):
+    try:
+        return "%d_%d" % (int(os.path.getmtime(path) * 1000), int(os.path.getsize(path)))
+    except Exception:
+        return str(int(time.time() * 1000))
 
 
 def _build_video_preview(path, key):
     vp = os.path.join(VIDCACHE, key + ".mp4")
-    tmp = os.path.join(VIDCACHE, "%s.pending.mp4" % key)
+    ver = _video_source_ver(path)
+    vout = os.path.join(VIDCACHE, "%s.%s.mp4" % (key, ver))
     try:
         os.makedirs(VIDCACHE, exist_ok=True)
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except Exception:
-                pass
+        # 写独立版本文件，完成后再核对源视频版本：转码途中被旋转/替换的旧任务
+        # 不能覆盖新方向的预览，也不能把 ready 错标到新版本上。
+        for stale in glob.glob(os.path.join(VIDCACHE, "%s.*.mp4" % key)):
+            if stale != vout:
+                try:
+                    os.remove(stale)
+                except Exception:
+                    pass
         # 色彩先归一到 bt709 SDR（HLG/P3 不处理会被 Chromium 当普通 sRGB 显示 -> 泛白偏色），
         # 上限提到 1080p，和 PotPlayer 看到的原片观感一致
         cvf = _video_color_vf(path)
         vf = cvf + "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2"
         # helper 的 JOBS 以 key 缓存结果；源视频被改写（如实况旋转）后需用带版本的新 key，
         # 否则 helper 会直接回旧的 ready、不真正重转，导致预览文件缺失或仍是旧方向。
-        try:
-            ver = "%d_%d" % (int(os.path.getmtime(path) * 1000), int(os.path.getsize(path)))
-        except Exception:
-            ver = str(int(time.time() * 1000))
-        _helper_transcode(path, key + "_" + ver, vf, vp)
-        if not os.path.exists(vp) or os.path.getsize(vp) == 0:
+        _helper_transcode(path, key + "_" + ver, vf, vout)
+        if not os.path.exists(vout) or os.path.getsize(vout) == 0:
             raise Exception("转码输出文件缺失")
+        if _video_source_ver(path) != ver:
+            # 源视频在转码期间又变了：这版预览作废，让后续轮询按新版本重转。
+            try:
+                os.remove(vout)
+            except Exception:
+                pass
+            return
+        try:
+            if os.path.exists(vp):
+                os.remove(vp)
+            os.replace(vout, vp)
+        except Exception:
+            os.replace(vout, vp)
+        try:
+            os.utime(vp, None)
+        except Exception:
+            pass
         with _VLOCK:
             _VPREP[key] = "ready"
+            _VPREP.pop(key + "_err", None)
     except Exception as e:
+        if _video_source_ver(path) != ver:
+            try:
+                if os.path.exists(vout):
+                    os.remove(vout)
+            except Exception:
+                pass
+            return
         with _VLOCK:
             _VPREP[key] = "failed"
             _VPREP[key + "_err"] = str(e)
@@ -1701,11 +1736,7 @@ def _build_video_preview(path, key):
         except Exception:
             pass
     finally:
-        try:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-        except Exception:
-            pass
+        pass
 
 
 def video_preview_status(path):
@@ -7770,22 +7801,90 @@ def _prepare_live_video_rotation(fk, rot):
             pass
 
 
-def _refresh_live_video_after_rotate(vk, vp):
-    """视频方向元数据改变后，清掉旧预览/缩略图/尺寸缓存，让灯箱与列表重新按新方向读取。"""
+def _rotate_live_preview_fast(vk, rot):
+    """把已缓存的实况预览直接改显示矩阵（-c copy，毫秒级），避免旋转后重转整个视频。"""
+    try:
+        rot = (int(round(float(rot or 0) / 90.0)) * 90) % 360
+    except Exception:
+        rot = 0
+    if not rot:
+        return False
+    prev = os.path.join(VIDCACHE, vk + ".mp4")
+    if not (os.path.isfile(prev) and os.path.getsize(prev) > 0):
+        return False
+    ff = ffmpeg_exe()
+    if not ff:
+        return False
+    tmp = ""
+    errf = os.path.join(tempfile.gettempdir(),
+                        "pw_vprot_%d_%d.log" % (threading.get_ident(), time.time_ns()))
+    try:
+        new_cw = (_video_display_rotation_cw(prev) + rot) % 360
+        tmp = "%s.pwrot.%d.%d.mp4" % (prev[:-4], os.getpid(), threading.get_ident())
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        argv = [ff, "-hide_banner", "-loglevel", "error", "-y",
+                "-display_rotation", str((360 - new_cw) % 360), "-i", prev,
+                "-map", "0:v:0", "-map", "0:a?",
+                "-c", "copy", "-movflags", "+faststart", tmp]
+        with _FFMPEG_LOCK:
+            rc = _win_create_process(argv, timeout_ms=30000, err_file=errf)
+        if rc != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
+            raise RuntimeError("ffmpeg rc=%s" % rc)
+        os.replace(tmp, prev)
+        tmp = ""
+        try:
+            os.utime(prev, None)
+        except Exception:
+            pass
+        return True
+    except Exception:
+        if tmp:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            except Exception:
+                pass
+        return False
+    finally:
+        try:
+            if os.path.exists(errf):
+                os.remove(errf)
+        except Exception:
+            pass
+
+
+def _refresh_live_video_after_rotate(vk, vp, rot=0):
+    """视频方向元数据改变后，清掉旧缩略图/尺寸缓存，并让预览跟上新方向。
+    已有预览走快速显示矩阵重封装（几十毫秒）；没有预览或重封装失败才丢弃重转。"""
+    kept_preview = False
+    if rot:
+        kept_preview = _rotate_live_preview_fast(vk, rot)
     try:
         for name in (vk + ".jpg", vk + "_f0.jpg"):
             _edit_remove_file(os.path.join(THUMBS, name))
     except Exception:
         pass
     try:
-        for name in (vk + ".mp4", vk + ".pending.mp4", vk + ".err"):
-            _edit_remove_file(os.path.join(VIDCACHE, name))
+        if not kept_preview:
+            for name in (vk + ".mp4", vk + ".pending.mp4", vk + ".err"):
+                _edit_remove_file(os.path.join(VIDCACHE, name))
+        else:
+            _edit_remove_file(os.path.join(VIDCACHE, vk + ".err"))
+        # 清掉版本化临时/旧预览文件（正在生成的旧版本任务完成时会自行丢弃）
+        for fp in glob.glob(os.path.join(VIDCACHE, vk + ".*.mp4")):
+            _edit_remove_file(fp)
     except Exception:
         pass
     try:
         with _VLOCK:
             _VPREP.pop(vk, None)
             _VPREP.pop(vk + "_err", None)
+            if kept_preview:
+                _VPREP[vk] = "ready"
     except Exception:
         pass
     try:
@@ -8020,7 +8119,7 @@ def edit_image_file(path, d):
                 _vk, _vp, _vtmp, _ncw = vprep
                 os.replace(_vtmp, _vp)
                 vprep = None
-                _refresh_live_video_after_rotate(_vk, _vp)
+                _refresh_live_video_after_rotate(_vk, _vp, ops.get("rot"))
             os.replace(tmp, path)
             tmp = None
         except Exception:
