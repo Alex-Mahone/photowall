@@ -5406,6 +5406,19 @@ _EDIT_HIST_LOCK = threading.RLock()
 _EDIT_HIST_LOADED = [False]
 
 
+def _replace_with_retry(src, dst, timeout=3.0):
+    """Windows 上目标文件被缩略图/预览线程短暂打开时 os.replace 会报拒绝访问，短退避重试。"""
+    end = time.time() + timeout
+    while True:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if time.time() >= end:
+                raise
+            time.sleep(0.04)
+
+
 def _edit_remove_file(fp):
     try:
         if fp and os.path.exists(fp):
@@ -7199,6 +7212,268 @@ def _apply_edit_ops(im, ops):
     return im
 
 
+def _is_pure_rotate_ops(ops):
+    """只做 90° 整倍旋转、没有裁剪/扶正/翻转/调色等其他编辑。"""
+    try:
+        if int(ops.get("rot") or 0) not in (90, 180, 270):
+            return False
+        if abs(float(ops.get("angle") or 0)) > 1e-6:
+            return False
+        if ops.get("flipH") or ops.get("flipV"):
+            return False
+        crop = ops.get("crop") or {}
+        for k, dv in (("x", 0.0), ("y", 0.0), ("w", 1.0), ("h", 1.0)):
+            if abs(float(crop.get(k, dv)) - dv) > 1e-5:
+                return False
+        return not (set(ops.keys()) - {"rot", "angle", "flipH", "flipV", "crop"})
+    except Exception:
+        return False
+
+
+def _heif_boxes(buf, start, end):
+    """遍历 ISO BMFF box，返回 [(起始偏移, 大小, 类型, 头长度), ...]。"""
+    res = []
+    p = start
+    while p + 8 <= end:
+        sz, typ = struct.unpack_from(">I4s", buf, p)
+        hdr = 8
+        if sz == 1:
+            if p + 16 > end:
+                raise ValueError("heif box header truncated")
+            sz = struct.unpack_from(">Q", buf, p + 8)[0]
+            hdr = 16
+        elif sz == 0:
+            sz = end - p
+        if sz < hdr or p + sz > end:
+            raise ValueError("heif box size invalid")
+        res.append((p, sz, typ, hdr))
+        p += sz
+    return res
+
+
+def _heif_find(boxes, typ):
+    for b in boxes:
+        if b[2] == typ:
+            return b
+    return None
+
+
+def _heif_parse_meta(buf):
+    top = _heif_boxes(buf, 0, len(buf))
+    meta = _heif_find(top, b"meta")
+    if not meta:
+        raise ValueError("heif meta missing")
+    mo, msz, _, mh = meta
+    if mh != 8:
+        raise ValueError("heif meta header invalid")
+    kids = _heif_boxes(buf, mo + 12, mo + msz)
+    pitm = _heif_find(kids, b"pitm")
+    iprp = _heif_find(kids, b"iprp")
+    iloc = _heif_find(kids, b"iloc")
+    if not (pitm and iprp and iloc):
+        raise ValueError("heif meta boxes missing")
+    pv = buf[pitm[0] + 8]
+    pid = struct.unpack_from(">H" if pv == 0 else ">I", buf, pitm[0] + 12)[0]
+    iprp_kids = _heif_boxes(buf, iprp[0] + 8, iprp[0] + iprp[1])
+    ipco = _heif_find(iprp_kids, b"ipco")
+    ipma = _heif_find(iprp_kids, b"ipma")
+    if not (ipco and ipma):
+        raise ValueError("heif iprp boxes missing")
+    return top, meta, kids, pid, iprp, ipco, ipma, iloc
+
+
+def _heif_ipma_read(buf, ipma):
+    """解析 ipma，返回 (version, flags, [(item_id, [association word...])], 结构信息)。"""
+    o, sz, _, _ = ipma
+    q = o + 8
+    if q + 8 > o + sz:
+        raise ValueError("ipma truncated")
+    vf = buf[q]
+    flags = int.from_bytes(buf[q + 1:q + 4], "big")
+    q += 4
+    cnt = struct.unpack_from(">I", buf, q)[0]
+    q += 4
+    entries = []
+    assoc_bytes = 2 if (flags & 1) else 1
+    for _ in range(cnt):
+        iid = struct.unpack_from(">H" if vf < 1 else ">I", buf, q)[0]
+        q += 2 if vf < 1 else 4
+        acp = q
+        ac = buf[q]
+        q += 1
+        acs = []
+        for _k in range(ac):
+            if assoc_bytes == 2:
+                v = struct.unpack_from(">H", buf, q)[0]
+            else:
+                v = buf[q]
+            acs.append(v)
+            q += assoc_bytes
+        entries.append((iid, acs, acp, q))
+    if q != o + sz:
+        raise ValueError("ipma length mismatch")
+    return vf, flags, entries, assoc_bytes
+
+
+def _heif_props(buf, ipco):
+    props = []
+    p = ipco[0] + 8
+    end = ipco[0] + ipco[1]
+    while p < end:
+        if p + 8 > end:
+            raise ValueError("ipco truncated")
+        sz, typ = struct.unpack_from(">I4s", buf, p)
+        if sz < 8 or p + sz > end:
+            raise ValueError("ipco property invalid")
+        props.append((typ, p, sz))
+        p += sz
+    return props
+
+
+def _heif_irot_angle(buf):
+    """读取主图 irot 的逆时针 90° 步数（0..3）；没有 irot 返回 None。"""
+    _top, _meta, _kids, pid, _iprp, ipco, ipma, _iloc = _heif_parse_meta(buf)
+    props = _heif_props(buf, ipco)
+    vf, flags, entries, _ab = _heif_ipma_read(buf, ipma)
+    wordmask = 0x7fff if (flags & 1) else 0x7f
+    for iid, acs, _acp, _end in entries:
+        if iid != pid:
+            continue
+        for v in acs:
+            pi = v & wordmask
+            if 1 <= pi <= len(props) and props[pi - 1][0] == b"irot":
+                return buf[props[pi - 1][1] + 8] & 3
+    return None
+
+
+def _heif_irot_rotate_inplace(path, rot_cw):
+    """HEIF 纯旋转：不改像素编码，只给主图写入/更新 irot 旋转属性（毫秒级，无损）。
+    rot_cw 为顺时针 90/180/270；已有 irot 时在其基础上叠加。"""
+    with open(path, "rb") as f:
+        buf = bytearray(f.read())
+    _top, meta, kids, pid, iprp, ipco, ipma, iloc = _heif_parse_meta(buf)
+    props = _heif_props(buf, ipco)
+    vf, flags, entries, ab = _heif_ipma_read(buf, ipma)
+    wordmask = 0x7fff if (flags & 1) else 0x7f
+    cur = None
+    cur_pos = None
+    for iid, acs, _acp, _end in entries:
+        if iid != pid:
+            continue
+        for v in acs:
+            pi = v & wordmask
+            if 1 <= pi <= len(props) and props[pi - 1][0] == b"irot":
+                cur = buf[props[pi - 1][1] + 8] & 3
+                cur_pos = props[pi - 1][1] + 8
+        break
+    step = (int(rot_cw) // 90) % 4
+    if step not in (1, 3, 2):
+        raise ValueError("invalid rotation")
+    if cur is not None:
+        new_angle = (cur - step) % 4
+        if new_angle == cur:
+            return new_angle
+        if cur_pos is None:
+            raise ValueError("irot position missing")
+        buf[cur_pos] = (buf[cur_pos] & 0xfc) | (new_angle & 3)
+        with open(path, "wb") as f:
+            f.write(buf)
+        return new_angle
+    # 没有 irot：在 ipco 末尾追加一个 irot 属性，并给主图在 ipma 里补一条关联
+    new_pi = len(props) + 1
+    if new_pi > wordmask:
+        raise ValueError("too many heif properties")
+    new_angle = (-step) % 4
+    irot_box = struct.pack(">I4sB", 9, b"irot", new_angle & 3)
+    ipco_end = ipco[0] + ipco[1]
+    if ipco_end != ipma[0]:
+        raise ValueError("unexpected iprp layout")
+    prim = None
+    for iid, acs, acp, end in entries:
+        if iid == pid:
+            prim = (acp, end)
+            break
+    if prim is None:
+        raise ValueError("primary item not in ipma")
+    acp, ins = prim
+    # 1) 在 ipco 末尾插入 irot；2) 在主图 ipma 关联列表末尾插入新关联
+    out = bytearray()
+    out += buf[:ipco_end]
+    out += irot_box
+    out += buf[ipco_end:ins]
+    if ab == 2:
+        out += struct.pack(">H", (1 << 15) | new_pi)
+    else:
+        out += bytes([(1 << 7) | new_pi])
+    out += buf[ins:]
+    delta = 10
+    # 更新 ipma / ipco / iprp / meta 的 size 与主图关联计数（插入点整体偏移 9）
+    ipma_new = ipma[0] + 9
+    struct.pack_into(">I", out, ipma_new, ipma[1] + 1)
+    acp_new = acp + 9
+    out[acp_new] = out[acp_new] + 1
+    struct.pack_into(">I", out, ipco[0], ipco[1] + 9)
+    struct.pack_into(">I", out, iprp[0], iprp[1] + delta)
+    struct.pack_into(">I", out, meta[0], meta[1] + delta)
+    # meta 变长 10 字节：iloc 中位于 meta 之后的绝对偏移全部 +10
+    q = iloc[0] + 8
+    _vf = buf[q]
+    q += 4
+    b0 = buf[q]
+    b1 = buf[q + 1]
+    q += 2
+    osz = b0 >> 4
+    lsz = b0 & 15
+    bsz = b1 >> 4
+    isz = b1 & 15
+    cnt = struct.unpack_from(">H" if _vf < 2 else ">I", buf, q)[0]
+    q += 2 if _vf < 2 else 4
+    old_end = meta[0] + meta[1]
+
+    def _shift(pos, nbytes):
+        if nbytes and pos + nbytes <= len(out):
+            v = int.from_bytes(out[pos:pos + nbytes], "big")
+            if v >= old_end:
+                out[pos:pos + nbytes] = (v + delta).to_bytes(nbytes, "big")
+
+    for _ in range(cnt):
+        if _vf < 2:
+            iid = struct.unpack_from(">H", buf, q)[0]
+            q += 2
+        else:
+            iid = struct.unpack_from(">I", buf, q)[0]
+            q += 4
+        cm = 0
+        if _vf in (1, 2):
+            cm = struct.unpack_from(">H", buf, q)[0] & 15
+            q += 2
+        dref = struct.unpack_from(">H", buf, q)[0]
+        q += 2
+        bo_pos = q
+        q += bsz
+        ec = struct.unpack_from(">H", buf, q)[0]
+        q += 2
+        if cm == 0:
+            if bsz:
+                _shift(bo_pos, bsz)
+            for _k in range(ec):
+                if _vf in (1, 2) and isz:
+                    q += isz
+                op = q
+                q += osz
+                lp = q
+                q += lsz
+                _shift(op, osz)
+        else:
+            for _k in range(ec):
+                if _vf in (1, 2) and isz:
+                    q += isz
+                q += osz + lsz
+    with open(path, "wb") as f:
+        f.write(out)
+    return new_angle
+
+
 def _save_edit_pil(im, ext, tmp, exif=None, icc=None):
     """按原文件格式把图片写到临时文件（JPEG 高质量保存，EXIF Orientation 重置为 1）。"""
     fmt = EDIT_EXT_FMT.get(ext)
@@ -8090,9 +8365,26 @@ def edit_image_file(path, d):
         ops, oerr = _parse_edit_ops(d)
         if oerr:
             return {"ok": False, "error": oerr}
-        im, exif, icc = _load_hist_source(path)
-        orig_w, orig_h = int(im.size[0]), int(im.size[1])
-        im = _apply_edit_ops(im, ops)
+        fmt = EDIT_EXT_FMT.get(ext)
+        pure_heif = False
+        if fmt == "HEIF" and _is_pure_rotate_ops(ops):
+            # HEIC/HEIF 在灯箱/编辑器里只做 90° 旋转时，不重新编码 12MP 像素：
+            # 复制一份临时文件，只改 HEIF 的 irot 方向属性（无损、毫秒级，外部读图器按标准识别）。
+            try:
+                with Image.open(path) as _ho:
+                    orig_w, orig_h = int(_ho.size[0]), int(_ho.size[1])
+                tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+                shutil.copyfile(path, tmp)
+                _heif_irot_rotate_inplace(tmp, int(ops.get("rot") or 0))
+                pure_heif = True
+            except Exception:
+                if tmp:
+                    _edit_remove_file(tmp)
+                    tmp = None
+        if not pure_heif:
+            im, exif, icc = _load_hist_source(path)
+            orig_w, orig_h = int(im.size[0]), int(im.size[1])
+            im = _apply_edit_ops(im, ops)
 
         # 写盘前先把历史准备好：没有历史时把当前（编辑前）文件留作「原始版本」
         _hist_ensure_loaded()
@@ -8105,8 +8397,13 @@ def edit_image_file(path, d):
                      "ts": int(os.path.getmtime(path)), "w": orig_w, "h": orig_h,
                      "mb": _hist_file_mb(path), "summary": "原始版本", "file": rel0}]
 
-        tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
-        _save_edit_pil(im, ext, tmp, exif, icc)
+        if pure_heif:
+            rot0 = int(ops.get("rot") or 0)
+            out_w, out_h = (orig_h, orig_w) if rot0 in (90, 270) else (orig_w, orig_h)
+        else:
+            tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+            _save_edit_pil(im, ext, tmp, exif, icc)
+            out_w, out_h = int(im.size[0]), int(im.size[1])
         vprep = None
         try:
             # 实况照片旋转：配套 MOV 同步按同一角度转方向（无损复制，仅改显示矩阵）
@@ -8117,10 +8414,10 @@ def edit_image_file(path, d):
                 raise RuntimeError("实况视频同步旋转失败：%s" % ve)
             if vprep:
                 _vk, _vp, _vtmp, _ncw = vprep
-                os.replace(_vtmp, _vp)
+                _replace_with_retry(_vtmp, _vp)
                 vprep = None
                 _refresh_live_video_after_rotate(_vk, _vp, ops.get("rot"))
-            os.replace(tmp, path)
+            _replace_with_retry(tmp, path)
             tmp = None
         except Exception:
             if vprep:
@@ -8128,7 +8425,6 @@ def edit_image_file(path, d):
             raise
 
         # 新架构：编辑过程只记参数；中间版本不再存整张图副本，当前版本就是整理库里的文件
-        out_w, out_h = int(im.size[0]), int(im.size[1])
         mb = _hist_file_mb(path)
         seq = sum(1 for v in hist if (v.get("kind") or "edit") == "edit") + 1
         summary = _hist_summary(ops)
