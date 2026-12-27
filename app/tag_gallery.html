@@ -2360,6 +2360,10 @@ body.kdopen{overflow:hidden}
 .kd-typebtn:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .kd-typebtn svg{width:13px;height:13px;display:block;color:var(--sub)}
 .kd-typebtn:hover svg{color:var(--accent)}
+.kd-scopebtn{max-width:220px}
+.kd-scopebtn #kdScopeName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.kd-scopebtn.on{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+.kd-scopebtn.on svg{color:var(--accent)}
 .kd-topright{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
 .kd-topright .kd-circle{background:var(--card);border:1px solid var(--border);color:var(--fg)}
 .kd-topright .kd-circle:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -2433,7 +2437,7 @@ body.kdopen{overflow:hidden}
 /* 详情与设置：软件同款居中卡片弹窗 */
 .kd-mask{position:absolute;inset:0;z-index:45;background:rgba(0,0,0,.32);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:24px}
 .kd-mask.show{display:flex}
-.kd-sheet{width:min(400px,calc(100vw - 32px));max-height:min(82vh,740px);background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;padding:0 16px 14px;display:flex;flex-direction:column;overflow:auto;box-shadow:var(--shadow);animation:kdSheetIn .16s ease-out;cursor:default;overscroll-behavior:contain}
+.kd-sheet{width:min(400px,calc(100vw - 32px));max-height:min(90vh,860px);background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;padding:0 16px 14px;display:flex;flex-direction:column;overflow:auto;box-shadow:var(--shadow);animation:kdSheetIn .16s ease-out;cursor:default;overscroll-behavior:contain}
 @keyframes kdSheetIn{from{transform:translateY(10px) scale(.985);opacity:0}to{transform:none;opacity:1}}
 .kd-sheet-handle{display:none}
 .kd-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0 12px;margin-bottom:2px;border-bottom:1px solid var(--border);flex:none}
@@ -2455,6 +2459,18 @@ body.kdopen{overflow:hidden}
 .kd-seg button:hover{color:var(--fg)!important;background:transparent!important}
 .kd-seg button.on{background:var(--accent-soft)!important;color:var(--accent)!important;font-weight:600;box-shadow:none}
 .kd-switch{position:relative;width:44px;height:26px;display:inline-block;flex:none}
+/* 整理范围 */
+.kd-scopegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.kd-scopegrid.single{grid-template-columns:minmax(0,1fr)}
+.kd-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kd-field>span{font-size:11px;color:var(--sub);line-height:1.3}
+.kd-field-wide{margin-top:9px}
+.kd-selwrap{position:relative;display:block}
+.kd-selwrap:after{content:"";position:absolute;right:11px;top:50%;width:6px;height:6px;border-right:1.6px solid var(--sub);border-bottom:1.6px solid var(--sub);transform:translateY(-68%) rotate(45deg);pointer-events:none}
+.kd-sel{appearance:none;-webkit-appearance:none;width:100%;height:32px;padding:0 28px 0 10px!important;border:1px solid var(--border)!important;border-radius:9px!important;background:var(--card)!important;color:var(--fg)!important;font:inherit!important;font-size:12px!important;cursor:pointer;outline:none}
+.kd-sel:hover,.kd-sel:focus{border-color:var(--accent)!important}
+.kd-seg-mini button{min-width:0;min-height:28px;flex:1;padding:4px 8px!important;font-size:11.5px!important}
+.kd-scope-sum{margin-top:10px;font-size:11.5px;color:var(--sub);line-height:1.5}
 .kd-switch input{position:absolute;opacity:0;width:0;height:0}
 .kd-switch i{position:absolute;inset:0;background:color-mix(in srgb,var(--border) 80%,var(--fg) 6%);border-radius:99px;transition:background .16s}
 .kd-switch i:before{content:"";position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .16s}
@@ -2469,7 +2485,26 @@ body.kdopen{overflow:hidden}
 .kd-info-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}
 .kd-info-row .k{color:var(--sub);flex:none;min-width:64px}
 .kd-info-row .v{text-align:right;font-weight:500;color:var(--fg);word-break:break-word;min-width:0}
+.kd-info-sub{display:block;margin-top:2px;font-size:11px;font-weight:400;color:var(--sub);line-height:1.4}
 .kd-info-load{color:var(--sub);text-align:center;padding:28px 0;font-size:12px}
+.kd-info-more{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);overflow:hidden}
+.kd-info-more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;font-size:12px;font-weight:600;color:var(--fg);cursor:pointer;user-select:none}
+.kd-info-more summary::-webkit-details-marker{display:none}
+.kd-info-more summary .cnt{font-weight:400;color:var(--sub);font-size:11.5px;display:inline-flex;align-items:center;gap:4px}
+.kd-info-more summary .cnt:after{content:"";width:5px;height:5px;border-right:1.5px solid var(--sub);border-bottom:1.5px solid var(--sub);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.kd-info-more[open] summary .cnt:after{transform:rotate(-135deg) translateY(-2px)}
+.kd-info-more[open] summary{border-bottom:1px solid var(--border)}
+.kd-extra-list{padding:2px 10px 8px;display:flex;flex-direction:column}
+.kd-extra-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:6px 0;font-size:11.5px;line-height:1.45;border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+.kd-extra-row:last-child{border-bottom:0}
+.kd-extra-row .k{color:var(--sub);flex:none}
+.kd-extra-row .v{text-align:right;color:var(--fg);word-break:break-word;min-width:0}
+.kd-info-path{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px}
+.kd-info-path-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.kd-info-path-head .k{color:var(--sub)}
+.kd-info-copy{height:24px;padding:0 10px!important;border-radius:999px!important;border:1px solid var(--border)!important;background:var(--card)!important;color:var(--fg)!important;font-size:11px!important;line-height:1}
+.kd-info-copy:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+.kd-path-text{font-size:11px;color:var(--sub);line-height:1.55;word-break:break-all;user-select:text;-webkit-user-select:text}
 .kd-info-fav{width:100%;height:34px;border-radius:999px!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--border)!important;font-weight:500!important;font-size:12px!important;display:flex!important;align-items:center;justify-content:center;gap:6px;margin-top:14px;padding:0 14px!important}
 .kd-info-fav:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .kd-info-fav.on{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
@@ -2522,6 +2557,9 @@ body.kdopen{overflow:hidden}
 .kd-cact button.ok{background:var(--danger)!important;color:var(--accent-ink,#fff)!important;border-color:var(--danger)!important}
 .kd-cact button.ok.primary{background:var(--accent)!important;color:var(--accent-ink,#fff)!important;border-color:var(--accent)!important}
 .kd-cact button.ok:hover{filter:brightness(1.06)}
+@media (max-width:1100px){
+ .kd-progrow{position:static;transform:none;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:32px;padding:0 10px;pointer-events:auto}
+}
 @media (max-width:760px){
  .kd-top{padding:10px 12px;gap:8px;min-height:54px}
  .kd-title{display:none}
@@ -2529,6 +2567,7 @@ body.kdopen{overflow:hidden}
  .kd-prog-label{display:none}
  .kd-topright{gap:4px}
  .kd-topright .kd-circle{width:30px;height:30px}
+ .kd-scopebtn{max-width:150px;padding:0 10px!important}
  .kd-stage{padding:8px 12px}
  .kd-actions{gap:4px;max-width:calc(100% - 24px);margin:2px auto 6px;padding:4px}
  .kd-act{padding:0 10px!important}
@@ -3403,6 +3442,7 @@ body.kdopen{overflow:hidden}
     <button type="button" class="kd-circle" id="kdTitleIcon" title="整理模式" aria-label="整理模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
     <span class="kd-title">整理模式</span>
     <button type="button" class="kd-typebtn" id="kdTypeBtn" title="切换内容类型"><span id="kdTypeName">照片</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button type="button" class="kd-typebtn kd-scopebtn" id="kdScopeBtn" title="筛选整理范围"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg><span id="kdScopeName">全部范围</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="kd-progrow"><span class="kd-prog-label">剩余</span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
     <div class="kd-topright">
      <button type="button" class="kd-circle" id="kdInfoBtn" title="查看详情（上滑）" aria-label="查看详情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 10.8v5.4"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg></button>
@@ -3462,6 +3502,16 @@ body.kdopen{overflow:hidden}
    <div class="kd-sheet" id="kdSetSheet" role="dialog" aria-modal="true" aria-label="整理设置">
     <div class="kd-sheet-handle"></div>
     <div class="kd-sheet-head"><h3>整理设置</h3><button type="button" class="kd-x" id="kdSetClose" title="关闭" aria-label="关闭">×</button></div>
+    <div class="kd-setblock kd-scopeblock">
+     <b>整理范围</b>
+     <div class="kd-scopegrid" id="kdScopeGrid">
+      <label class="kd-field"><span>年份</span><span class="kd-selwrap"><select id="kdYearSel" class="kd-sel" aria-label="年份"></select></span></label>
+      <label class="kd-field" id="kdMonthField"><span>月份</span><span class="kd-selwrap"><select id="kdMonthSel" class="kd-sel" aria-label="月份"></select></span></label>
+     </div>
+     <div class="kd-field kd-field-wide"><span>收藏</span><div class="kd-seg kd-seg-mini" id="kdFavSeg"><button type="button" data-fav="all">全部</button><button type="button" data-fav="no">未收藏</button><button type="button" data-fav="yes">已收藏</button></div></div>
+     <div class="kd-field kd-field-wide"><span>标签</span><span class="kd-selwrap"><select id="kdTagSel" class="kd-sel" aria-label="标签"></select></span></div>
+     <div class="kd-scope-sum" id="kdScopeSum"></div>
+    </div>
     <div class="kd-setblock">
      <div class="kd-setrow"><div class="kd-setlabel"><b>每轮数量</b><small>一次整理多少张，范围 5–300</small></div><span class="kd-numval" id="kdRoundVal">20</span></div>
      <input type="range" id="kdRoundRange" class="kd-range" min="5" max="300" step="5" value="20" aria-label="每轮数量">
@@ -3492,6 +3542,7 @@ body.kdopen{overflow:hidden}
    <h3 id="kdEmptyTitle">这一批已经整理完了</h3>
    <p id="kdEmptyText">当前范围里没有更多可整理的照片了。</p>
    <button type="button" class="kd-empty-btn primary" id="kdEmptyRestart">重新开始</button>
+   <button type="button" class="kd-empty-btn" id="kdEmptyScope">调整范围</button>
    <button type="button" class="kd-empty-btn" id="kdEmptyExit">退出整理</button>
   </div>
 
@@ -16926,7 +16977,7 @@ setTimeout(()=>{if(!document.hidden)loadTrash()},1200);
 setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 /* ==================== 卡待删式整理模式 ==================== */
 const KD_CFG_KEY='photowall.kdReview.v1';
-const KD_CFG_DEFAULT={round:20,dir:'left-del',order:'new',autoVideo:true,videoSound:false,type:'photo'};
+const KD_CFG_DEFAULT={round:20,dir:'left-del',order:'new',autoVideo:true,videoSound:false,type:'photo',year:'all',month:'all',fav:'all',tag:'all'};
 const KD_TYPES=[['all','全部'],['photo','照片'],['video','视频'],['screenrec','录屏'],['screenshot','截屏'],['selfie','自拍'],['live','实况']];
 const KD={
  open:false,kind:'photo',cfg:Object.assign({},KD_CFG_DEFAULT),
@@ -16948,6 +16999,10 @@ function kdLoadCfg(){
  if(!KD_TYPES.some(t=>t[0]===KD.cfg.type))KD.cfg.type='photo';
  KD.cfg.autoVideo=KD.cfg.autoVideo!==false;
  KD.cfg.videoSound=!!KD.cfg.videoSound;
+ KD.cfg.year=String(KD.cfg.year==null?'all':KD.cfg.year);
+ KD.cfg.month=String(KD.cfg.month==null?'all':KD.cfg.month);
+ KD.cfg.fav=['all','yes','no'].includes(KD.cfg.fav)?KD.cfg.fav:'all';
+ KD.cfg.tag=typeof KD.cfg.tag==='string'&&KD.cfg.tag?KD.cfg.tag:'all';
  KD.kind=KD.cfg.type;
 }
 function kdSaveCfg(){
@@ -16998,6 +17053,103 @@ function kdIsHidden(x){
  return !!(h&&(x.tags||[]).includes(h));
 }
 function kdBaseOk(x){return !!(x&&x.id&&x.path&&!isPairedRaw(x)&&!kdIsHidden(x))}
+function kdScopeYears(){
+ const years=new Map(),months=new Map();let none=0;
+ for(const id of KD.baseIds){
+  const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x))continue;
+  const p=dateParts(x);
+  if(!p||!p.y){none++;continue}
+  years.set(p.y,(years.get(p.y)||0)+1);
+  if(!months.has(p.y))months.set(p.y,new Set());
+  if(p.m)months.get(p.y).add(p.m);
+ }
+ return {years,months,none};
+}
+function kdScopeTagCounts(){
+ const m=new Map();let any=0,edited=0;
+ const hn=typeof hiddenName==='function'?hiddenName():'';
+ for(const id of KD.baseIds){
+  const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x))continue;
+  let has=false;
+  for(const t of (x.tags||[])){if(!t||t===hn)continue;m.set(t,(m.get(t)||0)+1);has=true}
+  if(typeof hasEditedTag==='function'&&hasEditedTag(x)){edited++;has=true}
+  if(has)any++;
+ }
+ return {tags:m,any,edited};
+}
+/* 整理范围：年份/月份 + 收藏状态 + 标签；和内容类型（顶部下拉）叠加生效 */
+function kdScopeMatch(x){
+ if(!x)return false;
+ const c=KD.cfg||{};
+ const y=c.year||'all';
+ if(y!=='all'){
+  const p=dateParts(x);
+  if(y==='none'){if(p)return false}
+  else{
+   if(!p||String(p.y)!==String(y))return false;
+   const m=c.month||'all';
+   if(m!=='all'&&('0'+(p.m||0)).slice(-2)!==String(m))return false;
+  }
+ }
+ const f=c.fav||'all';
+ if(f==='yes'&&!kdIsFav(x))return false;
+ if(f==='no'&&kdIsFav(x))return false;
+ const t=c.tag||'all';
+ if(t!=='all'){
+  const hn=typeof hiddenName==='function'?hiddenName():'';
+  const tags=(x.tags||[]).filter(v=>v&&v!==hn);
+  const ed=typeof hasEditedTag==='function'&&hasEditedTag(x);
+  if(t==='any'){if(!tags.length&&!ed)return false}
+  else if(t==='none'){if(tags.length||ed)return false}
+  else if(t==='__edited__'){if(!ed)return false}
+  else if(t.slice(0,4)==='tag:'){if(!(x.tags||[]).includes(t.slice(4)))return false}
+ }
+ return true;
+}
+function kdScopeDesc(){
+ const c=KD.cfg||{},parts=[];
+ if(c.year==='none')parts.push('无日期');
+ else if(c.year&&c.year!=='all')parts.push(c.year+'年'+(c.month&&c.month!=='all'?((+c.month)+'月'):''));
+ if(c.fav==='yes')parts.push('仅收藏');
+ else if(c.fav==='no')parts.push('未收藏');
+ const t=String(c.tag||'all');
+ if(t==='any')parts.push('有标签');
+ else if(t==='none')parts.push('无标签');
+ else if(t==='__edited__')parts.push('已编辑');
+ else if(t.slice(0,4)==='tag:')parts.push('#'+t.slice(4));
+ return parts;
+}
+function kdSyncScopeUI(){
+ const parts=kdScopeDesc();
+ const label=parts.length?parts.join(' · '):'全部范围';
+ const n=kdEl('kdScopeName');if(n)n.textContent=label;
+ const b=kdEl('kdScopeBtn');
+ if(b){b.classList.toggle('on',!!parts.length);b.title=parts.length?('整理范围：'+label+'（点击调整）'):'筛选整理范围（当前全部）'}
+}
+function kdScopeCount(){
+ let n=0;
+ for(const id of KD.baseIds){
+  const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x))continue;
+  if(KD.kind!=='all'&&kdKind(x)!==KD.kind)continue;
+  if(!kdScopeMatch(x))continue;
+  n++;
+ }
+ return n;
+}
+function kdScopeValidate(){
+ const c=KD.cfg;const idx=kdScopeYears();
+ if(c.year!=='all'&&c.year!=='none'){
+  if(!/^\d{4}$/.test(String(c.year))||!idx.years.has(+c.year))c.year='all';
+ }
+ if(c.year==='none'&&!idx.none)c.year='all';
+ if(c.year!=='all'&&c.year!=='none'){
+  if(c.month!=='all'&&!/^\d{2}$/.test(String(c.month)))c.month='all';
+ }else c.month='all';
+ if(c.fav!=='yes'&&c.fav!=='no')c.fav='all';
+ const tc=kdScopeTagCounts(),t=String(c.tag||'all');
+ if(!(t==='all'||t==='any'||t==='none'||t==='__edited__'||(t.slice(0,4)==='tag:'&&tc.tags.has(t.slice(4)))))c.tag='all';
+ kdSaveCfg();
+}
 function kdRefreshMap(){
  const m=new Map();
  for(const x of DATA){if(x&&x.id)m.set(x.id,x)}
@@ -17008,7 +17160,7 @@ function kdTypeCounts(){
  const m=new Map([['all',0]]);
  KD_TYPES.forEach(t=>{if(t[0]!=='all')m.set(t[0],0)});
  for(const id of KD.baseIds){
-  const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x))continue;
+  const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x)||!kdScopeMatch(x))continue;
   m.set('all',(m.get('all')||0)+1);
   const k=kdKind(x);m.set(k,(m.get(k)||0)+1);
  }
@@ -17034,7 +17186,7 @@ function kdOrderedPool(kind){
  const arr=[];
  for(const id of KD.baseIds){
   const x=KD.dataMap.get(id);
-  if(!x||!kdBaseOk(x))continue;
+  if(!x||!kdBaseOk(x)||!kdScopeMatch(x))continue;
   if(kind!=='all'&&kdKind(x)!==kind)continue;
   arr.push(x);
  }
@@ -17222,6 +17374,63 @@ function kdCloseInfo(){
 function kdCloseSet(){
  const m=kdEl('kdSetMask');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
 }
+function kdFillScopeOptions(){
+ const ys=kdEl('kdYearSel');if(!ys)return;
+ const idx=kdScopeYears();
+ const add=(sel,val,label)=>{const o=document.createElement('option');o.value=val;o.textContent=label;sel.appendChild(o)};
+ ys.innerHTML='';
+ add(ys,'all','全部年份');
+ [...idx.years.keys()].sort((a,b)=>b-a).forEach(yy=>add(ys,String(yy),yy+'年'));
+ if(idx.none)add(ys,'none','无日期');
+ let y=String(KD.cfg.year||'all');
+ if(![...ys.options].some(o=>o.value===y)){KD.cfg.year='all';y='all'}
+ ys.value=y;
+ const specific=/^\d{4}$/.test(y);
+ const mf=kdEl('kdMonthField'),ms=kdEl('kdMonthSel'),grid=kdEl('kdScopeGrid');
+ if(mf)mf.style.display=specific?'':'none';
+ if(grid)grid.classList.toggle('single',!specific);
+ if(ms){
+  ms.innerHTML='';
+  add(ms,'all','全年');
+  if(specific){
+   const months=idx.months.get(+y)||new Set();
+   [...months].sort((a,b)=>a-b).forEach(mm=>add(ms,('0'+mm).slice(-2),mm+'月'));
+   let cur=String(KD.cfg.month||'all');
+   if(![...ms.options].some(o=>o.value===cur)){KD.cfg.month='all';cur='all'}
+   ms.value=cur;
+  }else ms.value='all';
+ }
+ const ts=kdEl('kdTagSel');
+ if(ts){
+  const tc=kdScopeTagCounts();ts.innerHTML='';
+  add(ts,'all','全部标签');add(ts,'any','有标签');add(ts,'none','无标签');
+  if(tc.edited)add(ts,'__edited__','已编辑（'+tc.edited+'）');
+  [...tc.tags.entries()].sort((a,b)=>b[1]-a[1]||SORT_COLL.compare(a[0],b[0])).forEach(([name,n])=>add(ts,'tag:'+name,name+'（'+n+'）'));
+  let cur=String(KD.cfg.tag||'all');
+  if(![...ts.options].some(o=>o.value===cur)){KD.cfg.tag='all';cur='all'}
+  ts.value=cur;
+ }
+ document.querySelectorAll('#kdFavSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.fav||'all')===(KD.cfg.fav||'all')));
+}
+function kdTrySetScope(patch){
+ const next=Object.assign({},KD.cfg,patch);
+ next.year=String(next.year||'all');next.month=String(next.month||'all');next.fav=String(next.fav||'all');next.tag=String(next.tag||'all');
+ if(!/^\d{4}$/.test(next.year)||next.month==='all'||!/^\d{2}$/.test(next.month))next.month='all';
+ if(!['all','yes','no'].includes(next.fav))next.fav='all';
+ if(!['all','any','none','__edited__'].includes(next.tag)&&next.tag.slice(0,4)!=='tag:')next.tag='all';
+ const changed=['year','month','fav','tag'].some(k=>String(next[k])!==String(KD.cfg[k]));
+ if(!changed){kdSyncSettingsUI();return}
+ const apply=()=>{
+  KD.cfg.year=next.year;KD.cfg.month=next.month;KD.cfg.fav=next.fav;KD.cfg.tag=next.tag;
+  kdSaveCfg();kdSyncSettingsUI();kdBuildTypePop();kdStartRound();
+ };
+ if(KD.decisions.size){
+  kdConfirmAsk('调整整理范围','本轮已选择的内容会取消，不会删除任何照片。','调整','取消',false).then(ok=>{
+   if(!ok){kdSyncSettingsUI();return}
+   kdDiscardCurrent();apply();
+  });
+ }else apply();
+}
 function kdSyncSettingsUI(){
  const r=kdEl('kdRoundRange');if(r)r.value=KD.cfg.round;
  const rv=kdEl('kdRoundVal');if(rv)rv.textContent=KD.cfg.round;
@@ -17229,6 +17438,13 @@ function kdSyncSettingsUI(){
  document.querySelectorAll('#kdOrderSeg button').forEach(b=>b.classList.toggle('on',b.dataset.order===KD.cfg.order));
  const av=kdEl('kdAutoVideo');if(av)av.checked=KD.cfg.autoVideo!==false;
  const vs=kdEl('kdVideoSound');if(vs)vs.checked=!!KD.cfg.videoSound;
+ kdFillScopeOptions();
+ const ss=kdEl('kdScopeSum');
+ if(ss){
+  const parts=kdScopeDesc();
+  ss.textContent='当前范围：'+(parts.length?parts.join(' · '):'全部')+' · '+kdTypeLabel(KD.kind)+' '+kdScopeCount()+' 张';
+ }
+ kdSyncScopeUI();
 }
 function kdConfirmAsk(title,msg,okLabel,cancelLabel,danger){
  return new Promise(resolve=>{
@@ -17263,15 +17479,17 @@ function kdShowEmpty(){
  const pool=kdOrderedPool(KD.kind);
  const has=pool.length>0;
  kdEl('kdEmptyTitle').textContent=has?'这一批已经整理完了':'没有可整理的内容';
- kdEl('kdEmptyText').textContent=has?('当前范围里的'+kdTypeLabel(KD.kind)+'已全部过完，可以重新开始再刷一遍。'):('当前范围没有「'+kdTypeLabel(KD.kind)+'」类型的内容，换个类型或退出整理。');
+ kdEl('kdEmptyText').textContent=has?('当前范围里的'+kdTypeLabel(KD.kind)+'已全部过完，可以重新开始再刷一遍。'):('当前范围没有「'+kdTypeLabel(KD.kind)+'」类型的内容，调整范围或换个类型再试试。');
  kdEl('kdEmptyRestart').style.display=has?'':'none';
+ const sb=kdEl('kdEmptyScope');
+ if(sb){sb.classList.toggle('primary',!has)}
  kdEl('kdEmpty').classList.add('show');
 }
 function kdStartRound(){
  KD.busy=false;KD.summary=false;KD.empty=false;KD.dragging=null;KD.dragMoved=false;KD.suppressClick=false;
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
  KD.history=[];KD.decisions=new Map();KD.willDelete=new Map();KD.deletePool=new Map();KD.kept=new Map();KD.pos=0;KD.roundIds=[];
- kdSyncTypeUI();
+ kdSyncTypeUI();kdSyncScopeUI();
  kdStopVideo();kdCloseInfo();kdCloseTypePop();kdHideSummary();kdHideEmpty();
  const pool=kdOrderedPool(KD.kind);
  const avail=pool.filter(id=>!KD.seen.has(id)&&KD.dataMap.has(id));
@@ -17473,35 +17691,82 @@ async function kdDeleteSelected(){
  KD.willDelete.clear();KD.deletePool.clear();
  kdStartRound();
 }
+function kdInfoSub(g){
+ const sub=[];
+ if(g&&g.alt!=null)sub.push('海拔 '+g.alt+' m');
+ if(g&&g.dir!=null)sub.push('朝向 '+g.dir+'°');
+ return sub.length?'<small class="kd-info-sub">'+esc(sub.join(' · '))+'</small>':'';
+}
 function kdFmtInfoPlace(x,d){
- if(d&&d.gps&&d.gps.lat!=null&&d.gps.lon!=null){
-  const lat=Number(d.gps.lat),lon=Number(d.gps.lon);
+ const g=d&&d.gps;
+ if(g&&g.lat!=null&&g.lon!=null){
+  const lat=Number(g.lat),lon=Number(g.lon);
   if(isFinite(lat)&&isFinite(lon)){
    const key=lat.toFixed(4)+','+lon.toFixed(4);
    const known=(typeof GPS_PLACE!=='undefined'&&GPS_PLACE.get(key))||'识别地点中…';
-   return {html:'<div class="kd-info-row"><span class="k">地点</span><span class="v kd-place" data-key="'+key+'" data-lat="'+lat+'" data-lon="'+lon+'">'+esc(known)+'</span></div>',lat:lat,lon:lon,key:key};
+   return {html:'<div class="kd-info-row"><span class="k">地点</span><span class="v"><span class="kd-place" data-key="'+key+'" data-lat="'+lat+'" data-lon="'+lon+'">'+esc(known)+'</span>'+kdInfoSub(g)+'</span></div>',lat:lat,lon:lon,key:key};
   }
  }
- if(d&&d.gps&&d.gps.text)return {html:'<div class="kd-info-row"><span class="k">地点</span><span class="v">'+esc(d.gps.text)+'</span></div>'};
+ if(g&&g.text)return {html:'<div class="kd-info-row"><span class="k">地点</span><span class="v">'+esc(g.text)+kdInfoSub(g)+'</span></div>'};
+ const nm=String((x&&(x.place||x.near))||'').trim();
+ if(nm)return {html:'<div class="kd-info-row"><span class="k">地点</span><span class="v">'+esc(nm)+'</span></div>'};
  return null;
 }
+function kdInfoMB(v){
+ const mb=+v||0;
+ return mb>=1024?(mb/1024).toFixed(2)+' GB':mb.toFixed(2).replace(/\.?0+$/,'')+' MB';
+}
+function kdInfoTitleOf(x){return isVideo(x)?'视频详情':((x&&x.liveId)?'实况照片详情':'照片详情')}
 function kdInfoHtml(x,d){
  d=d||{};
  const rows=[];
  const row=(k,v)=>{if(v!==''&&v!=null)rows.push('<div class="kd-info-row"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>')};
- row('时间',kdFmtDateTime(d.shot||x.sd||''));
+ row('时间',kdFmtDateTime(d.shot||x.st||x.sd||'')||'未知');
  const gp=kdFmtInfoPlace(x,d);
  if(gp){rows.push(gp.html)}
- row('分辨率',(d.w&&d.h)?(d.w+' × '+d.h):(()=>{const dd=kdDims(x);return (dd[0]&&dd[1])?(dd[0]+' × '+dd[1]):''})());
- const fmt=(d.ext||x.ext||'')+(d.video&&d.dur?' · '+fmtDur(d.dur):'');
+ const dd=(d.w&&d.h)?[d.w,d.h]:kdDims(x);
+ if(dd[0]&&dd[1]){
+  let res=dd[0]+' × '+dd[1];
+  const mp=dd[0]*dd[1]/1000000;
+  if(mp>=0.5)res+=' · '+mp.toFixed(mp>=10?1:2).replace(/\.?0+$/,'')+' MP';
+  row('分辨率',res);
+ }
+ let fmt=String(d.ext||x.ext||'').toUpperCase();
+ if(typeof hasRawPair==='function'&&hasRawPair(x))fmt='JPG + RAW';
+ else if(d.raw)fmt+=' · RAW';
+ if(x.liveId)fmt='实况照片'+(fmt?' · '+fmt:'');
  row('格式',fmt);
- row('大小',(d.mb!=null?d.mb:x.mb)!=null?((d.mb!=null?d.mb:x.mb)+' MB'):'');
- const exp=[];if(d.aperture)exp.push(d.aperture);if(d.shutter)exp.push(d.shutter);if(d.iso)exp.push('ISO '+d.iso);
- if(exp.length)row('拍摄参数',exp.join(' · '));
+ const mb=d.mb!=null?d.mb:x.mb;
+ if(mb!=null)row('大小',kdInfoMB(mb));
+ if(isVideo(x)){
+  const dur=d.dur!=null?d.dur:x.dur;if(dur)row('时长',fmtDur(dur));
+  const vc=d.vc||x.vc;if(vc)row('编码',vc);
+ }else if(x.liveId&&x.liveDur){row('实况视频','时长 '+fmtDur(x.liveDur))}
+ const exp=[];
+ if(d.aperture)exp.push(d.aperture);
+ if(d.shutter)exp.push(d.shutter);
+ if(d.iso)exp.push('ISO '+d.iso);
+ if(exp.length)row('曝光',exp.join(' · '));
  if(d.focal)row('焦距',d.focal);
- if(d.camera)row('相机',d.camera);
- if(d.lens)row('镜头',d.lens);
+ if(d.mode)row('拍摄模式',d.mode);
+ if(d.camera||x.cam)row('相机',d.camera||x.cam);
+ if(d.lens||x.lens)row('镜头',d.lens||x.lens);
+ const tags=(x.tags||[]).filter(v=>v&&v!==hiddenName());
+ if(tags.length)row('标签',tags.join('、'));
+ const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));
+ if(r)row('评分','★'.repeat(r)+'☆'.repeat(5-r));
+ const an=typeof albumNamesOf==='function'?albumNamesOf(x):'';
+ if(an)row('相册',an);
+ if(typeof hasEditedTag==='function'&&hasEditedTag(x))row('编辑','已编辑'+(x.editN?(' · '+x.editN+' 次'):''));
+ if(x.note)row('备注',x.note);
+ const extras=(Array.isArray(d.extra)?d.extra:[]).filter(it=>Array.isArray(it)&&it.length>=2&&it[0]!==''&&it[1]!==null&&it[1]!=='');
+ if(extras.length){
+  const er=extras.map(it=>'<div class="kd-extra-row"><span class="k">'+esc(it[0])+'</span><span class="v">'+esc(it[1])+'</span></div>').join('');
+  rows.push('<details class="kd-info-more"><summary><span>更多拍摄信息</span><span class="cnt">'+extras.length+' 项</span></summary><div class="kd-extra-list">'+er+'</div></details>');
+ }
  if(x.name)row('文件名',x.name);
+ const pth=String(x.path||'');
+ if(pth)rows.push('<div class="kd-info-path"><div class="kd-info-path-head"><span class="k">位置</span><button type="button" class="kd-info-copy">复制路径</button></div><div class="kd-path-text">'+esc(pth)+'</div></div>');
  return '<div class="kd-info-list">'+(rows.length?rows.join(''):'<div class="kd-info-load">暂无更多信息</div>')+'</div>';
 }
 function kdFillPlaces(){
@@ -17519,7 +17784,7 @@ function kdFillPlaces(){
  });
 }
 function kdRenderInfo(x,d){
- const t=kdEl('kdInfoTitle');if(t)t.textContent=isVideo(x)?'视频详情':'照片详情';
+ const t=kdEl('kdInfoTitle');if(t)t.textContent=kdInfoTitleOf(x);
  kdEl('kdInfoBody').innerHTML=kdInfoHtml(x,d);
  kdFillPlaces();
 }
@@ -17528,7 +17793,7 @@ function kdOpenInfo(){
  if(!x||KD.summary||KD.empty)return;
  KD.infoId=x.id;KD.geoTok++;
  const m=kdEl('kdInfoMask');m.classList.add('show');m.setAttribute('aria-hidden','false');
- kdEl('kdInfoTitle').textContent=isVideo(x)?'视频详情':'照片详情';
+ kdEl('kdInfoTitle').textContent=kdInfoTitleOf(x);
  kdEl('kdInfoBody').innerHTML='<div class="kd-info-load">读取拍摄信息…</div>';
  kdSyncFavUI(x);
  const id=x.id;
@@ -17541,7 +17806,7 @@ function kdOpenInfo(){
  });
 }
 function kdOpenSettings(){
- if(KD.summary||KD.empty)return;
+ if(KD.summary)return;
  kdSyncSettingsUI();
  const m=kdEl('kdSetMask');m.classList.add('show');m.setAttribute('aria-hidden','false');
 }
@@ -17575,6 +17840,7 @@ async function openKdReview(){
  for(const x of src){if(kdBaseOk(x))KD.baseIds.push(x.id)}
  try{await loadAlbums()}catch(e){}
  if(!KD.open)return;
+ kdScopeValidate();
  const counts=kdTypeCounts();
  let kind=KD.cfg.type||'photo';
  if(!(counts.get(kind)||0)){
@@ -17757,6 +18023,17 @@ function kdBindEvents(){
  kdEl('kdInfoBtn').onclick=()=>kdOpenInfo();
  kdEl('kdUndoBtn').onclick=()=>kdUndo();
  kdEl('kdSettingsBtn').onclick=()=>kdOpenSettings();
+ kdEl('kdScopeBtn').onclick=e=>{
+  e.stopPropagation();
+  if(KD.busy||KD.summary)return;
+  kdOpenSettings();
+ };
+ kdEl('kdYearSel').onchange=e=>kdTrySetScope({year:e.target.value,month:'all'});
+ kdEl('kdMonthSel').onchange=e=>kdTrySetScope({month:e.target.value});
+ kdEl('kdTagSel').onchange=e=>kdTrySetScope({tag:e.target.value});
+ document.querySelectorAll('#kdFavSeg button').forEach(b=>{
+  b.onclick=()=>kdTrySetScope({fav:b.dataset.fav||'all'});
+ });
  kdEl('kdCloseBtn').onclick=()=>kdRequestClose();
  kdEl('kdBtnDel').onclick=()=>kdDecide('delete',kdActDir('delete'));
  kdEl('kdBtnKeep').onclick=()=>kdDecide('keep',kdActDir('keep'));
@@ -17773,6 +18050,14 @@ function kdBindEvents(){
  });
  kdEl('kdInfoClose').onclick=()=>kdCloseInfo();
  kdEl('kdInfoMask').onclick=e=>{if(e.target===kdEl('kdInfoMask'))kdCloseInfo()};
+ kdEl('kdInfoBody').addEventListener('click',e=>{
+  const b=e.target&&e.target.closest&&e.target.closest('.kd-info-copy');
+  if(!b)return;
+  const x=KD.dataMap.get(KD.infoId);
+  if(!x||!x.path)return;
+  if(typeof copyPathText==='function')copyPathText(x.path,'已复制路径');
+  else toast('已复制路径');
+ });
  kdEl('kdInfoFav').onclick=()=>{const x=KD.dataMap.get(KD.infoId);if(x)kdToggleFav(x)};
  kdEl('kdSetClose').onclick=()=>kdCloseSet();
  kdEl('kdSetMask').onclick=e=>{if(e.target===kdEl('kdSetMask'))kdCloseSet()};
@@ -17810,6 +18095,7 @@ function kdBindEvents(){
  kdEl('kdSumClose').onclick=()=>kdRequestClose();
  kdEl('kdSumDelete').onclick=()=>kdDeleteSelected();
  kdEl('kdEmptyRestart').onclick=()=>{KD.seen.clear();kdStartRound()};
+ kdEl('kdEmptyScope').onclick=()=>kdOpenSettings();
  kdEl('kdEmptyExit').onclick=()=>kdClose();
  kdEl('kdCftOk').onclick=()=>kdConfirmDone(true);
  kdEl('kdCftCancel').onclick=()=>kdConfirmDone(false);
