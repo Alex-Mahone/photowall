@@ -195,6 +195,28 @@ def run_pure_logic_tests(res):
         res.add(False, "纯函数回归测试", tail or ("exit=%d" % p.returncode))
 
 
+def run_sim_group_rules_test(res):
+    """横向 dHash 撞车时，纵向哈希/均值哈希/宽高比校验必须把无关图挡在相似组外。"""
+    script = os.path.join(ROOT, "tests", "sim_group_rules.test.py")
+    if not os.path.isfile(script):
+        res.add(False, "相似组规则回归", "缺少 %s" % script)
+        return
+    py = VENV_PY if os.path.exists(VENV_PY) else sys.executable
+    try:
+        p = subprocess.run([py, script], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
+        lines = [l for l in (p.stdout or "").splitlines() if l.strip()]
+        tail = lines[-1] if lines else ""
+        if p.returncode == 0:
+            res.add(True, "相似组规则回归", "2/2 通过")
+        else:
+            print((p.stdout or "")[-2000:])
+            print((p.stderr or "")[-1000:])
+            res.add(False, "相似组规则回归", tail or ("exit=%d" % p.returncode))
+    except Exception as e:
+        res.add(False, "相似组规则回归", "跑不起来：%s" % e)
+
+
 def run_filter_regression(res):
     """4×21 预设矩阵 + 50% 强度 + 全 21 预设真实导出 + 多输入/批量/编辑组合。"""
     script = os.path.join(ROOT, "tests", "filter_regression.py")
@@ -299,6 +321,7 @@ def main():
     run_run_sync_check(res)
     run_js_check(res)
     run_pure_logic_tests(res)
+    run_sim_group_rules_test(res)
     if not args.skip_filters:
         run_filter_regression(res)
     run_smoke(res, args.url)

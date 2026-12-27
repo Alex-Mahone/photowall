@@ -9910,6 +9910,32 @@ def _dh64(thumb_path):
     return "%016x" % bits
 
 
+# 相似组二次校验：单看横向 dHash 时，竖条纹/大色块截图（游戏界面、纯色背景）会撞哈希；
+# 再比纵向差分、均值哈希和宽高比，只有同时在结构上也接近的才算同组。
+SIM_MAX_V = 20
+SIM_MAX_A = 24
+SIM_MAX_AR = 1.2
+
+
+def _sim_extra(thumb_path):
+    """从已生成的缩略图算二次签名：纵向 dHash 64 位、均值哈希 64 位、宽高比。"""
+    with Image.open(thumb_path) as src:
+        w, h = src.size
+        ar = (w / h) if h else 1.0
+        g = src.convert("L")
+    px = list(g.resize((8, 9), Image.LANCZOS).getdata())
+    vb = 0
+    for y in range(8):
+        for x in range(8):
+            vb = (vb << 1) | (1 if px[y * 8 + x] > px[(y + 1) * 8 + x] else 0)
+    px = list(g.resize((8, 8), Image.LANCZOS).getdata())
+    avg = sum(px) / len(px) if px else 0
+    ab = 0
+    for v in px:
+        ab = (ab << 1) | (1 if v > avg else 0)
+    return vb, ab, ar
+
+
 def _stem_key(p):
     """同一张片的 RAW/JPEG 副本共用一个 stem（iOS 导出的 xxx_1_100_o.jpeg 也算同 stem），
     这类"同源副本"交给 RAW+JPEG 配对开关管，不进相似组，免得相似面板全是配对噪音。"""
@@ -10005,7 +10031,8 @@ def sim_visible_paths():
 def sim_groups(maxdiff=3):
     """按差分哈希归组。64 位切成 8 段，两图差异 ≤maxdiff 时必有一段完全相同（抽屉原理），
     所以只在同段同值的桶里两两比，17k 张也不用做全量平方级比较。
-    maxdiff 实测取 3：7 会把同一场景的不同夜景糊成一大坨，3 基本只留真连拍/真副本。"""
+    maxdiff 实测取 3：7 会把同一场景的不同夜景糊成一大坨，3 基本只留真连拍/真副本。
+    候选对再用纵向差分/均值哈希/宽高比二次校验，挡掉纯色、条纹、截图撞横向哈希的假相似。"""
     paths = sim_visible_paths()
     items = [(p, _ph.get(p)) for p in paths if _ph.get(p)]
     buckets = {}
@@ -10017,6 +10044,36 @@ def sim_groups(maxdiff=3):
         for b in range(8):
             buckets.setdefault((b, (v >> (b * 8)) & 0xFF), []).append((p, v))
     parent = {}
+    extra = {}
+
+    def extra_of(p):
+        if p in extra:
+            return extra[p]
+        e = None
+        try:
+            tp = os.path.join(THUMBS, fid(p) + ".jpg")
+            if not os.path.isfile(tp):
+                tp = make_thumb(p) or ""
+            if tp and os.path.isfile(tp):
+                e = _sim_extra(tp)
+        except Exception:
+            e = None
+        extra[p] = e
+        return e
+
+    def pair_ok(pi, vi, pj, vj):
+        if bin(vi ^ vj).count("1") > maxdiff:
+            return False
+        ei, ej = extra_of(pi), extra_of(pj)
+        if ei and ej:
+            if bin(ei[0] ^ ej[0]).count("1") > SIM_MAX_V:
+                return False
+            if bin(ei[1] ^ ej[1]).count("1") > SIM_MAX_A:
+                return False
+            ar = ei[2] / ej[2] if ej[2] else 1.0
+            if ar > SIM_MAX_AR or ar < 1.0 / SIM_MAX_AR:
+                return False
+        return True
 
     def find(a):
         r = a
@@ -10038,7 +10095,7 @@ def sim_groups(maxdiff=3):
             pi, vi = lst[i]
             for j in range(i + 1, len(lst)):
                 pj, vj = lst[j]
-                if bin(vi ^ vj).count("1") <= maxdiff:
+                if pair_ok(pi, vi, pj, vj):
                     union(pi, pj)
     groups = {}
     for p, _h in items:
