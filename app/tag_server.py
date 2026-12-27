@@ -3142,7 +3142,7 @@ def _build_files_json(scope):
         m_sd = _SHOT_DATE_RE.match(sd_raw)
         sd = m_sd.group(0) if m_sd else ""
         m_st = _SHOT_FULL_RE.match(sd_raw) if sd else None
-        st = ("%s %s:%s:%s" % (m_st.group(1), m_st.group(4), m_st.group(5), m_st.group(6))) if m_st else ""
+        st = m_st.group(0) if m_st else ""
         _eh = _EDIT_HIST.get(fk) or []
         _edn = 0
         _omt = 0
