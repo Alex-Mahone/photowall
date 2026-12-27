@@ -2345,30 +2345,30 @@ body.emdrag *{cursor:col-resize!important}
 #kdReview.show{display:block}
 body.kdopen{overflow:hidden}
 .kd-shell{position:relative;width:100vw;height:100vh;background:var(--page-bg,var(--bg));color:var(--fg);overflow:hidden;display:flex;flex-direction:column;font:14px/1.4 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none}
-.kd-shell button{font:inherit;color:var(--fg);border:0;background:transparent;cursor:pointer;padding:0;border-radius:0;transition:background .15s,border-color .15s,color .15s,box-shadow .15s;transform:none}
+.kd-shell button{font:inherit;color:var(--fg);border:0;background:transparent;cursor:pointer;padding:0;transition:background .15s,border-color .15s,color .15s,box-shadow .15s;transform:none}
 .kd-shell button:hover{color:var(--fg);border-color:transparent}
 .kd-shell button:active{transform:none}
 .kd-main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0;overflow:hidden}
-.kd-top{position:relative;flex:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:12px 22px;border-bottom:1px solid var(--border);background:var(--page-bg,var(--bg))}
-.kd-title{font-size:16px;font-weight:650;letter-spacing:-.1px;white-space:nowrap}
-.kd-circle{width:32px;height:32px;border-radius:50%;background:transparent;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);flex:none}
+.kd-top{position:relative;flex:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:14px 16px 10px;background:var(--page-bg,var(--bg))}
+.kd-title{font-family:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-size:26px;font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap}
+.kd-circle{width:32px;height:32px;padding:0!important;border-radius:50%!important;background:transparent;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);flex:none}
 .kd-circle:hover{background:var(--accent-soft);color:var(--accent)}
 .kd-circle:disabled{opacity:.38;cursor:default;background:transparent;color:var(--sub)}
-.kd-circle svg{width:17px;height:17px;display:block}
-#kdTitleIcon{background:var(--accent-soft);color:var(--accent)}
-#kdTitleIcon:hover{background:color-mix(in srgb,var(--accent) 18%,var(--accent-soft));color:var(--accent)}
-.kd-typebtn{height:32px;padding:0 13px!important;border-radius:99px!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--border)!important;display:inline-flex;align-items:center;gap:5px;font-size:12.5px!important;font-weight:600;white-space:nowrap}
+.kd-circle svg{width:18px;height:18px;display:block}
+#kdTitleIcon{display:none}
+.kd-typebtn{height:34px;padding:0 14px!important;border-radius:var(--btn-radius,18px)!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--border)!important;display:inline-flex;align-items:center;gap:5px;font-size:12px!important;font-weight:500;white-space:nowrap}
 .kd-typebtn:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
 .kd-typebtn svg{width:13px;height:13px;display:block;color:var(--sub)}
 .kd-typebtn:hover svg{color:var(--accent)}
-.kd-topright{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.kd-topright{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
 .kd-topright .kd-circle{background:var(--card);border:1px solid var(--border);color:var(--fg)}
 .kd-topright .kd-circle:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.kd-progrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 560px));display:flex;align-items:center;gap:10px;padding:0;pointer-events:none}
-.kd-prog{flex:1;height:5px;border-radius:99px;background:color-mix(in srgb,var(--border) 75%,var(--bg));overflow:hidden}
+.kd-progrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:240px;height:34px;border-radius:var(--btn-radius,18px);background:var(--card);border:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
+.kd-prog-label{font-size:12px;color:var(--sub);flex:none;white-space:nowrap}
+.kd-prog{flex:1;height:4px;border-radius:99px;background:var(--bg);overflow:hidden}
 .kd-progfill{height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .18s ease}
-.kd-remain{min-width:24px;text-align:right;color:var(--accent);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
-.kd-hint{flex:none;text-align:center;color:var(--sub);font-size:12px;padding:10px 24px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.kd-hint{flex:none;text-align:left;color:var(--sub);font-size:12px;padding:6px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 24px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--card) 55%,var(--bg)) 0%,transparent 72%)}
 .kd-deck{position:relative;flex:none;width:min(620px,calc(100vw - 160px));height:min(680px,calc(100vh - 190px));max-width:100%;max-height:100%}
 .kd-cardback,.kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent}
@@ -2408,19 +2408,18 @@ body.kdopen{overflow:hidden}
 .kd-vbar button{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14)!important;color:#fff!important;font-size:11px!important;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .kd-vbar button:hover{background:rgba(255,255,255,.26)!important;color:#fff!important}
 .kd-vbar input[type=range]{flex:1;min-width:0;height:18px;accent-color:#fff;cursor:pointer;margin:0}
-.kd-actions{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 20px 10px}
+.kd-actions{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100% - 32px);margin:2px auto 8px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
 .kd-shell.vmode .kd-actions,.kd-shell.vmode .kd-foot{display:none}
-.kd-act{width:auto;min-width:124px;height:44px;padding:0 20px!important;border-radius:var(--btn-radius,18px)!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--border)!important;box-shadow:0 2px 6px rgba(0,0,0,.05);display:inline-flex!important;flex-direction:row;align-items:center;justify-content:center;gap:7px;font-size:13px!important;font-weight:600;line-height:1;flex:none}
+.kd-act{min-width:0;height:32px;padding:0 12px!important;border-radius:999px!important;background:transparent!important;color:var(--fg)!important;border:1px solid var(--border)!important;box-shadow:none;display:inline-flex!important;flex-direction:row;align-items:center;justify-content:center;gap:6px;font-size:12px!important;font-weight:500;line-height:1;flex:none}
 .kd-act:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important}
-.kd-act svg{width:18px;height:18px;display:block;margin:0}
+.kd-act svg{width:17px;height:17px;display:block;margin:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .kd-act span{line-height:1}
-.kd-act.del{color:var(--danger)!important}
-.kd-act.del:hover{background:color-mix(in srgb,var(--danger) 10%,var(--card))!important;border-color:var(--danger)!important;color:var(--danger)!important}
-.kd-act.keep{color:var(--ok)!important}
-.kd-act.keep:hover{background:color-mix(in srgb,var(--ok) 10%,var(--card))!important;border-color:var(--ok)!important;color:var(--ok)!important}
-.kd-act.info{color:var(--accent)!important}
+.kd-act.del{color:var(--danger)!important;border-color:var(--danger)!important;background:transparent!important}
+.kd-act.del:hover{background:rgba(220,38,38,.07)!important;border-color:var(--danger)!important;color:var(--danger)!important}
+.kd-act.keep:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important}
 .kd-act.info:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important}
-.kd-act.info.on{background:var(--accent)!important;color:var(--accent-ink,#fff)!important;border-color:var(--accent)!important}
+.kd-act.info.on{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
+.kd-act.info.on:hover{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;filter:brightness(1.06)}
 .kd-act.info.on svg path{fill:currentColor}
 .kd-foot{flex:none;text-align:center;font-size:11px;color:var(--sub);padding:0 20px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 类型下拉 */
@@ -2523,24 +2522,25 @@ body.kdopen{overflow:hidden}
 .kd-cact button.ok.primary{background:var(--accent)!important;color:var(--accent-ink,#fff)!important;border-color:var(--accent)!important}
 .kd-cact button.ok:hover{filter:brightness(1.06)}
 @media (max-width:760px){
- .kd-top{padding:10px 12px;gap:6px;min-height:54px}
+ .kd-top{padding:10px 12px;gap:8px;min-height:54px}
  .kd-title{display:none}
- .kd-progrow{position:static;transform:none;flex:1 1 auto;width:auto;min-width:40px;max-width:none;padding:0 2px;pointer-events:auto}
- .kd-topright{gap:3px}
+ .kd-progrow{position:static;transform:none;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:32px;padding:0 10px;pointer-events:auto}
+ .kd-prog-label{display:none}
+ .kd-topright{gap:4px}
  .kd-topright .kd-circle{width:30px;height:30px}
  .kd-stage{padding:8px 12px}
- .kd-actions{gap:8px;padding:10px 12px 8px}
- .kd-act{min-width:0;padding:0 14px!important}
+ .kd-actions{gap:4px;max-width:calc(100% - 24px);margin:2px auto 6px;padding:4px}
+ .kd-act{padding:0 10px!important}
  .kd-foot{padding-bottom:8px}
  .kd-summary{padding:18px 14px 14px}
  .kd-sum-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 }
 @media (max-height:700px){
- .kd-top{min-height:50px;padding-top:8px;padding-bottom:8px}
- .kd-hint{padding-top:6px}
+ .kd-top{min-height:52px;padding-top:8px;padding-bottom:8px}
+ .kd-hint{padding-top:4px}
  .kd-stage{padding-top:8px;padding-bottom:8px}
- .kd-actions{padding:8px 20px 6px}
- .kd-act{height:38px}
+ .kd-actions{margin:2px auto 4px}
+ .kd-act{height:30px}
  .kd-foot{display:none}
 }
 </style>
@@ -3402,7 +3402,7 @@ body.kdopen{overflow:hidden}
     <button type="button" class="kd-circle" id="kdTitleIcon" title="整理模式" aria-label="整理模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
     <span class="kd-title">整理模式</span>
     <button type="button" class="kd-typebtn" id="kdTypeBtn" title="切换内容类型"><span id="kdTypeName">照片</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div class="kd-progrow"><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
+    <div class="kd-progrow"><span class="kd-prog-label">剩余</span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
     <div class="kd-topright">
      <button type="button" class="kd-circle" id="kdInfoBtn" title="查看详情（上滑）" aria-label="查看详情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 10.8v5.4"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg></button>
      <button type="button" class="kd-circle" id="kdUndoBtn" title="撤销上一步（Ctrl+Z）" aria-label="撤销上一步"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4.5 12H14a5.5 5.5 0 0 1 0 11h-2"/></svg></button>
