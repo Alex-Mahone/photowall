@@ -1982,6 +1982,28 @@ body.trashview #reviewBar{display:none!important}
 .em-discard-btns button.primary:hover{filter:brightness(1.12)}
 #emConfirmMask{z-index:30}
 #emConfirmMsg{white-space:pre-line}
+/* 实况照片：编辑器顶栏「挑选主图」入口 + 视频选帧弹窗 */
+#emLiveKey{display:none;gap:5px}
+#emLiveKey.on{display:inline-flex}
+#emLiveKey svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.em-livepick-mask{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.66)}
+.em-livepick-mask.show{display:flex}
+.em-livepick{width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:#1b1d21;border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 22px 70px rgba(0,0,0,.62);overflow:hidden;color:#e9e9ec}
+.em-livepick:focus{outline:none}
+.em-livepick-head{display:flex;align-items:baseline;gap:10px;padding:15px 18px 10px;min-width:0}
+.em-livepick-head b{font-size:14.5px;font-weight:600;white-space:nowrap}
+.em-livepick-head span{font-size:12px;color:#8f95a3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.em-livepick-stage{position:relative;height:min(52vh,520px);min-height:240px;background:#08090b;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#emLiveVid{display:block;width:100%;height:100%;object-fit:contain;background:#08090b}
+.em-livepick-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#a4a8b2;background:rgba(8,9,11,.72);pointer-events:none;text-align:center;padding:0 20px}
+.em-livepick-ctl{display:flex;align-items:center;gap:11px;padding:12px 18px 2px}
+#emLivePlay{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef1f6;font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#emLivePlay:hover{background:rgba(255,255,255,.14)}
+#emLiveSeek{flex:1;min-width:0;height:16px;accent-color:var(--em-accent);cursor:pointer;margin:0}
+#emLiveTime{flex:none;min-width:102px;text-align:right;font-size:11.5px;color:#a9afbc;font-variant-numeric:tabular-nums}
+.em-livepick-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px 16px}
+.em-livepick-tip{font-size:11.5px;color:#8f95a3;line-height:1.5;min-width:0}
+.em-livepick-foot .em-discard-btns{flex:none}
 .em-crop{position:absolute;left:0;top:0;width:100%;height:100%;display:none;box-sizing:border-box;border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,var(--em-crop-dim,.56));cursor:move;touch-action:none;z-index:4}
 .em-crop.dim-off{box-shadow:none}
 .em-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.4) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.4) 1px,transparent 1px);background-size:33.333% 33.333%;opacity:.55}
@@ -2780,6 +2802,7 @@ body.kdopen{overflow:hidden}
    <button type="button" class="em-topbtn em-iconbtn" id="emCompare" title="分屏对比：左侧原图 / 右侧编辑后" aria-label="分屏对比" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 5v14" stroke-dasharray="2 2.6"/></svg></button>
   </div>
   <div class="em-topgroup">
+   <button type="button" class="em-topbtn" id="emLiveKey" title="从实况视频中挑选一帧作为主图" aria-label="挑选实况主图"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><span>挑选主图</span></button>
    <button type="button" class="em-topbtn" id="emExport" title="导出副本（不修改原图）" aria-label="导出" data-bmode="text"><span class="filt-txt">导出…</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
    <button type="button" class="em-topbtn" id="emReset" title="恢复原图参数（需再点一次确认）" aria-label="重置" data-bmode="text"><span class="filt-txt">重置</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
    <button type="button" class="em-topbtn primary" id="emSave" title="保存（覆盖原图，自动备份原件）" aria-label="保存" data-bmode="text"><span class="filt-txt">保存</span><svg class="filt-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg></button>
@@ -2969,6 +2992,27 @@ body.kdopen{overflow:hidden}
    <div class="em-discard-btns">
     <button type="button" id="emConfirmCancel">取消</button>
     <button type="button" class="primary" id="emConfirmOk">确定</button>
+   </div>
+  </div>
+ </div>
+ <div class="em-livepick-mask" id="emLivePickMask" aria-hidden="true">
+  <div class="em-livepick" role="dialog" aria-modal="true" aria-labelledby="emLivePickTitle" tabindex="-1">
+   <div class="em-livepick-head"><b id="emLivePickTitle">挑选实况主图</b><span id="emLivePickName"></span></div>
+   <div class="em-livepick-stage">
+    <video id="emLiveVid" playsinline preload="auto" muted></video>
+    <div class="em-livepick-load" id="emLiveLoad">正在载入实况视频…</div>
+   </div>
+   <div class="em-livepick-ctl">
+    <button type="button" id="emLivePlay" title="播放 / 暂停" aria-label="播放或暂停">▶</button>
+    <input type="range" id="emLiveSeek" min="0" max="1000" step="1" value="0" aria-label="实况视频进度">
+    <span id="emLiveTime">0.00s / —</span>
+   </div>
+   <div class="em-livepick-foot">
+    <div class="em-livepick-tip">拖动进度条或播放视频，选一帧作为新的主图。视频保持原样；替换前的主图会保留在编辑历史里，可随时恢复。</div>
+    <div class="em-discard-btns">
+     <button type="button" id="emLiveCancel">取消</button>
+     <button type="button" class="primary" id="emLiveUse" disabled>设为主图</button>
+    </div>
    </div>
   </div>
  </div>
@@ -10264,6 +10308,11 @@ document.onkeydown=e=>{
  }
  /* 图片编辑弹层打开时，键盘只服务于它：Esc 取消（先退出局部工具 / 引导线模式），其它底层灯箱快捷键一律不响应 */
  if($('editModal').classList.contains('show')){
+  if($('emLivePickMask').classList.contains('show')){
+   if(e.key==='Escape'){e.preventDefault();closeLivePicker();}
+   else if(e.key===' '&&!(e.target&&e.target.closest&&e.target.closest('button,input'))){e.preventDefault();toggleLivePickPlay();}
+   return;
+  }
   if($('emConfirmMask').classList.contains('show')){
    if(e.key==='Escape'){e.preventDefault();edConfirmClose(false);}
    else if(e.key==='Enter'&&!(e.target&&e.target.closest&&e.target.closest('#emConfirmMask button'))){e.preventDefault();edConfirmClose(true);}
@@ -15372,12 +15421,129 @@ function edResizeCrop(h,st,dx,dy){
  if(ph<minH){ph=minH; pw=ph*rn;}
  return edClampRect({x:sx<0?ax-pw:ax,y:sy<0?ay-ph:ay,w:Math.min(1,pw),h:Math.min(1,ph)});
 }
+/* 实况照片：从配对视频选一帧替换主图 */
+const LP={open:false,tok:0,id:null,name:'',dur:0,ready:false,busy:false,drag:false};
+function lpUpdateTimeUi(t){
+ t=Math.max(0,+t||0);
+ const el=$('emLiveTime'); if(el)el.textContent=t.toFixed(2)+'s / '+(LP.dur>0?LP.dur.toFixed(2)+'s':'—');
+}
+function closeLivePicker(){
+ LP.tok++;
+ LP.open=false; LP.ready=false; LP.busy=false; LP.dur=0; LP.drag=false; LP.id=null;
+ const v=$('emLiveVid');
+ if(v){v.onloadedmetadata=null;v.ontimeupdate=null;v.onplay=null;v.onpause=null;v.onended=null;v.onerror=null;try{v.pause()}catch(_){};v.removeAttribute('src');try{v.load()}catch(_){}}
+ const mask=$('emLivePickMask'); if(mask){mask.classList.remove('show');mask.setAttribute('aria-hidden','true')}
+ const use=$('emLiveUse'); if(use){use.disabled=true;use.textContent='设为主图'}
+ const ld=$('emLiveLoad'); if(ld){ld.style.display='flex';ld.textContent='正在载入实况视频…'}
+}
+function toggleLivePickPlay(){
+ const v=$('emLiveVid'); if(!LP.open||!LP.ready||!v)return;
+ if(v.paused){
+  if(LP.dur>0&&(v.currentTime||0)>=LP.dur-0.03){try{v.currentTime=0}catch(_){}}
+  try{const pr=v.play(); if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}
+ }else{
+  try{v.pause()}catch(_){}
+ }
+}
+async function openLivePicker(){
+ if(!ED.open||!ED.img)return;
+ const x=ED.x||byId(ED.id);
+ if(!x||!x.liveId){toast('这张照片不是实况照片');return}
+ /* 未保存的旋转/裁剪/调色只作用于编辑器预览，实况视频尚未同步；先保存再挑选，避免选出的主图和当前预览方向不一致 */
+ if(ED.dirty){toast('请先保存当前编辑，再挑选实况主图');return}
+ const v=$('emLiveVid'); if(!v)return;
+ closeLivePicker();
+ const tok=++LP.tok;
+ LP.open=true; LP.id=ED.id; LP.name=x.name||''; LP.dur=0; LP.ready=false; LP.busy=false; LP.drag=false;
+ const mask=$('emLivePickMask'); if(!mask)return;
+ $('emLivePickName').textContent=x.name||'';
+ $('emLiveLoad').textContent='正在载入实况视频…'; $('emLiveLoad').style.display='flex';
+ v.style.visibility='hidden'; v.muted=true;
+ const seek=$('emLiveSeek'); seek.value='0'; seek.disabled=true;
+ $('emLiveTime').textContent='0.00s / —';
+ const play=$('emLivePlay'); play.textContent='▶'; play.disabled=true;
+ const use=$('emLiveUse'); use.disabled=true; use.textContent='设为主图';
+ mask.classList.add('show'); mask.setAttribute('aria-hidden','false');
+ try{const dlg=mask.querySelector('.em-livepick'); if(dlg)dlg.focus({preventScroll:true})}catch(_){}
+ v.onloadedmetadata=()=>{
+  if(!LP.open||tok!==LP.tok)return;
+  const d=(isFinite(v.duration)&&v.duration>0)?v.duration:0;
+  LP.dur=d; LP.ready=true;
+  seek.max=String(Math.max(1,Math.round(d*1000))); seek.disabled=!(d>0);
+  play.disabled=!(d>0);
+  const t0=d>0?Math.min(Math.max(0,d*0.35),0.8):0;
+  try{v.currentTime=t0}catch(_){}
+  lpUpdateTimeUi(t0); seek.value=String(Math.max(0,Math.min(1000,Math.round(t0*1000))));
+  $('emLiveLoad').style.display='none'; v.style.visibility='';
+  use.disabled=false;
+ };
+ v.ontimeupdate=()=>{
+  if(!LP.open||tok!==LP.tok||LP.drag)return;
+  const t=v.currentTime||0; lpUpdateTimeUi(t);
+  seek.value=String(Math.max(0,Math.min(1000,Math.round(t*1000))));
+ };
+ v.onplay=()=>{if(LP.open&&tok===LP.tok)play.textContent='❚❚'};
+ v.onpause=()=>{if(LP.open&&tok===LP.tok)play.textContent='▶'};
+ v.onended=()=>{if(LP.open&&tok===LP.tok)play.textContent='▶'};
+ v.onerror=()=>{
+  if(!LP.open||tok!==LP.tok)return;
+  $('emLiveLoad').textContent='实况视频载入失败'; $('emLiveLoad').style.display='flex';
+  $('emLiveTime').textContent='载入失败'; play.disabled=true; seek.disabled=true;
+ };
+ try{
+  let j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  for(let i=0;i<180&&j&&j.status==='preparing';i++){
+   await new Promise(r=>setTimeout(r,400));
+   if(!LP.open||tok!==LP.tok)return;
+   j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  }
+  if(!LP.open||tok!==LP.tok)return;
+  if(!j||j.status!=='ready'){
+   $('emLiveLoad').textContent=(j&&j.err)?('实况视频转码失败：'+j.err):'实况视频转码失败';
+   return;
+  }
+  v.src='/videopreview/'+encodeURIComponent(x.liveId)+'?t='+Date.now();
+  try{v.load()}catch(_){}
+ }catch(e){
+  if(LP.open&&tok===LP.tok){$('emLiveLoad').textContent='实况视频载入失败'; $('emLiveTime').textContent='载入失败';}
+ }
+}
+async function useLiveCover(){
+ if(!LP.open||!LP.ready||LP.busy)return;
+ const v=$('emLiveVid'); if(!v)return;
+ const dur=LP.dur||0; let t=+v.currentTime||0;
+ if(dur>0)t=Math.max(0,Math.min(dur,t));
+ const id=LP.id; LP.busy=true;
+ const btn=$('emLiveUse'); btn.disabled=true; btn.textContent='保存中…';
+ try{
+  const resp=await apiFetch('/api/live_cover',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({id:id,t:Math.round(t*1000)/1000})});
+  const j=await resp.json().catch(()=>null);
+  if(!resp.ok||!j||!j.ok)throw new Error((j&&j.error)||'挑选主图失败');
+  LP.busy=false; closeLivePicker();
+  CACHE_EPOCH=String(Date.now());
+  ED.dirty=false; ED.busy=false; closeEditor(true);
+  toast('已设为 Live Photo 主图');
+  try{
+   await refreshAfterDelete(); render();
+   const it=byId(id);
+   if($('lb').classList.contains('show')&&it){
+    try{EXIF_CACHE.delete(id);EXIF_MORE.delete(id)}catch(_){}
+    filmSig='';openLb(id);
+   }
+  }catch(e2){console.warn('refresh after live cover failed',e2)}
+ }catch(err){
+  LP.busy=false; btn.disabled=false; btn.textContent='设为主图';
+  toast(String((err&&err.message)||err));
+ }
+}
 function openEditor(x){
  if(!x)return;
  if(x.video){toast('视频不支持图片编辑');return}
  const ext=String(x.ext||'').toUpperCase();
  if(ext==='GIF'){toast('动图暂不支持裁剪/校正');return}
  if(/^(ARW|CR2|CR3|NEF|NRW|DNG|RAF|ORF|RW2|SRW|PEF|X3F)$/.test(ext)){toast('RAW 原片暂不支持直接编辑，请切到同名 JPEG（按 W）后再试');return}
+ if(LP.open)closeLivePicker();
  ED.open=true; ED.id=x.id; ED.x=x; ED.img=null; ED.cw=ED.ch=ED.bw=ED.bh=0;
  ED.rot=0; ED.flipH=false; ED.flipV=false; ED.angle=0; ED.ratio='free'; ED.crop={x:0,y:0,w:1,h:1}; ED.cropMode=false;
  ED.tone=edToneDefault(); ED.hsl=edHslDefault(); ED.grade=edGradeDefault(); ED.curves=emCurveDefault(); ED.curveCh='rgb'; ED.curveDrag=null; ED.preset=''; ED.presetStrength=100;
@@ -15414,6 +15580,7 @@ function openEditor(x){
  const m=$('editModal'); m.classList.add('show'); m.setAttribute('aria-hidden','false');
  edSetPanelWidth(edPrefGet('pw.em.panelW',296), false);
  $('emName').textContent=x.name||'';
+ {const lk=$('emLiveKey'); if(lk)lk.classList.toggle('on',!!x.liveId);}
  $('emLoading').style.display=''; $('emLoading').textContent='正在载入图片…';
  $('emCanvasWrap').style.display='none';
  edHideGl(); edPaintCompare(); edHideDiscard();
@@ -15481,6 +15648,7 @@ function closeEditor(force){
  if(!force&&ED.dirty){edRequestClose();return;}
  edHideDiscard();
  if($('emConfirmMask'))edConfirmClose(false);
+ if($('emLivePickMask'))closeLivePicker();
  edSaveScroll();
  ED.loadTok++;
  if(ED._settleTimer){clearTimeout(ED._settleTimer);ED._settleTimer=0;}
@@ -15914,6 +16082,22 @@ async function copyExportToClipboard(){
  $('emSave').onclick=()=>edSave();
  $('emUndo').onclick=()=>edUndo();
  $('emRedo').onclick=()=>edRedo();
+ /* 实况主图挑选弹窗事件 */
+ {const lkBtn=$('emLiveKey'); if(lkBtn)lkBtn.onclick=()=>openLivePicker();}
+ {const lc=$('emLiveCancel'); if(lc)lc.onclick=()=>closeLivePicker();}
+ {const lp=$('emLivePlay'); if(lp)lp.onclick=()=>toggleLivePickPlay();}
+ {const lu=$('emLiveUse'); if(lu)lu.onclick=()=>useLiveCover();}
+ {const lm=$('emLivePickMask'); if(lm)lm.addEventListener('pointerdown',e=>{if(e.target===lm)closeLivePicker();});}
+ {const ls=$('emLiveSeek'); if(ls){
+  ls.addEventListener('input',()=>{
+   if(!LP.open||!LP.ready)return;
+   LP.drag=true; const v=$('emLiveVid'); if(!v)return;
+   try{v.pause()}catch(_){}
+   const t=(+ls.value||0)/1000; lpUpdateTimeUi(t);
+   try{v.currentTime=t}catch(_){}
+  });
+  ls.addEventListener('change',()=>{LP.drag=false;});
+ }}
  const holdBtn=$('emHoldOrig');
  if(holdBtn){
   holdBtn.addEventListener('pointerdown',e=>{

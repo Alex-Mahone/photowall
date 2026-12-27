@@ -1680,7 +1680,15 @@ def _build_video_preview(path, key):
         # 上限提到 1080p，和 PotPlayer 看到的原片观感一致
         cvf = _video_color_vf(path)
         vf = cvf + "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2"
-        _helper_transcode(path, key, vf, vp)
+        # helper 的 JOBS 以 key 缓存结果；源视频被改写（如实况旋转）后需用带版本的新 key，
+        # 否则 helper 会直接回旧的 ready、不真正重转，导致预览文件缺失或仍是旧方向。
+        try:
+            ver = "%d_%d" % (int(os.path.getmtime(path) * 1000), int(os.path.getsize(path)))
+        except Exception:
+            ver = str(int(time.time() * 1000))
+        _helper_transcode(path, key + "_" + ver, vf, vp)
+        if not os.path.exists(vp) or os.path.getsize(vp) == 0:
+            raise Exception("转码输出文件缺失")
         with _VLOCK:
             _VPREP[key] = "ready"
     except Exception as e:
@@ -1704,6 +1712,19 @@ def video_preview_status(path):
     """前端轮询这个接口：第一次调用就开始后台转码，好了再给 <video> 换源。"""
     key = fid(path)
     vp = os.path.join(VIDCACHE, key + ".mp4")
+    # 源视频被重新写入（例如实况旋转改了方向）后，旧预览比源文件旧，必须丢弃重转
+    try:
+        if os.path.exists(vp) and os.path.getsize(vp) > 0:
+            if os.path.getmtime(vp) + 0.001 < os.path.getmtime(path):
+                try:
+                    os.remove(vp)
+                except Exception:
+                    pass
+                with _VLOCK:
+                    _VPREP.pop(key, None)
+                    _VPREP.pop(key + "_err", None)
+    except Exception:
+        pass
     if os.path.exists(vp) and os.path.getsize(vp) > 0:
         return {"status": "ready"}
     with _VLOCK:
@@ -7608,6 +7629,138 @@ def _edit_refresh_caches(path, fk, w, h):
         pass
 
 
+def _live_video_for_image(fk):
+    """返回图片配对的实况视频 (vk, path)；不是实况或视频不存在时返回 ("", "")。"""
+    with _live_lock:
+        vk = _live_s2v.get(fk) or ""
+    vp = IDMAP.get(vk) if vk else ""
+    if not (vk and vp and os.path.isfile(vp)):
+        return "", ""
+    if os.path.splitext(vp)[1].lower() not in LIVE_VID_EXT:
+        return "", ""
+    return vk, vp
+
+
+def _video_display_rotation_cw(path):
+    """读取视频当前显示方向（顺时针 0/90/180/270）。ffmpeg 的 Display Matrix 正角是逆时针。"""
+    s = _probe_video_raw(path)
+    m = re.search(r"Display Matrix:\s*rotation of\s*(-?\d+(?:\.\d+)?)\s*degrees", s or "", re.I)
+    if not m:
+        return 0
+    try:
+        return int(round((-float(m.group(1))) % 360)) % 360
+    except Exception:
+        return 0
+
+
+def _prepare_live_video_rotation(fk, rot):
+    """为实况视频准备按 rot 顺时针旋转后的临时文件；无配对/无需旋转返回 None。
+    只改视频显示方向元数据（-c copy 无损），不重编码，方向与主图 90° 旋转保持同步。"""
+    try:
+        rot = (int(round(float(rot or 0) / 90.0)) * 90) % 360
+    except Exception:
+        rot = 0
+    if not rot:
+        return None
+    vk, vp = _live_video_for_image(fk)
+    if not vk:
+        return None
+    cur = _video_display_rotation_cw(vp)
+    new_cw = (cur + rot) % 360
+    if new_cw == cur:
+        return None
+    ff = ffmpeg_exe()
+    if not ff:
+        raise RuntimeError("未找到 ffmpeg，无法同步旋转实况视频")
+    ext = os.path.splitext(vp)[1].lower() or ".mov"
+    tmp = "%s.pwlive.%d.%d%s" % (os.path.splitext(vp)[0], os.getpid(), threading.get_ident(), ext)
+    errf = os.path.join(tempfile.gettempdir(),
+                        "pw_vrot_%d_%d.log" % (threading.get_ident(), time.time_ns()))
+    try:
+        base = [ff, "-hide_banner", "-loglevel", "error", "-y",
+                "-display_rotation", str((360 - new_cw) % 360), "-i", vp]
+        maps = [["-map", "0"], ["-map", "0:v:0", "-map", "0:a?"]]
+        rc = -1
+        last_err = ""
+        for mi, ma in enumerate(maps):
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                with _FFMPEG_LOCK:
+                    rc = _win_create_process(
+                        base + ma + ["-map_metadata", "0", "-c", "copy",
+                                     "-movflags", "use_metadata_tags", tmp],
+                        timeout_ms=120000, err_file=errf)
+                if rc == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                    break
+                if mi == 0 and os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except Exception:
+                        pass
+            except Exception as e:
+                last_err = str(e)
+                break
+        if rc != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) == 0:
+            try:
+                with open(errf, encoding="utf-8", errors="ignore") as f:
+                    last_err = (f.read() or last_err).strip()
+            except Exception:
+                pass
+            raise RuntimeError(last_err or "ffmpeg 复制视频失败")
+        return vk, vp, tmp, new_cw
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            if os.path.exists(errf):
+                os.remove(errf)
+        except Exception:
+            pass
+
+
+def _refresh_live_video_after_rotate(vk, vp):
+    """视频方向元数据改变后，清掉旧预览/缩略图/尺寸缓存，让灯箱与列表重新按新方向读取。"""
+    try:
+        for name in (vk + ".jpg", vk + "_f0.jpg"):
+            _edit_remove_file(os.path.join(THUMBS, name))
+    except Exception:
+        pass
+    try:
+        for name in (vk + ".mp4", vk + ".pending.mp4", vk + ".err"):
+            _edit_remove_file(os.path.join(VIDCACHE, name))
+    except Exception:
+        pass
+    try:
+        with _VLOCK:
+            _VPREP.pop(vk, None)
+            _VPREP.pop(vk + "_err", None)
+    except Exception:
+        pass
+    try:
+        with _VLOCK:
+            _VMETA.pop(vk, None)
+        video_meta(vp, refresh=True)
+    except Exception:
+        pass
+    try:
+        with _dims_lock:
+            _dims.pop(vk, None)
+        _origd.pop(vk, None)
+        save_origd()
+    except Exception:
+        pass
+    try:
+        _invalidate_files()
+    except Exception:
+        pass
+
+
 def _parse_edit_ops(d):
     """把前端提交的裁剪/校正/光色/局部/修复参数收成可写入历史的 ops 字典。"""
     if not isinstance(d, dict):
@@ -7809,8 +7962,25 @@ def edit_image_file(path, d):
 
         tmp = "%s.pwedit.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
         _save_edit_pil(im, ext, tmp, exif, icc)
-        os.replace(tmp, path)
-        tmp = None
+        vprep = None
+        try:
+            # 实况照片旋转：配套 MOV 同步按同一角度转方向（无损复制，仅改显示矩阵）
+            try:
+                if ops.get("rot"):
+                    vprep = _prepare_live_video_rotation(fk, ops.get("rot"))
+            except Exception as ve:
+                raise RuntimeError("实况视频同步旋转失败：%s" % ve)
+            if vprep:
+                _vk, _vp, _vtmp, _ncw = vprep
+                os.replace(_vtmp, _vp)
+                vprep = None
+                _refresh_live_video_after_rotate(_vk, _vp)
+            os.replace(tmp, path)
+            tmp = None
+        except Exception:
+            if vprep:
+                _edit_remove_file(vprep[2])
+            raise
 
         # 新架构：编辑过程只记参数；中间版本不再存整张图副本，当前版本就是整理库里的文件
         out_w, out_h = int(im.size[0]), int(im.size[1])
@@ -7901,6 +8071,137 @@ def edit_restore_version(path, index):
             _edit_remove_file(tmp)
         traceback.print_exc()
         return {"ok": False, "error": "恢复失败：%s" % e}
+
+
+def live_pick_cover(path, t):
+    """从实况照片配对的视频里抽一帧，替换主图（原主图保留在编辑历史中，可恢复）。
+    抽帧使用视频原始分辨率；方向自动跟随视频显示矩阵，与当前主图方向一致。"""
+    ext = os.path.splitext(path)[1].lower()
+    fk = fid(path)
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "图片不存在"}
+    if ext in RAW_EXTS:
+        return {"ok": False, "error": "RAW 原片暂不支持挑选实况主图"}
+    if ext not in EDIT_EXT_FMT:
+        return {"ok": False, "error": "这种图片格式暂不支持挑选实况主图"}
+    vk, vp = _live_video_for_image(fk)
+    if not vk or not vp:
+        return {"ok": False, "error": "这张照片不是实况照片（未找到配对的实况视频）"}
+    ff = ffmpeg_exe()
+    if not ff:
+        return {"ok": False, "error": "未找到 ffmpeg，无法从实况视频抽帧"}
+    try:
+        tt = float(t)
+        if not math.isfinite(tt):
+            tt = 0.0
+    except Exception:
+        return {"ok": False, "error": "帧时间参数无效"}
+    tt = max(0.0, tt)
+    dur = 0.0
+    try:
+        with _VLOCK:
+            vm = _VMETA.get(vk) or {}
+        if not vm.get("dur"):
+            vm = video_meta(vp, refresh=True)
+        dur = float(vm.get("dur") or 0)
+    except Exception:
+        dur = 0.0
+    if dur > 0:
+        tt = min(tt, max(0.0, dur - 0.05))
+    frame_tmp = os.path.join(tempfile.gettempdir(),
+                            "pw_livecover_%s_%d_%d.jpg" % (fk[:10], os.getpid(), threading.get_ident()))
+    errf = os.path.join(tempfile.gettempdir(),
+                        "pw_livecover_%d_%d.log" % (threading.get_ident(), time.time_ns()))
+    tmp = None
+    try:
+        args = [ff, "-hide_banner", "-loglevel", "error", "-y",
+                "-ss", "%.3f" % tt, "-i", vp, "-frames:v", "1", "-an"]
+        vf = _video_thumb_vf(vp)
+        if vf:
+            args += ["-vf", vf]
+        args += ["-f", "image2", "-c:v", "mjpeg", "-q:v", "2", frame_tmp]
+        with _FFMPEG_LOCK:
+            rc = _win_create_process(args, timeout_ms=90000, err_file=errf)
+        if rc != 0 or not os.path.exists(frame_tmp) or os.path.getsize(frame_tmp) == 0:
+            e = ""
+            try:
+                with open(errf, encoding="utf-8", errors="ignore") as f:
+                    e = (f.read() or "").strip()
+            except Exception:
+                pass
+            raise RuntimeError("视频抽帧失败" + ("：" + e if e else ""))
+        with Image.open(frame_tmp) as fi:
+            im = fi.convert("RGB")
+            im.load()
+        exif = None
+        icc = None
+        try:
+            with Image.open(path) as src:
+                exif = src.getexif()
+                icc = src.info.get("icc_profile")
+        except Exception:
+            exif = None
+            icc = None
+
+        _hist_ensure_loaded()
+        hist = _EDIT_HIST.get(fk)
+        if hist is None:
+            hist = _hist_migrate_one(fk, path)
+        if hist is None:
+            ow, oh = _hist_file_dims(path)
+            rel0 = _hist_store_copy(fk, 0, path)
+            hist = [{"kind": "original", "seq": 0, "label": "原始版本",
+                     "ts": int(os.path.getmtime(path)), "w": ow, "h": oh,
+                     "mb": _hist_file_mb(path), "summary": "原始版本", "file": rel0}]
+
+        tmp = "%s.pwcover.%d.%d.tmp" % (path, os.getpid(), threading.get_ident())
+        _save_edit_pil(im, ext, tmp, exif, icc)
+        os.replace(tmp, path)
+        tmp = None
+
+        idx = len(hist)
+        rel_new = _hist_store_copy(fk, idx, path)
+        out_w, out_h = int(im.size[0]), int(im.size[1])
+        mb = _hist_file_mb(path)
+        seq = sum(1 for v in hist if (v.get("kind") or "edit") == "edit") + 1
+        hist.append({"kind": "edit", "seq": seq, "label": "挑选实况主图",
+                     "ts": int(time.time()), "w": out_w, "h": out_h, "mb": mb,
+                     "summary": "从实况视频 %.2f 秒处选帧" % tt,
+                     "ops": None, "file": rel_new,
+                     "liveCover": {"t": round(tt, 3), "video": vk}})
+        _hist_prune_files(fk, hist)
+        with _EDIT_HIST_LOCK:
+            _EDIT_HIST[fk] = hist
+            save_edit_history()
+        try:
+            save_live()
+        except Exception:
+            pass
+        _edit_refresh_caches(path, fk, out_w, out_h)
+        editn = sum(1 for v in hist if (v.get("kind") or "edit") == "edit")
+        vcnt = sum(1 for v in hist if (v.get("kind") or "edit") != "restore")
+        return {"ok": True, "id": fk, "w": out_w, "h": out_h, "mb": mb,
+                "mt": int(os.path.getmtime(path)), "edited": True, "editN": editn,
+                "versions": vcnt, "liveCover": True, "t": round(tt, 3)}
+    except Exception as e:
+        traceback.print_exc()
+        return {"ok": False, "error": "挑选主图失败：%s" % e}
+    finally:
+        try:
+            if tmp and os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        try:
+            if os.path.exists(frame_tmp):
+                os.remove(frame_tmp)
+        except Exception:
+            pass
+        try:
+            if os.path.exists(errf):
+                os.remove(errf)
+        except Exception:
+            pass
 
 
 # ---------- 导入照片：外部文件夹 → 整理库的四个目录 ----------
@@ -11577,6 +11878,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
                 return
             self.send_json(edit_image_file(p, d))
+            return
+        if u.path == "/api/live_cover":
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            if not isinstance(d, dict):
+                self.send_json({"ok": False, "error": "bad json"}, code=400)
+                return
+            p = IDMAP.get(str(d.get("id") or ""))
+            if not p or p not in PATHSET or not os.path.isfile(p):
+                self.send_json({"ok": False, "error": "图片不存在或不在图片库中"})
+                return
+            self.send_json(live_pick_cover(p, d.get("t")))
             return
         if u.path in ("/api/export_image", "/api/export_batch"):
             try:
