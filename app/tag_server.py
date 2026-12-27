@@ -2190,6 +2190,18 @@ _shots = {}
 _shots_lock = threading.Lock()
 _shots_busy = [False]
 _MONDIR_RE = re.compile(r"^(?:19|20)\d{2}-\d{2}$")
+# shots.json 的值格式（v2）：
+#   "YYYY-MM-DD HH:MM:SS" 完整拍摄时刻（照片 EXIF / 视频容器本地时间）
+#   "YYYY-MM-DD~"         只知道拍摄日、拿不到时刻（~ 表示已探测过，别再反复扫盘）
+#   ""                   完全取不到日期（同样表示已探测过）
+# v1 旧值是无后缀的 "YYYY-MM-DD"，启动后视为待补时刻，由后台 worker 重扫一次升级。
+_SHOT_FULL_RE = re.compile(r"^((?:19|20)\d{2})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})")
+_SHOT_DATE_RE = re.compile(r"^((?:19|20)\d{2})-(\d{2})-(\d{2})")
+
+
+def _is_legacy_shot_val(v):
+    s = str(v or "")
+    return bool(s) and len(s) == 10 and s[4:5] == "-" and s[7:8] == "-" and "~" not in s
 
 
 def load_shots():
@@ -2232,32 +2244,54 @@ def has_month_dir(path):
     return bool(_MONDIR_RE.match(os.path.basename(os.path.dirname(path)) or ""))
 
 
+def _parse_shot_text(shot):
+    """把 EXIF/元数据里的拍摄时间文本解析成 (datetime, 是否精确到时分秒)。"""
+    s = str(shot or "").strip()
+    m = re.match(r"^((?:19|20)\d{2})[-:/](\d{1,2})[-:/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?", s)
+    if not m:
+        return None, False
+    try:
+        if m.group(4) is not None:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                            int(m.group(4)), int(m.group(5)), int(m.group(6) or 0)), True
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))), False
+    except ValueError:
+        return None, False
+
+
 def _probe_shot(path):
-    """一张文件的拍摄日 'YYYY-MM-DD'；取不到返回空串（也写进缓存，免得每次重扫）。"""
+    """一张文件的拍摄时刻；完整时刻 'YYYY-MM-DD HH:MM:SS'，
+    只有日期时 'YYYY-MM-DD~'，完全取不到返回空串（结果都会写进缓存，免得每次重扫）。"""
     try:
         ext = os.path.splitext(path)[1].lower()
         d = None
+        has_time = False
         if ext in VIDEO_EXT:
-            d = _video_shot(path)                  # 容器 creation_time → 文件名日期
+            d, has_time = _video_shot_info(path)    # 容器本地拍摄时间 → 文件名日期/时刻
         else:
-            _cam, shot = _image_cam_shot(path)      # EXIF DateTimeOriginal
-            m = re.match(r"^((?:19|20)\d{2})[-:/](\d{1,2})[-:/](\d{1,2})", shot or "")
-            if m:
-                try:
-                    d = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-                except ValueError:
-                    d = None
-            if d is None:
-                d = _date_from_name(os.path.basename(path))
+            _cam, shot = _image_cam_shot(path)      # EXIF DateTimeOriginal（优先原始拍摄时间）
+            d, has_time = _parse_shot_text(shot)
+            if d is None or not has_time:
+                dn = _datetime_from_name(os.path.basename(path))
+                if dn is not None and (d is None or dn.date() == d.date()):
+                    d, has_time = dn, True
+                elif d is None:
+                    dd = _date_from_name(os.path.basename(path))
+                    if dd is not None:
+                        d, has_time = dd, False
         if d and 1990 <= d.year <= 2100:
-            return "%04d-%02d-%02d" % (d.year, d.month, d.day)
+            base = "%04d-%02d-%02d" % (d.year, d.month, d.day)
+            if has_time:
+                return "%s %02d:%02d:%02d" % (base, d.hour, d.minute, d.second)
+            return base + "~"
     except Exception:
         pass
     return ""
 
 
 def start_shots_worker():
-    """后台补拍摄日；和机型缓存一样「谁来要就补」，扫完让 /api/files 重算一次。"""
+    """后台补拍摄时刻；和机型缓存一样「谁来要就补」，扫完让 /api/files 重算一次。
+    v1 旧缓存只有日期（无时刻），这里也视为待补，重扫一次升级成完整时刻。"""
     with _shots_lock:
         if _shots_busy[0]:
             return
@@ -2271,7 +2305,8 @@ def start_shots_worker():
             for p in files:
                 k = fid(p)
                 with _shots_lock:
-                    if k in _shots:
+                    cur = _shots.get(k, None)
+                    if cur is not None and not _is_legacy_shot_val(cur):
                         continue
                 with _META_IO_GATE:
                     sd = _probe_shot(p)
@@ -2866,7 +2901,7 @@ def snapshot():
 _FILES_CACHE = {}          # scope -> (ts, items)
 _FILES_CACHE_TTL = 20.0    # 秒：删/导入/换库/重扫都会主动清，这个 TTL 只是兜底
 _FILES_DISK = os.path.join(BASE_DIR, "files_cache.json")   # 上次退出前的文件列表
-_FILES_DISK_VER = 2        # 条目字段有增改时递增，旧磁盘缓存直接作废重建
+_FILES_DISK_VER = 3        # 条目字段有增改时递增，旧磁盘缓存直接作废重建（v3 增加完整拍摄时刻 st）
 _FILES_DISK_TRIED = [False]    # 磁盘缓存只在第一次请求时读，不占启动时间
 _FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同一份，别重复跑
 
@@ -2885,6 +2920,10 @@ def _files_sig():
 
 def _save_files_disk(scope, items):
     try:
+        # 拍摄时刻后台补扫还没完成时，本轮 items 里 st 可能为空；不落盘，
+        # 避免下次启动读到一份「有字段但没时刻」的缓存而不再触发补扫。
+        if _shots_busy[0]:
+            return
         data = {"ver": _FILES_DISK_VER, "sig": _files_sig(), "scope": scope, "items": items}
         tmp = _FILES_DISK + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -3096,9 +3135,14 @@ def _build_files_json(scope):
         except Exception:
             mt = ct = sz = 0
         add_ts = _iso_ts(seen.get(p, "")) or ct
-        sd = _shots.get(fk)
-        if sd is None:
-            miss_sd += 1               # 还没读 EXIF/容器拍摄日：排序/日分组先拿 mtime 兜
+        sd_raw = _shots.get(fk)
+        if sd_raw is None or _is_legacy_shot_val(sd_raw):
+            miss_sd += 1               # 还没读 EXIF/容器拍摄时刻（或旧缓存只有日期）：排序/日分组先拿 mtime 兜
+        sd_raw = str(sd_raw or "")
+        m_sd = _SHOT_DATE_RE.match(sd_raw)
+        sd = m_sd.group(0) if m_sd else ""
+        m_st = _SHOT_FULL_RE.match(sd_raw) if sd else None
+        st = ("%s %s:%s:%s" % (m_st.group(1), m_st.group(4), m_st.group(5), m_st.group(6))) if m_st else ""
         _eh = _EDIT_HIST.get(fk) or []
         _edn = 0
         _omt = 0
@@ -3133,6 +3177,7 @@ def _build_files_json(scope):
             "cam": _devs.get(fk, ""),
             "lens": _lenses.get(fk, ""),
             "sd": sd or "",
+            "st": st,
             "place": (gv.get("area", "") if isinstance(gv, dict) else ""),
             "near": (gv.get("near", "") if isinstance(gv, dict) else ""),
             "edited": _edn > 0,
@@ -4429,7 +4474,8 @@ def _fmt_shot(v):
     s = str(v or "").strip()
     if len(s) >= 10 and s[4:5] == ":" and s[7:8] == ":":
         s = s[:4] + "-" + s[5:7] + "-" + s[8:]
-    return s[:16]
+    # 保留到秒：同一天内照片/视频要按真实拍摄时刻排序，不能只到分钟
+    return s[:19]
 
 
 def _exif_dict(im):
@@ -8811,6 +8857,19 @@ def _date_from_name(name):
     return None
 
 
+def _datetime_from_name(name):
+    """文件名里的完整时刻：2023_05_01_12_00_00 / 20230501_120000 / 2023-05-01 12-00-00 等。"""
+    m = re.search(r"((?:19|20)\d{2})[-_.]?([01]\d)[-_.]?([0-3]\d)[ _\-T.]"
+                  r"([0-2]\d)[-_.:]?([0-5]\d)(?:[-_.:]?([0-5]\d))?", name)
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                        int(m.group(4)), int(m.group(5)), int(m.group(6) or 0))
+    except ValueError:
+        return None
+
+
 def _probe_text_private(path):
     """ffmpeg -i 的 stderr（视频元数据都在这里）。
 
@@ -8852,16 +8911,44 @@ def _probe_text_private(path):
                 pass
 
 
-def _video_shot(path):
-    """视频拍摄时间：优先容器元数据 creation_time，没有再从文件名里取日期。"""
+def _video_shot_info(path):
+    """视频拍摄时刻 (datetime, 是否精确到时刻)。
+    优先 QuickTime 本地拍摄时间 creationdate（和照片 EXIF 一样是现场墙上时间），
+    其次容器 creation_time（UTC，转本机时区），最后文件名里的日期/时刻。"""
     txt = _probe_text_private(path)
-    m = re.search(r"creation_time\s*:\s*((?:19|20)\d{2})-(\d{2})-(\d{2})", txt)
-    if m:
-        try:
-            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        except ValueError:
-            pass
-    return _date_from_name(os.path.basename(path))
+    if txt:
+        cd = re.search(r"com\.apple\.quicktime\.creationdate\s*:\s*"
+                       r"((?:19|20)\d{2})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?", txt)
+        if cd:
+            try:
+                return datetime(int(cd.group(1)), int(cd.group(2)), int(cd.group(3)),
+                                int(cd.group(4)), int(cd.group(5)), int(cd.group(6) or 0)), True
+            except ValueError:
+                pass
+        m = re.search(r"creation_time\s*:\s*((?:19|20)\d{2}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"
+                      r"(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)", txt)
+        if m:
+            s = m.group(1).strip()
+            try:
+                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                if dt.tzinfo is not None:
+                    dt = dt.astimezone().replace(tzinfo=None)
+                return dt, True
+            except ValueError:
+                pass
+    dn = _datetime_from_name(os.path.basename(path))
+    if dn is not None:
+        return dn, True
+    dd = _date_from_name(os.path.basename(path))
+    if dd is not None:
+        return dd, False
+    return None, False
+
+
+def _video_shot(path):
+    """视频拍摄时间：优先容器元数据拍摄时间，没有再从文件名里取日期。"""
+    d, _t = _video_shot_info(path)
+    return d
 
 
 def _image_cam_shot(path):

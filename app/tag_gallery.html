@@ -5093,6 +5093,21 @@ function shotFallbackSd(x){
  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
 }
 function shotDay(x){return shotSd(x)||shotFallbackSd(x);}
+/* 完整拍摄时刻（后端 st：照片 EXIF DateTimeOriginal / 视频容器本地拍摄时间），只认合法值 */
+function shotFull(x){
+ const s=String((x&&x.st)||'');
+ if(s.length<16||s.charCodeAt(10)!==32)return '';
+ if(!shotSd({sd:s.slice(0,10)}))return '';
+ const hh=+s.slice(11,13),mm=+s.slice(14,16),ss=s.length>=19?+s.slice(17,19):0;
+ if(!(hh>=0&&hh<24&&mm>=0&&mm<60&&ss>=0&&ss<60))return '';
+ return s.slice(0,10)+' '+('0'+hh).slice(-2)+':'+('0'+mm).slice(-2)+':'+('0'+ss).slice(-2);
+}
+function localTimeKey(ts){
+ const t=+ts||0;if(!t)return '';
+ const d=new Date(t*1000);if(isNaN(d.getTime()))return '';
+ const p=n=>(n<10?'0':'')+n;
+ return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+}
 function shotMo(x){
  const sd=shotSd(x);
  if(sd){const mm=sd.slice(5,7);if(+mm>0&&+mm<13)return mm}
@@ -5502,9 +5517,10 @@ function restoreAnchor(a){
 const _skCache=new WeakMap();
 function shotKey(x){
  const sd=shotDay(x);
+ const st=shotFull(x);
  const c=x&&_skCache.get(x);
- /* 缓存要连 sd/mt 一起验：拍摄日、修改时间都是后台补出来的，补上之后旧键必须失效 */
- if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.mt===(+x.mt||0)&&c.omt===(+x.omt||0))return c.v;
+ /* 缓存要连 sd/st/mt 一起验：拍摄时刻、修改时间都是后台补出来的，补上之后旧键必须失效 */
+ if(c&&c.path===(x.rel||x.path)&&c.sd===sd&&c.st===st&&c.mt===(+x.mt||0)&&c.omt===(+x.omt||0))return c.v;
  /* 必须只认「年-月」目录这一种：老的 /(\d{4})[-_/](\d{1,2})/ 会把 02_拍摄视频/2024/2024-10
     里的 "2024/2" 当成 2024 年 20 月，于是整个 2024 年的视频排序键全一样、退化成按文件名排，
     月份就散成一团（内联日期因此一行里蹦出好几个月份）。
@@ -5514,14 +5530,21 @@ function shotKey(x){
  const y=R_YRDIR.exec(s);
  const mm=m?('0'+m[2]).slice(-2):'';
  let v;
- /* 精确到日：有 EXIF 拍摄日就用完整日期，一个月里才排得出先后（原来只到 2026-12，
-    整月并列，靠分类/修改时间兜底，非拍摄素材会挤到本月照片前面）。
-    月份目录（2026-12 这种）只在 sd 缺失时兜底；sd 与目录月冲突仍以目录为准（老口径，免得跨组跳）。 */
- if(sd&&(!mm||mm===sd.slice(5,7)))v=sd;
- else if(mm)v=m[1]+'-'+mm+'-00';
+ /* 拍摄时间排到「时刻」：同一天里照片和视频按真实拍摄时刻混排，不再只按日期并列后
+    被分类/文件修改时间打乱（相册里同一天的视频会整段集中，编辑导出的照片也会跳到导出时间）。
+    月份目录（2026-12 这种）只在拍摄日缺失或与目录月冲突时兜底（老口径，免得跨组跳）。 */
+ const fitDay=!!sd&&(!mm||mm===sd.slice(5,7));
+ if(fitDay){
+  if(st&&st.slice(0,10)===sd)v=st;
+  else{
+   /* 缺时刻时用同一天的原始文件时间补时分秒，保持当日先后与旧版一致；跨日的修改时间不硬套 */
+   const tk=localTimeKey(x.omt||x.mt);
+   v=sd+(tk&&tk.slice(0,10)===sd?(' '+tk.slice(11)):' 00:00:00');
+  }
+ }else if(mm)v=m[1]+'-'+mm+'-00';
  else if(sd)v=sd;
  else v=y?(y[1]+'-'+(shotMo(x)||'00')+'-00'):'0000-00-00';
- if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,mt:(+x.mt||0),omt:(+x.omt||0),v:v});
+ if(x&&typeof x==='object')_skCache.set(x,{path:(x.rel||x.path),sd:sd,st:st,mt:(+x.mt||0),omt:(+x.omt||0),v:v});
  return v;
 }
 function sortVal(x){
@@ -5554,13 +5577,15 @@ function sortShown(){
   else if(plainShot)c=a.v<b.v?-1:a.v>b.v?1:0;
   else c=SORT_COLL.compare(String(a.v),String(b.v));
   /* 没有年月的素材（网络图片/GIF/表情包）排序键全一样，只按文件名比就会把这几个分类
-     打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。 */
-  if(!c&&a.x.cat!==b.x.cat)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
-  /* 同一个月份里再按原始修改时间排：年目录平铺的相册导出文件名是一串 UUID，
-     只按名字比，同一个月里的先后就是乱序的。已编辑图片照完再改会刷新文件 mtime，
-     这里用后端从编辑历史带出的原图 mtime（omt），避免编辑后在同一天里跳到最前；
+     打散交叉，墙上每隔几行就冒一个「网络图片」标签。并列时先按分类聚在一起。
+     拍摄时间排序里只有这种「真没有日期」的素材先按分类；同一天内的照片/视频不再按分类分段，
+     而是继续按时刻/原始文件时间混排。 */
+  if(!c&&a.x.cat!==b.x.cat&&(!plainShot||a.v==='0000-00-00'))c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
+  /* 同一个月份/同一天里再按原始修改时间排：已编辑图片照完再改会刷新文件 mtime，
+     这里用后端从编辑历史带出的原图 mtime（omt），避免编辑后跳到最前；
      按修改时间排序（sortKey=mtime）仍使用最新 mt。 */
   if(!c)c=a.t-b.t;
+  if(!c&&a.x.cat!==b.x.cat)c=SORT_COLL.compare(String(a.x.cat||''),String(b.x.cat||''));
   if(!c&&a.n!==b.n)c=SORT_COLL.compare(a.n,b.n);
   return c*dir;
  });
