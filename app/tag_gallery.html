@@ -2371,12 +2371,12 @@ body.kdopen{overflow:hidden}
 .kd-hint{flex:none;text-align:center;color:var(--sub);font-size:12px;padding:10px 24px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 24px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--card) 55%,var(--bg)) 0%,transparent 72%)}
 .kd-deck{position:relative;flex:none;width:min(620px,calc(100vw - 160px));height:min(680px,calc(100vh - 190px));max-width:100%;max-height:100%}
-.kd-cardback,.kd-card{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#0e0f11}
+.kd-cardback,.kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent}
 .kd-cardback{z-index:1;transform:scale(.97) translateY(9px);transform-origin:center;opacity:.58;filter:brightness(.82);pointer-events:none}
-.kd-cardback img{width:100%;height:100%;object-fit:cover;display:block}
-.kd-card{z-index:2;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12);border:1px solid color-mix(in srgb,var(--fg) 8%,transparent);touch-action:none;cursor:grab;will-change:transform;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
+.kd-cardback img{width:100%;height:100%;object-fit:cover;display:block;border-radius:0;background:transparent}
+.kd-card{z-index:2;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12);border:0;touch-action:none;cursor:grab;will-change:transform;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
 .kd-card.dragging{transition:none;cursor:grabbing}
-.kd-card>img,.kd-card>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#0e0f11;-webkit-user-drag:none}
+.kd-card>img,.kd-card>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;-webkit-user-drag:none}
 .kd-card>video{display:none}
 .kd-meta{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:42px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:12px;line-height:1.4;display:flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-card.video .kd-meta{display:none}
