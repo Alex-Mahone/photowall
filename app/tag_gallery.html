@@ -2889,7 +2889,7 @@ body.emdrag *{cursor:col-resize!important}
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
-    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同」时生效：JPEG 那格右下角标「J&R」（JPEG + RAW 共存），RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），J&R 角标就是合并格的文件类型，不再重复叠扩展名；视频时长仍并排保留。</div>
+    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同 + 分辨率接近」时生效：低分辨率预览 JPG 不会和高分辨率 RAW 合并；JPEG 那格右下角标「J&R」（JPEG + RAW 共存），RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），J&R 角标就是合并格的文件类型，不再重复叠扩展名；视频时长仍并排保留。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -11573,7 +11573,7 @@ function postJson(url,body){
   .then(r=>r.json()).catch(()=>({ok:false}));
 }
 
-/* ---------- RAW + JPEG 配对：同目录同名时只显示 JPEG 一格，角标「J&R」 ---------- */
+/* ---------- RAW + JPEG 配对：同目录同名且分辨率接近时只显示 JPEG 一格，角标「J&R」 ---------- */
 const RAW_EXT=new Set(['arw','cr2','cr3','nef','dng','raf','orf','rw2','sr2','pef','srw','3fr','x3f']);
 /* 去掉 iOS 导出副本的尾巴（xxx_1_100_o.jpeg / xxx_1_105_c.jpeg），
    这样 "A.arw" 能和 "A_1_100_o.jpeg" 认成同一条片 */
@@ -11582,24 +11582,52 @@ function rawStem(p){
  let s=i>0?p.slice(0,i):p;
  return s.toLowerCase().replace(/_\d+_\d+_[a-z]$/,'');
 }
+/* 同名不等于同一张成片：低分辨率预览 JPG（如 1616×1080）不能把 6048×4024 的 RAW 吞掉。
+   按短边/长边逐项比较，1.25 倍以内视为同一档分辨率；RAW 与全尺寸 JPG 约 1.008 倍，正常通过。 */
+const RAW_PAIR_RES_TOL=1.25;
+function rawPairDims(x){
+ const w=+(x&&x.ow)||0, h=+(x&&x.oh)||0;
+ return w>0&&h>0?[Math.min(w,h),Math.max(w,h)]:[0,0];
+}
+function rawPairResOk(raw,jpg){
+ const a=rawPairDims(raw), b=rawPairDims(jpg);
+ if(!a[0]||!b[0])return true;
+ return a[0]>=b[0]/RAW_PAIR_RES_TOL&&a[0]<=b[0]*RAW_PAIR_RES_TOL&&
+        a[1]>=b[1]/RAW_PAIR_RES_TOL&&a[1]<=b[1]*RAW_PAIR_RES_TOL;
+}
+function rawPairScore(raw,jpg){
+ const a=rawPairDims(raw), b=rawPairDims(jpg);
+ if(!a[0]||!b[0])return 0;
+ return Math.abs(Math.log(a[0]/b[0]))+Math.abs(Math.log(a[1]/b[1]));
+}
 function buildRawPairs(){
  DATA.forEach(x=>{delete x._rawId;delete x._pairedTo});
  if(!settings.rawPair)return;
  const exact=new Map(),norm=new Map();
+ const push=(m,k,x)=>{const a=m.get(k);if(a)a.push(x);else m.set(k,[x])};
  DATA.forEach(x=>{
   const ext=String(x.ext||'').toLowerCase();
   if(isVideo(x)||!RAW_EXT.has(ext))return;
   const p=String(x.path||''),i=p.lastIndexOf('.');
-  if(i>0)exact.set(p.slice(0,i).toLowerCase(),x);
-  norm.set(rawStem(p),x);
+  if(i>0)push(exact,p.slice(0,i).toLowerCase(),x);
+  push(norm,rawStem(p),x);
  });
  if(!exact.size)return;
  DATA.forEach(x=>{
   const ext=String(x.ext||'').toLowerCase();
   if(ext!=='jpg'&&ext!=='jpeg')return;
   const p=String(x.path||''),i=p.lastIndexOf('.');
-  const raw=(i>0?exact.get(p.slice(0,i).toLowerCase()):null)||norm.get(rawStem(p));
-  if(raw&&raw.id!==x.id&&!raw._pairedTo){x._rawId=raw.id;raw._pairedTo=x.id}
+  const cand=[],seen=new Set();
+  const add=a=>{if(a)a.forEach(r=>{if(!seen.has(r.id)){seen.add(r.id);cand.push(r)}})};
+  add(i>0?exact.get(p.slice(0,i).toLowerCase()):null);
+  add(norm.get(rawStem(p)));
+  let raw=null,best=Infinity;
+  cand.forEach(r=>{
+   if(r.id===x.id||r._pairedTo||!rawPairResOk(r,x))return;
+   const sc=rawPairScore(r,x);
+   if(sc<best){best=sc;raw=r}
+  });
+  if(raw){x._rawId=raw.id;raw._pairedTo=x.id}
  });
 }
 /* 配对结果记在 DATA 的对象上，所以「DATA 换了新数组」也必须重算：

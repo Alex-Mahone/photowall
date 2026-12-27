@@ -9918,9 +9918,25 @@ def _stem_key(p):
     return s.lower()
 
 
+RAW_PAIR_RES_TOL = 1.25
+
+
+def _pair_res_ok(p_raw, p_jpg):
+    """同名 RAW 和 JPEG 还要分辨率接近才算同源；低分辨率预览 JPG（如 1616×1080）
+    不能把 6048×4024 的 RAW 合并掉。按短边/长边比较，旋转过的同尺寸也认。"""
+    a = _origd.get(fid(p_raw))
+    b = _origd.get(fid(p_jpg))
+    if not (a and b and a[0] and a[1] and b[0] and b[1]):
+        return True        # 尺寸缓存未齐时不改变旧配对行为
+    a = sorted(a)
+    b = sorted(b)
+    return (b[0] / RAW_PAIR_RES_TOL <= a[0] <= b[0] * RAW_PAIR_RES_TOL and
+            b[1] / RAW_PAIR_RES_TOL <= a[1] <= b[1] * RAW_PAIR_RES_TOL)
+
+
 def pair_siblings(path):
     """同目录里和这张同源的另一份（JPEG ↔ RAW）。和前端配对开关同一套规则：
-    去扩展名、小写、去掉 iOS 导出的 _1_100_o 尾巴，完全相同才算一对。
+    去扩展名、小写、去掉 iOS 导出的 _1_100_o 尾巴，完全相同且分辨率接近才算一对。
     只用于元数据同步——文件本身一个字节都不动。"""
     ext = os.path.splitext(path)[1].lower()
     if ext in RAW_EXTS:
@@ -9943,7 +9959,9 @@ def pair_siblings(path):
         if p2 == path or p2 not in PATHSET:
             continue
         if _stem_key(p2) == stem:
-            out.append(p2)
+            raw_p, jpg_p = (path, p2) if ext in RAW_EXTS else (p2, path)
+            if _pair_res_ok(raw_p, jpg_p):
+                out.append(p2)
     return out
 
 
@@ -9964,20 +9982,22 @@ def _meta_row(con, path):
 
 
 def sim_visible_paths():
-    """相似组参与文件：排除视频，以及同目录存在同名 JPEG 的 RAW。
+    """相似组参与文件：排除视频，以及同目录存在同名、分辨率接近 JPEG 的 RAW。
     前端 RAW+JPEG 配对开启时会把这类 RAW 合成到 JPEG 一格；不排除的话
     相似组缩略图按 ids 显示 2 张，点「只看这组」照片墙过滤掉 RAW 后只剩 1 张。"""
-    jpg_keys = set()
+    jpg_map = {}
     for p in FILES:
         if os.path.splitext(p)[1].lower() in (".jpg", ".jpeg"):
-            jpg_keys.add((os.path.dirname(p), _stem_key(p)))
+            jpg_map.setdefault((os.path.dirname(p), _stem_key(p)), []).append(p)
     out = []
     for p in FILES:
         ext = os.path.splitext(p)[1].lower()
         if ext in VIDEO_EXT:
             continue
-        if ext in RAW_EXTS and (os.path.dirname(p), _stem_key(p)) in jpg_keys:
-            continue
+        if ext in RAW_EXTS:
+            cand = jpg_map.get((os.path.dirname(p), _stem_key(p)))
+            if cand and any(_pair_res_ok(p, j) for j in cand):
+                continue
         out.append(p)
     return out
 

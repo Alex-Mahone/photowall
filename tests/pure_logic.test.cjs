@@ -29,11 +29,20 @@ function grabFunction(name) {
   throw new Error("函数提取失败：" + name);
 }
 
-const names = ["fmtDur", "durBucketOf", "rawStem", "edMatInv3", "edPerspGeom"];
+const names = ["fmtDur", "durBucketOf", "rawStem", "rawPairDims", "rawPairResOk", "rawPairScore", "buildRawPairs", "edMatInv3", "edPerspGeom"];
 const src = names.map(grabFunction).join("\n") + "\nmodule.exports={" + names.join(",") + "};";
 const mod = { exports: {} };
-vm.runInNewContext(src, { module: mod, exports: mod.exports, ED: { cw: 2048, ch: 1365 } });
-const { fmtDur, durBucketOf, rawStem, edPerspGeom } = mod.exports;
+const vmCtx = {
+  module: mod, exports: mod.exports,
+  ED: { cw: 2048, ch: 1365 },
+  RAW_EXT: new Set(["arw", "cr2", "cr3", "nef", "dng", "raf", "orf", "rw2", "sr2", "pef", "srw", "3fr", "x3f"]),
+  RAW_PAIR_RES_TOL: 1.25,
+  settings: { rawPair: true },
+  DATA: [],
+  isVideo: x => ["mp4", "mov", "avi", "mkv"].includes(String(x.ext || "").toLowerCase()),
+};
+vm.runInNewContext(src, vmCtx);
+const { fmtDur, durBucketOf, rawStem, rawPairResOk, buildRawPairs, edPerspGeom } = mod.exports;
 
 test("fmtDur 格式化时长", () => {
   assert.equal(fmtDur(0), "0:00");
@@ -60,6 +69,35 @@ test("rawStem 统一 RAW 与 iOS 导出副本尾巴", () => {
   assert.equal(rawStem("A_1_100_o.jpeg"), "a");
   assert.equal(rawStem("DSC_0001.ARW"), "dsc_0001");
   assert.equal(rawStem("DSC_0001_1_105_c.jpeg"), "dsc_0001");
+});
+
+test("RAW+JPEG 配对要求分辨率接近，低分辨率 JPG 不吞高分辨率 RAW", () => {
+  const mk = (id, name, ext, w, h) => ({ id, name, path: "D:/lib/" + name, ext, w: 560, h: 374, ow: w, oh: h });
+  const run = items => { vmCtx.DATA = items; vmCtx.settings.rawPair = true; buildRawPairs(); return items; };
+  // 用户实际案例：1616×1080 JPG + 6048×4024 ARW 不应配对
+  let j = mk("j1", "_DSC3402.JPG", "JPG", 1616, 1080), r = mk("r1", "_DSC3402.ARW", "ARW", 6048, 4024);
+  assert.equal(rawPairResOk(r, j), false);
+  run([j, r]);
+  assert.equal(j._rawId, undefined);
+  assert.equal(r._pairedTo, undefined);
+  // 全尺寸 JPG 仍正常配对（含竖拍旋转后的宽高互换）
+  j = mk("j2", "_DSC3403.JPG", "JPG", 6000, 4000); r = mk("r2", "_DSC3403.ARW", "ARW", 6048, 4024);
+  run([j, r]);
+  assert.equal(j._rawId, "r2");
+  assert.equal(r._pairedTo, "j2");
+  j = mk("j3", "_DSC3404.JPG", "JPG", 4000, 6000); r = mk("r3", "_DSC3404.ARW", "ARW", 6048, 4024);
+  run([j, r]);
+  assert.equal(j._rawId, "r3");
+  // 同名多个 RAW 时选分辨率最接近的那份，不按数组顺序瞎配
+  j = mk("j4", "_DSC3405.JPG", "JPG", 6000, 4000);
+  const lo = mk("r4lo", "_DSC3405.DNG", "DNG", 1616, 1080), hi = mk("r4hi", "_DSC3405.ARW", "ARW", 6048, 4024);
+  run([j, lo, hi]);
+  assert.equal(j._rawId, "r4hi");
+  assert.equal(lo._pairedTo, undefined);
+  // 尺寸缺失时保留旧配对行为
+  j = mk("j5", "_DSC3406.JPG", "JPG", 0, 0); r = mk("r5", "_DSC3406.ARW", "ARW", 6048, 4024);
+  run([j, r]);
+  assert.equal(j._rawId, "r5");
 });
 
 test("edPerspGeom 不受引导线顺序与端点方向影响", () => {
