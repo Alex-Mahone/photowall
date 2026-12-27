@@ -2371,13 +2371,10 @@ body.kdopen{overflow:hidden}
 .kd-topright .kd-circle.has:hover{background:color-mix(in srgb,var(--kd-del) 18%,var(--card));border-color:var(--kd-del);color:var(--kd-del)}
 .kd-trash-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--kd-del);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--page-bg,var(--bg));pointer-events:none}
 .kd-trash-badge[hidden]{display:none}
-/* 整理模式的筛选栏：直接复用主界面整行 #filters，展开时挂在顶栏下方；空态时浮在空态层上方方便继续调整 */
-.kd-filterbar{position:relative;z-index:30;flex:none;padding:0 16px;display:none}
+/* 整理模式的筛选栏：直接复用主界面整行 #filters 的原样式（透明平铺），展开时挂在顶栏下方；空态时浮在空态层上方方便继续调整 */
+.kd-filterbar{position:relative;z-index:30;flex:none;padding:2px 16px 0;display:none}
 .kd-filterbar.show{display:block}
-.kd-filterbar .filters{display:none;margin-top:0;padding:7px 12px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);max-height:132px;overflow-y:auto;align-content:flex-start}
-.kd-filterbar .filters.show{display:flex}
-.kd-filterbar .filters .freset{color:var(--danger)!important;padding:0 6px!important;background:transparent!important}
-.kd-filterbar .filters .freset:hover{color:var(--danger)!important;background:rgba(220,38,38,.07)!important}
+.kd-filterbar .filters{margin-top:0;max-height:132px;overflow-y:auto;align-content:flex-start}
 .kd-progrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:240px;height:34px;border-radius:var(--btn-radius,18px);background:var(--card);border:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
 .kd-prog-ico{width:14px;height:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--sub)}
 .kd-prog-ico svg{width:14px;height:14px;display:block}
@@ -2386,6 +2383,7 @@ body.kdopen{overflow:hidden}
 .kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .kd-hint{flex:none;text-align:left;color:var(--sub);font-size:12px;padding:6px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 24px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--card) 55%,var(--bg)) 0%,transparent 72%)}
+.kd-stage.dragging{clip-path:inset(0 -100vw -100vh -100vw)}
 .kd-deck{position:relative;flex:none;width:min(620px,calc(100vw - 160px));height:min(680px,calc(100vh - 190px));max-width:100%;max-height:100%}
 .kd-cardback,.kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent}
 .kd-cardback{z-index:1;transform:scale(.97) translateY(9px);transform-origin:center;opacity:.58;filter:blur(10px) brightness(.82);pointer-events:none;will-change:transform,opacity,filter;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease,filter .18s ease}
@@ -2442,7 +2440,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-vbar button{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14)!important;color:#fff!important;font-size:11px!important;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .kd-vbar button:hover{background:rgba(255,255,255,.26)!important;color:#fff!important}
 .kd-vbar input[type=range]{flex:1;min-width:0;height:18px;accent-color:#fff;cursor:pointer;margin:0}
-.kd-actions{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100% - 32px);margin:2px auto 8px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
+.kd-actions{position:relative;z-index:20;flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100% - 32px);margin:2px auto 8px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
 .kd-shell.vmode .kd-actions,.kd-shell.vmode .kd-foot{display:none}
 .kd-act{min-width:0;height:32px;padding:0 12px!important;border-radius:999px!important;background:transparent!important;color:var(--fg)!important;border:1px solid var(--border)!important;box-shadow:none;display:inline-flex!important;flex-direction:row;align-items:center;justify-content:center;gap:6px;font-size:12px!important;font-weight:500;line-height:1;flex:none}
 .kd-act:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important}
@@ -2645,8 +2643,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
  .kd-progrow{position:static;transform:none;flex:1 1 auto;width:auto;min-width:0;max-width:none;height:32px;padding:0 10px;pointer-events:auto}
  .kd-topright{gap:4px}
  .kd-topright .kd-circle{width:30px;height:30px}
- .kd-filterbar{padding:0 12px}
- .kd-filterbar .filters{padding:6px 8px;max-height:128px}
+ .kd-filterbar{padding:2px 12px 0}
+ .kd-filterbar .filters{max-height:128px}
  .kd-stage{padding:8px 12px}
  .kd-actions{gap:4px;max-width:calc(100% - 24px);margin:2px auto 6px;padding:4px}
  .kd-act{padding:0 10px!important}
@@ -17666,7 +17664,8 @@ function kdStartRound(){
  kdRender();
 }
 function kdResetCard(cls){
- const card=kdEl('kdCard');if(!card)return;
+ const card=kdEl('kdCard'),stage=kdEl('kdStage');if(!card)return;
+ if(stage)stage.classList.remove('dragging');
  kdSetBackReveal(0,true);
  kdClearEdgeGlow();
  card.style.transition='none';
@@ -18625,10 +18624,14 @@ function kdBindEvents(){
   if(e.pointerType==='mouse'&&e.button!==0)return;
   if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show')||kdEl('kdToolMask').classList.contains('show'))return;
   kdHideDropMenu();
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now()};
+  const stage=kdEl('kdStage'),deck=kdEl('kdDeck');
+  const sr=stage?stage.getBoundingClientRect():null,dr=deck?deck.getBoundingClientRect():null;
+  const head=(sr&&dr)?Math.max(0,dr.top-sr.top):0;
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
   card.classList.add('dragging');
+  if(stage)stage.classList.add('dragging');
   const back=kdEl('kdCardBack');if(back)back.classList.add('dragging');
   card.style.transition='';
   try{card.setPointerCapture(e.pointerId)}catch(_){}
@@ -18649,7 +18652,12 @@ function kdBindEvents(){
   }
   if(!d.mode)return;
   if(d.mode==='h'){
-   card.style.transform='translate('+d.dx+'px,'+(d.dy*0.18)+'px) rotate('+(d.dx*0.055)+'deg)';
+   const deg=d.dx*0.04;
+   const rad=Math.abs(deg)*Math.PI/180;
+   const cw=d.cw||card.offsetWidth||400,ch=d.ch||card.offsetHeight||400;
+   const lift=(cw/2)*Math.sin(rad)+(ch/2)*(1-Math.cos(rad));
+   const arcY=Math.max(d.dy*0.18,lift-Math.max(0,d.head||0)+6);
+   card.style.transform='translate('+d.dx+'px,'+arcY.toFixed(1)+'px) rotate('+deg.toFixed(2)+'deg)';
    const w=card.offsetWidth||400;
    const th=Math.max(60,w*0.22);
    const p=Math.min(1,Math.abs(d.dx)/th);
@@ -18689,6 +18697,7 @@ function kdBindEvents(){
   KD.dragging=null;
   try{card.releasePointerCapture(e.pointerId)}catch(_){}
   card.classList.remove('dragging');
+  const stage=kdEl('kdStage');if(stage)stage.classList.remove('dragging');
   const back=kdEl('kdCardBack');if(back)back.classList.remove('dragging');
   kdClearEdgeGlow();
   kdHideDropMenu();
