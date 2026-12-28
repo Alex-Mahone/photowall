@@ -2423,12 +2423,24 @@ body.kdopen{overflow:hidden}
 .kd-meta{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:42px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:12px;line-height:1.4;display:flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-card.video .kd-meta{display:none}
 .kd-card.live .kd-meta{padding-right:82px}
-.kd-livebtn{position:absolute;right:12px;bottom:12px;z-index:6;display:none;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(20,22,26,.6);color:#fff!important;font-size:11.5px!important;line-height:1;backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
-.kd-card.live .kd-livebtn{display:inline-flex}
-.kd-livebtn:hover{background:rgba(20,22,26,.82)!important;color:#fff!important}
-.kd-livebtn.on{background:var(--accent)!important;border-color:var(--accent)!important}
-.kd-livebtn svg{width:12px;height:12px;fill:currentColor;display:block;flex:none}
-.kd-livebtn.on svg{display:none}
+/* 实况照片：复用灯箱的胶囊实况按钮（播放图标 + 向下箭头播放方式） */
+.kd-livectl{position:absolute;right:12px;bottom:12px;z-index:6;display:none;align-items:center;border-radius:999px;background:rgba(0,0,0,.58);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);user-select:none;backdrop-filter:blur(6px)}
+.kd-card.live .kd-livectl{display:flex}
+.kd-livectl .kd-livebtn{height:30px;padding:0 4px 0 9px!important;border:0;background:transparent!important;color:#fff!important;border-radius:999px 0 0 999px;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;width:auto}
+.kd-livebtn:hover,.kd-livemenu-btn:hover,.kd-livemenu-btn.on{background:rgba(255,255,255,.16)!important}
+.kd-livebtn.on{color:#ffd76a!important}
+.kd-livebtn.loading svg{animation:kdLivePulse .9s ease-in-out infinite}
+@keyframes kdLivePulse{0%,100%{opacity:1}50%{opacity:.4}}
+.kd-livebtn svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kd-livemenu-btn{height:30px;width:22px;padding:0;border:0;background:transparent!important;color:#fff!important;border-radius:0 999px 999px 0;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}
+.kd-livemenu-btn svg{width:10px;height:10px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.kd-livemenu-btn.on svg{transform:rotate(180deg)}
+.kd-livemenu{display:none;position:absolute;right:0;bottom:36px;min-width:168px;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:5px;z-index:31}
+.kd-livemenu.show{display:block}
+.kd-livemenu .kd-lmopt{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent!important;color:var(--fg)!important;font:inherit;font-size:12px!important;padding:7px 8px!important;border-radius:7px!important;cursor:pointer;text-align:left;white-space:nowrap}
+.kd-livemenu .kd-lmopt:hover{background:var(--accent-soft)!important}
+.kd-livemenu .kd-lmopt.on{color:var(--accent)!important;font-weight:600}
+.kd-livemenu .kd-lmchk{width:13px;height:13px;flex:0 0 auto;display:inline-grid;place-items:center;font-size:12px;line-height:1}
 .kd-edgeglow{position:absolute;top:0;bottom:0;width:min(30vw,360px);z-index:18;pointer-events:none;opacity:0;--kd-edge:var(--kd-del);transition:opacity .16s ease;will-change:opacity}
 .kd-edgeglow.left{left:0;background:radial-gradient(ellipse 125% 82% at 0% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
 .kd-edgeglow.right{right:0;background:radial-gradient(ellipse 125% 82% at 100% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
@@ -3620,7 +3632,14 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <div class="kd-stamp up" id="kdStampUp">详情</div>
       <div class="kd-heartpop" id="kdHeartPop">♥</div>
       <div class="kd-vload" id="kdVLoad">预览转换中…</div>
-      <button type="button" class="kd-livebtn" id="kdLiveBtn" aria-label="播放实况照片" title="播放实况"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span id="kdLiveTxt">实况</span></button>
+      <div class="kd-livectl" id="kdLiveCtl">
+       <button type="button" class="kd-livebtn" id="kdLiveBtn" aria-label="播放实况照片" title="播放实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M10.5 9.5 14.3 12l-3.8 2.5z" fill="currentColor" stroke="none"/></svg></button>
+       <button type="button" class="kd-livemenu-btn" id="kdLiveMenuBtn" title="实况播放方式" aria-label="实况播放方式" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+       <div class="kd-livemenu" id="kdLiveMenu" role="menu">
+        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="0"><span class="kd-lmchk"></span><span>点 LIVE 图标再播放</span></button>
+        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="1"><span class="kd-lmchk"></span><span>打开时直接播放</span></button>
+       </div>
+      </div>
      <div class="kd-vbar" id="kdVBar">
      <button type="button" id="kdVPlay" aria-label="播放或暂停">▶</button>
      <span id="kdVCur">0:00</span>
@@ -17509,21 +17528,43 @@ function kdStopLive(){
   v.style.display='none';v.style.opacity='';
  }
  const img=kdEl('kdImg');if(img)img.style.opacity='';
- const btn=kdEl('kdLiveBtn');if(btn)btn.classList.remove('on');
- const t=kdEl('kdLiveTxt');if(t)t.textContent='实况';
+ const btn=kdEl('kdLiveBtn');if(btn){btn.classList.remove('on','loading');btn.title='播放实况照片';btn.setAttribute('aria-label','播放实况照片')}
+ kdCloseLiveMenu();
+}
+function kdSyncLiveMenu(){
+ const auto=!!(settings&&settings.liveAuto);
+ document.querySelectorAll('#kdLiveMenu .kd-lmopt').forEach(b=>{
+  const on=(b.dataset.auto==='1')===auto;
+  b.classList.toggle('on',on);
+  b.setAttribute('aria-checked',on?'true':'false');
+  const c=b.querySelector('.kd-lmchk');if(c)c.textContent=on?'✓':'';
+ });
+}
+function kdCloseLiveMenu(){
+ const m=kdEl('kdLiveMenu'),b=kdEl('kdLiveMenuBtn');
+ if(m)m.classList.remove('show');
+ if(b){b.classList.remove('on');b.setAttribute('aria-expanded','false')}
+}
+function kdToggleLiveMenu(e){
+ if(e)e.stopPropagation();
+ const m=kdEl('kdLiveMenu'),b=kdEl('kdLiveMenuBtn');if(!m)return;
+ const show=!m.classList.contains('show');
+ if(show)kdSyncLiveMenu();
+ m.classList.toggle('show',show);
+ if(b){b.classList.toggle('on',show);b.setAttribute('aria-expanded',show?'true':'false')}
 }
 async function kdToggleLive(){
  const x=kdCur();
  if(!x||isVideo(x)||!x.liveId)return;
  if(KD.livePlaying||KD.liveLoading){kdStopLive();return}
- const v=kdEl('kdVideo'),img=kdEl('kdImg'),btn=kdEl('kdLiveBtn'),txt=kdEl('kdLiveTxt');
+ const v=kdEl('kdVideo'),img=kdEl('kdImg'),btn=kdEl('kdLiveBtn');
  if(!v||!img)return;
  const seq=(KD.liveSeq=(KD.liveSeq||0)+1);
  KD.liveLoading=true;
- if(btn)btn.classList.add('on');if(txt)txt.textContent='加载中…';
+ if(btn){btn.classList.add('loading');btn.title='正在准备实况…';btn.setAttribute('aria-label','正在准备实况…')}
  const fail=()=>{if(seq!==KD.liveSeq)return;kdStopLive();toast('实况播放失败')};
  v.onloadeddata=()=>{if(seq!==KD.liveSeq)return;v.style.opacity='1';img.style.opacity='0'};
- v.onplaying=()=>{if(seq!==KD.liveSeq)return;KD.liveLoading=false;KD.livePlaying=true;v.style.opacity='1';img.style.opacity='0';if(txt)txt.textContent='停止'};
+ v.onplaying=()=>{if(seq!==KD.liveSeq)return;KD.liveLoading=false;KD.livePlaying=true;v.style.opacity='1';img.style.opacity='0';if(btn){btn.classList.remove('loading');btn.classList.add('on');btn.title='停止实况';btn.setAttribute('aria-label','停止实况')}};
  v.onended=()=>{if(seq===KD.liveSeq)kdStopLive()};
  v.onerror=fail;
  v.muted=false;v.playsInline=true;v.controls=false;
@@ -18930,6 +18971,8 @@ KD.onKey=function(e){
   if(e.key==='Escape'){e.preventDefault();if(kdFilterBarOpen())kdShowFilterBar(false);else kdClose();return true}
   return false;
  }
+ const clm=kdEl('kdLiveMenu');
+ if(clm&&clm.classList.contains('show')&&e.key==='Escape'){e.preventDefault();kdCloseLiveMenu();return true}
  const im=kdEl('kdInfoMask'),sm2=kdEl('kdSetMask'),tp=kdEl('kdTypePop');
  if(im&&im.classList.contains('show')){
   if(e.key==='Escape'){e.preventDefault();kdCloseInfo();return true}
@@ -18992,7 +19035,7 @@ function kdBindEvents(){
  card.addEventListener('pointerdown',e=>{
   if(KD.busy||KD.summary||KD.empty||KD.dragging)return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
-  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveBtn'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveCtl'))return;
   if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show')||kdEl('kdToolMask').classList.contains('show'))return;
   kdHideDropMenu();
   const stage=kdEl('kdStage'),deck=kdEl('kdDeck');
@@ -19087,7 +19130,7 @@ function kdBindEvents(){
  card.addEventListener('pointerup',endDrag);
  card.addEventListener('pointercancel',endDrag);
  card.addEventListener('dblclick',e=>{
-  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveBtn'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveCtl'))return;
   if(KD.busy||KD.summary||KD.empty||KD.dragMoved||KD.suppressClick)return;
   const x=kdCur();if(x)kdToggleFav(x);
  });
@@ -19135,6 +19178,8 @@ function kdBindEvents(){
   if(p&&p.classList.contains('show')&&!(e.target&&e.target.closest&&(e.target.closest('#kdTypePop')||e.target.closest('#kdTypeBtn'))))kdCloseTypePop();
   const rp=kdEl('kdRoundPop');
   if(rp&&rp.classList.contains('show')&&!(e.target&&e.target.closest&&(e.target.closest('#kdRoundPop')||e.target.closest('#kdRemain'))))kdCloseRoundPop();
+  const clm=kdEl('kdLiveMenu');
+  if(clm&&clm.classList.contains('show')&&!(e.target&&e.target.closest&&e.target.closest('#kdLiveCtl')))kdCloseLiveMenu();
  },true);
  kdEl('kdTrashBtn').onclick=()=>kdOpenTempTrash();
  kdEl('kdTmpBack').onclick=()=>kdCloseTempTrash();
@@ -19152,7 +19197,9 @@ function kdBindEvents(){
  kdEl('kdBtnKeep').onclick=()=>kdDecide('keep',kdActDir('keep'));
  kdEl('kdBtnFav').onclick=()=>{const x=kdCur();if(x)kdToggleFav(x)};
  kdEl('kdVPlay').onclick=()=>kdPlayToggle();
- kdEl('kdLiveBtn').onclick=()=>kdToggleLive();
+ kdEl('kdLiveBtn').onclick=e=>{e.stopPropagation();kdCloseLiveMenu();kdToggleLive()};
+ kdEl('kdLiveMenuBtn').onclick=kdToggleLiveMenu;
+ document.querySelectorAll('#kdLiveMenu .kd-lmopt').forEach(b=>b.onclick=e=>{e.stopPropagation();settings.liveAuto=(b.dataset.auto==='1');saveSettings();kdSyncLiveMenu();kdCloseLiveMenu()});
  kdEl('kdVRange').addEventListener('input',e=>{
   const v=kdEl('kdVideo');if(!v)return;
   const t=+e.target.value;
