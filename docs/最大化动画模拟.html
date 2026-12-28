@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>最大化 / 还原动画 · 方案对比模拟</title>
+<style>
+  :root{
+    --dur: 180ms;
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --bg: #0d0e12;
+    --panel: #14161c;
+    --line: rgba(255,255,255,.08);
+    --text: #e8eaf0;
+    --dim: #8b90a0;
+    --accent: #4c8dff;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family: "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  header{
+    position:sticky; top:0; z-index:20;
+    display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+    padding:12px 20px; background:rgba(13,14,18,.92);
+    border-bottom:1px solid var(--line); backdrop-filter: blur(8px);
+  }
+  header h1{ font-size:15px; font-weight:600; margin:0; letter-spacing:.3px; }
+  header .hint{ font-size:12px; color:var(--dim); }
+  .ctrls{ display:flex; align-items:center; gap:14px; margin-left:auto; flex-wrap:wrap; }
+  .ctrl{ display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); }
+  .ctrl input[type=range]{ width:110px; accent-color:var(--accent); }
+  .btn{
+    border:1px solid var(--line); background:#1b1e26; color:var(--text);
+    font-size:12.5px; padding:7px 14px; border-radius:8px; cursor:pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .btn:hover{ background:#232734; border-color:rgba(255,255,255,.16); }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover{ background:#3f7ef0; }
+
+  .grid{
+    display:grid; grid-template-columns:1fr 1fr; gap:14px;
+    padding:14px 20px 8px;
+  }
+  .stage{ display:flex; flex-direction:column; gap:8px; }
+  .cap{ display:flex; align-items:baseline; gap:10px; padding:0 2px; }
+  .cap .name{ font-size:13px; font-weight:600; }
+  .cap .tag{
+    font-size:11px; padding:2px 8px; border-radius:999px;
+    border:1px solid var(--line); color:var(--dim);
+  }
+  .cap .tag.good{ color:#6ee7a8; border-color:rgba(110,231,168,.3); }
+  .cap .tag.warn{ color:#f0b35c; border-color:rgba(240,179,92,.3); }
+  .cap .note{ font-size:11.5px; color:var(--dim); margin-left:auto; }
+
+  .desk{
+    position:relative; overflow:hidden;
+    height: 38vh; min-height:230px;
+    border-radius:12px;
+    background:
+      radial-gradient(120% 90% at 15% 10%, rgba(86,110,180,.16), transparent 60%),
+      radial-gradient(90% 80% at 85% 90%, rgba(180,86,140,.13), transparent 60%),
+      #0a0b0f;
+    border:1px solid var(--line);
+    cursor:zoom-in;
+  }
+  .desk::after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background-image: linear-gradient(rgba(255,255,255,.015) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.015) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* 窗口 */
+  .win{
+    position:absolute;
+    left:6%; top:9%; width:88%; height:82%;
+    border-radius:9px; overflow:hidden;
+    background:#05060a;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.10);
+    will-change: left, top, width, height;
+  }
+  .win.max{ left:0; top:0; width:100%; height:100%; border-radius:0; }
+  .win.anim{ transition: left var(--dur) var(--ease), top var(--dur) var(--ease),
+                          width var(--dur) var(--ease), height var(--dur) var(--ease),
+                          border-radius var(--dur) var(--ease); }
+
+  /* 内容：固定设计稿 1200x760，按窗口宽度整体缩放 */
+  .content{
+    position:absolute; left:50%; top:50%;
+    width:1200px; height:760px;
+    margin-left:-600px; margin-top:-380px;
+    transform-origin: center center;
+    transform: scale(var(--s, .4));
+    will-change: transform;
+  }
+  .content.anim{ transition: transform var(--dur) var(--ease); }
+
+  /* 画面（模拟一张照片/视频帧） */
+  .pic{ position:absolute; inset:0; overflow:hidden; background:#101218; }
+  .pic .bg{
+    position:absolute; inset:-10%;
+    background:
+      radial-gradient(60% 70% at 30% 40%, #4a4f5e 0%, #23262f 55%, #14161c 100%);
+  }
+  .pic .obj{
+    position:absolute; left:50%; top:47%; width:430px; height:430px;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    background: linear-gradient(150deg, #dfe3ec 0%, #aab2c4 45%, #6c7488 100%);
+    box-shadow: inset -40px -60px 120px rgba(0,0,0,.45), 0 40px 80px rgba(0,0,0,.4);
+  }
+  .pic .obj::after{
+    content:""; position:absolute; left:50%; top:42%; width:150px; height:150px;
+    transform:translate(-50%,-50%); border-radius:50%;
+    border: 14px solid rgba(255,255,255,.35);
+    border-right-color: rgba(240,180,80,.85); border-bottom-color: rgba(80,200,200,.7);
+  }
+  .pic .brand{
+    position:absolute; left:56px; top:44px;
+    padding:10px 14px; background:#e8433f; color:#fff;
+    font-size:22px; font-weight:800; line-height:1.05; letter-spacing:.5px;
+  }
+  .pic .shot{
+    position:absolute; right:40px; bottom:130px;
+    font-size:12px; letter-spacing:2px; color:rgba(255,255,255,.35);
+  }
+
+  /* 控件条（浮在画面上） */
+  .bar{
+    position:absolute; left:50%; bottom:34px;
+    width:1080px; margin-left:-540px;
+    display:flex; align-items:center; gap:20px;
+    padding:16px 24px; border-radius:22px;
+    background: linear-gradient(180deg, rgba(12,14,20,.42), rgba(12,14,20,.72));
+    border:1px solid rgba(255,255,255,.10);
+    backdrop-filter: blur(10px);
+  }
+  .ico{ width:20px; height:20px; flex:0 0 auto; opacity:.8; }
+  .play{
+    width:40px; height:40px; flex:0 0 auto; border-radius:50%;
+    background:#fff; display:flex; align-items:center; justify-content:center;
+  }
+  .play svg{ width:15px; height:15px; margin-left:2px; }
+  .track{
+    position:relative; flex:1; height:5px; border-radius:999px;
+    background:rgba(255,255,255,.22);
+  }
+  .track .done{
+    position:absolute; left:0; top:0; bottom:0; width:26%;
+    border-radius:999px; background:#fff;
+  }
+  .track .knob{
+    position:absolute; left:26%; top:50%; width:14px; height:14px;
+    margin-left:-7px; margin-top:-7px; border-radius:50%;
+    background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  .time{ font-size:14px; color:rgba(255,255,255,.86); font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .vol{ display:flex; align-items:center; gap:8px; width:118px; flex:0 0 auto; }
+  .vol .vtrack{ position:relative; flex:1; height:4px; border-radius:999px; background:rgba(255,255,255,.22); }
+  .vol .vdone{ position:absolute; inset:0 42% 0 0; background:#fff; border-radius:999px; }
+
+  /* 遮罩（方案 D 用） */
+  .veil{
+    position:absolute; inset:0; background:#000; opacity:0; pointer-events:none;
+    transition: opacity var(--dur) linear;
+  }
+
+  footer{
+    padding:6px 20px 18px; font-size:12px; color:var(--dim); line-height:1.7;
+  }
+  footer b{ color:#c9cede; font-weight:600; }
+  footer .row{ display:flex; gap:22px; flex-wrap:wrap; }
+  footer .k{ color:#9aa0b2; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>最大化 / 还原 · 动画方案对比</h1>
+  <span class="hint">点任一画面播放最大化 → 再点一次还原</span>
+  <div class="ctrls">
+    <div class="ctrl"><span>时长</span><input id="dur" type="range" min="120" max="320" step="10" value="180"><span id="durV">180ms</span></div>
+    <label class="ctrl"><input id="slow" type="checkbox"><span>0.25× 慢放</span></label>
+    <button class="btn primary" id="all">四个一起播</button>
+    <button class="btn" id="reset">重置</button>
+  </div>
+</header>
+
+<div class="grid">
+  <section class="stage" data-mode="A">
+    <div class="cap">
+      <span class="name">A · 现在的 v1.1 / v1.2</span>
+      <span class="tag warn">无动画</span>
+      <span class="note">窗口和内容同时瞬变</span>
+    </div>
+    <div class="desk">
+      <div class="win"><div class="content">
+        <div class="pic"><div class="bg"></div><div class="obj"></div><div class="brand">PHOTO<br>WALL</div><div class="shot">2015-12 · 镜头 08</div></div>
+        <div class="bar">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+          <div class="play"><svg viewBox="0 0 24 24" fill="#111"><path d="M8 5l11 7-11 7z"/></svg></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="time">0:00</span>
+          <div class="track"><div class="done"></div><div class="knob"></div></div>
+          <span class="time">0:10</span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+          <div class="vol"><div class="vtrack"><div class="vdone"></div></div></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </div>
+        <div class="veil"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="stage" data-mode="B">
+    <div class="cap">
+      <span class="name">B · 窗口瞬变 + 内容缩放</span>
+      <span class="tag good">单窗推荐</span>
+      <span class="note">视觉树缩放，边缘会短暂露底色</span>
+    </div>
+    <div class="desk">
+      <div class="win"><div class="content">
+        <div class="pic"><div class="bg"></div><div class="obj"></div><div class="brand">PHOTO<br>WALL</div><div class="shot">2015-12 · 镜头 08</div></div>
+        <div class="bar">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+          <div class="play"><svg viewBox="0 0 24 24" fill="#111"><path d="M8 5l11 7-11 7z"/></svg></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="time">0:00</span>
+          <div class="track"><div class="done"></div><div class="knob"></div></div>
+          <span class="time">0:10</span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+          <div class="vol"><div class="vtrack"><div class="vdone"></div></div></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </div>
+        <div class="veil"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="stage" data-mode="C">
+    <div class="cap">
+      <span class="name">C · 窗口逐帧长大</span>
+      <span class="tag warn">最像系统</span>
+      <span class="note">每帧改窗口尺寸，内容始终填满</span>
+    </div>
+    <div class="desk">
+      <div class="win"><div class="content">
+        <div class="pic"><div class="bg"></div><div class="obj"></div><div class="brand">PHOTO<br>WALL</div><div class="shot">2015-12 · 镜头 08</div></div>
+        <div class="bar">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+          <div class="play"><svg viewBox="0 0 24 24" fill="#111"><path d="M8 5l11 7-11 7z"/></svg></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="time">0:00</span>
+          <div class="track"><div class="done"></div><div class="knob"></div></div>
+          <span class="time">0:10</span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+          <div class="vol"><div class="vtrack"><div class="vdone"></div></div></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </div>
+        <div class="veil"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="stage" data-mode="D">
+    <div class="cap">
+      <span class="name">D · 缩放 + 暗场过渡</span>
+      <span class="tag">补救版</span>
+      <span class="note">用暗场盖住露底与跳变</span>
+    </div>
+    <div class="desk">
+      <div class="win"><div class="content">
+        <div class="pic"><div class="bg"></div><div class="obj"></div><div class="brand">PHOTO<br>WALL</div><div class="shot">2015-12 · 镜头 08</div></div>
+        <div class="bar">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
+          <div class="play"><svg viewBox="0 0 24 24" fill="#111"><path d="M8 5l11 7-11 7z"/></svg></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          <span class="time">0:00</span>
+          <div class="track"><div class="done"></div><div class="knob"></div></div>
+          <span class="time">0:10</span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/></svg>
+          <div class="vol"><div class="vtrack"><div class="vdone"></div></div></div>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </div>
+        <div class="veil"></div>
+      </div></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="row">
+    <span><b>A</b> 现在的真实表现：窗口直接跳到新尺寸，内容同时重排，没有过渡。</span>
+    <span><b>B</b> 单窗方案能做的：窗口先到位，内容在 180ms 内从中心放大，四周边缘短暂露出底色。</span>
+  </div>
+  <div class="row">
+    <span><b>C</b> 最接近系统动画：窗口每帧长大、内容始终填满。真实实现要每帧 SetWindowPos，代价是 DWM 抖动和掉帧。</span>
+    <span><b>D</b> 在 B 基础上叠一层暗场，牺牲一点亮度换干净。</span>
+  </div>
+  <div class="row" style="margin-top:6px;color:#6d7284">
+    <span>说明：这是时序模拟，不是真实窗口。真实实现里字体可能轻微发虚、窗口边框的 DWM 阴影会有 1 帧延迟；C 方案在 4K 屏上的抖动会比这里明显。</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var stages = Array.prototype.slice.call(document.querySelectorAll('.stage'));
+  var durInput = document.getElementById('dur');
+  var durV = document.getElementById('durV');
+  var slowBox = document.getElementById('slow');
+
+  var DUR = 180;
+
+  function dur(){ return slowBox.checked ? DUR * 4 : DUR; }
+
+  function parts(st){
+    return {
+      stage: st,
+      desk: st.querySelector('.desk'),
+      win: st.querySelector('.win'),
+      content: st.querySelector('.content'),
+      veil: st.querySelector('.veil'),
+      mode: st.getAttribute('data-mode')
+    };
+  }
+  var P = stages.map(parts);
+
+  function scaleFor(p){
+    // 设计稿 1200x760，内容按窗口宽度等比缩放
+    var w = p.win.clientWidth;
+    return Math.max(0.05, w / 1200);
+  }
+
+  function setScale(p, s, animate){
+    p.content.classList.toggle('anim', !!animate);
+    p.content.style.setProperty('--s', s);
+  }
+
+  // 初始化：全部按 window 尺寸设缩放
+  function layoutAll(){
+    P.forEach(function(p){
+      p.win.classList.remove('max','anim');
+      p.content.classList.remove('anim');
+      p.veil.style.opacity = 0;
+      setScale(p, scaleFor(p), false);
+    });
+  }
+
+  var rafId = 0;
+  function stopRaf(){ if(rafId){ cancelAnimationFrame(rafId); rafId = 0; } }
+
+  // C 方案：窗口 CSS 过渡期间，每帧让内容跟着缩放
+  function followDuringAnim(p, ms){
+    var t0 = performance.now();
+    stopRaf();
+    function tick(t){
+      var s = scaleFor(p);
+      p.content.style.setProperty('--s', s);
+      if(t - t0 < ms + 40){ rafId = requestAnimationFrame(tick); }
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function play(p, onMax){
+    var d = dur();
+    var ease = 'cubic-bezier(.2,.8,.2,1)';
+
+    if(p.mode === 'A'){
+      p.win.classList.remove('anim');
+      p.content.classList.remove('anim');
+      p.win.classList.toggle('max', onMax);
+      setScale(p, scaleFor(p), false);
+      return;
+    }
+
+    if(p.mode === 'B' || p.mode === 'D'){
+      var before = scaleFor(p);
+      // 窗口瞬变
+      p.win.classList.remove('anim');
+      p.win.classList.toggle('max', onMax);
+      var after = scaleFor(p);
+
+      // 先钉在旧比例，再动画到新比例（从中心放大）
+      p.content.classList.remove('anim');
+      p.content.style.setProperty('--s', before);
+      // 强制 reflow
+      void p.content.offsetWidth;
+      p.content.classList.add('anim');
+      p.content.style.setProperty('--s', after);
+
+      if(p.mode === 'D'){
+        // 暗场：先压到 55%，再退回 0
+        p.veil.style.transition = 'none';
+        p.veil.style.opacity = 0.55;
+        void p.veil.offsetWidth;
+        p.veil.style.transition = 'opacity ' + (d * 1.4) + 'ms ease-out';
+        p.veil.style.opacity = 0;
+      }
+
+      setTimeout(function(){
+        p.content.classList.remove('anim');
+        setScale(p, scaleFor(p), false);
+      }, d + 30);
+      return;
+    }
+
+    if(p.mode === 'C'){
+      p.win.classList.add('anim');
+      p.win.style.setProperty('transition-duration', d + 'ms');
+      p.content.classList.remove('anim');
+      p.win.classList.toggle('max', onMax);
+      followDuringAnim(p, d);
+      setTimeout(function(){ p.win.classList.remove('anim'); }, d + 30);
+      return;
+    }
+  }
+
+  var state = {};
+  P.forEach(function(p){
+    state[p.mode] = false;
+    p.desk.addEventListener('click', function(){
+      state[p.mode] = !state[p.mode];
+      play(p, state[p.mode]);
+    });
+  });
+
+  document.getElementById('all').addEventListener('click', function(){
+    P.forEach(function(p){ state[p.mode] = false; });
+    setTimeout(function(){
+      P.forEach(function(p){ state[p.mode] = true; play(p, true); });
+      setTimeout(function(){
+        P.forEach(function(p){ state[p.mode] = false; play(p, false); });
+      }, dur() + 700);
+    }, 60);
+  });
+
+  document.getElementById('reset').addEventListener('click', function(){
+    stopRaf();
+    layoutAll();
+    P.forEach(function(p){ state[p.mode] = false; });
+  });
+
+  durInput.addEventListener('input', function(){
+    DUR = parseInt(durInput.value, 10);
+    durV.textContent = DUR + 'ms';
+    document.documentElement.style.setProperty('--dur', DUR + 'ms');
+    P.forEach(function(p){
+      p.win.style.setProperty('transition-duration', DUR + 'ms');
+      p.content.style.setProperty('transition-duration', DUR + 'ms');
+    });
+  });
+
+  window.addEventListener('resize', function(){
+    P.forEach(function(p){
+      if(!p.win.classList.contains('max')) setScale(p, scaleFor(p), false);
+      else setScale(p, scaleFor(p), false);
+    });
+  });
+
+  layoutAll();
+})();
+</script>
+</body>
+</html>
