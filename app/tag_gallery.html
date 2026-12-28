@@ -2508,7 +2508,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-setblock>b{display:block;font-size:13px;font-weight:600;color:var(--fg);margin-bottom:9px}
 .kd-setblock .kd-setrow{padding:0;border:0}
 .kd-numval{font-size:13.5px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
-.kd-range{width:100%;height:24px;accent-color:var(--accent);cursor:pointer;display:block;margin:2px 0 0}
+.kd-range{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer;display:block;margin:2px 0 0;padding:0}
+.kd-range::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) 0,var(--accent) var(--p,0%),rgba(128,128,128,.34) var(--p,0%),rgba(128,128,128,.34) 100%)}
+.kd-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;background:var(--card);border:1.5px solid var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.kd-range:focus-visible{outline:none}
+.kd-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .kd-seg{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap}
 .kd-seg button{flex:1 1 auto;min-height:30px;min-width:86px;padding:5px 8px!important;border-radius:6px!important;background:transparent!important;color:var(--sub)!important;font-size:12px!important;white-space:nowrap}
 .kd-seg button:hover{color:var(--fg)!important;background:transparent!important}
@@ -2532,7 +2536,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 #kdSetSheet .kd-setlabel small{font-size:11px}
 #kdSetSheet .kd-setblock>b{font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:7px;letter-spacing:.2px}
 #kdSetSheet .kd-numval{font-size:13px}
-#kdSetSheet .kd-range{height:22px;margin-top:0}
+#kdSetSheet .kd-range{height:20px;margin-top:0}
+#kdSetSheet .kd-lastrow{border-bottom:0}
 #kdSetSheet .kd-seg{background:transparent;border:0;border-radius:0;padding:0;gap:6px;flex-wrap:nowrap}
 #kdSetSheet .kd-seg button{flex:1 1 0;min-width:0;min-height:28px;padding:4px 4px!important;border:1px solid var(--border)!important;border-radius:999px!important;background:transparent!important;color:var(--sub)!important;font-size:11.5px!important;line-height:1.2}
 #kdSetSheet .kd-seg button:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
@@ -3683,7 +3688,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="kd-setblock"><b>滑动方向</b><div class="kd-seg" id="kdDirSeg"><button type="button" data-dir="left-del">左滑移除 · 右滑保留</button><button type="button" data-dir="left-keep">左滑保留 · 右滑移除</button></div></div>
     <div class="kd-setblock"><b>展示顺序</b><div class="kd-seg" id="kdOrderSeg"><button type="button" data-order="new">最新优先</button><button type="button" data-order="old">最早优先</button><button type="button" data-order="random">随机</button><button type="button" data-order="large">大文件优先</button></div></div>
     <div class="kd-setrow"><div class="kd-setlabel"><b>自动播放视频</b><small>切到视频时自动开始播放</small></div><label class="kd-switch"><input type="checkbox" id="kdAutoVideo"><i></i></label></div>
-    <div class="kd-setrow"><div class="kd-setlabel"><b>视频声音</b><small>关闭时视频默认静音</small></div><label class="kd-switch"><input type="checkbox" id="kdVideoSound"><i></i></label></div>
+    <div class="kd-setrow kd-lastrow"><div class="kd-setlabel"><b>视频声音</b><small>关闭时视频默认静音</small></div><label class="kd-switch"><input type="checkbox" id="kdVideoSound"><i></i></label></div>
     <div class="kd-setfoot">
      <button type="button" class="kd-exitbtn" id="kdExitBtn">退出整理</button>
      <button type="button" class="kd-setdone" id="kdSetDone">完成</button>
@@ -17752,13 +17757,13 @@ function kdSyncActionOrder(){
 }
 function kdSyncRoundPopUI(){
  const r=kdEl('kdRoundPopRange'),v=kdEl('kdRoundPopVal'),t=kdEl('kdRoundPopTip');
- if(r)r.value=KD.cfg.round;if(v)v.textContent=KD.cfg.round;
+ if(r){r.value=KD.cfg.round;syncRangeFill(r)}if(v)v.textContent=KD.cfg.round;
  if(t)t.textContent=KD.pos>0?'本轮已开始，改动从下一轮生效':'一轮整理多少张（5–300）';
 }
 function kdCloseRoundPop(){const p=kdEl('kdRoundPop');if(p)p.classList.remove('show')}
 function kdSyncSettingsUI(){
  kdSyncActionOrder();
- const r=kdEl('kdRoundRange');if(r)r.value=KD.cfg.round;
+ const r=kdEl('kdRoundRange');if(r){r.value=KD.cfg.round;syncRangeFill(r)}
  const rv=kdEl('kdRoundVal');if(rv)rv.textContent=KD.cfg.round;
  kdSyncRoundPopUI();
  document.querySelectorAll('#kdDirSeg button').forEach(b=>b.classList.toggle('on',b.dataset.dir===KD.cfg.dir));
@@ -19087,7 +19092,8 @@ function kdBindEvents(){
   KD.cfg.round=+e.target.value;
   kdEl('kdRoundVal').textContent=KD.cfg.round;
   kdSyncRoundPopUI();
-  const sr=kdEl('kdRoundRange');if(sr)sr.value=KD.cfg.round;
+  const sr=kdEl('kdRoundRange');if(sr){sr.value=KD.cfg.round;syncRangeFill(sr)}
+  syncRangeFill(e.target);
   kdSaveCfg();
  });
  kdEl('kdRoundPopRange').addEventListener('change',()=>{
@@ -19149,6 +19155,7 @@ function kdBindEvents(){
  kdEl('kdRoundRange').addEventListener('input',e=>{
   KD.cfg.round=+e.target.value;
   kdEl('kdRoundVal').textContent=KD.cfg.round;
+  syncRangeFill(e.target);
   kdSyncRoundPopUI();
   kdSaveCfg();
  });
