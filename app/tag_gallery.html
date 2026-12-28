@@ -17255,7 +17255,7 @@ setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 /* ==================== 卡待删式整理模式 ==================== */
 const KD_CFG_KEY='photowall.kdReview.v1';
 const KD_CFG_DEFAULT={round:20,dir:'left-del',order:'new',autoVideo:true,videoSound:false,type:'photo'};
-const KD_TYPES=[['all','全部'],['photo','照片'],['video','视频'],['screenrec','录屏'],['screenshot','截屏'],['selfie','自拍'],['live','实况']];
+const KD_TYPES=[['all','全部'],['photo','照片'],['video','视频'],['screenrec','录屏'],['screenshot','截屏'],['selfie','自拍'],['live','实况'],['network','网络素材']];
 const KD={
  open:false,kind:'photo',cfg:Object.assign({},KD_CFG_DEFAULT),
  baseIds:[],dataMap:new Map(),roundIds:[],pos:0,seen:new Set(),
@@ -17315,15 +17315,22 @@ function kdIsScreenRec(x){
 function kdIsSelfie(x){
  return !isVideo(x)&&/front\s+(true)?depth\s*camera|front\s*camera/i.test(String(x.lens||''));
 }
+function kdIsNet(x){
+ const rel=String((x&&x.rel)||''),cat=String((x&&x.cat)||'');
+ return rel==='03_网络素材'||rel.startsWith('03_网络素材/')||cat.startsWith('03_网络素材');
+}
 function kdKindMatch(x,kind){
  if(kind==='all')return true;
+ if(kind==='network')return kdIsNet(x);
+ /* 网络素材单列，不再混进照片/截屏/实况等本地图库类型 */
+ if(kdIsNet(x))return false;
  if(kind==='photo')return !isVideo(x);
  if(kind==='video')return isVideo(x);
  if(kind==='screenrec')return isVideo(x)&&kdIsScreenRec(x);
  if(kind==='live')return !isVideo(x)&&!!x.liveId;
  if(kind==='screenshot')return kdIsScreenshot(x);
  if(kind==='selfie')return kdIsSelfie(x);
- return true;
+ return false;
 }
 function kdIsHidden(x){
  let h='';
