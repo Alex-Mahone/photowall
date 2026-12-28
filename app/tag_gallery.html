@@ -2486,6 +2486,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-mask{position:absolute;inset:0;z-index:45;background:rgba(0,0,0,.32);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:24px}
 .kd-mask.show{display:flex}
 .kd-sheet{width:min(400px,calc(100vw - 32px));max-height:min(90vh,860px);background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;padding:0 16px 14px;display:flex;flex-direction:column;overflow:auto;box-shadow:var(--shadow);animation:kdSheetIn .16s ease-out;cursor:default;overscroll-behavior:contain}
+/* 照片详情：直边方窗并收窄，不再沿用其他整理弹层的圆角宽面板 */
+#kdInfoSheet{width:min(340px,calc(100vw - 32px));border-radius:0}
 @keyframes kdSheetIn{from{transform:translateY(10px) scale(.985);opacity:0}to{transform:none;opacity:1}}
 .kd-sheet-handle{display:none}
 .kd-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0 12px;margin-bottom:2px;border-bottom:1px solid var(--border);flex:none}
