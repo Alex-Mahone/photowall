@@ -1511,6 +1511,17 @@ html.devmode #devPanel{display:flex}
   font-size:11px;padding:2px 6px;cursor:pointer}
 .dv-reset:hover{color:var(--fg);border-color:var(--sub)}
 .dv-tip{font-size:10px;color:var(--sub);line-height:1.5;margin-top:1px}
+/* 整理模式：下一张图片由模糊变清晰的动画曲线编辑盒 */
+.kd-curve-box{display:none;padding:7px 7px 6px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.kd-curve-box.show{display:block}
+.kd-curve-svg{display:block;width:100%;height:auto;touch-action:none;user-select:none}
+.kd-curve-grid{fill:none;stroke:var(--border);stroke-width:1}
+.kd-curve-arm{fill:none;stroke:var(--sub);stroke-width:1;stroke-dasharray:3 3;opacity:.7}
+.kd-curve-path{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.dv-row.kd-curve-row .dv-k{flex-basis:92px}
+.kd-curve-pt{fill:var(--card);stroke:var(--accent);stroke-width:2;cursor:grab}
+.kd-curve-pt:hover,.kd-curve-pt:active{fill:var(--accent-soft);cursor:grabbing}
+.kd-curve-svg text{font-size:9px;fill:var(--sub);font-family:inherit}
 /* 主题色预设：小圆点，选中的那圈是主题色描边（用 --accent，所以换色后自己也会跟着变）。
    6 个点排一行：面板 238 宽、dv-k 82，右侧剩 128，6×16 + 5×5 = 121 刚好放得下 */
 .dv-swrow{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
@@ -3434,6 +3445,25 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="dv-row"><span class="dv-k">移除色 <b id="devKdDelHex">默认红</b></span><button type="button" class="dv-reset" id="devKdDelReset">默认</button><input type="color" id="devKdDel" value="#c42b1c"></div>
     <div class="dv-row"><span class="dv-k">保留色 <b id="devKdKeepHex">默认绿</b></span><button type="button" class="dv-reset" id="devKdKeepReset">默认</button><input type="color" id="devKdKeep" value="#0f7b0f"></div>
     <div class="dv-tip">拖动反馈可选图片左右上角的「移除 / 保留」角标，或屏幕边缘随拖动亮起的红 / 绿荧光。颜色作用于按钮、角标和边缘荧光；默认移除红、保留绿，随深浅主题自动适配。</div>
+    <div class="dv-row kd-curve-row"><span class="dv-k">清晰曲线 <b id="devKdCurveVal">缓入</b></span><div class="segmented" id="devKdCurveSeg" style="flex:1"><button type="button" data-kc="linear">线性</button><button type="button" data-kc="easeout">缓出</button><button type="button" data-kc="easein">缓入</button><button type="button" data-kc="s">S型</button></div></div>
+    <div class="dv-row"><span class="dv-k">自定义曲线</span><button type="button" class="dv-reset" id="devKdCurveEdit" style="flex:0 0 auto">调整…</button></div>
+    <div class="kd-curve-box" id="devKdCurveBox">
+      <svg class="kd-curve-svg" id="devKdCurveSvg" viewBox="0 0 210 140" aria-label="清晰过渡动画曲线编辑器">
+        <rect class="kd-curve-grid" x="16" y="10" width="178" height="108" rx="4"></rect>
+        <line class="kd-curve-grid" x1="16" y1="64" x2="194" y2="64" opacity=".5"></line>
+        <line class="kd-curve-grid" x1="105" y1="10" x2="105" y2="118" opacity=".5"></line>
+        <line class="kd-curve-arm" id="devKdCurveArm1" x1="16" y1="118" x2="16" y2="118"></line>
+        <line class="kd-curve-arm" id="devKdCurveArm2" x1="194" y1="10" x2="194" y2="10"></line>
+        <path class="kd-curve-path" id="devKdCurvePath" d=""></path>
+        <circle class="kd-curve-pt" id="devKdCurveP1" cx="16" cy="118" r="6.5"></circle>
+        <circle class="kd-curve-pt" id="devKdCurveP2" cx="194" cy="10" r="6.5"></circle>
+        <text x="16" y="134">拖动进度 →</text>
+        <text x="194" y="134" text-anchor="end">↑ 清晰程度</text>
+      </svg>
+      <div class="dv-tip" id="devKdCurveCode"></div>
+      <div class="dv-tip">拖动两个圆点调曲线；曲线越靠下，下一张图片保持模糊的时间越久。默认「缓入」比等速更慢显现。</div>
+    </div>
+    <div class="dv-tip">清晰曲线控制整理模式拖动时下一张图片由模糊变清晰的进度；释放卡片时的回弹仍按原节奏。</div>
 
     <div class="dv-sec">交互</div>
     <div class="dv-row"><span class="dv-k">按下位移 <b id="devPressYVal">1px</b></span><label class="switch"><input type="checkbox" id="devPressY"><span class="slider"></span></label></div>
@@ -4405,7 +4435,7 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
- devMode:false,accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
+ devMode:false,accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdRevealBezier:[0.42,0,1,1],selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
@@ -4414,13 +4444,19 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},infoRows:{}};
+/* 整理模式：下一张图片由模糊变清晰的进度曲线（cubic-bezier，横轴拖动进度、纵轴清晰程度）。
+   默认 ease-in，比原先 smoothstep 更晚开始变清晰，避免一拖就清得很快。 */
+const KD_CURVE_PRESETS={linear:[0,0,1,1],easeout:[0,0,0.58,1],easein:[0.42,0,1,1],s:[0.42,0,0.58,1]};
+const KD_CURVE_LABELS={linear:'线性',easeout:'缓出',easein:'缓入',s:'S型'};
+const KD_CURVE_DEFAULT=KD_CURVE_PRESETS.easein;
+const KD_CURVE_G={l:16,t:10,r:194,b:118,w:178,h:108,vw:210,vh:140};
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -4871,6 +4907,7 @@ function applySettings(){
  if(hexOK(kpc))rs.setProperty('--kd-keep',kpc);else rs.removeProperty('--kd-keep');
  /* 整理模式拖动反馈：角标（左右上角文字）/ 边缘荧光（屏幕左右边缘红绿光） */
  kdApplyDragFx();
+ kdSyncCurveUI();
  /* 窗口圆角：交给桌面外壳的 DWM；Windows 11 原生只有 0 / 4 / 8px 三档，
     任意像素会破坏原生标题栏/阴影，所以这里收敛到最近档位 */
  const wrIn=+settings.winR; const wr=wrIn<=0?0:(wrIn<=6?4:8);
@@ -11929,6 +11966,52 @@ $('devKdFbSeg').onclick=e=>{
  if(settings.kdDragFb===v)return;
  settings.kdDragFb=v;saveSettings();applySettings();
 };
+/* 整理模式：下一张图片清晰化曲线（预设四档 + 可拖控制点的自定义 cubic-bezier） */
+(function(){
+ const seg=$('devKdCurveSeg');
+ if(seg)seg.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const p=KD_CURVE_PRESETS[b.dataset.kc];if(!p)return;
+  settings.kdRevealBezier=p.slice();saveSettings();applySettings();
+ };
+ const box=$('devKdCurveBox'),btn=$('devKdCurveEdit');
+ if(btn&&box)btn.onclick=()=>{
+  const open=!box.classList.contains('show');
+  box.classList.toggle('show',open);
+  btn.textContent=open?'收起':'调整…';
+  if(open)kdSyncCurveUI();
+ };
+ const svg=$('devKdCurveSvg');if(!svg)return;
+ let drag=null;
+ const applyDrag=ev=>{
+  if(!drag)return;
+  const r=svg.getBoundingClientRect(),G=KD_CURVE_G;
+  const x=((ev.clientX-r.left)/r.width)*G.vw,y=((ev.clientY-r.top)/r.height)*G.vh;
+  const vx=Math.max(0,Math.min(1,(x-G.l)/G.w));
+  const vy=Math.max(0,Math.min(1,(G.b-y)/G.h));
+  const b=kdRevealBezier().slice();
+  b[drag.which==='p1'?0:2]=vx;b[drag.which==='p1'?1:3]=vy;
+  settings.kdRevealBezier=b;
+  kdSyncCurveUI(b);
+ };
+ const endDrag=ev=>{
+  if(!drag||ev.pointerId!==drag.pid)return;
+  applyDrag(ev);drag=null;
+  saveSettings();applySettings();
+ };
+ ['devKdCurveP1','devKdCurveP2'].forEach((id,i)=>{
+  const h=$(id);if(!h)return;
+  h.addEventListener('pointerdown',ev=>{
+   ev.preventDefault();ev.stopPropagation();
+   drag={which:i===0?'p1':'p2',pid:ev.pointerId};
+   try{svg.setPointerCapture(ev.pointerId)}catch(_){}
+   applyDrag(ev);
+  });
+ });
+ svg.addEventListener('pointermove',ev=>{if(drag&&ev.pointerId===drag.pid)applyDrag(ev)});
+ svg.addEventListener('pointerup',endDrag);
+ svg.addEventListener('pointercancel',endDrag);
+})();
 /* 跟随系统主题时，操作系统切深浅会让 --bg 变，浅底两档颜色得按新底重算一次 */
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{
  if(String(settings.accent||'').trim())applySettings();
@@ -17443,6 +17526,56 @@ function kdClearEdgeGlow(){
  const l=kdEl('kdEdgeL'),r=kdEl('kdEdgeR');
  if(l)l.style.opacity='0';if(r)r.style.opacity='0';
 }
+function kdRevealBezier(){
+ const src=(settings&&Array.isArray(settings.kdRevealBezier))?settings.kdRevealBezier:KD_CURVE_DEFAULT;
+ const out=[];
+ for(let i=0;i<4;i++){
+  const n=+src[i];
+  out.push(Number.isFinite(n)?Math.max(0,Math.min(1,n)):KD_CURVE_DEFAULT[i]);
+ }
+ return out;
+}
+function kdCurvePresetName(b){
+ for(const k of Object.keys(KD_CURVE_PRESETS)){
+  const p=KD_CURVE_PRESETS[k];
+  if(p.every((v,i)=>Math.abs(v-b[i])<0.005))return k;
+ }
+ return '';
+}
+/* p（拖动进度）→ e（清晰程度）。cubic-bezier 的 x 控制点都在 [0,1]，x(t) 单调，二分反解 t 即可。 */
+function kdRevealEase(p){
+ p=Math.max(0,Math.min(1,+p||0));
+ if(p<=0||p>=1)return p;
+ const b=kdRevealBezier();
+ let lo=0,hi=1,t=p;
+ for(let i=0;i<18;i++){
+  t=(lo+hi)/2;
+  const mt=1-t;
+  const bx=3*mt*mt*t*b[0]+3*mt*t*t*b[2]+t*t*t;
+  if(bx<p)lo=t;else hi=t;
+ }
+ const mt=1-t;
+ return Math.max(0,Math.min(1,3*mt*mt*t*b[1]+3*mt*t*t*b[3]+t*t*t));
+}
+function kdSyncCurveUI(bez){
+ const b=Array.isArray(bez)?bez:kdRevealBezier();
+ const G=KD_CURVE_G,px=x=>G.l+x*G.w,py=y=>G.b-y*G.h;
+ const name=kdCurvePresetName(b);
+ const seg=kdEl('devKdCurveSeg');
+ if(seg)[...seg.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x.dataset.kc===name));
+ const val=kdEl('devKdCurveVal');if(val)val.textContent=name?KD_CURVE_LABELS[name]:'自定义';
+ const path=kdEl('devKdCurvePath');
+ if(!path)return;
+ const p0x=px(0),p0y=py(0),p1x=px(b[0]),p1y=py(b[1]),p2x=px(b[2]),p2y=py(b[3]),p3x=px(1),p3y=py(1);
+ path.setAttribute('d','M '+p0x+' '+p0y+' C '+p1x.toFixed(1)+' '+p1y.toFixed(1)+', '+p2x.toFixed(1)+' '+p2y.toFixed(1)+', '+p3x+' '+p3y);
+ const a1=kdEl('devKdCurveArm1'),a2=kdEl('devKdCurveArm2'),h1=kdEl('devKdCurveP1'),h2=kdEl('devKdCurveP2');
+ if(a1){a1.setAttribute('x1',p0x);a1.setAttribute('y1',p0y);a1.setAttribute('x2',p1x.toFixed(1));a1.setAttribute('y2',p1y.toFixed(1))}
+ if(a2){a2.setAttribute('x1',p3x);a2.setAttribute('y1',p3y);a2.setAttribute('x2',p2x.toFixed(1));a2.setAttribute('y2',p2y.toFixed(1))}
+ if(h1){h1.setAttribute('cx',p1x.toFixed(1));h1.setAttribute('cy',p1y.toFixed(1))}
+ if(h2){h2.setAttribute('cx',p2x.toFixed(1));h2.setAttribute('cy',p2y.toFixed(1))}
+ const code=kdEl('devKdCurveCode');
+ if(code)code.textContent='cubic-bezier('+b.map(v=>v.toFixed(2)).join(', ')+')';
+}
 function kdApplyDragFx(){
  const glow=!!(settings&&settings.kdDragFb==='glow');
  document.documentElement.classList.toggle('kd-fx-glow',glow);
@@ -17684,7 +17817,7 @@ function kdResetCard(cls){
 function kdSetBackReveal(p,instant){
  const back=kdEl('kdCardBack');if(!back)return;
  p=Math.max(0,Math.min(1,+p||0));
- const e=p*p*(3-2*p);
+ const e=kdRevealEase(p);
  if(instant)back.style.transition='none';
  back.style.filter='blur('+((1-e)*10).toFixed(2)+'px) brightness('+(0.82+0.18*e).toFixed(3)+')';
  back.style.opacity=(0.58+0.42*e).toFixed(3);
