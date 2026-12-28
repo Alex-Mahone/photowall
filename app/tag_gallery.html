@@ -2409,8 +2409,8 @@ body.kdopen{overflow:hidden}
 /* 底层占位平时不显示元数据条；翻页交接时与顶层同款显示，避免底部暗角和日期在最后换层时才闪出 */
 .kd-cardback .kd-meta{display:none}
 .kd-cardback.kd-commit .kd-meta{display:flex}
-/* 底层下一张按自己的比例装进盒子，不能 cover 成当前这张的形状（否则方图会被拉成长方图） */
-.kd-cardback img{width:100%;height:100%;object-fit:contain;display:block;border-radius:0;background:transparent}
+/* 底层下一张的盒子按自己的比例设置，图片 cover 铺满盒子；盒子已按自身比例适配，不会把方图拉成长方形，也不会露白缝 */
+.kd-cardback img{width:100%;height:100%;object-fit:cover;display:block;border-radius:0;background:transparent}
 .kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent;z-index:2;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12);border:0;touch-action:none;cursor:grab;will-change:transform;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
 .kd-card.dragging{transition:none;cursor:grabbing}
 /* 新照片未解码完成前连卡片一起隐藏：不让阴影先于图片出现，也不让旧图残留成无阴影状态。
@@ -2418,7 +2418,8 @@ body.kdopen{overflow:hidden}
 .kd-card.kd-imgwait{visibility:hidden;pointer-events:none}
 /* 等待当前照片时先收起底层下一张，避免当前图和阴影还没出现就先闪出下一张的模糊背景 */
 .kd-stage.kd-loading .kd-cardback{visibility:hidden}
-.kd-card>img,.kd-card>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;-webkit-user-drag:none}
+.kd-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:transparent;-webkit-user-drag:none}
+.kd-card>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:transparent;-webkit-user-drag:none}
 .kd-card>video{display:none}
 .kd-meta{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:42px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:12px;line-height:1.4;display:flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-card.video .kd-meta{display:none}
@@ -17283,7 +17284,7 @@ const KD={
  baseIds:[],dataMap:new Map(),roundIds:[],pos:0,seen:new Set(),
  decisions:new Map(),willDelete:new Map(),deletePool:new Map(),kept:new Map(),history:[],
  busy:false,summary:false,empty:false,tmpOpen:false,dragging:null,dragMoved:false,suppressClick:false,
- seq:0,vidSeq:0,animTimer:null,delBusy:false,favBusy:false,favAid:0,exif:new Map(),infoId:'',
+ seq:0,curNat:null,backFit:null,vidSeq:0,animTimer:null,delBusy:false,favBusy:false,favAid:0,exif:new Map(),infoId:'',
  confirmOpen:false,confirmResolve:null,geoTok:0,filterKey:'',filterSnap:null,filterPendingKey:null,hadOpenFilter:false,
  tool:'',toolId:'',toolSeq:0,toolBusy:false,tagMore:false,albumClosed:new Set()
 };
@@ -18029,13 +18030,13 @@ function kdSizeBackBox(back,z){
  back.style.left='50%';back.style.top='50%';
  back.style.marginLeft=(-z.w/2)+'px';back.style.marginTop=(-z.h/2)+'px';
 }
-function kdFitBox(x,isVid){
+function kdFitBoxDims(dw,dh,isVid){
  const deck=kdEl('kdDeck'),stage=kdEl('kdStage');if(!deck||!stage)return null;
  const sw=stage.clientWidth,sh=stage.clientHeight;if(!sw||!sh)return null;
  const cs=getComputedStyle(stage);
  const cw=Math.max(0,sw-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0));
  const ch=Math.max(0,sh-(parseFloat(cs.paddingTop)||0)-(parseFloat(cs.paddingBottom)||0));
- const d=kdDims(x),ar=(d[0]>0&&d[1]>0)?d[0]/d[1]:0.8;
+ const ar=(dw>0&&dh>0)?dw/dh:0.8;
  const videoSpace=isVid?96:0;
  const sideExtra=sw<760?0:48;
  const availW=Math.max(120,cw-sideExtra),availH=Math.max(120,ch-videoSpace);
@@ -18044,25 +18045,41 @@ function kdFitBox(x,isVid){
  if(w>availW){w=availW;h=w/ar}
  return {w:Math.round(w),h:Math.round(h)};
 }
+function kdFitBox(x,isVid){
+ const d=kdDims(x);
+ return kdFitBoxDims(d[0],d[1],isVid);
+}
 /* 底层「下一张」按它自己的宽高比和最终展示尺寸来摆（居中于舞台），
    拖开当前卡片时看到的形状/大小就与翻到它后完全一致；方图不会再被当前卡片的长方形盒子拉宽 */
 function kdFitBack(){
  const back=kdEl('kdCardBack');if(!back)return;
  const id=KD.roundIds[KD.pos+1],bx=id?KD.dataMap.get(id):null;
- KD.backFit=bx?kdFitBox(bx,isVideo(bx)):null;
+ if(!bx){KD.backFit=null;return}
+ let d=kdDims(bx);
+ /* 预览图的实际像素比例才是浏览器里真正显示的宽高：RAW 等图带原图尺寸 om/oh 会与内嵌预览相差几个像素比例，
+    若只用元数据算盒子，盒子与预览图比例不一致，两侧就会露出透明白缝。优先用已加载的下一张预览图实际尺寸。 */
+ const im=back.querySelector('img');
+ if(!isVideo(bx)&&im&&im.dataset.backId===String(bx.id)&&im.naturalWidth&&im.naturalHeight){d=[im.naturalWidth,im.naturalHeight]}
+ KD.backFit=kdFitBoxDims(d[0],d[1],isVideo(bx));
  if(bx&&KD.backFit&&back.classList.contains('dragging'))kdSizeBackBox(back,KD.backFit);
 }
-function kdFitDeck(x){
+function kdFitDeckDims(dw,dh){
  const deck=kdEl('kdDeck'),stage=kdEl('kdStage');if(!deck||!stage)return;
- const z=kdFitBox(x,stage.classList.contains('video-mode'));if(!z)return;
+ const z=kdFitBoxDims(dw,dh,stage.classList.contains('video-mode'));if(!z)return;
  deck.style.width=z.w+'px';
  deck.style.height=z.h+'px';
  kdFitBack();
 }
+function kdFitDeck(x){
+ const d=kdDims(x);
+ kdFitDeckDims(d[0],d[1]);
+}
 function kdRefitCurrent(){
  if(!window.KD||!KD.open||KD.summary||KD.empty)return;
  const id=KD.roundIds[KD.pos],x=id?KD.dataMap.get(id):null;
- if(x)kdFitDeck(x);
+ if(!x)return;
+ const nat=KD.curNat;
+ if(nat&&nat.id===x.id)kdFitDeckDims(nat.w,nat.h);else kdFitDeck(x);
 }
 function kdMetaText(x){
  const bits=[];
@@ -18078,9 +18095,14 @@ function kdPrepareBackPreview(){
  kdResetBackBox(back);
  if(bx){
   back.style.display='block';
-  back.innerHTML='<img alt="" src="'+esc(thumbUrl(bx.id,560))+'">'+(isVideo(bx)?'':'<div class="kd-meta">'+esc(kdMetaText(bx))+'</div>');
+  back.innerHTML='<img alt="" data-back-id="'+esc(bx.id)+'" src="'+esc(thumbUrl(bx.id,560))+'">'+(isVideo(bx)?'':'<div class="kd-meta">'+esc(kdMetaText(bx))+'</div>');
   if(!isVideo(bx)){
    const low=back.firstChild,hi=previewUrl(bx.id),seq=KD.seq;
+   const noteDims=()=>{
+    if(KD.seq===seq&&low.parentNode===back&&low.naturalWidth&&low.naturalHeight)kdFitBack();
+   };
+   low.onload=noteDims;
+   if(low.complete&&low.naturalWidth)noteDims();
    const pre=new Image();
    pre.onload=()=>{
     if(KD.seq===seq&&pre.naturalWidth&&low.parentNode===back){
@@ -18100,6 +18122,7 @@ function kdRender(){
  const id=KD.roundIds[KD.pos];
  const x=id?KD.dataMap.get(id):null;
  if(!x){kdShowSummary();return}
+ KD.curNat=null;
  kdStopVideo();kdCloseInfo();kdCloseTool();kdHideDropMenu();
  const card=kdEl('kdCard');
  const back=kdEl('kdCardBack');
@@ -18130,6 +18153,12 @@ function kdRender(){
    if(revealed||KD.seq!==seq)return;
    const show=()=>{
     if(revealed||KD.seq!==seq)return;
+    /* 原图尺寸/方向等元数据与内嵌预览的实际像素比例可能不完全一致（尤其 RAW）：
+       显示前按已解码预览图的真实宽高重新适配卡片盒子，避免 contain 留下透明白边。 */
+    if(img.naturalWidth>0&&img.naturalHeight>0){
+     KD.curNat={id:x.id,w:img.naturalWidth,h:img.naturalHeight};
+     kdFitDeckDims(img.naturalWidth,img.naturalHeight);
+    }
     revealed=true;card.classList.remove('kd-imgwait');
     if(holdBack&&back&&back.classList.contains('kd-commit')){
      /* 顶层（照片+同款投影）已经就位，同帧把占位底层交还为模糊下一张预览，再由它预载再下一张 */
