@@ -2422,6 +2422,13 @@ body.kdopen{overflow:hidden}
 .kd-card>video{display:none}
 .kd-meta{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:42px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:12px;line-height:1.4;display:flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-card.video .kd-meta{display:none}
+.kd-card.live .kd-meta{padding-right:82px}
+.kd-livebtn{position:absolute;right:12px;bottom:12px;z-index:6;display:none;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(20,22,26,.6);color:#fff!important;font-size:11.5px!important;line-height:1;backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+.kd-card.live .kd-livebtn{display:inline-flex}
+.kd-livebtn:hover{background:rgba(20,22,26,.82)!important;color:#fff!important}
+.kd-livebtn.on{background:var(--accent)!important;border-color:var(--accent)!important}
+.kd-livebtn svg{width:12px;height:12px;fill:currentColor;display:block;flex:none}
+.kd-livebtn.on svg{display:none}
 .kd-edgeglow{position:absolute;top:0;bottom:0;width:min(30vw,360px);z-index:18;pointer-events:none;opacity:0;--kd-edge:var(--kd-del);transition:opacity .16s ease;will-change:opacity}
 .kd-edgeglow.left{left:0;background:radial-gradient(ellipse 125% 82% at 0% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
 .kd-edgeglow.right{right:0;background:radial-gradient(ellipse 125% 82% at 100% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
@@ -3613,6 +3620,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <div class="kd-stamp up" id="kdStampUp">详情</div>
       <div class="kd-heartpop" id="kdHeartPop">♥</div>
       <div class="kd-vload" id="kdVLoad">预览转换中…</div>
+      <button type="button" class="kd-livebtn" id="kdLiveBtn" aria-label="播放实况照片" title="播放实况"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span id="kdLiveTxt">实况</span></button>
      <div class="kd-vbar" id="kdVBar">
      <button type="button" id="kdVPlay" aria-label="播放或暂停">▶</button>
      <span id="kdVCur">0:00</span>
@@ -17489,7 +17497,53 @@ function kdOrderedPool(kind){
  }
  return arr.map(x=>x.id);
 }
+function kdStopLive(){
+ KD.liveSeq=(KD.liveSeq||0)+1;
+ clearTimeout(KD.liveAutoTimer);
+ KD.livePlaying=false;KD.liveLoading=false;
+ const v=kdEl('kdVideo');
+ if(v){
+  v.onloadeddata=null;v.onplaying=null;v.onended=null;v.onerror=null;
+  try{v.pause()}catch(e){}
+  v.removeAttribute('src');try{v.load()}catch(e){}
+  v.style.display='none';v.style.opacity='';
+ }
+ const img=kdEl('kdImg');if(img)img.style.opacity='';
+ const btn=kdEl('kdLiveBtn');if(btn)btn.classList.remove('on');
+ const t=kdEl('kdLiveTxt');if(t)t.textContent='实况';
+}
+async function kdToggleLive(){
+ const x=kdCur();
+ if(!x||isVideo(x)||!x.liveId)return;
+ if(KD.livePlaying||KD.liveLoading){kdStopLive();return}
+ const v=kdEl('kdVideo'),img=kdEl('kdImg'),btn=kdEl('kdLiveBtn'),txt=kdEl('kdLiveTxt');
+ if(!v||!img)return;
+ const seq=(KD.liveSeq=(KD.liveSeq||0)+1);
+ KD.liveLoading=true;
+ if(btn)btn.classList.add('on');if(txt)txt.textContent='加载中…';
+ const fail=()=>{if(seq!==KD.liveSeq)return;kdStopLive();toast('实况播放失败')};
+ v.onloadeddata=()=>{if(seq!==KD.liveSeq)return;v.style.opacity='1';img.style.opacity='0'};
+ v.onplaying=()=>{if(seq!==KD.liveSeq)return;KD.liveLoading=false;KD.livePlaying=true;v.style.opacity='1';img.style.opacity='0';if(txt)txt.textContent='停止'};
+ v.onended=()=>{if(seq===KD.liveSeq)kdStopLive()};
+ v.onerror=fail;
+ v.muted=false;v.playsInline=true;v.controls=false;
+ try{
+  let j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  for(let i=0;i<180&&KD.open&&seq===KD.liveSeq&&j&&j.status==='preparing';i++){
+   await new Promise(r=>setTimeout(r,Math.min(400,100+i*50)));
+   if(!KD.open||seq!==KD.liveSeq)return;
+   j=await (await apiFetch('/api/videostat/'+encodeURIComponent(x.liveId))).json();
+  }
+  if(!KD.open||seq!==KD.liveSeq)return;
+  if(!j||j.status!=='ready'){fail();return}
+  v.style.display='block';v.style.opacity='0';
+  v.src='/videopreview/'+encodeURIComponent(x.liveId)+'?t='+Date.now();
+  v.load();
+  try{await v.play()}catch(e){try{v.muted=true;await v.play()}catch(_){fail()}}
+ }catch(e){fail()}
+}
 function kdStopVideo(){
+ kdStopLive();
  KD.vidSeq++;
  const v=kdEl('kdVideo');
  if(v){
@@ -18004,13 +18058,13 @@ function kdRender(){
  kdStopVideo();kdCloseInfo();kdCloseTool();kdHideDropMenu();
  const card=kdEl('kdCard');
  const back=kdEl('kdCardBack');
- const vid=isVideo(x);
+ const vid=isVideo(x);const live=!!(x.liveId&&!vid);
  /* 翻页交接时底层已把当前张清晰显示并带投影（kd-commit），保留它直到新顶层解码完成：
     期间既不重置成模糊底层、也不清空重建为再下一张，旧底层清空重建会漏出底色并让阴影断档。 */
  const holdBack=!!(!vid&&back&&back.classList.contains('kd-commit'));
  /* 照片先带 kd-imgwait 隐藏整张卡片，等图片 onload + decode 后再显示：
     这样图片和阴影同一帧出现，不会先看到一块只有阴影的透明框。 */
- kdResetCard('kd-card'+(vid?' video':' kd-imgwait'),holdBack);
+ kdResetCard('kd-card'+(vid?' video':' kd-imgwait')+(live?' live':''),holdBack);
  kdSetStamps(0,0,true);
  const stage=kdEl('kdStage');stage.classList.toggle('video-mode',vid);
  kdEl('kdShell').classList.toggle('vmode',vid);
@@ -18039,6 +18093,10 @@ function kdRender(){
      kdPrepareBackPreview();
     }
     stage.classList.remove('kd-loading');
+    if(live&&settings&&settings.liveAuto){
+     clearTimeout(KD.liveAutoTimer);
+     KD.liveAutoTimer=setTimeout(()=>{if(KD.open&&KD.seq===seq&&KD.roundIds[KD.pos]===x.id&&!KD.dragging&&!KD.livePlaying&&!KD.liveLoading)kdToggleLive()},120);
+    }
    };
    if(img.decode){img.decode().then(show).catch(show)}else show();
   };
@@ -18934,7 +18992,7 @@ function kdBindEvents(){
  card.addEventListener('pointerdown',e=>{
   if(KD.busy||KD.summary||KD.empty||KD.dragging)return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
-  if(e.target&&e.target.closest&&e.target.closest('#kdVBar'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveBtn'))return;
   if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show')||kdEl('kdToolMask').classList.contains('show'))return;
   kdHideDropMenu();
   const stage=kdEl('kdStage'),deck=kdEl('kdDeck');
@@ -19029,7 +19087,7 @@ function kdBindEvents(){
  card.addEventListener('pointerup',endDrag);
  card.addEventListener('pointercancel',endDrag);
  card.addEventListener('dblclick',e=>{
-  if(e.target&&e.target.closest&&e.target.closest('#kdVBar'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveBtn'))return;
   if(KD.busy||KD.summary||KD.empty||KD.dragMoved||KD.suppressClick)return;
   const x=kdCur();if(x)kdToggleFav(x);
  });
@@ -19094,6 +19152,7 @@ function kdBindEvents(){
  kdEl('kdBtnKeep').onclick=()=>kdDecide('keep',kdActDir('keep'));
  kdEl('kdBtnFav').onclick=()=>{const x=kdCur();if(x)kdToggleFav(x)};
  kdEl('kdVPlay').onclick=()=>kdPlayToggle();
+ kdEl('kdLiveBtn').onclick=()=>kdToggleLive();
  kdEl('kdVRange').addEventListener('input',e=>{
   const v=kdEl('kdVideo');if(!v)return;
   const t=+e.target.value;
