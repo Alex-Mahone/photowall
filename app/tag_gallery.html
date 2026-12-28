@@ -6791,6 +6791,23 @@ function clearEmptyFilters(wholeLibrary){
  buildChips();syncTreeSel();renderAlbums();renderSmart();
  render();window.scrollTo(0,0);
 }
+/* 筛选栏的数据源：主界面按整库 DATA 统计；整理模式打开时缩到当前类型模式（照片/视频/网络素材…）
+   的候选内容，格式、大小、设备等下拉的选项和数量跟着模式动态变化。 */
+let FILTER_SCOPE_CACHE={src:null,kind:null,items:null};
+function filterItems(){
+ const K=window.KD;
+ if(!(K&&K.open))return DATA;
+ if(FILTER_SCOPE_CACHE.src===DATA&&FILTER_SCOPE_CACHE.kind===K.kind&&FILTER_SCOPE_CACHE.items)return FILTER_SCOPE_CACHE.items;
+ const out=[];
+ if(typeof kdBaseOk==='function'&&typeof kdKindMatch==='function'){
+  for(const x of DATA){if(kdBaseOk(x)&&kdKindMatch(x,K.kind))out.push(x)}
+ }else{
+  for(const x of DATA)out.push(x);
+ }
+ FILTER_SCOPE_CACHE={src:DATA,kind:K.kind,items:out};
+ return out;
+}
+function filterTotal(){return filterItems().length}
 function buildExts(){MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;buildMulti('fExt');buildMulti('fSize')}
 /* 大小 / 格式改成多选（和设备下拉同一套）：隐藏的 select(multiple) 只存值，
    弹层自绘成「名字 + 张数」两列，点一项切换选中、弹层不关，攒几档一起筛。
@@ -6800,11 +6817,13 @@ const SIZE_DEFS=[['sm','<1MB',x=>x.mb<1],['md','1–5MB',x=>x.mb>=1&&x.mb<=5],
 const MULTI_ROWS={},MULTI_SEL={fSize:new Set(),fExt:new Set()};
 function multiRows(id){
  if(MULTI_ROWS[id])return MULTI_ROWS[id];
+ const items=filterItems(),inKD=!!(window.KD&&window.KD.open);
  let rows;
  if(id==='fSize'){
-  rows=SIZE_DEFS.map(([v,label,ok])=>({v,label,n:DATA.filter(ok).length}));
+  rows=SIZE_DEFS.map(([v,label,ok])=>({v,label,n:items.filter(ok).length}));
+  if(inKD)rows=rows.filter(r=>r.n>0);
  }else{
-  const c={};DATA.forEach(x=>{const e=x.ext||'';if(e)c[e]=(c[e]||0)+1});
+  const c={};items.forEach(x=>{const e=x.ext||'';if(e)c[e]=(c[e]||0)+1});
   rows=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b)).map(e=>({v:e,label:e,n:c[e]}));
  }
  MULTI_ROWS[id]=rows;return rows;
@@ -6847,7 +6866,7 @@ function renderMultiPop(id){
   };
   return b;
  };
- pop.appendChild(mk('','全部',DATA.length));
+ pop.appendChild(mk('','全部',filterTotal()));
  multiRows(id).forEach(r=>pop.appendChild(mk(r.v,r.label,r.n)));
 }
 /* 设备筛选：机型来自 EXIF（后端后台扫一遍存 devices.json，/api/files 带 cam 字段）。
@@ -6856,7 +6875,7 @@ function renderMultiPop(id){
 let DEV_SEL=new Set();     /* 当前选中的机型；passFilter 每次都要读，别在热路径里反复解析 select */
 function devList(){
  const cnt={};let none=0;
- DATA.forEach(x=>{const c=String(x.cam||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
+ filterItems().forEach(x=>{const c=String(x.cam||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
  const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(c=>({cam:c,n:cnt[c]}));
  if(none)list.push({cam:'__none__',n:none});
  return list;
@@ -6903,14 +6922,14 @@ function renderDevPop(){
   };
   return b;
  };
- pop.appendChild(mk('','全部',DATA.length));
+ pop.appendChild(mk('','全部',filterTotal()));
  list.forEach(d=>pop.appendChild(mk(d.cam,devLabel(d.cam),d.n)));
 }
 /* 地点筛选：后端后台扫描每张图的 GPS 并逆地理成中文地点（area），这里按省市区多选。 */
 let LOC_SEL=new Set(),LOC_SCANNING=false;
 function locList(){
  const cnt={};let none=0;
- DATA.forEach(x=>{const c=String(x.place||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
+ filterItems().forEach(x=>{const c=String(x.place||'').trim();if(c)cnt[c]=(cnt[c]||0)+1;else none++});
  const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh')).map(c=>({place:c,n:cnt[c]}));
  if(none)list.push({place:'__none__',n:none});
  return list;
@@ -6962,7 +6981,7 @@ function renderLocPop(){
   };
   return b;
  };
- pop.appendChild(mk('','全部',DATA.length));
+ pop.appendChild(mk('','全部',filterTotal()));
  list.forEach(d=>pop.appendChild(mk(d.place,locLabel(d.place),d.n)));
 }
 /* 视频目录专用「时长」筛选：只在 02_拍摄视频 / 04_其他视频 下显示，多选。 */
@@ -7001,9 +7020,15 @@ function syncDurLabel(){
  }
 }
 function durCounts(){
+ const cnt={};let total=0;DUR_BUCKETS.forEach(b=>cnt[b[0]]=0);
+ if(window.KD&&window.KD.open){
+  filterItems().forEach(x=>{
+   if(!isVideo(x))return;
+   const b=durBucketOf(x.dur);if(cnt[b]!==undefined){cnt[b]++;total++}
+  });
+  return {cnt,total};
+ }
  const q=$('q')?$('q').value.toLowerCase():'';
- const cnt={};let total=0;
- DUR_BUCKETS.forEach(b=>cnt[b[0]]=0);
  DATA.forEach(x=>{
   if(!isVideo(x))return;
   if(!wallMatch(x,q,false,{skipDur:true}))return;
@@ -7033,7 +7058,11 @@ function renderDurPop(){
   return b;
  };
  pop.appendChild(mk('','全部',total));
- DUR_BUCKETS.forEach(([v,label])=>pop.appendChild(mk(v,label,cnt[v]||0)));
+ DUR_BUCKETS.forEach(([v,label])=>{
+  const n=cnt[v]||0;
+  if(window.KD&&window.KD.open&&!n&&!sel.has(v))return;
+  pop.appendChild(mk(v,label,n));
+ });
 }
 let locPollTimer=null,locPollDone=false;
 async function pollLocations(){
@@ -7252,7 +7281,7 @@ function setTagMode(m){
 }
 function tagList(){
  const cnt={};let none=0,edited=0;
- DATA.forEach(x=>{
+ filterItems().forEach(x=>{
   if(hasEditedTag(x))edited++;
   const t=visibleTags(x);
   if(t.length)t.forEach(v=>cnt[v]=(cnt[v]||0)+1);else none++;
@@ -7316,7 +7345,7 @@ function renderTagPop(){
   };
   return b;
  };
- wrap.appendChild(mk('','全部',DATA.length,true));
+ wrap.appendChild(mk('','全部',filterTotal(),true));
  tagList().forEach(r=>wrap.appendChild(mk(r.v,r.label,r.n,false,r.special?'edited-opt':'')));
 }
 /* 日期筛选：优先 EXIF 拍摄日（和对照片分组/排序同一口径），没有拍摄日的截图/下载图
@@ -7335,6 +7364,17 @@ function dateParts(x){
 function dateActive(){return !!DATE_SEL.y}
 function dateIndex(){
  const years=new Map();let none=0;
+ if(window.KD&&window.KD.open){
+  filterItems().forEach(x=>{
+   if(!passFilter(x,{skipDate:true}))return;
+   const p=dateParts(x);
+   if(!p){none++;return}
+   let e=years.get(p.y);
+   if(!e){e={n:0,months:new Map()};years.set(p.y,e)}
+   e.n++;e.months.set(p.m,(e.months.get(p.m)||0)+1);
+  });
+  return {years,none};
+ }
  /* 日期项的张数按「其它筛选条件生效、但不含日期本身」来算，跟总张数同一口径；
     否则选了机型/标签/格式后总数变了，年份和月份的计数还是全库的。 */
  const q=(document.getElementById('q')&&document.getElementById('q').value||'').toLowerCase();
@@ -7380,7 +7420,7 @@ function renderDatePop(){
   b.onclick=e=>{e.stopPropagation();pick();renderDatePop();renderMonPop();syncDateLabel();render()};
   wrap.appendChild(b);
  };
- mk('全部',DATA.length,!DATE_SEL.y,()=>{DATE_SEL={y:0,m:0}});
+ mk('全部',filterTotal(),!DATE_SEL.y,()=>{DATE_SEL={y:0,m:0}});
  [...idx.years.keys()].sort((a,b)=>b-a).forEach(y=>{
   const e=idx.years.get(y);
   mk(String(y),e.n,DATE_SEL.y===y,()=>{DATE_SEL.y=y;DATE_SEL.m=0},y+' 年');   /* 换年一律回到整年 */
@@ -8700,6 +8740,13 @@ const RATE_LABEL={0:'未评分',1:'1★',2:'2★',3:'3★',4:'4★',5:'5★'};
    用户会以为筛选算错了。 */
 function rateCounts(){
  const c=[0,0,0,0,0,0];
+ if(window.KD&&window.KD.open){
+  filterItems().forEach(x=>{
+   if(!passFilter(x,{skipRate:true}))return;
+   const r=Math.max(0,Math.min(5,Math.round(+x.rating||0)));c[r]++;
+  });
+  return c;
+ }
  const q=$('q').value.toLowerCase();
  DATA.forEach(x=>{
   if(folderFilter&&x.rel!==folderFilter&&!String(x.rel||'').startsWith(folderFilter+'/'))return;
@@ -17426,6 +17473,41 @@ function kdShowFilterBar(show){
     照片 object-fit:contain 后左右露出底层模糊图的透明边 */
  kdRefitCurrent();
 }
+/* 按当前数据范围（整理模式=当前类型模式；主界面=整库）重建筛选栏所有动态下拉。
+   切换类型时同时把新模式里不存在的已选项收掉，避免选着一个看不到的旧条件把候选池筛空。 */
+function refreshFilterOptions(){
+ const inKD=!!(window.KD&&window.KD.open);
+ const items=filterItems();
+ if(inKD&&$('fKind')){
+  const fk=$('fKind'),v=fk.value;
+  if(v){
+   const ok=items.some(x=>v==='photo'?!isVideo(x):v==='video'?isVideo(x):v==='live'?(!!x.liveId&&!isVideo(x)):true);
+   if(!ok){fk.value='';buildSelPop('fKind')}
+  }
+ }
+ MULTI_ROWS.fSize=null;MULTI_ROWS.fExt=null;
+ buildExts();buildDevs();buildLocs();buildTags();
+ const hasVid=items.some(x=>isVideo(x));
+ const durItem=$('fDurItem'),ds=$('fDur');
+ if(durItem)durItem.style.display=(inKD?hasVid:inVideoDirScope())?'':'none';
+ if(ds){
+  if(!durItem||durItem.style.display==='none'){[...ds.options].forEach(o=>{o.selected=false})}
+  else if(inKD){
+   const vis=new Set();
+   items.forEach(x=>{if(isVideo(x))vis.add(durBucketOf(x.dur))});
+   [...ds.options].forEach(o=>{if(o.selected&&!vis.has(o.value))o.selected=false});
+  }
+ }
+ renderDurPop();syncDurLabel();
+ if(inKD&&DATE_SEL.y){
+  const e=dateIndex().years.get(DATE_SEL.y);
+  if(!e)DATE_SEL={y:0,m:0};
+  else if(DATE_SEL.m&&!e.months.has(DATE_SEL.m))DATE_SEL.m=0;
+ }
+ renderDatePop();renderMonPop();syncDateLabel();
+ renderRatePop();
+ syncFilterState();
+}
 function kdAttachFilterBar(){
  const bar=kdEl('kdFilterBar'),fl=$('filters');if(!bar||!fl)return;
  KD.hadOpenFilter=fl.classList.contains('show');
@@ -17445,6 +17527,7 @@ function kdDetachFilterBar(){
  }
  if(bar)bar.classList.remove('show');
  KD.hadOpenFilter=false;
+ refreshFilterOptions();
  if(typeof syncFilterState==='function')syncFilterState();
  if(typeof measureLayout==='function')measureLayout();
 }
@@ -19039,6 +19122,8 @@ async function openKdReview(){
  }
  KD.kind=kind;kdSaveCfg();
  kdAttachFilterBar();
+ refreshFilterOptions();
+ KD.filterKey=kdFilterKey();KD.filterSnap=kdFilterSnap();KD.filterPendingKey=null;
  kdSyncSettingsUI();kdBuildTypePop();
  const r=kdEl('kdReview');r.classList.add('show');r.setAttribute('aria-hidden','false');
  document.body.classList.add('kdopen');
@@ -19121,12 +19206,18 @@ function kdPlayToggle(){
 function kdChooseType(k){
  kdCloseTypePop();
  if(k===KD.kind||KD.busy)return;
+ const apply=()=>{
+  KD.kind=k;kdSaveCfg();
+  refreshFilterOptions();
+  KD.filterKey=kdFilterKey();KD.filterSnap=kdFilterSnap();KD.filterPendingKey=null;
+  kdStartRound();
+ };
  if(KD.decisions.size){
   kdConfirmAsk('切换类型','本轮已选择的内容会取消，不会删除任何照片。','切换','取消',false).then(ok=>{
    if(!ok)return;
-   kdDiscardCurrent();KD.kind=k;kdSaveCfg();kdStartRound();
+   kdDiscardCurrent();apply();
   });
- }else{KD.kind=k;kdSaveCfg();kdStartRound()}
+ }else apply();
 }
 function kdSetOrder(order){
  if(KD.cfg.order===order)return;
