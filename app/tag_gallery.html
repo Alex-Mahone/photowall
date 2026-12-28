@@ -3454,11 +3454,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
         <path class="kd-curve-path" id="devKdCurvePath" d=""></path>
         <circle class="kd-curve-pt" id="devKdCurveP1" cx="16" cy="118" r="6.5"></circle>
         <circle class="kd-curve-pt" id="devKdCurveP2" cx="194" cy="10" r="6.5"></circle>
-        <text x="16" y="134">拖动进度 →</text>
+        <text x="16" y="134">露出比例 →</text>
         <text x="194" y="134" text-anchor="end">↑ 清晰程度</text>
       </svg>
       <div class="dv-tip" id="devKdCurveCode"></div>
-      <div class="dv-tip">拖动两个圆点调曲线；曲线越靠下，下一张图片保持模糊的时间越久。默认「缓入」比等速更慢显现。</div>
+      <div class="dv-tip">拖动两个圆点调曲线；曲线越靠下，下一张图片保持模糊的时间越久。横轴是下一张照片实际露出的比例：只露出 30% 时仍保留模糊，整张露出才完全清晰。默认「缓入」比等速更慢显现。</div>
     </div>
     <div class="dv-tip">清晰曲线控制整理模式拖动时下一张图片由模糊变清晰的进度；释放卡片时的回弹仍按原节奏。</div>
 
@@ -17814,6 +17814,21 @@ function kdResetCard(cls){
  void card.offsetWidth;
  card.style.transition='';
 }
+/* 底层「下一张」实际露出的比例（0=完全遮住，1=整张露出）。
+   前面卡片和底层图都居中：前面卡片比底层图大时，先移过两侧多出的边才开始露出来。
+   清晰曲线按“实际露出比例”走，不再按拖动距离提前跑满：只露出 30% 时仍然保持模糊。 */
+function kdBackExposedProgress(dx,dy){
+ const back=kdEl('kdCardBack'),card=kdEl('kdCard');
+ if(!back||!card||!back.offsetWidth||!back.offsetHeight)return 0;
+ const cw=card.offsetWidth||1,ch=card.offsetHeight||1,bw=back.offsetWidth||1,bh=back.offsetHeight||1;
+ const ax=Math.abs(dx||0),ay=Math.abs(dy||0);
+ if(ax>=ay){
+  const shown=Math.max(0,ax-Math.max(0,(cw-bw)/2));
+  return Math.max(0,Math.min(1,shown/bw));
+ }
+ const shown=Math.max(0,ay-Math.max(0,(ch-bh)/2));
+ return Math.max(0,Math.min(1,shown/bh));
+}
 function kdSetBackReveal(p,instant){
  const back=kdEl('kdCardBack');if(!back)return;
  p=Math.max(0,Math.min(1,+p||0));
@@ -18832,7 +18847,7 @@ function kdBindEvents(){
    const th=Math.max(60,w*0.22);
    const p=Math.min(1,Math.abs(d.dx)/th);
    const glowP=Math.min(1,Math.abs(d.dx)/Math.max(64,w*0.24));
-   kdSetBackReveal(glowP);
+   kdSetBackReveal(kdBackExposedProgress(d.dx,0));
    if(d.dx<0){kdSetStamps(p,0,false);kdSetEdgeGlow('left',glowP)}
    else if(d.dx>0){kdSetStamps(0,p,false);kdSetEdgeGlow('right',glowP)}
    else{kdSetStamps(0,0,false);kdClearEdgeGlow()}
@@ -18841,13 +18856,13 @@ function kdBindEvents(){
    card.style.transform='translate('+(d.dx*0.22)+'px,'+d.dy+'px) scale('+(1-Math.min(.03,Math.abs(d.dy)/3000))+')';
    kdSetStamps(0,0,false);
    kdClearEdgeGlow();
-   kdSetBackReveal(Math.abs(d.dy)/64);
+   kdSetBackReveal(kdBackExposedProgress(0,d.dy));
    kdEl('kdStampUp').style.opacity=Math.min(1,Math.abs(d.dy)/80);
   }else if(d.mode==='vnav'){
    card.style.transform='translateY('+d.dy+'px)';
    kdSetStamps(0,0,false);
    kdClearEdgeGlow();
-   kdSetBackReveal(Math.abs(d.dy)/64);
+   kdSetBackReveal(kdBackExposedProgress(0,d.dy));
    kdEl('kdStampUp').style.opacity=0;
   }else if(d.mode==='down'){
    card.style.transform='translate('+(d.dx*0.18)+'px,'+d.dy+'px) scale('+(1-Math.min(.04,Math.max(0,d.dy)/2400))+')';
