@@ -2449,23 +2449,17 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-card.kd-fly-left{transform:translateX(-110vw) translateY(18px) rotate(-13deg)!important;opacity:0!important;transition:transform .21s cubic-bezier(.2,.75,.3,1),opacity .21s ease!important}
 .kd-card.kd-fly-right{transform:translateX(110vw) translateY(18px) rotate(13deg)!important;opacity:0!important;transition:transform .21s cubic-bezier(.2,.75,.3,1),opacity .21s ease!important}
 .kd-card.kd-fly-up{transform:translateY(-110vh)!important;opacity:0!important;transition:transform .21s cubic-bezier(.2,.75,.3,1),opacity .21s ease!important}
-.kd-vactions{position:absolute;right:28px;bottom:72px;z-index:7;display:none;flex-direction:column;align-items:center;gap:16px}
-.kd-stage.video-mode .kd-vactions{display:flex}
-.kd-vbtn{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px!important;line-height:1.2;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.kd-vbtn span{color:#fff!important;background:rgba(20,22,26,.62);padding:1px 7px;border-radius:999px;backdrop-filter:blur(4px);white-space:nowrap}
-.kd-vbtn i{width:44px;height:44px;border-radius:50%;background:rgba(20,22,26,.58);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);font-style:normal;transition:background .12s,border-color .12s}
-.kd-vbtn:hover i{background:rgba(20,22,26,.78);border-color:rgba(255,255,255,.28)}
-.kd-vbtn svg{width:22px;height:22px;display:block}
-.kd-vbtn svg path{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.kd-vbtn.on i{background:var(--accent);border-color:var(--accent)}
-.kd-vbtn.on svg path{fill:currentColor}
-.kd-vbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(720px,calc(100% - 48px));z-index:7;display:none;align-items:center;gap:10px;color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums;background:rgba(20,22,26,.72);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:6px 12px;backdrop-filter:blur(8px);box-shadow:0 8px 20px rgba(0,0,0,.22)}
-.kd-stage.video-mode .kd-vbar{display:flex}
-.kd-vbar button{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14)!important;color:#fff!important;font-size:11px!important;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.kd-vbar button:hover{background:rgba(255,255,255,.26)!important;color:#fff!important}
-.kd-vbar input[type=range]{flex:1;min-width:0;height:18px;accent-color:#fff;cursor:pointer;margin:0}
+/* 视频进度条直接叠在视频卡片内底部，随卡片一起移动和裁切 */
+.kd-vbar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:none;align-items:center;gap:10px;color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums;padding:26px 14px 10px;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.28) 55%,transparent);pointer-events:auto;user-select:none}
+.kd-card.video .kd-vbar{display:flex}
+.kd-vbar button{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.16)!important;color:#fff!important;font-size:11px!important;display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(4px)}
+.kd-vbar button:hover{background:rgba(255,255,255,.28)!important;color:#fff!important}
+.kd-vbar input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:18px;background:transparent;cursor:pointer;margin:0;padding:0}
+.kd-vbar input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) 0,var(--accent) var(--p,0%),rgba(255,255,255,.32) var(--p,0%),rgba(255,255,255,.32) 100%)}
+.kd-vbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.kd-vbar input[type=range]:focus-visible{outline:none}
+.kd-vbar input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--accent-soft)}
 .kd-actions{position:relative;z-index:20;flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:calc(100% - 32px);margin:2px auto 8px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow)}
-.kd-shell.vmode .kd-actions,.kd-shell.vmode .kd-foot{display:none}
 .kd-act{min-width:0;height:32px;padding:0 12px!important;border-radius:999px!important;background:transparent!important;color:var(--fg)!important;border:1px solid var(--border)!important;box-shadow:none;display:inline-flex!important;flex-direction:row;align-items:center;justify-content:center;gap:6px;font-size:12px!important;font-weight:500;line-height:1;flex:none}
 .kd-act:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important}
 .kd-act svg{width:17px;height:17px;display:block;margin:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -3621,6 +3615,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <div class="kd-stamp up" id="kdStampUp">详情</div>
       <div class="kd-heartpop" id="kdHeartPop">♥</div>
       <div class="kd-vload" id="kdVLoad">预览转换中…</div>
+     <div class="kd-vbar" id="kdVBar">
+     <button type="button" id="kdVPlay" aria-label="播放或暂停">▶</button>
+     <span id="kdVCur">0:00</span>
+     <input type="range" id="kdVRange" min="0" max="0" step="0.01" value="0" aria-label="视频进度">
+     <span id="kdVDur">0:00</span>
+    </div>
      </div>
     </div>
     <div class="kd-dropmenu" id="kdDropMenu" role="group" aria-label="拖到功能上松开" aria-hidden="true">
@@ -3628,18 +3628,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
      <button type="button" class="kd-dropopt" data-kdact="tag" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>加标签</span></button>
      <button type="button" class="kd-dropopt" data-kdact="album" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M7 6V4.5h10V6M8 14l3 3 5-6"/></svg><span>加入相册</span></button>
      <button type="button" class="kd-dropopt" data-kdact="folder" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg><span>加入文件夹</span></button>
-    </div>
-    <div class="kd-vactions" id="kdVActions">
-     <button type="button" class="kd-vbtn" id="kdVLike"><i><svg viewBox="0 0 24 24"><path d="M12 20.2s-7.2-4.4-9.2-8.2C1.2 8.5 3.1 5 6.6 5c2 0 3.8 1.1 5.4 3.1C13.6 6.1 15.4 5 17.4 5c3.5 0 5.4 3.5 3.8 7-2 3.8-9.2 8.2-9.2 8.2Z"/></svg></i><span>喜欢</span></button>
-     <button type="button" class="kd-vbtn" id="kdVSkip"><i><svg viewBox="0 0 24 24"><path d="M5 1v22"/><path d="M5 12h14l-3.5-3.5M19 12l-3.5 3.5"/></svg></i><span>跳过</span></button>
-     <button type="button" class="kd-vbtn" id="kdVDel"><i><svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></i><span>删除</span></button>
-     <button type="button" class="kd-vbtn" id="kdVShare"><i><svg viewBox="0 0 24 24"><path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></i><span>分享</span></button>
-    </div>
-    <div class="kd-vbar" id="kdVBar">
-     <button type="button" id="kdVPlay" aria-label="播放或暂停">▶</button>
-     <span id="kdVCur">0:00</span>
-     <input type="range" id="kdVRange" min="0" max="0" step="0.01" value="0" aria-label="视频进度">
-     <span id="kdVDur">0:00</span>
     </div>
    </div>
    <div class="kd-edgeglow left del" id="kdEdgeL" aria-hidden="true"></div>
@@ -17513,7 +17501,7 @@ function kdStopVideo(){
   try{v.load()}catch(e){}
  }
  const load=kdEl('kdVLoad');if(load){load.style.display='none';load.textContent='预览转换中…'}
- const rg=kdEl('kdVRange');if(rg){rg.max=0;rg.value=0}
+ const rg=kdEl('kdVRange');if(rg){rg.max=0;rg.value=0;syncRangeFill(rg)}
  const cur=kdEl('kdVCur');if(cur)cur.textContent='0:00';
  const dur=kdEl('kdVDur');if(dur)dur.textContent='0:00';
  const pl=kdEl('kdVPlay');if(pl)pl.textContent='▶';
@@ -17552,19 +17540,19 @@ function kdSetupVideo(x){
  v.preload='metadata';
  const resetUI=()=>{
   const rg=kdEl('kdVRange'),cur=kdEl('kdVCur'),dur=kdEl('kdVDur'),pl=kdEl('kdVPlay');
-  if(rg){rg.max=0;rg.value=0}if(cur)cur.textContent='0:00';if(dur)dur.textContent='0:00';if(pl)pl.textContent='▶';
+  if(rg){rg.max=0;rg.value=0;syncRangeFill(rg)}if(cur)cur.textContent='0:00';if(dur)dur.textContent='0:00';if(pl)pl.textContent='▶';
  };
  resetUI();
  v.onloadedmetadata=()=>{
   if(seq!==KD.vidSeq)return;
   const d=isFinite(v.duration)?v.duration:(+x.dur||0);
-  const rg=kdEl('kdVRange');if(rg)rg.max=d||0;
+  const rg=kdEl('kdVRange');if(rg){rg.max=d||0;syncRangeFill(rg)}
   const dur=kdEl('kdVDur');if(dur)dur.textContent=fmtDur(d||(+x.dur||0));
  };
  v.ontimeupdate=()=>{
   if(seq!==KD.vidSeq)return;
   const cur=kdEl('kdVCur');if(cur)cur.textContent=fmtDur(v.currentTime||0);
-  const rg=kdEl('kdVRange');if(rg&&document.activeElement!==rg)rg.value=v.currentTime||0;
+  const rg=kdEl('kdVRange');if(rg&&document.activeElement!==rg){rg.value=v.currentTime||0;syncRangeFill(rg)}
  };
  v.onplay=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.textContent='⏸'}};
  v.onpause=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.textContent='▶'}};
@@ -17682,8 +17670,6 @@ function kdActDir(act){
 }
 function kdSyncHint(){
  const h=kdEl('kdHint');if(!h)return;
- const x=kdCur();
- if(x&&isVideo(x)){h.textContent='上滑跳过 · 下滑撤销 · 双击收藏';return}
  h.textContent=KD.cfg.dir==='left-del'?'左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏':'左滑保留 · 右滑移除 · 上滑详情 · 下滑功能 · 双击收藏';
 }
 function kdSyncTypeUI(){const e=kdEl('kdTypeName');if(e)e.textContent=kdTypeLabel(KD.kind)}
@@ -17702,7 +17688,6 @@ function kdSyncFavUI(x){
  const fav=!!x&&kdIsFav(x);
  const b=kdEl('kdBtnFav');
  if(b){b.classList.toggle('on',fav);const sp=b.querySelector('span');if(sp)sp.textContent=fav?'已收藏':'收藏'}
- const vl=kdEl('kdVLike');if(vl)vl.classList.toggle('on',fav);
  const ib=kdEl('kdInfoFav');if(ib){ib.classList.toggle('on',fav);ib.textContent=fav?'♥ 已收藏到相册「喜欢」':'♡ 收藏到相册「喜欢」'}
 }
 async function kdToggleFav(x){
@@ -18910,14 +18895,10 @@ KD.onKey=function(e){
  if(e.key==='ArrowLeft'){e.preventDefault();kdDecide(kdSwipeAction('left'),'left');return true}
  if(e.key==='ArrowRight'){e.preventDefault();kdDecide(kdSwipeAction('right'),'right');return true}
  if(e.key==='ArrowUp'){
-  e.preventDefault();
-  const x=kdCur();if(x&&isVideo(x))kdDecide('keep','up');else kdOpenInfo();
-  return true;
+  e.preventDefault();kdOpenInfo();return true;
  }
  if(e.key==='ArrowDown'){
-  e.preventDefault();
-  const x=kdCur();if(x&&isVideo(x))kdUndo();
-  return true;
+  e.preventDefault();return true;
  }
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();kdDecide('delete',kdActDir('delete'));return true}
  if(e.key==='f'||e.key==='F'){e.preventDefault();const x=kdCur();if(x)kdToggleFav(x);return true}
@@ -18955,6 +18936,7 @@ function kdBindEvents(){
  card.addEventListener('pointerdown',e=>{
   if(KD.busy||KD.summary||KD.empty||KD.dragging)return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar'))return;
   if(kdEl('kdInfoMask').classList.contains('show')||kdEl('kdSetMask').classList.contains('show')||kdEl('kdToolMask').classList.contains('show'))return;
   kdHideDropMenu();
   const stage=kdEl('kdStage'),deck=kdEl('kdDeck');
@@ -18976,11 +18958,9 @@ function kdBindEvents(){
   d.dx=e.clientX-d.x0;d.dy=e.clientY-d.y0;
   if(Math.hypot(d.dx,d.dy)>6){KD.dragMoved=true;KD.suppressClick=true}
   const x=kdCur();if(!x)return;
-  const video=isVideo(x);
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
-   if(video&&Math.abs(d.dy)>Math.abs(d.dx)*1.05)d.mode='vnav';
-   else if(!video&&d.dy<0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='up';
-   else if(!video&&d.dy>0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='down';
+   if(d.dy<0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='up';
+   else if(d.dy>0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='down';
    else d.mode='h';
   }
   if(!d.mode)return;
@@ -19006,12 +18986,6 @@ function kdBindEvents(){
    kdClearEdgeGlow();
    kdSetBackReveal(kdBackExposedProgress(0,d.dy));
    kdEl('kdStampUp').style.opacity=Math.min(1,Math.abs(d.dy)/80);
-  }else if(d.mode==='vnav'){
-   card.style.transform='translateY('+d.dy+'px)';
-   kdSetStamps(0,0,false);
-   kdClearEdgeGlow();
-   kdSetBackReveal(kdBackExposedProgress(0,d.dy));
-   kdEl('kdStampUp').style.opacity=0;
   }else if(d.mode==='down'){
    card.style.transform='translate('+(d.dx*0.18)+'px,'+d.dy+'px) scale('+(1-Math.min(.04,Math.max(0,d.dy)/2400))+')';
    kdSetStamps(0,0,false);
@@ -19045,9 +19019,6 @@ function kdBindEvents(){
   }else if(d.mode==='up'&&d.dy<=-thV){
    card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);
    kdOpenInfo();acted=true;
-  }else if(d.mode==='vnav'&&Math.abs(d.dy)>=thV){
-   if(d.dy<0)kdDecide('keep','up');else kdUndo();
-   acted=true;
   }else if(d.mode==='down'){
    const hot=d.hot;
    card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);
@@ -19060,6 +19031,7 @@ function kdBindEvents(){
  card.addEventListener('pointerup',endDrag);
  card.addEventListener('pointercancel',endDrag);
  card.addEventListener('dblclick',e=>{
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar'))return;
   if(KD.busy||KD.summary||KD.empty||KD.dragMoved||KD.suppressClick)return;
   const x=kdCur();if(x)kdToggleFav(x);
  });
@@ -19123,15 +19095,11 @@ function kdBindEvents(){
  kdEl('kdBtnDel').onclick=()=>kdDecide('delete',kdActDir('delete'));
  kdEl('kdBtnKeep').onclick=()=>kdDecide('keep',kdActDir('keep'));
  kdEl('kdBtnFav').onclick=()=>{const x=kdCur();if(x)kdToggleFav(x)};
- kdEl('kdVLike').onclick=()=>{const x=kdCur();if(x)kdToggleFav(x)};
- kdEl('kdVSkip').onclick=()=>kdDecide('keep','up');
- kdEl('kdVDel').onclick=()=>kdDecide('delete',kdActDir('delete'));
- kdEl('kdVShare').onclick=()=>{const x=kdCur();if(x&&x.path&&typeof openShareModal==='function')openShareModal([x.path])};
  kdEl('kdVPlay').onclick=()=>kdPlayToggle();
  kdEl('kdVRange').addEventListener('input',e=>{
   const v=kdEl('kdVideo');if(!v)return;
   const t=+e.target.value;
-  if(isFinite(t)){try{v.currentTime=t}catch(_){};kdEl('kdVCur').textContent=fmtDur(t)}
+  if(isFinite(t)){try{v.currentTime=t}catch(_){};kdEl('kdVCur').textContent=fmtDur(t);syncRangeFill(e.target)}
  });
  kdEl('kdInfoClose').onclick=()=>kdCloseInfo();
  kdEl('kdInfoMask').onclick=e=>{if(e.target===kdEl('kdInfoMask'))kdCloseInfo()};
