@@ -3442,6 +3442,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="dv-row"><span class="dv-k">移除色 <b id="devKdDelHex">默认红</b></span><button type="button" class="dv-reset" id="devKdDelReset">默认</button><input type="color" id="devKdDel" value="#c42b1c"></div>
     <div class="dv-row"><span class="dv-k">保留色 <b id="devKdKeepHex">默认绿</b></span><button type="button" class="dv-reset" id="devKdKeepReset">默认</button><input type="color" id="devKdKeep" value="#0f7b0f"></div>
     <div class="dv-tip">拖动反馈可选图片左右上角的「移除 / 保留」角标，或屏幕边缘随拖动亮起的红 / 绿荧光。颜色作用于按钮、角标和边缘荧光；默认移除红、保留绿，随深浅主题自动适配。</div>
+    <div class="dv-row"><span class="dv-k">底层蒙版 <b id="devKdBackMaskVal">42%</b></span><input type="range" id="devKdBackMask" min="0" max="100" step="1" value="42"></div>
+    <div class="dv-tip">底层蒙版不透明度控制下一张照片上的压暗遮罩：0% 完全不遮（底色最亮），100% 几乎完全遮住底层图；默认 42%，拖动翻开时随清晰曲线一起淡出。</div>
     <div class="dv-row kd-curve-row"><span class="dv-k">清晰曲线 <b id="devKdCurveVal">缓入</b></span><div class="segmented" id="devKdCurveSeg" style="flex:1"><button type="button" data-kc="linear">线性</button><button type="button" data-kc="easeout">缓出</button><button type="button" data-kc="easein">缓入</button><button type="button" data-kc="s">S型</button></div></div>
     <div class="dv-row"><span class="dv-k">自定义曲线</span><button type="button" class="dv-reset" id="devKdCurveEdit" style="flex:0 0 auto">调整…</button></div>
     <div class="kd-curve-box" id="devKdCurveBox">
@@ -4432,7 +4434,7 @@ const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
 const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
- devMode:false,accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdRevealBezier:[0.42,0,1,1],selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
+ devMode:false,accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
@@ -4441,7 +4443,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -4454,6 +4456,14 @@ const KD_CURVE_PRESETS={linear:[0,0,1,1],easeout:[0,0,0.58,1],easein:[0.42,0,1,1
 const KD_CURVE_LABELS={linear:'线性',easeout:'缓出',easein:'缓入',s:'S型'};
 const KD_CURVE_DEFAULT=KD_CURVE_PRESETS.easein;
 const KD_CURVE_G={l:16,t:10,r:194,b:118,w:178,h:108,vw:210,vh:140};
+/* 整理模式底层「下一张」压暗蒙版的不透明度（0~100，默认 42）。
+   42 = 原来固定的观感：底层图静止时透明度 58%、亮度 82%，拖动翻开时随清晰曲线淡到无蒙版。 */
+const KD_BACK_MASK_DEFAULT=42;
+const KD_BACK_BR_RATIO=0.18/0.42;
+function kdBackMaskValue(){
+ const raw=settings&&settings.kdBackMask!=null?+settings.kdBackMask:KD_BACK_MASK_DEFAULT;
+ return Math.round(Math.max(0,Math.min(100,Number.isFinite(raw)?raw:KD_BACK_MASK_DEFAULT)));
+}
 /* 信息栏可选项目：键 → 名称。settings.infoRows 里只记「关掉」的键，没记就是显示 */
 const INFO_ROWS=[['rating','评分'],['size','尺寸'],['dur','时长'],['vc','编码'],['shot','拍摄'],['camera','相机'],
  ['lens','镜头'],['expo','曝光'],['mode','模式'],['gps','GPS'],['format','格式'],['bytes','大小'],['path','位置']];
@@ -5019,6 +5029,10 @@ function applySettings(){
   $('devSelW').value=dw;$('devSelWVal').textContent=dw+'px';
   $('devFilmW').value=fw;$('devFilmWVal').textContent=fw+'px';
   $('devFilmDim').value=fd;$('devFilmDimVal').textContent=fd+'%';
+ }
+ if($('devKdBackMask')){
+  const bm=kdBackMaskValue();
+  $('devKdBackMask').value=bm;$('devKdBackMaskVal').textContent=bm+'%';
  }
  /* 更多色彩：导入完成那四格彩色图标 + 浅色底，默认关（灰底纯文字） */
  const mc=!!settings.moreColor;
@@ -11963,6 +11977,8 @@ $('devKdFbSeg').onclick=e=>{
  if(settings.kdDragFb===v)return;
  settings.kdDragFb=v;saveSettings();applySettings();
 };
+/* 整理模式：底层蒙版不透明度，拖动滑杆时正在显示的底层图即时更新 */
+$('devKdBackMask').oninput=e=>{settings.kdBackMask=+e.target.value;saveSettings();applySettings();kdRefreshBackMask()};
 /* 整理模式：下一张图片清晰化曲线（预设四档 + 可拖控制点的自定义 cubic-bezier） */
 (function(){
  const seg=$('devKdCurveSeg');
@@ -12074,7 +12090,7 @@ $('devReset').onclick=(ev)=>{
  const cd=(settings.customDefault&&typeof settings.customDefault==='object')?settings.customDefault:null;
  const dflt=Object.assign({},DEV_DEFAULTS,cd||{});
  Object.keys(dflt).forEach(k=>{settings[k]=(dflt[k]&&typeof dflt[k]==='object')?JSON.parse(JSON.stringify(dflt[k])):dflt[k]});
- saveSettings();applySettings();refreshInfoRows();
+ saveSettings();applySettings();refreshInfoRows();kdRefreshBackMask();
  /* 三处拖出来的尺寸也一起回默认：预览条高度、看图右侧信息栏宽度、左侧浏览栏宽度 */
  try{
   if(window.__applyFilmH)__applyFilmH(+settings.lbFilmH||78);
@@ -17833,12 +17849,22 @@ function kdSetBackReveal(p,instant){
  const back=kdEl('kdCardBack');if(!back)return;
  p=Math.max(0,Math.min(1,+p||0));
  const e=kdRevealEase(p);
+ const mask=kdBackMaskValue()/100;
+ const op0=1-mask;
+ const br0=Math.max(0,1-mask*KD_BACK_BR_RATIO);
+ const brRange=1-br0;
  if(instant)back.style.transition='none';
- back.style.filter='blur('+((1-e)*10).toFixed(2)+'px) brightness('+(0.82+0.18*e).toFixed(3)+')';
- back.style.opacity=(0.58+0.42*e).toFixed(3);
+ back.style.filter='blur('+((1-e)*10).toFixed(2)+'px) brightness('+(br0+brRange*e).toFixed(3)+')';
+ back.style.opacity=(op0+mask*e).toFixed(3);
  back.style.transform='scale('+(0.97+0.03*e).toFixed(4)+') translateY('+(9*(1-e)).toFixed(2)+'px)';
  if(p<=0&&!back.classList.contains('dragging'))kdResetBackBox(back);
  if(instant){void back.offsetWidth;back.style.transition=''}
+}
+/* 开发者面板调底层蒙版不透明度时，正在看的整理模式底层立即按新值刷新（不改变当前露出比例） */
+function kdRefreshBackMask(){
+ if(!window.KD||!KD.open)return;
+ if(KD.dragging)kdSetBackReveal(kdBackExposedProgress(KD.dragging.dx,KD.dragging.dy),true);
+ else kdSetBackReveal(0,true);
 }
 function kdResetBackBox(back){
  back.style.width='';back.style.height='';back.style.left='';back.style.top='';back.style.marginLeft='';back.style.marginTop='';
