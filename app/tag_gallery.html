@@ -2469,10 +2469,15 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-card.kd-fly-right{transform:translateX(110vw) translateY(18px) rotate(13deg)!important;opacity:0!important;transition:transform .21s cubic-bezier(.2,.75,.3,1),opacity .21s ease!important}
 .kd-card.kd-fly-up{transform:translateY(-110vh)!important;opacity:0!important;transition:transform .21s cubic-bezier(.2,.75,.3,1),opacity .21s ease!important}
 /* 视频进度条直接叠在视频卡片内底部，随卡片一起移动和裁切 */
-.kd-vbar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:none;align-items:center;gap:10px;color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums;padding:26px 14px 10px;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.28) 55%,transparent);pointer-events:auto;user-select:none}
+.kd-vbar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:none;align-items:center;gap:10px;color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums;padding:20px 14px 8px;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.28) 55%,transparent);pointer-events:auto;user-select:none}
 .kd-card.video .kd-vbar{display:flex}
-.kd-vbar button{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.16)!important;color:#fff!important;font-size:11px!important;display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(4px)}
-.kd-vbar button:hover{background:rgba(255,255,255,.28)!important;color:#fff!important}
+/* 与主界面 mpv 播放键一致：主题色圆底 + 同款实心播放/暂停图标 */
+.kd-vbar button{width:38px;height:38px;padding:0!important;border-radius:50%;background:var(--accent)!important;color:#fff!important;display:inline-flex;align-items:center;justify-content:center;flex:none;border:0!important}
+.kd-vbar button:hover{background:var(--accent)!important;color:#fff!important;filter:brightness(1.08)}
+.kd-vbar button svg{width:16px;height:16px;display:block;fill:currentColor}
+.kd-vbar button svg.ic-pause{display:none}
+.kd-vbar button.playing svg.ic-play{display:none}
+.kd-vbar button.playing svg.ic-pause{display:block}
 .kd-vbar input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:18px;background:transparent;cursor:pointer;margin:0;padding:0}
 .kd-vbar input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) 0,var(--accent) var(--p,0%),rgba(255,255,255,.32) var(--p,0%),rgba(255,255,255,.32) 100%)}
 .kd-vbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.5px;border-radius:50%;background:var(--card);border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.3)}
@@ -3641,7 +3646,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
        </div>
       </div>
      <div class="kd-vbar" id="kdVBar">
-     <button type="button" id="kdVPlay" aria-label="播放或暂停">▶</button>
+     <button type="button" id="kdVPlay" title="播放/暂停" aria-label="播放/暂停"><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
      <span id="kdVCur">0:00</span>
      <input type="range" id="kdVRange" min="0" max="0" step="0.01" value="0" aria-label="视频进度">
      <span id="kdVDur">0:00</span>
@@ -17597,7 +17602,7 @@ function kdStopVideo(){
  const rg=kdEl('kdVRange');if(rg){rg.max=0;rg.value=0;syncRangeFill(rg)}
  const cur=kdEl('kdVCur');if(cur)cur.textContent='0:00';
  const dur=kdEl('kdVDur');if(dur)dur.textContent='0:00';
- const pl=kdEl('kdVPlay');if(pl)pl.textContent='▶';
+ const pl=kdEl('kdVPlay');if(pl)pl.classList.remove('playing');
 }
 function kdStartTranscode(x,seq){
  (async()=>{
@@ -17633,7 +17638,7 @@ function kdSetupVideo(x){
  v.preload='metadata';
  const resetUI=()=>{
   const rg=kdEl('kdVRange'),cur=kdEl('kdVCur'),dur=kdEl('kdVDur'),pl=kdEl('kdVPlay');
-  if(rg){rg.max=0;rg.value=0;syncRangeFill(rg)}if(cur)cur.textContent='0:00';if(dur)dur.textContent='0:00';if(pl)pl.textContent='▶';
+  if(rg){rg.max=0;rg.value=0;syncRangeFill(rg)}if(cur)cur.textContent='0:00';if(dur)dur.textContent='0:00';if(pl)pl.classList.remove('playing');
  };
  resetUI();
  v.onloadedmetadata=()=>{
@@ -17647,9 +17652,9 @@ function kdSetupVideo(x){
   const cur=kdEl('kdVCur');if(cur)cur.textContent=fmtDur(v.currentTime||0);
   const rg=kdEl('kdVRange');if(rg&&document.activeElement!==rg){rg.value=v.currentTime||0;syncRangeFill(rg)}
  };
- v.onplay=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.textContent='⏸'}};
- v.onpause=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.textContent='▶'}};
- v.onended=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.textContent='▶'}};
+ v.onplay=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.classList.add('playing')}};
+ v.onpause=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.classList.remove('playing')}};
+ v.onended=()=>{if(seq===KD.vidSeq){const pl=kdEl('kdVPlay');if(pl)pl.classList.remove('playing')}};
  const direct=directVideoSrc(x);
  if(direct){
   let fell=false;
