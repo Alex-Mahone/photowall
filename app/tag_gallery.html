@@ -2391,7 +2391,12 @@ body.kdopen{overflow:hidden}
 .kd-prog-ico svg{width:14px;height:14px;display:block}
 .kd-prog{flex:1;height:4px;border-radius:99px;background:var(--bg);overflow:hidden}
 .kd-progfill{height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .18s ease}
-.kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:0;background:transparent;padding:2px 5px;margin:-2px -5px -2px 0;border-radius:7px;cursor:pointer;pointer-events:auto;font-family:inherit;line-height:1.2;transition:background .12s}
+.kd-remain:hover,.kd-remain:focus-visible{background:var(--bg);outline:none}
+.kd-roundpop{position:absolute;z-index:35;width:244px;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:10px 12px 9px;display:none}
+.kd-roundpop.show{display:block}
+.kd-roundpop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;font-weight:600;margin-bottom:2px}
+.kd-roundpop-tip{color:var(--sub);font-size:11px;line-height:1.4;margin-top:1px}
 .kd-hint{flex:none;text-align:left;color:var(--sub);font-size:12px;padding:6px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 24px;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--card) 55%,var(--bg)) 0%,transparent 72%)}
 .kd-stage.dragging{clip-path:inset(0 -100vw -100vh -100vw)}
@@ -3568,7 +3573,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <button type="button" class="kd-circle" id="kdTitleIcon" title="整理模式" aria-label="整理模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v6M14 10.5v6"/></svg></button>
     <span class="kd-title">整理模式</span>
     <button type="button" class="kd-typebtn" id="kdTypeBtn" title="切换内容类型"><span id="kdTypeName">照片</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-    <div class="kd-progrow"><span class="kd-prog-ico" role="img" aria-label="待整理数量"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="3.8" width="11.5" height="14.2" rx="2.6"/><path d="M16 20.2H6.6A2.6 2.6 0 0 1 4 17.6V7.4"/></svg></span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><span class="kd-remain" id="kdRemain"></span></div>
+    <div class="kd-progrow"><span class="kd-prog-ico" role="img" aria-label="待整理数量"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="3.8" width="11.5" height="14.2" rx="2.6"/><path d="M16 20.2H6.6A2.6 2.6 0 0 1 4 17.6V7.4"/></svg></span><div class="kd-prog"><div class="kd-progfill" id="kdProgressFill"></div></div><button type="button" class="kd-remain" id="kdRemain" title="每轮数量，点击调整" aria-label="每轮剩余数量，点击调整每轮数量">0</button></div>
     <div class="kd-topright">
      <button type="button" class="kd-circle" id="kdTrashBtn" title="临时垃圾桶（空）" aria-label="临时垃圾桶" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V5h5v2"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v5.5M13.5 11v5.5"/></svg><span class="kd-trash-badge" id="kdTrashN" hidden>0</span></button>
      <button type="button" class="kd-circle" id="kdFilterBtn" title="筛选" aria-label="筛选" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
@@ -3624,6 +3629,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   </div>
 
   <div class="kd-typepop" id="kdTypePop" role="menu" aria-label="内容类型"></div>
+
+ <div class="kd-roundpop" id="kdRoundPop" role="dialog" aria-label="调整每轮数量">
+  <div class="kd-roundpop-head"><span>每轮数量</span><b class="kd-numval" id="kdRoundPopVal">20</b></div>
+  <input type="range" id="kdRoundPopRange" class="kd-range" min="5" max="300" step="5" value="20" aria-label="每轮数量">
+  <div class="kd-roundpop-tip" id="kdRoundPopTip">一轮整理多少张（5–300）</div>
+ </div>
 
   <div class="kd-mask" id="kdInfoMask" aria-hidden="true">
    <div class="kd-sheet" id="kdInfoSheet" role="dialog" aria-modal="true" aria-label="照片详情">
@@ -17711,10 +17722,17 @@ function kdSyncActionOrder(){
  const seq=KD.cfg.dir==='left-keep'?[keep,fav,del]:[del,fav,keep];
  seq.forEach(el=>box.appendChild(el));
 }
+function kdSyncRoundPopUI(){
+ const r=kdEl('kdRoundPopRange'),v=kdEl('kdRoundPopVal'),t=kdEl('kdRoundPopTip');
+ if(r)r.value=KD.cfg.round;if(v)v.textContent=KD.cfg.round;
+ if(t)t.textContent=KD.pos>0?'本轮已开始，改动从下一轮生效':'一轮整理多少张（5–300）';
+}
+function kdCloseRoundPop(){const p=kdEl('kdRoundPop');if(p)p.classList.remove('show')}
 function kdSyncSettingsUI(){
  kdSyncActionOrder();
  const r=kdEl('kdRoundRange');if(r)r.value=KD.cfg.round;
  const rv=kdEl('kdRoundVal');if(rv)rv.textContent=KD.cfg.round;
+ kdSyncRoundPopUI();
  document.querySelectorAll('#kdDirSeg button').forEach(b=>b.classList.toggle('on',b.dataset.dir===KD.cfg.dir));
  document.querySelectorAll('#kdOrderSeg button').forEach(b=>b.classList.toggle('on',b.dataset.order===KD.cfg.order));
  const av=kdEl('kdAutoVideo');if(av)av.checked=KD.cfg.autoVideo!==false;
@@ -17828,7 +17846,7 @@ function kdStartRound(){
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
  KD.history=[];KD.decisions=new Map();KD.willDelete=new Map();KD.deletePool=new Map();KD.kept=new Map();KD.pos=0;KD.roundIds=[];
  kdSyncTypeUI();kdSyncFilterBtn();kdSyncTrashUI();
- kdStopVideo();kdCloseInfo();kdCloseTypePop();kdCloseTool();kdHideDropMenu();kdHideSummary();kdHideTempTrash();kdHideEmpty();
+ kdStopVideo();kdCloseInfo();kdCloseTypePop();kdCloseRoundPop();kdCloseTool();kdHideDropMenu();kdHideSummary();kdHideTempTrash();kdHideEmpty();
  const pool=kdOrderedPool(KD.kind);
  const avail=pool.filter(id=>!KD.seen.has(id)&&KD.dataMap.has(id));
  if(!avail.length){kdShowEmpty();return}
@@ -18747,6 +18765,7 @@ async function kdUndoMove(pairs){
 }
 function kdOpenSettings(){
  if(KD.summary)return;
+ kdCloseRoundPop();
  kdSyncSettingsUI();
  const m=kdEl('kdSetMask');m.classList.add('show');m.setAttribute('aria-hidden','false');
 }
@@ -18764,7 +18783,7 @@ function kdClose(){
  KD.open=false;KD.summary=false;KD.empty=false;KD.busy=false;KD.dragging=null;
  kdClearEdgeGlow();kdHideDropMenu();
  if(KD.animTimer){clearTimeout(KD.animTimer);KD.animTimer=null}
- kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdCloseTool();kdHideDropMenu();kdHideTempTrash();kdHideSummary();kdHideEmpty();kdDetachFilterBar();
+ kdStopVideo();kdCloseInfo();kdCloseSet();kdCloseTypePop();kdCloseRoundPop();kdCloseTool();kdHideDropMenu();kdHideTempTrash();kdHideSummary();kdHideEmpty();kdDetachFilterBar();
  const cf=kdEl('kdConfirm');if(cf)cf.classList.remove('show');KD.confirmOpen=false;KD.confirmResolve=null;
  const r=kdEl('kdReview');if(r){r.classList.remove('show');r.setAttribute('aria-hidden','true')}
  document.body.classList.remove('kdopen');
@@ -19015,6 +19034,7 @@ function kdBindEvents(){
  kdEl('kdTypeBtn').onclick=e=>{
   e.stopPropagation();
   if(KD.busy||KD.summary||KD.empty)return;
+  kdCloseRoundPop();
   const p=kdEl('kdTypePop');
   if(p.classList.contains('show')){kdCloseTypePop();return}
   kdBuildTypePop();p.classList.add('show');
@@ -19023,10 +19043,36 @@ function kdBindEvents(){
   const maxLeft=Math.max(10,s.width-p.offsetWidth-10);left=Math.max(10,Math.min(left,maxLeft));
   p.style.left=left+'px';p.style.top=top+'px';
  };
+ kdEl('kdRemain').onclick=e=>{
+  e.stopPropagation();
+  if(KD.busy||KD.summary||KD.empty)return;
+  kdCloseTypePop();
+  const p=kdEl('kdRoundPop');
+  if(p.classList.contains('show')){kdCloseRoundPop();return}
+  kdSyncRoundPopUI();p.classList.add('show');
+  const b=kdEl('kdRemain').getBoundingClientRect(),s=kdEl('kdShell').getBoundingClientRect();
+  let left=Math.round(b.left-s.left+b.width/2-p.offsetWidth/2),top=Math.round(b.bottom-s.top+8);
+  const maxLeft=Math.max(10,s.width-p.offsetWidth-10);left=Math.max(10,Math.min(left,maxLeft));
+  p.style.left=left+'px';p.style.top=top+'px';
+ };
+ kdEl('kdRoundPopRange').addEventListener('input',e=>{
+  KD.cfg.round=+e.target.value;
+  kdEl('kdRoundVal').textContent=KD.cfg.round;
+  kdSyncRoundPopUI();
+  const sr=kdEl('kdRoundRange');if(sr)sr.value=KD.cfg.round;
+  kdSaveCfg();
+ });
+ kdEl('kdRoundPopRange').addEventListener('change',()=>{
+  if(!KD.open||KD.summary||KD.empty)return;
+  if(KD.pos===0)kdStartRound();
+  else toast('每轮数量从下一轮开始生效');
+ });
  document.addEventListener('pointerdown',e=>{
   if(!KD.open)return;
   const p=kdEl('kdTypePop');
   if(p&&p.classList.contains('show')&&!(e.target&&e.target.closest&&(e.target.closest('#kdTypePop')||e.target.closest('#kdTypeBtn'))))kdCloseTypePop();
+  const rp=kdEl('kdRoundPop');
+  if(rp&&rp.classList.contains('show')&&!(e.target&&e.target.closest&&(e.target.closest('#kdRoundPop')||e.target.closest('#kdRemain'))))kdCloseRoundPop();
  },true);
  kdEl('kdTrashBtn').onclick=()=>kdOpenTempTrash();
  kdEl('kdTmpBack').onclick=()=>kdCloseTempTrash();
@@ -19075,6 +19121,7 @@ function kdBindEvents(){
  kdEl('kdRoundRange').addEventListener('input',e=>{
   KD.cfg.round=+e.target.value;
   kdEl('kdRoundVal').textContent=KD.cfg.round;
+  kdSyncRoundPopUI();
   kdSaveCfg();
  });
  kdEl('kdRoundRange').addEventListener('change',()=>{
