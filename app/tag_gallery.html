@@ -2730,6 +2730,313 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
  .kd-act{height:30px}
  .kd-foot{display:none}
 }
+
+/* ============================================================
+   玻璃质感主题（类似 iOS 27 的液态玻璃）
+   仅 :root[data-theme="glass"] 生效，不改动浅色/深色主题。
+   底色：柔和多彩的环境光；表面：半透明磨砂 + 白色高光描边。
+   ============================================================ */
+:root[data-theme="glass"]{
+  --glass-ambient:
+    radial-gradient(42% 46% at 10% 6%, rgba(96,166,255,.50) 0%, rgba(96,166,255,0) 70%),
+    radial-gradient(36% 42% at 92% 8%, rgba(255,152,214,.42) 0%, rgba(255,152,214,0) 72%),
+    radial-gradient(48% 50% at 78% 94%, rgba(122,222,255,.44) 0%, rgba(122,222,255,0) 72%),
+    radial-gradient(42% 46% at 18% 96%, rgba(178,156,255,.38) 0%, rgba(178,156,255,0) 72%),
+    linear-gradient(135deg,#edf5ff 0%,#f8f0ff 48%,#eaf8ff 100%);
+  --glass-surface:rgba(247,251,255,.64);
+  --glass-strong:rgba(250,253,255,.78);
+  --glass-thin:rgba(255,255,255,.42);
+  --glass-line:rgba(255,255,255,.72);
+  --glass-edge:rgba(255,255,255,.88);
+  --glass-shadow:0 18px 48px rgba(61,92,142,.20),0 2px 8px rgba(61,92,142,.09);
+  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.86),inset 0 -1px 0 rgba(255,255,255,.28);
+  --bg:rgba(244,249,255,.46);
+  --fg:#12233e;
+  --sub:#5b708c;
+  --card:rgba(250,252,255,.62);
+  --border:rgba(112,143,186,.24);
+  --page-bg:transparent;
+  --accent:#0a84ff;
+  --accent-soft:rgba(10,132,255,.13);
+  --accent-sel:rgba(10,132,255,.22);
+  --accent-ink:#fff;
+  --danger:#ff453a;
+  --ok:#30c759;
+  --drawer-bg:rgba(255,255,255,.48);
+  --shadow:0 20px 54px rgba(54,86,138,.22),0 3px 10px rgba(54,86,138,.10);
+  background-color:#edf4ff;
+}
+/* 环境光底色：主界面、灯箱、整理模式共用同一套，切页不跳色 */
+:where(:root[data-theme="glass"]) body,
+:where(:root[data-theme="glass"]) #lb,
+:where(:root[data-theme="glass"]) #kdReview,
+:where(:root[data-theme="glass"]) .kd-shell{
+  background-color:#edf4ff;
+  background-image:var(--glass-ambient);
+  background-attachment:fixed;
+  background-size:cover;
+  background-repeat:no-repeat;
+}
+/* 玻璃主题是浅色系：系统深色模式、以及原有的 not([data-theme=light]) 深色滚动条规则要压回去 */
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-track,
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-corner{background:transparent}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb{background:rgba(74,106,152,.26);background-clip:content-box}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:hover{background:rgba(74,106,152,.42);background-clip:content-box}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:active{background:rgba(74,106,152,.56);background-clip:content-box}
+:where(:root[data-theme="glass"]) .pop.selpop>.sl::-webkit-scrollbar-thumb,
+:where(:root[data-theme="glass"]) .pop.selpop>.sl::-webkit-scrollbar-thumb:hover{background:rgba(74,106,152,.30);background-clip:content-box}
+:where(:root[data-theme="glass"]) .panel::-webkit-scrollbar-track,
+:where(:root[data-theme="glass"]) .panelL::-webkit-scrollbar-track,
+:where(:root[data-theme="glass"]) .pop::-webkit-scrollbar-track,
+:where(:root[data-theme="glass"]) .tagquick::-webkit-scrollbar-track{background:transparent}
+
+/* 顶栏：整条悬浮磨砂，下面露出柔和环境光 */
+:where(:root[data-theme="glass"]) .app-header{
+  background:rgba(248,252,255,.62);
+  -webkit-backdrop-filter:blur(28px) saturate(180%);
+  backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:0 1px 0 rgba(118,148,193,.16),0 10px 30px rgba(74,105,155,.08);
+}
+:where(:root[data-theme="glass"]) .actions>button,
+:where(:root[data-theme="glass"]) #q{
+  background:rgba(255,255,255,.46);
+  border-color:rgba(255,255,255,.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(64,95,145,.07);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(14px) saturate(160%);
+}
+:where(:root[data-theme="glass"]) #q::placeholder{color:var(--sub)}
+:where(:root[data-theme="glass"]) #q:focus{
+  background:rgba(255,255,255,.66);
+  border-color:rgba(10,132,255,.55);
+  box-shadow:0 0 0 3px rgba(10,132,255,.14),inset 0 1px 0 rgba(255,255,255,.85);
+}
+:where(:root[data-theme="glass"]) .chip{
+  background:rgba(255,255,255,.44);
+  border-color:rgba(255,255,255,.66);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72);
+}
+:where(:root[data-theme="glass"]) .chip.tagchip{background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.18)}
+:where(:root[data-theme="glass"]) .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+:where(:root[data-theme="glass"]) .tagmode{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.68)}
+:where(:root[data-theme="glass"]) .fitem{border-left-color:rgba(112,143,186,.20)}
+
+/* 输入框、下拉按钮、开关：浅玻璃胶囊 */
+:where(:root[data-theme="glass"]) input[type=text],
+:where(:root[data-theme="glass"]) textarea,
+:where(:root[data-theme="glass"]) .setsel{
+  background:rgba(255,255,255,.5);
+  border-color:rgba(255,255,255,.74);
+  box-shadow:inset 0 1px 2px rgba(82,110,155,.08),inset 0 1px 0 rgba(255,255,255,.76);
+}
+:where(:root[data-theme="glass"]) input[type=text]:focus,
+:where(:root[data-theme="glass"]) textarea:focus{
+  border-color:rgba(10,132,255,.55);
+  box-shadow:0 0 0 3px rgba(10,132,255,.14),inset 0 1px 2px rgba(82,110,155,.06);
+}
+:where(:root[data-theme="glass"]) .setsel:hover{border-color:rgba(10,132,255,.55);background:rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .switch .slider,
+:where(:root[data-theme="glass"]) .kd-switch i{background:rgba(104,131,170,.28)}
+/* 通用按钮（非实心、非危险）给一层浅浅的玻璃高光；各处的透明/实心规则仍在后面自有优先级 */
+:where(:root[data-theme="glass"]) button:not(.primary):not(.danger):not(.selbtn):not(.ratebtn):not(.tbtn):not(.bico):not(.kd-act):not(.kd-circle){
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.66),0 1px 2px rgba(64,95,145,.06);
+}
+
+/* 左右抽屉与设置面板 */
+:where(:root[data-theme="glass"]) .panel,
+:where(:root[data-theme="glass"]) .panelL{
+  background:rgba(247,251,255,.70);
+  border-color:rgba(255,255,255,.68);
+  -webkit-backdrop-filter:blur(30px) saturate(185%);
+  backdrop-filter:blur(30px) saturate(185%);
+}
+:where(:root[data-theme="glass"]) .panel.show{box-shadow:-18px 0 52px rgba(45,72,118,.20),inset 1px 0 0 rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .panelL.show{box-shadow:18px 0 52px rgba(45,72,118,.20),inset -1px 0 0 rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .panelL.pinned{box-shadow:none;border-right-color:rgba(255,255,255,.66)}
+:where(:root[data-theme="glass"]) .panel-head{
+  background:rgba(246,250,255,.90);
+  border-bottom-color:rgba(112,143,186,.18);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:0 6px 14px rgba(61,92,142,.06);
+}
+:where(:root[data-theme="glass"]) .panel-x{background:rgba(255,255,255,.46);border-color:rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .set-item{
+  background:rgba(255,255,255,.38);
+  border-color:rgba(255,255,255,.72);
+  border-radius:16px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.76),0 4px 14px rgba(74,104,152,.06);
+}
+:where(:root[data-theme="glass"]) .pl-foot{
+  background:rgba(247,251,255,.72);
+  border-top-color:rgba(255,255,255,.7);
+  -webkit-backdrop-filter:blur(22px) saturate(170%);
+  backdrop-filter:blur(22px) saturate(170%);
+}
+:where(:root[data-theme="glass"]) .pl-foot button{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .smartlist .srow{background:rgba(255,255,255,.38);border-color:rgba(255,255,255,.68)}
+
+/* 浮层 / 菜单 / 弹窗：统一高强度磨砂玻璃 */
+:where(:root[data-theme="glass"]) .pop,
+:where(:root[data-theme="glass"]) .ctxmenu,
+:where(:root[data-theme="glass"]) .tagquick,
+:where(:root[data-theme="glass"]) .aeditpop,
+:where(:root[data-theme="glass"]) .arnpop,
+:where(:root[data-theme="glass"]) .exifmore,
+:where(:root[data-theme="glass"]) .kd-roundpop,
+:where(:root[data-theme="glass"]) .kd-typepop,
+:where(:root[data-theme="glass"]) .kd-livemenu,
+:where(:root[data-theme="glass"]) #liveMenu,
+:where(:root[data-theme="glass"]) .kd-sheet,
+:where(:root[data-theme="glass"]) .kd-actions,
+:where(:root[data-theme="glass"]) .kd-dropmenu,
+:where(:root[data-theme="glass"]) .kd-progrow,
+:where(:root[data-theme="glass"]) .kd-typebtn,
+:where(:root[data-theme="glass"]) .dlgbox,
+:where(:root[data-theme="glass"]) .impbox,
+:where(:root[data-theme="glass"]) .sharebox,
+:where(:root[data-theme="glass"]) .cmpbox,
+:where(:root[data-theme="glass"]) .batch,
+:where(:root[data-theme="glass"]) .batchclear,
+:where(:root[data-theme="glass"]) .batch .btagfield,
+:where(:root[data-theme="glass"]) .side .tagfield,
+:where(:root[data-theme="glass"]) #devPanel,
+:where(:root[data-theme="glass"]) #icoPanel,
+:where(:root[data-theme="glass"]) #icoEdit{
+  background:var(--glass-strong);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-shadow),var(--glass-highlight);
+  -webkit-backdrop-filter:blur(30px) saturate(185%);
+  backdrop-filter:blur(30px) saturate(185%);
+}
+/* 这些弹层原来的阴影/圆角各不相同，统一给更柔和的玻璃浮起感并适度放大圆角 */
+:where(:root[data-theme="glass"]) .pop{border-radius:18px}
+:where(:root[data-theme="glass"]) .ctxmenu,
+:where(:root[data-theme="glass"]) .aeditpop,
+:where(:root[data-theme="glass"]) .arnpop{border-radius:14px}
+:where(:root[data-theme="glass"]) .exifmore{border-radius:16px}
+:where(:root[data-theme="glass"]) .kd-roundpop,
+:where(:root[data-theme="glass"]) .kd-typepop,
+:where(:root[data-theme="glass"]) .kd-livemenu{border-radius:14px}
+:where(:root[data-theme="glass"]) .dlgbox{border-radius:999px}
+:where(:root[data-theme="glass"]) .impbox,
+:where(:root[data-theme="glass"]) .sharebox,
+:where(:root[data-theme="glass"]) .cmpbox{border-radius:20px}
+:where(:root[data-theme="glass"]) .kd-sheet{border-radius:20px}
+:where(:root[data-theme="glass"]) .batch{border-radius:999px}
+:where(:root[data-theme="glass"]) .batch .btagfield,
+:where(:root[data-theme="glass"]) .side .tagfield{border-radius:18px}
+:where(:root[data-theme="glass"]) .pop .opt.on,
+:where(:root[data-theme="glass"]) .selpop .opt.on{background:var(--accent);color:#fff}
+:where(:root[data-theme="glass"]) .selpop .opt{border-radius:10px}
+:where(:root[data-theme="glass"]) #setThemePop .opt,
+:where(:root[data-theme="glass"]) #setLibPop .opt{border-radius:10px}
+
+/* 模态遮罩：更深的景深感（背景虚化） */
+:where(:root[data-theme="glass"]) .imp,
+:where(:root[data-theme="glass"]) .sharemask,
+:where(:root[data-theme="glass"]) .cmp,
+:where(:root[data-theme="glass"]) #editHistMask{
+  background:rgba(28,44,72,.28);
+  -webkit-backdrop-filter:blur(10px) saturate(120%);
+  backdrop-filter:blur(10px) saturate(120%);
+}
+:where(:root[data-theme="glass"]) .mask,
+:where(:root[data-theme="glass"]) .maskL{background:rgba(28,44,72,.20);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+:where(:root[data-theme="glass"]) .kd-mask,
+:where(:root[data-theme="glass"]) .sharemask{
+  background:rgba(28,44,72,.24);
+  -webkit-backdrop-filter:blur(14px) saturate(130%);
+  backdrop-filter:blur(14px) saturate(130%);
+}
+
+/* 灯箱 */
+:where(:root[data-theme="glass"]) .lbtop{
+  background:rgba(249,252,255,.60);
+  border-bottom-color:rgba(255,255,255,.66);
+  box-shadow:0 1px 0 rgba(118,148,193,.14),0 8px 24px rgba(74,105,155,.07);
+  -webkit-backdrop-filter:blur(28px) saturate(180%);
+  backdrop-filter:blur(28px) saturate(180%);
+}
+:where(:root[data-theme="glass"]) .zoomseg{background:rgba(255,255,255,.44);border-color:rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .lbmain{background:rgba(255,255,255,.22)}
+:where(:root[data-theme="glass"]) #big{background:rgba(255,255,255,.30)}
+:where(:root[data-theme="glass"]) .side{
+  background:rgba(247,251,255,.70);
+  border-left-color:rgba(255,255,255,.66);
+  box-shadow:-12px 0 34px rgba(61,92,142,.10),inset 1px 0 0 rgba(255,255,255,.66);
+  -webkit-backdrop-filter:blur(30px) saturate(185%);
+  backdrop-filter:blur(30px) saturate(185%);
+}
+:where(:root[data-theme="glass"]) .lbfilm{
+  background:rgba(249,252,255,.56);
+  border-top-color:rgba(255,255,255,.64);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+  backdrop-filter:blur(24px) saturate(170%);
+}
+:where(:root[data-theme="glass"]) #mpvbar{
+  background:rgba(249,252,255,.62);
+  border-top-color:rgba(255,255,255,.64);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+  backdrop-filter:blur(24px) saturate(170%);
+}
+/* 沉浸态本来就是纯黑沉浸画面，控制栏别被浅色玻璃破坏 */
+:where(:root[data-theme="glass"]) #lb.immersive #mpvbar{background:rgba(20,22,28,.48)}
+
+/* 整理模式 */
+:where(:root[data-theme="glass"]) .kd-top{
+  background:rgba(248,252,255,.52);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);
+  backdrop-filter:blur(26px) saturate(180%);
+  box-shadow:0 1px 0 rgba(118,148,193,.12);
+}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle,
+:where(:root[data-theme="glass"]) .kd-typebtn{background:rgba(255,255,255,.46)!important;border-color:rgba(255,255,255,.74)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 2px 6px rgba(64,95,145,.07)}
+:where(:root[data-theme="glass"]) .kd-progrow .kd-remain{background:rgba(255,255,255,.32)}
+:where(:root[data-theme="glass"]) .kd-stage{
+  background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.28) 0%,transparent 72%);
+}
+:where(:root[data-theme="glass"]) .kd-actions{
+  background:rgba(249,252,255,.62);
+  box-shadow:var(--glass-shadow),var(--glass-highlight);
+}
+:where(:root[data-theme="glass"]) .kd-act{background:rgba(255,255,255,.30)!important;border-color:rgba(255,255,255,.62)!important}
+:where(:root[data-theme="glass"]) .kd-act:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important}
+:where(:root[data-theme="glass"]) .kd-act.del{background:rgba(255,255,255,.28)!important;border-color:var(--kd-del)!important}
+:where(:root[data-theme="glass"]) .kd-act.keep{background:rgba(255,255,255,.28)!important;border-color:var(--kd-keep)!important}
+:where(:root[data-theme="glass"]) .kd-act.info.on{background:var(--accent)!important;border-color:var(--accent)!important}
+:where(:root[data-theme="glass"]) .kd-dropmenu{background:rgba(249,252,255,.62)}
+:where(:root[data-theme="glass"]) .kd-stamp{background:rgba(249,252,255,.70);border-color:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
+:where(:root[data-theme="glass"]) .kd-summary,
+:where(:root[data-theme="glass"]) .kd-tmp{background:rgba(249,252,255,.78);border-color:rgba(255,255,255,.72);box-shadow:var(--glass-shadow),var(--glass-highlight);-webkit-backdrop-filter:blur(30px) saturate(185%);backdrop-filter:blur(30px) saturate(185%)}
+:where(:root[data-theme="glass"]) .kd-seg{background:rgba(255,255,255,.34);border-color:rgba(255,255,255,.64)}
+:where(:root[data-theme="glass"]) .kd-vbar input[type=range]::-webkit-slider-thumb{background:#fff}
+
+/* 底部黑色提示胶囊也做成暗色玻璃，不再是一块生硬的纯黑 */
+:where(:root[data-theme="glass"]) #toast,
+:where(:root[data-theme="glass"]) #reviewBar{
+  background:rgba(20,28,42,.58);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 10px 30px rgba(22,38,65,.22),inset 0 1px 0 rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  backdrop-filter:blur(20px) saturate(160%);
+}
+:where(:root[data-theme="glass"]) .totop{
+  background:rgba(250,253,255,.68);
+  border-color:rgba(255,255,255,.76);
+  box-shadow:0 8px 24px rgba(61,92,142,.18),inset 0 1px 0 rgba(255,255,255,.85);
+  -webkit-backdrop-filter:blur(20px) saturate(170%);
+  backdrop-filter:blur(20px) saturate(170%);
+}
+/* 对话框（开发者/导入/分享）里的子按钮也跟玻璃面板统一 */
+:where(:root[data-theme="glass"]) .shareurl button,
+:where(:root[data-theme="glass"]) .sharebtns button,
+:where(:root[data-theme="glass"]) .dlgact .dcno{background:rgba(255,255,255,.44);border-color:rgba(255,255,255,.7)}
+:where(:root[data-theme="glass"]) .kd-sheet-head{border-bottom-color:rgba(255,255,255,.55)}
+:where(:root[data-theme="glass"]) .imp-head,
+:where(:root[data-theme="glass"]) .imp-foot,
+:where(:root[data-theme="glass"]) .cmp-head,
+:where(:root[data-theme="glass"]) .cmp-foot{border-color:rgba(255,255,255,.58)}
 </style>
 </head>
 <body>
@@ -3385,7 +3692,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   </div>
   <div class="set-item set-row">
     <span class="title">界面主题</span>
-    <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
+    <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option><option value="glass">玻璃质感</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
   <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
 </aside>
@@ -5069,6 +5376,9 @@ function applySettings(){
    dcss.textContent='#albumList .achildren{background-color:'+dbase+' !important;background-image:'+dlit('top')+' !important}'+
     '#albumList .achildren::after{background:'+dlit('bottom')+' !important}'+
     '#albumList .achildren::before{background-color:'+dbase+' !important;background-image:'+dddiag('L')+','+dddiag('R')+' !important;background-blend-mode:darken,darken !important}';
+  }else{
+   /* 主题色不是不透明十六进制（如玻璃主题的半透明抽屉底）：清掉旧主题遗留的覆盖，交回 CSS 主题变量 */
+   dcss.textContent='';
   }
  if($('devDrawerColor')){
   const curD=getComputedStyle(document.documentElement).getPropertyValue('--drawer-bg').trim();
