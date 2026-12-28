@@ -2493,12 +2493,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-sheet-head h3{font-size:14px;font-weight:650;letter-spacing:0}
 .kd-x{width:26px;height:26px;border-radius:50%;border:1px solid var(--border);background:transparent!important;display:inline-flex;align-items:center;justify-content:center;font-size:17px!important;line-height:1;color:var(--sub)!important;flex:none}
 .kd-x:hover{background:var(--accent-soft)!important;border-color:var(--accent);color:var(--fg)!important}
-.kd-setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
-.kd-setrow:last-of-type{border-bottom:0}
+.kd-setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0}
 .kd-setlabel{min-width:0}
 .kd-setlabel b{display:block;font-size:13px;font-weight:600;color:var(--fg)}
 .kd-setlabel small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px;line-height:1.4}
-.kd-setblock{padding:12px 0;border-bottom:1px solid var(--border)}
+.kd-setblock{padding:12px 0}
 .kd-setblock>b{display:block;font-size:13px;font-weight:600;color:var(--fg);margin-bottom:9px}
 .kd-setblock .kd-setrow{padding:0;border:0}
 .kd-numval{font-size:13.5px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
@@ -2531,7 +2530,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 #kdSetSheet .kd-setblock>b{font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:7px;letter-spacing:.2px}
 #kdSetSheet .kd-numval{font-size:13px}
 #kdSetSheet .kd-range{height:20px;margin-top:0}
-#kdSetSheet .kd-lastrow{border-bottom:0}
 #kdSetSheet .kd-seg{background:transparent;border:0;border-radius:0;padding:0;gap:6px;flex-wrap:nowrap}
 #kdSetSheet .kd-seg button{flex:1 1 0;min-width:0;min-height:28px;padding:4px 4px!important;border:1px solid var(--border)!important;border-radius:999px!important;background:transparent!important;color:var(--sub)!important;font-size:11.5px!important;line-height:1.2}
 #kdSetSheet .kd-seg button:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
@@ -3676,7 +3674,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="kd-setblock"><b>滑动方向</b><div class="kd-seg" id="kdDirSeg"><button type="button" data-dir="left-del">左滑移除 · 右滑保留</button><button type="button" data-dir="left-keep">左滑保留 · 右滑移除</button></div></div>
     <div class="kd-setblock"><b>展示顺序</b><div class="kd-seg" id="kdOrderSeg"><button type="button" data-order="new">最新优先</button><button type="button" data-order="old">最早优先</button><button type="button" data-order="random">随机</button><button type="button" data-order="large">大文件优先</button></div></div>
     <div class="kd-setrow"><div class="kd-setlabel"><b>自动播放视频</b><small>切到视频时自动开始播放</small></div><label class="kd-switch"><input type="checkbox" id="kdAutoVideo"><i></i></label></div>
-    <div class="kd-setrow kd-lastrow"><div class="kd-setlabel"><b>视频声音</b><small>关闭时视频默认静音</small></div><label class="kd-switch"><input type="checkbox" id="kdVideoSound"><i></i></label></div>
+    <div class="kd-setrow"><div class="kd-setlabel"><b>视频声音</b><small>关闭时视频默认静音</small></div><label class="kd-switch"><input type="checkbox" id="kdVideoSound"><i></i></label></div>
     <div class="kd-setfoot">
      <button type="button" class="kd-exitbtn" id="kdExitBtn">退出整理</button>
      <button type="button" class="kd-setdone" id="kdSetDone">完成</button>
