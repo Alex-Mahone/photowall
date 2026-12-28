@@ -18781,11 +18781,11 @@ async function openKdReview(){
  KD.seen.clear();KD.decisions.clear();KD.willDelete.clear();KD.deletePool.clear();KD.kept.clear();KD.history=[];
  kdHideTempTrash();kdSyncTrashUI();
  kdRefreshMap();
- /* 入口沿用当前文件夹/相册/搜索等位置范围，但不先套一层筛选菜单条件，
-    这样在整理模式里把筛选清掉还能恢复当前范围里的全部内容 */
- const q=($('q')&&$('q').value||'').toLowerCase();
+ /* 整理模式始终以整个图库为候选池：主界面的文件夹/相册等只是浏览位置，不缩窄可整理范围；
+    具体条件由整理模式里的筛选菜单控制 */
+ try{ensureRawPairs()}catch(e){}
  KD.baseIds=[];
- for(const x of DATA){if(wallMatch(x,q,false,{skipAll:true})&&kdBaseOk(x))KD.baseIds.push(x.id)}
+ for(const x of DATA){if(kdBaseOk(x))KD.baseIds.push(x.id)}
  try{await loadAlbums()}catch(e){}
  if(!KD.open)return;
  KD.filterKey=kdFilterKey();KD.filterSnap=kdFilterSnap();KD.filterPendingKey=null;
