@@ -17540,7 +17540,14 @@ function kdCloseInfo(){
 function kdCloseSet(){
  const m=kdEl('kdSetMask');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true')}
 }
+function kdSyncActionOrder(){
+ const box=kdEl('kdActions'),del=kdEl('kdBtnDel'),fav=kdEl('kdBtnFav'),keep=kdEl('kdBtnKeep');
+ if(!box||!del||!fav||!keep)return;
+ const seq=KD.cfg.dir==='left-keep'?[keep,fav,del]:[del,fav,keep];
+ seq.forEach(el=>box.appendChild(el));
+}
 function kdSyncSettingsUI(){
+ kdSyncActionOrder();
  const r=kdEl('kdRoundRange');if(r)r.value=KD.cfg.round;
  const rv=kdEl('kdRoundVal');if(rv)rv.textContent=KD.cfg.round;
  document.querySelectorAll('#kdDirSeg button').forEach(b=>b.classList.toggle('on',b.dataset.dir===KD.cfg.dir));
