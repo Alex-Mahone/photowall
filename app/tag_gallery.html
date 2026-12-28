@@ -17283,12 +17283,15 @@ function kdIsScreenRec(x){
 function kdIsSelfie(x){
  return !isVideo(x)&&/front\s+(true)?depth\s*camera|front\s*camera/i.test(String(x.lens||''));
 }
-function kdKind(x){
- if(isVideo(x))return kdIsScreenRec(x)?'screenrec':'video';
- if(x.liveId)return 'live';
- if(kdIsScreenshot(x))return 'screenshot';
- if(kdIsSelfie(x))return 'selfie';
- return 'photo';
+function kdKindMatch(x,kind){
+ if(kind==='all')return true;
+ if(kind==='photo')return !isVideo(x);
+ if(kind==='video')return isVideo(x);
+ if(kind==='screenrec')return isVideo(x)&&kdIsScreenRec(x);
+ if(kind==='live')return !isVideo(x)&&!!x.liveId;
+ if(kind==='screenshot')return kdIsScreenshot(x);
+ if(kind==='selfie')return kdIsSelfie(x);
+ return true;
 }
 function kdIsHidden(x){
  let h='';
@@ -17412,7 +17415,7 @@ function kdTypeCounts(){
  for(const id of KD.baseIds){
   const x=KD.dataMap.get(id);if(!x||!kdBaseOk(x)||!kdFilterMatch(x))continue;
   m.set('all',(m.get('all')||0)+1);
-  const k=kdKind(x);m.set(k,(m.get(k)||0)+1);
+  for(const [k] of KD_TYPES){if(k!=='all'&&kdKindMatch(x,k))m.set(k,(m.get(k)||0)+1)}
  }
  return m;
 }
@@ -17437,7 +17440,7 @@ function kdOrderedPool(kind){
  for(const id of KD.baseIds){
   const x=KD.dataMap.get(id);
   if(!x||!kdBaseOk(x)||!kdFilterMatch(x))continue;
-  if(kind!=='all'&&kdKind(x)!==kind)continue;
+  if(!kdKindMatch(x,kind))continue;
   arr.push(x);
  }
  const order=KD.cfg.order;
