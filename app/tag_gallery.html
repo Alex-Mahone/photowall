@@ -2412,8 +2412,10 @@ body.kdopen{overflow:hidden}
 .kd-cardback.kd-commit .kd-meta{display:flex}
 /* 底层下一张的盒子按自己的比例设置，图片 cover 铺满盒子；盒子已按自身比例适配，不会把方图拉成长方形，也不会露白缝 */
 .kd-cardback img{width:100%;height:100%;object-fit:cover;display:block;border-radius:0;background:transparent}
+/* 长图底层预览与最终卡片一致：按可读宽度竖向展示，顶部对齐裁切，避免先显示成极窄条再跳变 */
+.kd-cardback.kd-long img{height:auto;object-fit:fill}
 .kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent;z-index:2;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12);border:0;touch-action:none;cursor:grab;will-change:transform;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
-.kd-card.dragging{transition:none;cursor:grabbing}
+.kd-card.dragging,.kd-card.kd-panning{transition:none;cursor:grabbing}
 /* 新照片未解码完成前连卡片一起隐藏：不让阴影先于图片出现，也不让旧图残留成无阴影状态。
    用 visibility 而不是 opacity 过渡：解码完成后照片和阴影同帧直接显示，避免 opacity 过渡收尾时闪一下。 */
 .kd-card.kd-imgwait{visibility:hidden;pointer-events:none}
@@ -17279,13 +17281,15 @@ setTimeout(()=>{if(!document.hidden)reloadStalled()},3000);
 /* ==================== 卡待删式整理模式 ==================== */
 const KD_CFG_KEY='photowall.kdReview.v1';
 const KD_CFG_DEFAULT={round:20,dir:'left-del',order:'new',autoVideo:true,videoSound:false,type:'photo'};
+/* 长图按可读宽度竖向展示（高度/宽度 >= 2 视为长图）；整理模式内图片支持 1–6 倍滚轮缩放 */
+const KD_LONG_RATIO=2.0,KD_ZOOM_MIN=1,KD_ZOOM_MAX=6;
 const KD_TYPES=[['all','全部'],['photo','照片'],['video','视频'],['screenrec','录屏'],['screenshot','截屏'],['selfie','自拍'],['live','实况'],['network','网络素材']];
 const KD={
  open:false,kind:'photo',cfg:Object.assign({},KD_CFG_DEFAULT),
  baseIds:[],dataMap:new Map(),roundIds:[],pos:0,seen:new Set(),
  decisions:new Map(),willDelete:new Map(),deletePool:new Map(),kept:new Map(),history:[],
  busy:false,summary:false,empty:false,tmpOpen:false,dragging:null,dragMoved:false,suppressClick:false,
- seq:0,curNat:null,backFit:null,vidSeq:0,animTimer:null,delBusy:false,favBusy:false,favAid:0,exif:new Map(),infoId:'',
+ seq:0,curNat:null,backFit:null,view:null,vidSeq:0,animTimer:null,delBusy:false,favBusy:false,favAid:0,exif:new Map(),infoId:'',
  confirmOpen:false,confirmResolve:null,geoTok:0,filterKey:'',filterSnap:null,filterPendingKey:null,hadOpenFilter:false,
  tool:'',toolId:'',toolSeq:0,toolBusy:false,tagMore:false,albumClosed:new Set()
 };
@@ -17769,7 +17773,7 @@ function kdActDir(act){
 }
 function kdSyncHint(){
  const h=kdEl('kdHint');if(!h)return;
- h.textContent=KD.cfg.dir==='left-del'?'左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏':'左滑保留 · 右滑移除 · 上滑详情 · 下滑功能 · 双击收藏';
+ h.textContent=(KD.cfg.dir==='left-del'?'左滑移除 · 右滑保留':'左滑保留 · 右滑移除')+' · 上滑详情 · 下滑功能 · 双击收藏 · 滚轮缩放';
 }
 function kdSyncTypeUI(){const e=kdEl('kdTypeName');if(e)e.textContent=kdTypeLabel(KD.kind)}
 function kdFavAid(){
@@ -17983,6 +17987,8 @@ function kdResetCard(cls,keepBack){
  card.style.transition='none';
  card.className=cls||'kd-card';
  card.style.transform='';card.style.opacity='';
+ kdViewClearImg();
+ KD.view=null;
  void card.offsetWidth;
  card.style.transition='';
 }
@@ -18041,6 +18047,13 @@ function kdFitBoxDims(dw,dh,isVid){
  const videoSpace=isVid?96:0;
  const sideExtra=sw<760?0:48;
  const availW=Math.max(120,cw-sideExtra),availH=Math.max(120,ch-videoSpace);
+ /* 长图不再按整张高度压成极窄一条：默认给足可读宽度，卡片作为竖向视口，上下拖动查看、滚轮缩放 */
+ if(!isVid&&dw>0&&dh>0&&(dh/dw)>=KD_LONG_RATIO){
+  const lw=Math.min(availW,Math.max(200,Math.min(420,Math.round(availH*0.55))));
+  const lh=lw/ar;
+  if(lh>availH+0.5)return {w:Math.round(lw),h:Math.round(availH),long:true};
+  return {w:Math.round(lw),h:Math.round(lh)};
+ }
  let w=Math.min(availW,1220),h=w/ar;
  if(h>availH){h=availH;w=h*ar}
  if(w>availW){w=availW;h=w/ar}
@@ -18050,19 +18063,75 @@ function kdFitBox(x,isVid){
  const d=kdDims(x);
  return kdFitBoxDims(d[0],d[1],isVid);
 }
+/* ---------- 整理模式卡片内视图：滚轮缩放 + 长图/放大后拖动平移 ---------- */
+function kdViewClearImg(){
+ const img=kdEl('kdImg');if(!img)return;
+ img.style.width='';img.style.height='';img.style.left='';img.style.top='';img.style.right='';img.style.bottom='';img.style.transform='';img.style.objectFit='';
+}
+function kdApplyView(){
+ const img=kdEl('kdImg'),v=KD.view;if(!img||!v||!v.ready)return;
+ img.style.left='0px';img.style.top='0px';img.style.right='auto';img.style.bottom='auto';
+ img.style.width=v.dw.toFixed(2)+'px';img.style.height=v.dh.toFixed(2)+'px';
+ img.style.objectFit='fill';
+ img.style.transform='translate('+v.x.toFixed(2)+'px,'+v.y.toFixed(2)+'px)';
+}
+function kdClampView(v){
+ if(!v||!v.ready)return;
+ if(v.dw<=v.cw+0.01)v.x=0;else v.x=Math.min(0,Math.max(v.cw-v.dw,v.x));
+ if(v.dh<=v.ch+0.01)v.y=0;else v.y=Math.min(0,Math.max(v.ch-v.dh,v.y));
+}
+function kdInitView(dw,dh){
+ const deck=kdEl('kdDeck'),card=kdEl('kdCard'),img=kdEl('kdImg');
+ if(!deck||!card||!img||!(dw>0&&dh>0)){KD.view=null;return}
+ const cw=Math.max(1,card.offsetWidth||deck.offsetWidth||0),ch=Math.max(1,card.offsetHeight||deck.offsetHeight||0);
+ if(cw<=1||ch<=1){KD.view=null;return}
+ const bw=cw;
+ const naturalH=bw*dh/dw;
+ const long=(dh/dw)>=KD_LONG_RATIO&&naturalH>ch+0.5;
+ const bh=long?naturalH:ch;
+ const v={z:1,x:0,y:0,bw:bw,bh:bh,dw:bw,dh:bh,cw:cw,ch:ch,long:long,ready:true};
+ KD.view=v;
+ kdApplyView();
+}
+function kdViewReset(){
+ const v=KD.view;if(!v||!v.ready)return;
+ const oldY=v.y;
+ v.z=1;v.dw=v.bw;v.dh=v.bh;v.x=0;
+ v.y=v.long?oldY:0;
+ kdClampView(v);kdApplyView();
+}
+function kdViewZoomAt(clientX,clientY,deltaY){
+ const card=kdEl('kdCard'),v=KD.view;if(!card||!v||!v.ready)return false;
+ const r=card.getBoundingClientRect();
+ if(!r.width||!r.height)return false;
+ if(clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return false;
+ const px=clientX-r.left,py=clientY-r.top;
+ const fx=(px-v.x)/Math.max(1,v.dw),fy=(py-v.y)/Math.max(1,v.dh);
+ const f=Math.exp(-deltaY*0.0015);
+ const nz=Math.max(KD_ZOOM_MIN,Math.min(KD_ZOOM_MAX,v.z*f));
+ if(Math.abs(nz-v.z)<0.0005)return true;
+ v.z=Math.abs(nz-1)<0.004?1:nz;
+ v.dw=v.bw*v.z;v.dh=v.bh*v.z;
+ if(v.z===1&&!v.long){v.x=0;v.y=0}
+ else{v.x=px-fx*v.dw;v.y=py-fy*v.dh}
+ kdClampView(v);kdApplyView();
+ return true;
+}
 /* 底层「下一张」按它自己的宽高比和最终展示尺寸来摆（居中于舞台），
    拖开当前卡片时看到的形状/大小就与翻到它后完全一致；方图不会再被当前卡片的长方形盒子拉宽 */
 function kdFitBack(){
  const back=kdEl('kdCardBack');if(!back)return;
  const id=KD.roundIds[KD.pos+1],bx=id?KD.dataMap.get(id):null;
- if(!bx){KD.backFit=null;return}
+ if(!bx){KD.backFit=null;if(!back.classList.contains('kd-commit'))back.classList.remove('kd-long');return}
  let d=kdDims(bx);
  /* 预览图的实际像素比例才是浏览器里真正显示的宽高：RAW 等图带原图尺寸 om/oh 会与内嵌预览相差几个像素比例，
     若只用元数据算盒子，盒子与预览图比例不一致，两侧就会露出透明白缝。优先用已加载的下一张预览图实际尺寸。 */
  const im=back.querySelector('img');
  if(!isVideo(bx)&&im&&im.dataset.backId===String(bx.id)&&im.naturalWidth&&im.naturalHeight){d=[im.naturalWidth,im.naturalHeight]}
- KD.backFit=kdFitBoxDims(d[0],d[1],isVideo(bx));
- if(bx&&KD.backFit&&back.classList.contains('dragging'))kdSizeBackBox(back,KD.backFit);
+ const z=kdFitBoxDims(d[0],d[1],isVideo(bx));
+ KD.backFit=z;
+ if(!back.classList.contains('kd-commit'))back.classList.toggle('kd-long',!!(z&&z.long));
+ if(bx&&z&&back.classList.contains('dragging'))kdSizeBackBox(back,z);
 }
 function kdFitDeckDims(dw,dh){
  const deck=kdEl('kdDeck'),stage=kdEl('kdStage');if(!deck||!stage)return;
@@ -18080,7 +18149,10 @@ function kdRefitCurrent(){
  const id=KD.roundIds[KD.pos],x=id?KD.dataMap.get(id):null;
  if(!x)return;
  const nat=KD.curNat;
- if(nat&&nat.id===x.id)kdFitDeckDims(nat.w,nat.h);else kdFitDeck(x);
+ if(nat&&nat.id===x.id){
+  kdFitDeckDims(nat.w,nat.h);
+  if(!isVideo(x)&&!kdEl('kdCard').classList.contains('kd-imgwait'))kdInitView(nat.w,nat.h);
+ }else kdFitDeck(x);
 }
 function kdMetaText(x){
  const bits=[];
@@ -18116,6 +18188,7 @@ function kdPrepareBackPreview(){
    /* 预加载同时预解码，切到下一张时 img 可直接命中已解码图像 */
    if(pre.decode)pre.decode().catch(()=>{});
   }
+  kdFitBack();
  }else{back.style.display='none';back.innerHTML=''}
 }
 function kdRender(){
@@ -18159,6 +18232,7 @@ function kdRender(){
     if(img.naturalWidth>0&&img.naturalHeight>0){
      KD.curNat={id:x.id,w:img.naturalWidth,h:img.naturalHeight};
      kdFitDeckDims(img.naturalWidth,img.naturalHeight);
+     kdInitView(img.naturalWidth,img.naturalHeight);
     }
     revealed=true;card.classList.remove('kd-imgwait');
     if(holdBack&&back&&back.classList.contains('kd-commit')){
@@ -18203,7 +18277,7 @@ function kdDecide(act,dir){
  kdSyncTrashUI();
  const card=kdEl('kdCard');
  const d=dir||kdActDir(act);
- card.classList.remove('dragging');
+ card.classList.remove('dragging','kd-panning');
  const nx=KD.pos+1<KD.roundIds.length?KD.roundIds[KD.pos+1]:null;
  const nbx=nx?KD.dataMap.get(nx):null;
  const back=kdEl('kdCardBack');
@@ -19075,12 +19149,10 @@ function kdBindEvents(){
   const stage=kdEl('kdStage'),deck=kdEl('kdDeck');
   const sr=stage?stage.getBoundingClientRect():null,dr=deck?deck.getBoundingClientRect():null;
   const head=(sr&&dr)?Math.max(0,dr.top-sr.top):0;
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head};
+  const v=KD.view;
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0)};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
-  card.classList.add('dragging');
-  if(stage)stage.classList.add('dragging');
-  const back=kdEl('kdCardBack');if(back){back.classList.add('dragging');kdFitBack()}
   card.style.transition='';
   try{card.setPointerCapture(e.pointerId)}catch(_){}
   kdSetStamps(0,0,true);
@@ -19092,11 +19164,40 @@ function kdBindEvents(){
   if(Math.hypot(d.dx,d.dy)>6){KD.dragMoved=true;KD.suppressClick=true}
   const x=kdCur();if(!x)return;
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
-   if(d.dy<0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='up';
-   else if(d.dy>0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='down';
-   else d.mode='h';
+   const v=KD.view;
+   let panHere=false;
+   if(v&&v.ready&&(v.dw>v.cw+0.5||v.dh>v.ch+0.5)){
+    if(v.z>1.001){
+     /* 放大后整个画面都可拖动平移，优先用平移而不是翻页手势 */
+     panHere=true;
+    }else{
+     /* 长图默认宽度已铺满卡片，只能竖向查看：上下拖动到边缘才交还给上滑详情/下滑功能，左右仍可滑动整理 */
+     const vert=Math.abs(d.dy)>Math.abs(d.dx)*0.85;
+     if(vert){
+      if(d.dy>0)panHere=v.y<-0.5;
+      else panHere=v.y>v.ch-v.dh+0.5;
+     }
+    }
+   }
+   if(panHere){
+    d.mode='pan';
+    card.classList.add('kd-panning');
+   }else{
+    if(d.dy<0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='up';
+    else if(d.dy>0&&Math.abs(d.dy)>Math.abs(d.dx)*0.85)d.mode='down';
+    else d.mode='h';
+    card.classList.add('dragging');
+    const stage=kdEl('kdStage');if(stage)stage.classList.add('dragging');
+    const back=kdEl('kdCardBack');if(back){back.classList.add('dragging');kdFitBack()}
+   }
   }
   if(!d.mode)return;
+  if(d.mode==='pan'){
+   const v=KD.view;if(!v||!v.ready)return;
+   v.x=d.vx0+d.dx;v.y=d.vy0+d.dy;
+   kdClampView(v);kdApplyView();
+   return;
+  }
   if(d.mode==='h'){
    const deg=d.dx*0.04;
    const rad=Math.abs(deg)*Math.PI/180;
@@ -19136,11 +19237,16 @@ function kdBindEvents(){
   const d=KD.dragging;if(!d||d.pid!==e.pointerId)return;
   KD.dragging=null;
   try{card.releasePointerCapture(e.pointerId)}catch(_){}
-  card.classList.remove('dragging');
+  card.classList.remove('dragging','kd-panning');
   const stage=kdEl('kdStage');if(stage)stage.classList.remove('dragging');
   const back=kdEl('kdCardBack');if(back)back.classList.remove('dragging');
   kdClearEdgeGlow();
   kdHideDropMenu();
+  if(d.mode==='pan'){
+   kdSetStamps(0,0,true);kdSetBackReveal(0);
+   setTimeout(()=>{KD.suppressClick=false},70);
+   return;
+  }
   if(e.type==='pointercancel'){card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);return}
   const x=kdCur();if(!x){return}
   const w=card.offsetWidth||400;
@@ -19166,9 +19272,21 @@ function kdBindEvents(){
  card.addEventListener('dblclick',e=>{
   if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveCtl'))return;
   if(KD.busy||KD.summary||KD.empty||KD.dragMoved||KD.suppressClick)return;
+  /* 放大状态下双击先回到默认适配；默认状态下双击仍是收藏 */
+  if(KD.view&&KD.view.ready&&KD.view.z>1.001){kdViewReset();return}
   const x=kdCur();if(x)kdToggleFav(x);
  });
- kdEl('kdTitleIcon').onclick=()=>toast('左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏');
+ card.addEventListener('wheel',e=>{
+  if(!KD.open||KD.summary||KD.empty||KD.busy||KD.dragging)return;
+  if(e.target&&e.target.closest&&e.target.closest('#kdVBar,#kdLiveCtl'))return;
+  const x=kdCur();if(!x||isVideo(x))return;
+  const v=KD.view;if(!v||!v.ready)return;
+  const dy=e.deltaMode===1?e.deltaY*16:e.deltaY;
+  if(!dy)return;
+  e.preventDefault();
+  kdViewZoomAt(e.clientX,e.clientY,dy);
+ },{passive:false});
+ kdEl('kdTitleIcon').onclick=()=>toast('左滑移除 · 右滑保留 · 上滑详情 · 下滑功能 · 双击收藏 · 滚轮缩放');
  kdEl('kdTypeBtn').onclick=e=>{
   e.stopPropagation();
   if(KD.busy||KD.summary||KD.empty)return;
