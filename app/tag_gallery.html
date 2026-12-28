@@ -2422,20 +2422,19 @@ body.kdopen{overflow:hidden}
 .kd-card>video{display:none}
 .kd-meta{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:42px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:12px;line-height:1.4;display:flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd-card.video .kd-meta{display:none}
-.kd-card.live .kd-meta{padding-right:82px}
 /* 实况照片：复用灯箱的胶囊实况按钮（播放图标 + 向下箭头播放方式） */
-.kd-livectl{position:absolute;right:12px;bottom:12px;z-index:6;display:none;align-items:center;border-radius:999px;background:rgba(0,0,0,.58);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);user-select:none;backdrop-filter:blur(6px)}
+.kd-livectl{position:absolute;left:10px;top:10px;z-index:6;display:none;align-items:center;border-radius:999px;background:rgba(0,0,0,.58);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);user-select:none;backdrop-filter:blur(6px)}
 .kd-card.live .kd-livectl{display:flex}
-.kd-livectl .kd-livebtn{height:30px;padding:0 4px 0 9px!important;border:0;background:transparent!important;color:#fff!important;border-radius:999px 0 0 999px;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;width:auto}
+.kd-livectl .kd-livebtn{height:26px;padding:0 3px 0 8px!important;border:0;background:transparent!important;color:#fff!important;border-radius:999px 0 0 999px;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;width:auto}
 .kd-livebtn:hover,.kd-livemenu-btn:hover,.kd-livemenu-btn.on{background:rgba(255,255,255,.16)!important}
 .kd-livebtn.on{color:#ffd76a!important}
 .kd-livebtn.loading svg{animation:kdLivePulse .9s ease-in-out infinite}
 @keyframes kdLivePulse{0%,100%{opacity:1}50%{opacity:.4}}
-.kd-livebtn svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.kd-livemenu-btn{height:30px;width:22px;padding:0;border:0;background:transparent!important;color:#fff!important;border-radius:0 999px 999px 0;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}
-.kd-livemenu-btn svg{width:10px;height:10px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.kd-livebtn svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kd-livemenu-btn{height:26px;width:19px;padding:0;border:0;background:transparent!important;color:#fff!important;border-radius:0 999px 999px 0;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}
+.kd-livemenu-btn svg{width:9px;height:9px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .kd-livemenu-btn.on svg{transform:rotate(180deg)}
-.kd-livemenu{display:none;position:absolute;right:0;bottom:36px;min-width:168px;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:5px;z-index:31}
+.kd-livemenu{display:none;position:absolute;left:0;right:auto;top:32px;bottom:auto;min-width:168px;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:5px;z-index:31}
 .kd-livemenu.show{display:block}
 .kd-livemenu .kd-lmopt{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent!important;color:var(--fg)!important;font:inherit;font-size:12px!important;padding:7px 8px!important;border-radius:7px!important;cursor:pointer;text-align:left;white-space:nowrap}
 .kd-livemenu .kd-lmopt:hover{background:var(--accent-soft)!important}
