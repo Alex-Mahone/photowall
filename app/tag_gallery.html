@@ -2523,6 +2523,25 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .kd-setdone:hover{filter:brightness(1.06);color:var(--accent-ink,#fff)!important}
 .kd-exitbtn{width:100%;height:32px;border-radius:999px!important;color:var(--sub)!important;font-size:12px!important;margin-top:4px;padding:0 14px!important}
 .kd-exitbtn:hover{color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 9%,transparent)!important}
+/* 整理设置改用与照片详情一致的直角窄窗与胶囊控件，去掉厚重的整块橙色主按钮 */
+#kdSetSheet{width:min(340px,calc(100vw - 24px));border-radius:0;padding:0 14px 12px}
+#kdSetSheet .kd-sheet-head{padding:12px 0 10px}
+#kdSetSheet .kd-setblock{padding:10px 0}
+#kdSetSheet .kd-setrow{padding:10px 0}
+#kdSetSheet .kd-setlabel b{font-size:12.5px}
+#kdSetSheet .kd-setlabel small{font-size:11px}
+#kdSetSheet .kd-setblock>b{font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:7px;letter-spacing:.2px}
+#kdSetSheet .kd-numval{font-size:13px}
+#kdSetSheet .kd-range{height:22px;margin-top:0}
+#kdSetSheet .kd-seg{background:transparent;border:0;border-radius:0;padding:0;gap:6px;flex-wrap:nowrap}
+#kdSetSheet .kd-seg button{flex:1 1 0;min-width:0;min-height:28px;padding:4px 4px!important;border:1px solid var(--border)!important;border-radius:999px!important;background:transparent!important;color:var(--sub)!important;font-size:11.5px!important;line-height:1.2}
+#kdSetSheet .kd-seg button:hover{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--accent-soft)!important}
+#kdSetSheet .kd-seg button.on{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--accent)!important;font-weight:600}
+#kdSetSheet .kd-setfoot{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+#kdSetSheet .kd-setdone,#kdSetSheet .kd-exitbtn{height:34px;margin:0;width:auto;border-radius:999px!important;font-size:12px!important;padding:0 16px!important}
+#kdSetSheet .kd-exitbtn{flex:none;border:1px solid var(--border)!important;background:transparent!important;color:var(--sub)!important}
+#kdSetSheet .kd-exitbtn:hover{border-color:var(--danger)!important;color:var(--danger)!important;background:color-mix(in srgb,var(--danger) 8%,transparent)!important}
+#kdSetSheet .kd-setdone{flex:1}
 /* 详情 */
 .kd-info-list{display:flex;flex-direction:column;padding-top:2px}
 .kd-info-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}
@@ -3665,8 +3684,10 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="kd-setblock"><b>展示顺序</b><div class="kd-seg" id="kdOrderSeg"><button type="button" data-order="new">最新优先</button><button type="button" data-order="old">最早优先</button><button type="button" data-order="random">随机</button><button type="button" data-order="large">大文件优先</button></div></div>
     <div class="kd-setrow"><div class="kd-setlabel"><b>自动播放视频</b><small>切到视频时自动开始播放</small></div><label class="kd-switch"><input type="checkbox" id="kdAutoVideo"><i></i></label></div>
     <div class="kd-setrow"><div class="kd-setlabel"><b>视频声音</b><small>关闭时视频默认静音</small></div><label class="kd-switch"><input type="checkbox" id="kdVideoSound"><i></i></label></div>
-    <button type="button" class="kd-setdone" id="kdSetDone">完成</button>
-    <button type="button" class="kd-exitbtn" id="kdExitBtn">退出整理</button>
+    <div class="kd-setfoot">
+     <button type="button" class="kd-exitbtn" id="kdExitBtn">退出整理</button>
+     <button type="button" class="kd-setdone" id="kdSetDone">完成</button>
+    </div>
    </div>
   </div>
 
