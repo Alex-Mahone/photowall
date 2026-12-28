@@ -17326,6 +17326,9 @@ function kdShowFilterBar(show){
  }
  if(typeof syncFilterState==='function')syncFilterState();
  kdSyncFilterBtn();
+ /* 筛选栏展开/收起会压缩/放开 stage 高度：马上按新高度重算 deck，避免只压高不缩宽，
+    照片 object-fit:contain 后左右露出底层模糊图的透明边 */
+ kdRefitCurrent();
 }
 function kdAttachFilterBar(){
  const bar=kdEl('kdFilterBar'),fl=$('filters');if(!bar||!fl)return;
@@ -17839,6 +17842,11 @@ function kdFitDeck(x){
  if(w>availW){w=availW;h=w/ar}
  deck.style.width=Math.round(w)+'px';
  deck.style.height=Math.round(h)+'px';
+}
+function kdRefitCurrent(){
+ if(!window.KD||!KD.open||KD.summary||KD.empty)return;
+ const id=KD.roundIds[KD.pos],x=id?KD.dataMap.get(id):null;
+ if(x)kdFitDeck(x);
 }
 function kdRender(){
  KD.seq++;
@@ -18967,11 +18975,13 @@ function kdBindEvents(){
  kdEl('kdEmptyExit').onclick=()=>kdClose();
  kdEl('kdCftOk').onclick=()=>kdConfirmDone(true);
  kdEl('kdCftCancel').onclick=()=>kdConfirmDone(false);
- window.addEventListener('resize',()=>{
-  if(!KD.open||KD.summary||KD.empty)return;
-  const id=KD.roundIds[KD.pos],x=id?KD.dataMap.get(id):null;
-  if(x)kdFitDeck(x);
- });
+ window.addEventListener('resize',()=>{kdRefitCurrent()});
+ /* 窗口尺寸不变、内部布局变化（筛选栏展开/收起、筛选栏换行等）也要重新按 stage 实际大小适配
+    deck，否则高度被 max-height 压低而宽度不动，contain 的图片左右会出现透明边 */
+ if(typeof ResizeObserver==='function'){
+  const st=kdEl('kdStage');
+  if(st)new ResizeObserver(()=>kdRefitCurrent()).observe(st);
+ }
 }
 kdBindEvents();
 </script>
