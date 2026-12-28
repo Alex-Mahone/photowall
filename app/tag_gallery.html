@@ -2401,6 +2401,9 @@ body.kdopen{overflow:hidden}
 /* 翻页飞出时底层下一张即将成为当前照片：立刻清晰显示并带上与顶层完全相同的投影，
    旧照片滑走时露出的就是「照片+阴影」，不再等顶层切换后才补出阴影；解码期间也由它原地占位，不出现空白闪帧。 */
 .kd-cardback.kd-commit{filter:none!important;opacity:1!important;transform:none!important;transition:none!important;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12)}
+/* 底层占位平时不显示元数据条；翻页交接时与顶层同款显示，避免底部暗角和日期在最后换层时才闪出 */
+.kd-cardback .kd-meta{display:none}
+.kd-cardback.kd-commit .kd-meta{display:flex}
 /* 底层下一张按自己的比例装进盒子，不能 cover 成当前这张的形状（否则方图会被拉成长方图） */
 .kd-cardback img{width:100%;height:100%;object-fit:contain;display:block;border-radius:0;background:transparent}
 .kd-card{position:absolute;inset:0;border-radius:0;overflow:hidden;background:transparent;z-index:2;box-shadow:0 18px 46px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.12);border:0;touch-action:none;cursor:grab;will-change:transform;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s ease}
@@ -17923,6 +17926,13 @@ function kdRefitCurrent(){
  const id=KD.roundIds[KD.pos],x=id?KD.dataMap.get(id):null;
  if(x)kdFitDeck(x);
 }
+function kdMetaText(x){
+ const bits=[];
+ const dt=kdFmtDate(x);if(dt)bits.push(dt);
+ if(x.mb)bits.push((+x.mb).toFixed(2).replace(/\.00$/,'')+' MB');
+ if(isVideo(x)&&x.dur)bits.push(fmtDur(x.dur));
+ return bits.join(' · ');
+}
 function kdPrepareBackPreview(){
  const nx=KD.pos+1<KD.roundIds.length?KD.roundIds[KD.pos+1]:null;
  const bx=nx?KD.dataMap.get(nx):null;
@@ -17930,7 +17940,7 @@ function kdPrepareBackPreview(){
  kdResetBackBox(back);
  if(bx){
   back.style.display='block';
-  back.innerHTML='<img alt="" src="'+esc(thumbUrl(bx.id,560))+'">';
+  back.innerHTML='<img alt="" src="'+esc(thumbUrl(bx.id,560))+'">'+(isVideo(bx)?'':'<div class="kd-meta">'+esc(kdMetaText(bx))+'</div>');
   if(!isVideo(bx)){
    const low=back.firstChild,hi=previewUrl(bx.id),seq=KD.seq;
    const pre=new Image();
@@ -17998,11 +18008,7 @@ function kdRender(){
   img.src=previewUrl(x.id);
   if(img.complete&&img.naturalWidth>0)reveal();
  }
- const bits=[];
- const dt=kdFmtDate(x);if(dt)bits.push(dt);
- if(x.mb)bits.push((+x.mb).toFixed(2).replace(/\.00$/,'')+' MB');
- if(isVideo(x)&&x.dur)bits.push(fmtDur(x.dur));
- kdEl('kdMeta').textContent=bits.join(' · ');
+ kdEl('kdMeta').textContent=kdMetaText(x);
  kdEl('kdProgressFill').style.width=Math.round(KD.pos/Math.max(1,KD.roundIds.length)*100)+'%';
  kdEl('kdRemain').textContent=Math.max(0,KD.roundIds.length-KD.pos);
  kdEl('kdUndoBtn').disabled=!KD.history.length;
