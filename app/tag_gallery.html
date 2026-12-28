@@ -17974,8 +17974,16 @@ function kdRender(){
   if(!isVideo(bx)){
    const low=back.firstChild,hi=previewUrl(bx.id),seq=KD.seq;
    const pre=new Image();
-   pre.onload=()=>{if(KD.seq===seq&&pre.naturalWidth&&low.parentNode===back)low.src=hi};
+   pre.onload=()=>{
+    if(KD.seq===seq&&pre.naturalWidth&&low.parentNode===back){
+     low.src=hi;
+     /* 底层大图也提前解码：翻到下一张时不用再现场解码，避免卡片隐藏期间出现空白闪帧 */
+     if(low.decode)low.decode().catch(()=>{});
+    }
+   };
    pre.src=hi;
+   /* 预加载同时预解码，切到下一张时 img 可直接命中已解码图像 */
+   if(pre.decode)pre.decode().catch(()=>{});
   }
  }else{back.style.display='none';back.innerHTML=''}
  kdSyncHint();
