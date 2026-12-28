@@ -2391,8 +2391,9 @@ body.kdopen{overflow:hidden}
 .kd-prog-ico svg{width:14px;height:14px;display:block}
 .kd-prog{flex:1;height:4px;border-radius:99px;background:var(--bg);overflow:hidden}
 .kd-progfill{height:100%;width:0;border-radius:99px;background:var(--accent);transition:width .18s ease}
-.kd-remain{min-width:22px;text-align:right;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:0;background:transparent;padding:2px 5px;margin:-2px -5px -2px 0;border-radius:7px;cursor:pointer;pointer-events:auto;font-family:inherit;line-height:1.2;transition:background .12s}
-.kd-remain:hover,.kd-remain:focus-visible{background:var(--bg);outline:none}
+/* 用 .kd-progrow 提升权重，避免被 .kd-shell button 的内边距/字号重置覆盖；数字在浅灰圆角底中居中 */
+.kd-progrow .kd-remain{min-width:22px;display:inline-flex;align-items:center;justify-content:center;text-align:center;color:var(--accent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:0;background:transparent;padding:2px 5px;margin:-2px -5px -2px 0;border-radius:7px;cursor:pointer;pointer-events:auto;font-family:inherit;line-height:1.2;transition:background .12s}
+.kd-progrow .kd-remain:hover,.kd-progrow .kd-remain:focus-visible{background:var(--bg);outline:none}
 .kd-roundpop{position:absolute;z-index:35;width:244px;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:10px 12px 9px;display:none}
 .kd-roundpop.show{display:block}
 .kd-roundpop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;font-weight:600;margin-bottom:2px}
