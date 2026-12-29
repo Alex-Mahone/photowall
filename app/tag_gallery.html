@@ -2419,6 +2419,9 @@ body.kdopen{overflow:hidden}
 /* 新照片未解码完成前连卡片一起隐藏：不让阴影先于图片出现，也不让旧图残留成无阴影状态。
    用 visibility 而不是 opacity 过渡：解码完成后照片和阴影同帧直接显示，避免 opacity 过渡收尾时闪一下。 */
 .kd-card.kd-imgwait{visibility:hidden;pointer-events:none}
+/* 滚轮放大时整张卡片（外框+图片）一起放大，由舞台裁切超出视口的边缘；放大状态隐藏底部日期条，避免随卡片一起放大 */
+.kd-stage.kd-zoomed{overflow:hidden}
+.kd-card.kd-zoomed .kd-meta{opacity:0}
 /* 等待当前照片时先收起底层下一张，避免当前图和阴影还没出现就先闪出下一张的模糊背景 */
 .kd-stage.kd-loading .kd-cardback{visibility:hidden}
 .kd-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:transparent;-webkit-user-drag:none}
@@ -19277,22 +19280,56 @@ function kdFitBox(x,isVid){
  const d=kdDims(x);
  return kdFitBoxDims(d[0],d[1],isVid);
 }
-/* ---------- 整理模式卡片内视图：滚轮缩放 + 长图/放大后拖动平移 ---------- */
+/* ---------- 整理模式卡片视图：滚轮缩放整张卡片 + 长图/放大后拖动平移 ---------- */
 function kdViewClearImg(){
- const img=kdEl('kdImg');if(!img)return;
- img.style.width='';img.style.height='';img.style.left='';img.style.top='';img.style.right='';img.style.bottom='';img.style.transform='';img.style.objectFit='';
+ const img=kdEl('kdImg'),card=kdEl('kdCard'),stage=kdEl('kdStage');
+ if(img){img.style.width='';img.style.height='';img.style.left='';img.style.top='';img.style.right='';img.style.bottom='';img.style.transform='';img.style.objectFit='';}
+ if(card){card.style.transformOrigin='';card.classList.remove('kd-zoomed');}
+ if(stage)stage.classList.remove('kd-zoomed');
+}
+function kdCardBaseRect(){
+ const deck=kdEl('kdDeck'),card=kdEl('kdCard');if(!card)return null;
+ /* deck 与卡片基础尺寸一致且不随缩放变换，用它作为未缩放的卡片布局框 */
+ if(deck)return deck.getBoundingClientRect();
+ return card.getBoundingClientRect();
+}
+function kdClampCardPan(v){
+ if(!v||!v.ready||v.z<=1.0005)return;
+ const stage=kdEl('kdStage'),base=kdCardBaseRect();if(!stage||!base)return;
+ const sr=stage.getBoundingClientRect();
+ const cw=v.cw*v.z,ch=v.ch*v.z;
+ const minTx=sr.left-base.left,maxTx=sr.right-base.left;
+ const minTy=sr.top-base.top,maxTy=sr.bottom-base.top;
+ if(cw<=sr.width+0.5)v.tx=Math.min(maxTx-cw,Math.max(minTx,v.tx));
+ else v.tx=Math.min(minTx,Math.max(maxTx-cw,v.tx));
+ if(ch<=sr.height+0.5)v.ty=Math.min(maxTy-ch,Math.max(minTy,v.ty));
+ else v.ty=Math.min(minTy,Math.max(maxTy-ch,v.ty));
 }
 function kdApplyView(){
- const img=kdEl('kdImg'),v=KD.view;if(!img||!v||!v.ready)return;
+ const img=kdEl('kdImg'),card=kdEl('kdCard'),stage=kdEl('kdStage'),v=KD.view;if(!img||!v||!v.ready)return;
  img.style.left='0px';img.style.top='0px';img.style.right='auto';img.style.bottom='auto';
- img.style.width=v.dw.toFixed(2)+'px';img.style.height=v.dh.toFixed(2)+'px';
+ img.style.width=v.bw.toFixed(2)+'px';img.style.height=v.bh.toFixed(2)+'px';
  img.style.objectFit='fill';
  img.style.transform='translate('+v.x.toFixed(2)+'px,'+v.y.toFixed(2)+'px)';
+ const zoomed=v.z>1.0005;
+ if(card){
+  const wasZoomed=card.classList.contains('kd-zoomed');
+  card.classList.toggle('kd-zoomed',zoomed);
+  if(zoomed){
+   card.style.transformOrigin='0 0';
+   card.style.transform='translate('+v.tx.toFixed(2)+'px,'+v.ty.toFixed(2)+'px) scale('+v.z.toFixed(4)+')';
+   card.style.transition='none';
+  }else if(wasZoomed){
+   card.style.transformOrigin='';card.style.transform='';card.style.transition='';
+  }
+ }
+ if(stage)stage.classList.toggle('kd-zoomed',zoomed);
 }
 function kdClampView(v){
  if(!v||!v.ready)return;
- if(v.dw<=v.cw+0.01)v.x=0;else v.x=Math.min(0,Math.max(v.cw-v.dw,v.x));
- if(v.dh<=v.ch+0.01)v.y=0;else v.y=Math.min(0,Math.max(v.ch-v.dh,v.y));
+ /* 卡片内图片始终按基础尺寸平移：bw/bh 为 z=1 的图片盒，缩放由整张卡片统一放大 */
+ if(v.bw<=v.cw+0.01)v.x=0;else v.x=Math.min(0,Math.max(v.cw-v.bw,v.x));
+ if(v.bh<=v.ch+0.01)v.y=0;else v.y=Math.min(0,Math.max(v.ch-v.bh,v.y));
 }
 function kdInitView(dw,dh){
  const deck=kdEl('kdDeck'),card=kdEl('kdCard'),img=kdEl('kdImg');
@@ -19303,14 +19340,14 @@ function kdInitView(dw,dh){
  const naturalH=bw*dh/dw;
  const long=(dh/dw)>=KD_LONG_RATIO&&naturalH>ch+0.5;
  const bh=long?naturalH:ch;
- const v={z:1,x:0,y:0,bw:bw,bh:bh,dw:bw,dh:bh,cw:cw,ch:ch,long:long,ready:true};
+ const v={z:1,x:0,y:0,tx:0,ty:0,bw:bw,bh:bh,dw:bw,dh:bh,cw:cw,ch:ch,long:long,ready:true};
  KD.view=v;
  kdApplyView();
 }
 function kdViewReset(){
  const v=KD.view;if(!v||!v.ready)return;
  const oldY=v.y;
- v.z=1;v.dw=v.bw;v.dh=v.bh;v.x=0;
+ v.z=1;v.x=0;v.tx=0;v.ty=0;
  v.y=v.long?oldY:0;
  kdClampView(v);kdApplyView();
 }
@@ -19319,16 +19356,24 @@ function kdViewZoomAt(clientX,clientY,deltaY){
  const r=card.getBoundingClientRect();
  if(!r.width||!r.height)return false;
  if(clientX<r.left||clientX>r.right||clientY<r.top||clientY>r.bottom)return false;
- const px=clientX-r.left,py=clientY-r.top;
- const fx=(px-v.x)/Math.max(1,v.dw),fy=(py-v.y)/Math.max(1,v.dh);
+ const base=kdCardBaseRect();if(!base)return false;
+ /* 以光标在图片内容中的相对位置为锚点；缩放作用在整张卡片上，外框与图片一起放大 */
+ const fx=((clientX-base.left-v.tx)/v.z-v.x)/Math.max(1,v.bw);
+ const fy=((clientY-base.top-v.ty)/v.z-v.y)/Math.max(1,v.bh);
  const f=Math.exp(-deltaY*0.0015);
  const nz=Math.max(KD_ZOOM_MIN,Math.min(KD_ZOOM_MAX,v.z*f));
  if(Math.abs(nz-v.z)<0.0005)return true;
- v.z=Math.abs(nz-1)<0.004?1:nz;
- v.dw=v.bw*v.z;v.dh=v.bh*v.z;
- if(v.z===1&&!v.long){v.x=0;v.y=0}
- else{v.x=px-fx*v.dw;v.y=py-fy*v.dh}
- kdClampView(v);kdApplyView();
+ const z=Math.abs(nz-1)<0.004?1:nz;
+ if(z===1){
+  v.z=1;v.tx=0;v.ty=0;
+  if(!v.long){v.x=0;v.y=0}
+ }else{
+  v.z=z;
+  v.tx=clientX-base.left-z*(v.x+fx*v.bw);
+  v.ty=clientY-base.top-z*(v.y+fy*v.bh);
+ }
+ kdClampView(v);if(v.z>1.0005)kdClampCardPan(v);
+ kdApplyView();
  return true;
 }
 /* 底层「下一张」按它自己的宽高比和最终展示尺寸来摆（居中于舞台），
@@ -20372,7 +20417,7 @@ function kdBindEvents(){
   const sr=stage?stage.getBoundingClientRect():null,dr=deck?deck.getBoundingClientRect():null;
   const head=(sr&&dr)?Math.max(0,dr.top-sr.top):0;
   const v=KD.view;
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0)};
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0),tx0:(v&&v.ready?v.tx||0:0),ty0:(v&&v.ready?v.ty||0:0)};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
   card.style.transition='';
@@ -20388,9 +20433,9 @@ function kdBindEvents(){
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
    const v=KD.view;
    let panHere=false;
-   if(v&&v.ready&&(v.dw>v.cw+0.5||v.dh>v.ch+0.5)){
+   if(v&&v.ready&&(v.z>1.001||v.dw>v.cw+0.5||v.dh>v.ch+0.5)){
     if(v.z>1.001){
-     /* 放大后整个画面都可拖动平移，优先用平移而不是翻页手势 */
+     /* 放大后整张卡片都可拖动平移，优先用平移而不是翻页手势 */
      panHere=true;
     }else{
      /* 长图默认宽度已铺满卡片，只能竖向查看：上下拖动到边缘才交还给上滑详情/下滑功能，左右仍可滑动整理 */
@@ -20416,8 +20461,25 @@ function kdBindEvents(){
   if(!d.mode)return;
   if(d.mode==='pan'){
    const v=KD.view;if(!v||!v.ready)return;
-   v.x=d.vx0+d.dx;v.y=d.vy0+d.dy;
-   kdClampView(v);kdApplyView();
+   const z=Math.max(1,v.z||1);
+   if(v.long){
+    /* 长图与放大后的拖拽按屏幕 1:1 移动：内部竖向滚动按缩放倍数还原，卡片横向超出舞台时才平移外框 */
+    v.x=d.vx0;v.y=d.vy0+d.dy/z;
+    kdClampView(v);
+    const stage=kdEl('kdStage');
+    if(z>1.001&&stage&&v.cw*z>stage.clientWidth+0.5){
+     v.tx=d.tx0+d.dx;v.ty=d.ty0;
+     kdClampCardPan(v);
+    }
+   }else if(z>1.001){
+    v.x=0;v.y=0;
+    v.tx=d.tx0+d.dx;v.ty=d.ty0+d.dy;
+    kdClampCardPan(v);
+   }else{
+    v.x=d.vx0+d.dx;v.y=d.vy0+d.dy;
+    kdClampView(v);
+   }
+   kdApplyView();
    return;
   }
   if(d.mode==='h'){
