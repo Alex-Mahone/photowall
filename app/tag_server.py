@@ -756,7 +756,7 @@ _LAST_ACT = [0.0]        # 最近一次「用户真的在动」的请求时间�
 # 缩略图补齐会被永久让路，表现为「导入完了墙上还是空的」。真正的滚动/点图会拉 /thumb、/api/files、/api/tags，仍然算。
 _PASSIVE_PATHS = ("/api/mpvpos", "/api/mpvrect", "/api/cursor",
                   "/api/import_progress", "/api/import_plan",
-                  "/api/thumbstat", "/api/dimstat", "/api/dups")
+                  "/api/thumbstat", "/api/dimstat", "/api/dups", "/api/ai/status")
 
 # RAW 真解码（LibRaw）。没装 rawpy 时自动退回“读内嵌预览”模式。
 try:
@@ -11840,6 +11840,25 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             self.send_json(get_settings())
             return
+        if path == "/api/ai/status":
+            self.send_json(get_ai().status())
+            return
+        if path == "/api/ai/search":
+            try:
+                qq = q.get("q", [""])[0]
+                qs = q.get("scope", ["all"])[0]
+                ql = int(q.get("limit", ["120"])[0] or 120)
+                self.send_json(get_ai().search(qq, qs, ql))
+            except Exception as e:
+                app_log_exc("AI 搜索失败")
+                self.send_json({"ok": False, "error": str(e), "results": []})
+            return
+        if path == "/api/ai/people":
+            try:
+                self.send_json({"ok": True, "people": get_ai().list_people()})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e), "people": []})
+            return
         if path == "/api/import_progress":
             self.send_json(_imp_snapshot())
             return
@@ -11918,6 +11937,42 @@ class Handler(BaseHTTPRequestHandler):
             src = str(d.get("src") or self.headers.get("Referer") or "")[:500]
             app_log("前端[%s] %s @ %s" % (lvl, msg, src), stack)
             self.send_json({"ok": True})
+            return
+        if u.path in ("/api/ai/enable", "/api/ai/disable", "/api/ai/pause", "/api/ai/resume",
+                      "/api/ai/retry", "/api/ai/rebuild", "/api/ai/person_rename"):
+            try:
+                d = json.loads(body) if body.strip() else {}
+            except Exception:
+                d = {}
+            if not isinstance(d, dict):
+                d = {}
+            try:
+                ai = get_ai()
+                if u.path == "/api/ai/enable":
+                    self.send_json({"ok": True, "status": ai.enable()})
+                elif u.path == "/api/ai/disable":
+                    self.send_json({"ok": True, "status": ai.disable()})
+                elif u.path == "/api/ai/pause":
+                    self.send_json({"ok": True, "status": ai.pause()})
+                elif u.path == "/api/ai/resume":
+                    self.send_json({"ok": True, "status": ai.resume()})
+                elif u.path == "/api/ai/retry":
+                    self.send_json({"ok": True, "status": ai.retry()})
+                elif u.path == "/api/ai/rebuild":
+                    self.send_json({"ok": True, "status": ai.rebuild()})
+                elif u.path == "/api/ai/person_rename":
+                    try:
+                        pid = int(d.get("id") or 0)
+                    except Exception:
+                        pid = 0
+                    if pid <= 0:
+                        self.send_json({"ok": False, "error": "人物不存在"})
+                    else:
+                        ai.rename_person(pid, d.get("name") or "")
+                        self.send_json({"ok": True, "people": ai.list_people()})
+            except Exception as e:
+                app_log_exc("AI 控制接口失败 %s" % u.path)
+                self.send_json({"ok": False, "error": str(e)})
             return
         if u.path in ("/api/mpvopen", "/api/mpvclose", "/api/mpvcmd", "/api/mpvrect", "/api/volpopup", "/api/prog", "/api/progcmd"):
             try:
@@ -12729,6 +12784,31 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(sim_start() if act == "start" else sim_status())
             return
         self.send_error(404)
+
+
+_AI_SERVICE = None
+_AI_SERVICE_LOCK = threading.Lock()
+
+
+def get_ai():
+    """懒加载本地 AI 搜索服务；首次访问 /api/ai/* 时才导入重依赖。"""
+    global _AI_SERVICE
+    if _AI_SERVICE is None:
+        with _AI_SERVICE_LOCK:
+            if _AI_SERVICE is None:
+                import ai_search
+
+                def _ai_files():
+                    files, _root = snapshot()
+                    return files
+
+                def _ai_media():
+                    return _files_json("all")
+
+                _AI_SERVICE = ai_search.AISearchService(
+                    BASE_DIR, _ai_files, _ai_media, fid, log_fn=app_log
+                )
+    return _AI_SERVICE
 
 
 try:

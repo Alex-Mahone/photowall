@@ -7,5 +7,10 @@ pillow-heif>=0.16
 rawpy>=0.28              # RAW 真解码（LibRaw）：1:1 看原图像素用；打包要一起带上 numpy
 bottle>=0.12
 segno>=1.6               # 局域网分享二维码（纯 Python，离线生成 SVG）
+# 本地 AI 搜索（OCR / SigLIP2 语义 / 人脸）
+onnxruntime>=1.20
+rapidocr==3.10.1          # 自带 PP-OCRv6 small ONNX 模型，中文识别无需额外下载
+opencv-python>=4.8        # rapidocr 图像预处理（随 rapidocr 带入）
+tokenizers==0.21.4        # SigLIP2 文本分词（需保留 Tokenizer.encode API）
 # 打包
 pyinstaller>=6.0

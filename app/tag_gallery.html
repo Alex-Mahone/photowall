@@ -4219,6 +4219,48 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   backdrop-filter:blur(20px) saturate(136%) brightness(1.05);
 }
 
+/* ===== 本地 AI 搜索（OCR / 语义向量 / 人物） ===== */
+.searchbox{flex:0 0 276px;width:276px;min-width:276px;max-width:276px}
+.searchbox.ai-on{flex:0 0 322px;width:322px;min-width:322px;max-width:322px}
+.searchbox #q{padding-left:40px!important}
+.searchbox.ai-on #q{padding-left:70px!important}
+.ai-btn{position:absolute;left:5px;top:50%;transform:translateY(-50%);z-index:2;height:24px;min-width:28px;padding:0 7px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--sub);font-size:10.5px;font-weight:700;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;white-space:nowrap}
+.ai-btn:hover,.ai-btn.on{color:var(--accent);border-color:var(--accent)}
+.ai-btn:active{transform:translateY(-50%) scale(.95)}
+.ai-btn.busy::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);animation:aipulse 1.1s ease-in-out infinite}
+@keyframes aipulse{0%,100%{opacity:.3}50%{opacity:1}}
+.ai-pop{display:none;position:absolute;left:0;top:calc(100% + 8px);width:340px;max-width:min(340px,calc(100vw - 32px));background:var(--glass-float,var(--card));border:1px solid var(--glass-rim,var(--border));border-radius:16px;box-shadow:var(--shadow);padding:12px;z-index:95;color:var(--fg);-webkit-backdrop-filter:var(--glass-bar-blur,none);backdrop-filter:var(--glass-bar-blur,none)}
+.ai-pop.show{display:block}
+.ai-head{display:flex;align-items:center;gap:8px}
+.ai-title{font-size:12.5px;font-weight:700;white-space:nowrap}
+.ai-state{flex:1;min-width:0;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-close{border:0;background:transparent;padding:2px 5px;border-radius:8px;font-size:15px;line-height:1;color:var(--sub)}
+.ai-close:hover{color:var(--fg);border-color:transparent}
+.ai-desc{font-size:11.5px;line-height:1.65;color:var(--sub);margin:7px 0 10px}
+.ai-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ai-actions button{font-size:11.5px;padding:5px 10px;border-radius:10px}
+.ai-prog{height:5px;border-radius:4px;background:var(--border);overflow:hidden;margin:8px 0 3px}
+.ai-prog>i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .25s}
+.ai-sub{font-size:11px;color:var(--sub);line-height:1.55;margin-top:4px}
+.ai-err{color:var(--danger)}
+.ai-scopes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.ai-scope{border:1px solid var(--border);background:transparent;padding:6px 4px;border-radius:10px;font-size:11.5px;color:var(--sub);white-space:nowrap}
+.ai-scope.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ai-scope:hover{color:var(--accent);border-color:var(--accent)}
+.ai-people{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.ai-person{display:flex;align-items:center;gap:7px}
+.ai-pthumb{width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--border);flex:0 0 30px;cursor:pointer}
+.ai-pname{flex:1;min-width:0;padding:4px 7px!important;font-size:11.5px!important;border-radius:8px!important}
+.ai-pcount{font-size:10.5px;color:var(--sub);white-space:nowrap}
+.ai-pgo{border:0;background:transparent;color:var(--accent);padding:2px 4px;font-size:11px}
+.ai-empty{font-size:11px;color:var(--sub);padding:4px 0}
+.ai-hint{font-size:10.5px;color:var(--sub);margin-top:6px;line-height:1.5}
+.ai-badges{position:absolute;left:7px;top:7px;display:flex;flex-wrap:wrap;gap:3px;max-width:calc(100% - 14px);z-index:3;pointer-events:none}
+.ai-badge{font-size:9.5px;line-height:1;padding:3px 6px;border-radius:9px;background:rgba(10,20,35,.62);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);letter-spacing:.2px;white-space:nowrap}
+:where(:root[data-theme="glass"]) .ai-btn{box-shadow:none;background:rgba(255,255,255,.35);border-color:rgba(255,255,255,.72);color:#36587e}
+:where(:root[data-theme="glass"]) .ai-btn:hover,:where(:root[data-theme="glass"]) .ai-btn.on{color:var(--accent);border-color:var(--accent);background:rgba(255,255,255,.48)}
+:where(:root[data-theme="glass"]) .ai-scope.on{background:rgba(255,255,255,.44)}
+
 </style>
 </head>
 <body>
@@ -4226,7 +4268,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   <div class="title-row">
     <div class="brand"><button class="brand-btn" id="btnBrand" title="隐藏文件夹栏" aria-label="隐藏文件夹栏">库</button><span class="sub-info" id="scopeInfo"></span></div>
     <div class="actions">
-      <div class="searchbox" id="qbox"><input type="text" id="q" placeholder="搜索文件名、相机、镜头、标签…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="searchbox" id="qbox"><button type="button" class="ai-btn" id="aiBtn" title="AI 搜索" aria-haspopup="true" aria-expanded="false">AI</button><input type="text" id="q" placeholder="搜索文件名、相机、镜头、标签…"><button type="button" class="qclear" id="qClear" title="清除搜索（Esc）" aria-label="清除搜索"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="ai-pop" id="aiPop"></div></div>
       <button id="btnFilter" title="筛选" aria-label="筛选"><span class="filt-txt">筛选</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.5h16.4l-6.4 7.6v6.8l-3.6-1.9v-4.9z"/></svg></button>
       <button id="btnTagBar" title="隐藏标签栏" aria-label="标签栏" aria-pressed="true"><span class="filt-txt">标签</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
       <button class="icon-btn" id="btnSort" title="排序" aria-label="排序"><span class="filt-txt">排序</span><svg class="filt-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h7M4 17.5h5"/><path d="M17 4.5v15M14.4 7.1 17 4.5l2.6 2.6M14.4 16.9 17 19.5l2.6-2.6"/></svg></button>
@@ -5393,6 +5435,8 @@ const THUMB_MAX=720;   /* 布局面板「缩放」最大卡片宽度（px）；�
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
 const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
 let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
+const AI={enabled:false,status:null,scope:'all',result:null,failedKey:'',loading:false,popOpen:false,people:[],poll:null,reqTok:0,_sig:'',_busy:false,_peopleLoading:false};
+try{const _as=localStorage.getItem('pw_ai_scope');if(['all','files','ocr','visual','people'].includes(_as))AI.scope=_as}catch(e){}
 /* 选择状态不是独立模式：selected 里有图就自动进入，清空自动退出。SEL_ANCHOR 用于 Shift 连选 */
 let SEL_ANCHOR=null;
 let THUMB_VER='0';   /* 缩略图规格版本，拼进 URL 防旧缓存 */
@@ -7005,6 +7049,8 @@ function capH(){const f=infoFields();const lines=(f.name?1:0)+((f.ext||f.size||f
 function minCol(a){let m=0;for(let i=1;i<a.length;i++)if(a[i]<a[m])m=i;return m}
 function buildGroups(){
  if(!shown.length){groups=[];return}
+ const _aq=($('q')?String($('q').value||'').toLowerCase():'');
+ if(typeof aiResultActive==='function'&&aiResultActive(_aq)){groups=[{key:'ai_hits',label:'',sort:'',year:'',items:shown.slice()}];return}
  const map=new Map();
  /* 分组键用 groupOf 给的 key：同一个月里照片和视频是两个 cat、但组应该是同一条，
     所以日期组的 key 统一成 'd_年月'，不带 cat。 */
@@ -7390,6 +7436,12 @@ function sortVal(x){
    Intl.Collator 建一次反复用，同样的比较快一个数量级。 */
 const SORT_COLL=new Intl.Collator('zh',{numeric:true});
 function sortShown(){
+ const _aq=($('q')?String($('q').value||'').toLowerCase():'');
+ if(typeof aiResultActive==='function'&&aiResultActive(_aq)){
+  const rank=AI.result.rank;
+  shown.sort((a,b)=>(rank.has(a.id)?rank.get(a.id):1e9)-(rank.has(b.id)?rank.get(b.id):1e9));
+  return;
+ }
  const dir=view.sortDesc?-1:1;
  /* 先给每张图算一次排序键，再按普通值比较：比较函数里现算的话，
    每次比较都要重跑正则/localeCompare，7000 张时是几万次（实测 62ms）。 */
@@ -7439,7 +7491,7 @@ function updateScopeInfo(){
  else if(a){baseLabel=a.name;used.add('album');baseKey='album';baseActive=true}
  else if(folderFilter){baseLabel=folderFilter.split('/').pop();used.add('folder');baseKey='folder';baseActive=true}
  else if(cat){baseLabel=cat.split('/').pop();used.add('cat');baseKey='cat';baseActive=true}
- else if(kw){baseLabel='搜索“'+kw+'”';used.add('q');baseKey='q';baseActive=true}
+ else if(kw){baseLabel='搜索“'+kw+'”'+(AI.enabled&&AI.scope!=='all'?(' · '+AI_SCOPE_LABEL[AI.scope]):'');used.add('q');baseKey='q';baseActive=true}
  /* 顶部范围文字带上所有生效的筛选条件（智能分类、评分、类型、日期等），不再只显示当前目录 */
  const conds=emptyActiveConditions().filter(c=>!used.has(c.key));
  const hasTag=conds.some(c=>c.key==='tag');
@@ -7599,7 +7651,12 @@ function wallMatch(x,q,albumNone,opt){
  if(isPairedRaw(x))return false;
  if(smartFilter&&!smartKinds(x).includes(smartFilter))return false;
  if(typeof SIM_SEL!=='undefined'&&SIM_SEL&&!SIM_SEL.has(x.id))return false;
- if(q&&!searchHay(x).includes(q))return false;
+ if(q){
+  if(typeof aiUseBackend==='function'&&aiUseBackend(q)){
+   if(aiResultActive(q)){if(!AI.result.set.has(x.id))return false}
+   else if(!searchHay(x).includes(q))return false;
+  }else if(!searchHay(x).includes(q))return false;
+ }
  return true;
 }
 function wallCount(albumNone){
@@ -7946,6 +8003,12 @@ if(x._rawId&&settings.rawPair){
 }
  /* 缩略图上不再叠星级角标（用户要求）：评分仍存数据、筛选/排序/大图评分面板照常 */
  const tags=(x.tags||[]).slice(0,3).map(t=>'<span class="mini">'+esc(t)+'</span>').join('');
+ const _aiHit=(typeof aiBadgesFor==='function')?aiBadgesFor(x.id):null;
+ if(_aiHit&&_aiHit.badges&&_aiHit.badges.length){
+  const _abw=document.createElement('div');_abw.className='ai-badges';
+  _aiHit.badges.slice(0,4).forEach(b=>{const _abs=document.createElement('span');_abs.className='ai-badge';_abs.textContent=AI_BADGE_LABEL[b]||b;_abw.appendChild(_abs)});
+  ph.appendChild(_abw);
+ }
  d.appendChild(ph);
  /* 缩略图下方信息行：名称一行，类型/大小/尺寸合成一行（对齐 Billfish） */
  let capName=false;
@@ -12354,24 +12417,250 @@ document.onkeydown=e=>{
  }
  if(e.key==='f'||e.key==='F'){e.preventDefault();if(e.shiftKey)toggleImmersive();else toggleScreenFull()}
 };
-/* 搜索框逐字输入：每敲一个字母都要全量过滤 + 重算整墙布局（7000 张时一次 20~70ms），
-   连着敲就是连着卡。改成停下 120ms 再画一次；期间只保留最后一次输入，
-   不会丢字符，也不会像节流那样"敲三下画三下"。 */
+/* ===== 本地 AI 搜索：OCR / SigLIP2 语义 / 人物 ===== */
+const AI_SCOPES=[['all','全部'],['files','文件·标签'],['ocr','图中文字'],['visual','画面内容'],['people','人物']];
+const AI_SCOPE_LABEL={all:'全部',files:'文件·标签',ocr:'图中文字',visual:'画面内容',people:'人物'};
+const AI_SCOPE_SHORT={all:'全部',files:'文件',ocr:'文字',visual:'画面',people:'人物'};
+const AI_BADGE_LABEL={'文件名':'文件','标签':'标签','信息':'信息','图中文字':'文字','人物':'人物','画面语义':'语义'};
+function aiKeyFor(q){return AI.scope+'|'+String(q||'').trim().toLowerCase()}
+function aiHasQuery(q){return !!String(q||'').trim()}
+function aiNeedsServer(q){return !!AI.enabled&&(aiHasQuery(q)||AI.scope==='people')}
+function aiUseBackend(q){return aiNeedsServer(q)&&AI.failedKey!==aiKeyFor(q)}
+function aiResultActive(q){return aiUseBackend(q)&&AI.result&&AI.result.key===aiKeyFor(q)}
+function aiBadgeMap(){const qi=$('q');return (AI.result&&qi&&AI.result.key===aiKeyFor(qi.value.toLowerCase()))?AI.result.map:null}
+function aiBadgesFor(id){const m=aiBadgeMap();return m&&m[id]?m[id]:null}
+function aiStatusText(st){
+ if(!st)return '未检查';
+ if(!st.enabled)return '未启用';
+ if(st.phase==='error')return '出错';
+ if(st.phase==='downloading'&&st.download)return '下载模型 '+st.download.percent+'%';
+ if(st.phase==='loading')return '加载模型…';
+ if(st.phase==='paused')return '已暂停';
+ if(st.total&&st.indexed<st.total)return '索引中 '+st.indexed+'/'+st.total;
+ if(st.phase==='ready')return '已就绪';
+ return st.phase||'准备中';
+}
+function aiSyncUI(force){
+ const btn=$('aiBtn'),box=$('qbox'),qi=$('q');
+ if(!btn||!box)return;
+ box.classList.toggle('ai-on',!!AI.enabled);
+ const st=AI.status||{};
+ const busy=AI.enabled&&['downloading','loading','indexing','starting'].includes(st.phase);
+ btn.classList.toggle('busy',!!busy);
+ btn.classList.toggle('on',!!AI.popOpen);
+ btn.setAttribute('aria-expanded',AI.popOpen?'true':'false');
+ const _pop=$('aiPop');if(_pop)_pop.classList.toggle('show',!!AI.popOpen);
+ btn.textContent=busy?'AI…':(AI.enabled?('AI '+AI_SCOPE_SHORT[AI.scope]):'AI');
+ btn.title='AI 搜索：'+aiStatusText(st);
+ if(qi){
+  const ph=!AI.enabled?'搜索文件名、相机、镜头、标签…':AI.scope==='ocr'?'搜索图片里的文字…':AI.scope==='visual'?'描述画面内容，如：猫、海边日落…':AI.scope==='people'?'输入有人/无人，或人物姓名…':AI.scope==='files'?'搜索文件名、标签、相机、镜头…':'搜索文件、文字、画面或人物…';
+  qi.placeholder=ph;
+ }
+ if(!AI.popOpen)return;
+ const sig=[AI.enabled,st.phase,st.errors||0,st.semantic_ready?1:0,st.error||'',st.people||0,AI.scope,AI.people.length,(AI.scope==='people'?'':(st.indexed||0)+'/'+(st.total||0)+'/'+(st.download?st.download.percent:''))].join('|');
+ const ae=document.activeElement;
+ const editing=ae&&ae.closest&&ae.closest('#aiPop')&&ae.tagName==='INPUT';
+ if(force||(!editing&&sig!==AI._sig)){AI._sig=sig;renderAiPop()}
+}
+async function aiFetchStatus(){
+ try{
+  const r=await apiFetch('/api/ai/status');if(!r.ok)return null;
+  const st=await r.json();
+  const was=AI.enabled;
+  AI.status=st;AI.enabled=!!st.enabled;
+  AI._busy=AI.enabled&&['downloading','loading','indexing','starting'].includes(st.phase);
+  if(was!==AI.enabled){AI.result=null;AI.failedKey=''}
+  aiSyncUI();
+  return st;
+ }catch(e){return null}
+}
+async function aiPost(path,body){
+ try{
+  const r=await apiFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const j=await r.json();
+  if(j&&j.status){
+   AI.status=j.status;AI.enabled=!!j.status.enabled;
+   AI._busy=AI.enabled&&['downloading','loading','indexing','starting'].includes(j.status.phase);
+  }
+  if(j&&j.people)AI.people=j.people;
+  if(path==='/api/ai/disable'){AI.result=null;AI.failedKey='';AI.people=[]}
+  AI._sig='';aiSyncUI(true);
+  if(AI.enabled){
+   aiPoll(AI._busy?800:1200);
+   if(path==='/api/ai/enable'||path==='/api/ai/rebuild'){
+    AI.reqTok++;
+    if(aiNeedsServer($('q').value))aiRunSearch(AI.reqTok);else render();
+   }
+  }else{clearTimeout(AI.poll);render()}
+  return j;
+ }catch(e){return null}
+}
+function aiEnable(){AI.popOpen=true;aiPost('/api/ai/enable')}
+function aiRebuild(){if(!confirm('重建会清空现有 OCR、语义和人物索引，并重新扫描图库。继续吗？'))return;AI.result=null;AI.failedKey='';aiPost('/api/ai/rebuild')}
+async function aiLoadPeople(){
+ if(AI._peopleLoading)return;
+ AI._peopleLoading=true;
+ try{
+  const r=await apiFetch('/api/ai/people');const j=await r.json();
+  if(j&&j.ok){AI.people=j.people||[];if(AI.popOpen&&AI.scope==='people'){AI._sig='';aiSyncUI(true)}}
+ }catch(e){}
+ finally{AI._peopleLoading=false}
+}
+async function aiRenamePerson(pid,val){
+ const cur=(AI.people||[]).find(p=>p.id===pid);
+ const oldv=cur?(cur.name||''):'';
+ const nv=String(val||'').trim();
+ if(nv===oldv)return;
+ const j=await aiPost('/api/ai/person_rename',{id:pid,name:nv});
+ if(j&&j.ok&&j.people){AI.people=j.people;AI._sig='';aiSyncUI(true)}
+}
+function aiPickPerson(name){
+ const qi=$('q');if(!qi||!name)return;
+ qi.value=name;$('qbox').classList.add('has-q');
+ AI.scope='people';try{localStorage.setItem('pw_ai_scope','people')}catch(e){}
+ AI.popOpen=false;AI._sig='';AI.reqTok++;aiSyncUI(true);aiRunSearch(AI.reqTok);
+}
+function aiSetScope(sc){
+ if(!AI_SCOPE_LABEL[sc])sc='all';
+ AI.scope=sc;try{localStorage.setItem('pw_ai_scope',sc)}catch(e){}
+ AI.popOpen=(sc==='people');
+ if(sc==='people')aiLoadPeople();
+ AI._sig='';aiSyncUI(true);
+ if(!AI.enabled){render();return}
+ AI.reqTok++;
+ if(aiNeedsServer($('q').value))aiRunSearch(AI.reqTok);
+ else{AI.result=null;AI.failedKey='';render()}
+}
+function renderAiPop(){
+ const pop=$('aiPop');if(!pop)return;
+ const st=AI.status;let h='';
+ if(!st){
+  h='<div class="ai-sub">正在检查 AI 搜索状态…</div>';
+ }else if(!st.enabled){
+  h='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state">未启用</span></div>'
+   +'<div class="ai-desc">启用后在本机识别图中文字、画面内容（如猫、狗、海边日落）和人物。首次启用需下载约 400 MB 模型，随后后台静默建立索引；照片不会上传。</div>'
+   +'<div class="ai-actions"><button type="button" class="primary" id="aiEnableBtn">启用 AI 搜索</button></div>';
+ }else{
+  const dl=st.download,err=st.phase==='error';
+  let sub='',pct=0;
+  if(err){sub='<span class="ai-err">'+esc(st.error||'模型加载失败')+'</span>'+(st.last_hint?'<br>'+esc(st.last_hint):'');}
+  else if(dl){pct=+dl.percent||0;sub='正在下载模型 '+(dl.file_index||0)+'/'+(dl.files_total||0)+' · '+esc(dl.current||'')+' · '+pct+'%';}
+  else if(st.phase==='loading'){sub='正在加载本地模型…';}
+  else if(st.phase==='paused'){pct=+st.percent||0;sub='已暂停，点继续恢复后台索引。';}
+  else if(st.total){pct=+st.percent||0;sub='已索引 '+st.indexed.toLocaleString()+' / '+st.total.toLocaleString()+' 张'+(st.pending?' · 待处理 '+st.pending.toLocaleString():'')+(st.errors?' · 失败 '+st.errors:'')+' · 人物 '+st.people+' 组';}
+  else sub='正在扫描图库…';
+  h+='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state" title="'+esc(aiStatusText(st))+'">'+esc(aiStatusText(st))+'</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>';
+  h+='<div class="ai-sub">'+sub+'</div>';
+  if(!err&&(dl||st.phase==='loading'||st.pending>0||['starting','loading','downloading','indexing','paused'].includes(st.phase)))h+='<div class="ai-prog"><i style="width:'+Math.max(0,Math.min(100,pct))+'%"></i></div>';
+  h+='<div class="ai-actions" style="margin-top:8px">';
+  if(err)h+='<button type="button" class="primary" id="aiRetryBtn">重试</button>';
+  else if(st.phase==='paused')h+='<button type="button" class="primary" id="aiResumeBtn">继续索引</button>';
+  else h+='<button type="button" id="aiPauseBtn"'+(st.pending>0?'':' disabled')+'>暂停</button>';
+  h+='<button type="button" id="aiRebuildBtn">重建索引</button><button type="button" class="danger" id="aiDisableBtn">停用</button></div>';
+  h+='<div class="ai-scopes">'+AI_SCOPES.map(([k,label])=>'<button type="button" class="ai-scope'+(AI.scope===k?' on':'')+'" data-ai-scope="'+k+'">'+esc(label)+'</button>').join('')+'</div>';
+  if(!st.semantic_ready&&st.pending>0)h+='<div class="ai-hint">文字和人物索引边建边搜；开放语义结果会随索引完善逐步增加。</div>';
+  if(AI.scope==='people'){
+   h+='<div class="ai-sub" style="margin-top:10px">输入“有人 / 无人”筛选，或点人物名查看对应照片；未命名人物可直接改名。</div>';
+   const ppl=AI.people||[];
+   if(!ppl.length)h+='<div class="ai-empty">还没有聚类到人物'+(st.pending>0?'，索引仍在后台进行。':'。')+'</div>';
+   else{
+    h+='<div class="ai-people">'+ppl.slice(0,60).map(p=>{const nm=p.name||('人物 '+p.id);return '<div class="ai-person">'+(p.coverId?'<img class="ai-pthumb" data-ai-person="'+esc(nm)+'" src="'+thumbUrl(p.coverId)+'" alt="">':'<span class="ai-pthumb"></span>')+'<input type="text" class="ai-pname" data-pid="'+p.id+'" value="'+esc(p.name||'')+'" placeholder="'+esc(nm)+'"><span class="ai-pcount">'+p.count+' 张</span><button type="button" class="ai-pgo" data-ai-person="'+esc(nm)+'">看</button></div>'}).join('')+'</div>';
+    if(ppl.length>60)h+='<div class="ai-hint">仅显示前 60 位，输入姓名可直接搜索。</div>';
+   }
+  }
+ }
+ pop.innerHTML=h;
+ const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn};
+ bind('aiCloseBtn',()=>{AI.popOpen=false;AI._sig='';aiSyncUI(true)});
+ bind('aiEnableBtn',aiEnable);
+ bind('aiPauseBtn',()=>aiPost('/api/ai/pause'));
+ bind('aiResumeBtn',()=>aiPost('/api/ai/resume'));
+ bind('aiRetryBtn',()=>aiPost('/api/ai/retry'));
+ bind('aiRebuildBtn',aiRebuild);
+ bind('aiDisableBtn',()=>aiPost('/api/ai/disable'));
+ pop.querySelectorAll('[data-ai-scope]').forEach(b=>b.onclick=()=>aiSetScope(b.getAttribute('data-ai-scope')));
+ pop.querySelectorAll('[data-ai-person]').forEach(el=>el.onclick=()=>aiPickPerson(el.getAttribute('data-ai-person')));
+ pop.querySelectorAll('.ai-pname').forEach(inp=>{
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}};
+  inp.onblur=()=>aiRenamePerson(+inp.getAttribute('data-pid'),inp.value);
+ });
+}
+function aiPoll(delay){
+ clearTimeout(AI.poll);
+ if(!AI.enabled)return;
+ AI.poll=setTimeout(async()=>{
+  const wasBusy=!!AI._busy,prevIndexed=AI.status?(AI.status.indexed||0):-1;
+  const st=await aiFetchStatus();
+  if(!st||!AI.enabled)return;
+  const busy=!!AI._busy;
+  if(wasBusy&&!busy){
+   if(AI.scope==='people')aiLoadPeople();
+   if(aiNeedsServer($('q').value)){AI.reqTok++;aiRunSearch(AI.reqTok)}
+  }else if(AI.scope==='people'&&AI.popOpen&&(st.people||0)!==(AI.people||[]).length){
+   aiLoadPeople();
+  }
+  if((st.indexed||0)>prevIndexed&&AI.scope==='people'&&AI.popOpen&&(st.people||0)!==(AI.people||[]).length)aiLoadPeople();
+  aiPoll(busy?1000:(st.pending>0?2500:12000));
+ },delay);
+}
+async function aiBoot(){
+ const st=await aiFetchStatus();
+ if(AI.enabled){
+  if(AI.scope==='people')aiLoadPeople();
+  aiPoll(st&&st.phase==='ready'?12000:800);
+ }
+}
+async function aiRunSearch(tok){
+ const qi=$('q');const q=String(qi?qi.value:'').trim();const key=aiKeyFor(q);
+ if(!aiNeedsServer(q)){AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render();return}
+ AI.loading=true;
+ let j=null;
+ try{const r=await apiFetch('/api/ai/search?q='+encodeURIComponent(q)+'&scope='+encodeURIComponent(AI.scope)+'&limit=120');j=await r.json()}catch(e){j=null}
+ if(tok!==undefined&&tok!==AI.reqTok)return;
+ AI.loading=false;
+ if(j&&j.ok){
+  const map={},order=[],set=new Set();
+  (j.results||[]).forEach((it,i)=>{if(!it.id)return;order.push(it.id);set.add(it.id);map[it.id]={badges:it.badges||[],score:it.score||0,idx:i}});
+  AI.result={key:key,q:q,scope:AI.scope,order:order,rank:new Map(order.map((id,i)=>[id,i])),set:set,map:map,partial:!!j.partial};
+  AI.failedKey='';
+  if(AI.status&&j.counts)Object.assign(AI.status,j.counts);
+  if(!j.model_ready&&AI.status)AI.status.semantic_ready=false;
+ }else{AI.failedKey=key;AI.result=null}
+ aiSyncUI();render();
+}
+/* 搜索框逐字输入：非 AI 模式仍然 120ms 防抖本地过滤；AI 模式改走本地后端检索。 */
 let qTimer=null;
 function clearSearch(){
  const qi=$('q');
  clearTimeout(qTimer);qTimer=null;
  qi.value='';
  $('qbox').classList.remove('has-q');
- render();       /* 立刻恢复全量，不等输入防抖 */
- qi.blur();      /* 退出搜索状态 */
+ AI.reqTok++;
+ if(AI.enabled&&AI.scope==='people'){aiRunSearch(AI.reqTok)}
+ else{AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render()}
+ qi.blur();
 }
 $('qClear').onclick=()=>{clearSearch()};
 $('q').oninput=()=>{
  $('qbox').classList.toggle('has-q',!!$('q').value);
- clearTimeout(qTimer);
- qTimer=setTimeout(()=>{qTimer=null;render()},120);
+ clearTimeout(qTimer);AI.reqTok++;
+ qTimer=setTimeout(()=>{
+  qTimer=null;
+  const q=$('q').value;
+  if(AI.enabled&&aiNeedsServer(q)){aiRunSearch(AI.reqTok)}
+  else{if(AI.enabled){AI.result=null;AI.failedKey='';aiSyncUI()}render()}
+ },140);
 };
+$('aiBtn').onclick=e=>{
+ e.stopPropagation();
+ AI.popOpen=!AI.popOpen;AI._sig='';aiSyncUI(true);
+ if(AI.popOpen){aiFetchStatus();if(AI.scope==='people')aiLoadPeople()}
+};
+document.addEventListener('pointerdown',e=>{
+ if(!AI.popOpen)return;
+ if(e.target.closest&&(e.target.closest('#aiPop')||e.target.closest('#aiBtn')))return;
+ AI.popOpen=false;AI._sig='';aiSyncUI(true);
+});
 ['fKind','fNote'].forEach(id=>{
  $(id).onchange=()=>{syncSelLabels();render()};
  $(id+'Btn').onclick=e=>{e.stopPropagation();buildSelPop(id);togglePop(id+'Pop',id+'Btn')};
@@ -15054,6 +15343,7 @@ async function bootLoad(){
  BOOT_LOADING=false;
  bootLog('data: ready');
  render();applyStartFolder();
+ aiBoot();
  scheduleSearchWarm();
  loadImportIssue();
  let __painted=false;
