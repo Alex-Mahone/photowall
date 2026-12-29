@@ -4241,6 +4241,17 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .ai-desc{font-size:11.5px;line-height:1.65;color:var(--sub);margin:7px 0 10px}
 .ai-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ai-actions button{font-size:11.5px;padding:5px 10px;border-radius:10px}
+/* AI 搜索索引（设置面板内）：状态、进度、操作按钮 */
+.ai-set-status{font-size:12px;color:var(--sub);line-height:1.5;min-width:0}
+.ai-set-pct{font-size:12px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.ai-set-prog{height:6px;border-radius:99px;background:var(--border);overflow:hidden;margin:9px 0 2px}
+.ai-set-prog>i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s}
+.ai-set-meta{font-size:11px;color:var(--sub);line-height:1.6;margin-top:5px}
+.ai-set-meta:empty{display:none}
+.ai-set-meta .ai-set-err{color:var(--danger)}
+.ai-set-meta .ai-set-cur{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-set-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px}
+.ai-set-actions:empty{display:none}
 .ai-prog{height:5px;border-radius:4px;background:var(--border);overflow:hidden;margin:8px 0 3px}
 .ai-prog>i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .25s}
 .ai-sub{font-size:11px;color:var(--sub);line-height:1.55;margin-top:4px}
@@ -4856,6 +4867,14 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
     <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同 + 分辨率接近」时生效：低分辨率预览 JPG 不会和高分辨率 RAW 合并；JPEG 那格右下角标「J&R」（JPEG + RAW 共存），RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），J&R 角标就是合并格的文件类型，不再重复叠扩展名；视频时长仍并排保留。</div>
+  </div>
+  <div class="set-item" id="setAiItem">
+    <span class="title">AI 搜索索引</span>
+    <div class="set-line"><span class="ai-set-status" id="aiSetStatus">读取中…</span><span class="ai-set-pct" id="aiSetPct"></span></div>
+    <div class="ai-set-prog" id="aiSetProg" hidden><i id="aiSetFill"></i></div>
+    <div class="ai-set-meta" id="aiSetMeta"></div>
+    <div class="ai-set-actions" id="aiSetActions"></div>
+    <div class="desc">启用后在本机识别图中文字、画面内容（如猫、狗、海边日落）和人物，索引在后台进行，可随时暂停、继续或重建；照片不会上传。索引完成度只影响 AI 搜索的覆盖范围，不影响普通浏览。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
@@ -6867,7 +6886,9 @@ function syncBodyPad(){
  }
  document.body.style.paddingRight=on?'16px':(16-_sbwClosed)+'px';
 }
-function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();refreshOrphanStat();if(typeof refreshIdent==='function')refreshIdent()}
+function openSettings(){document.documentElement.classList.add('setopen');$('panel').classList.add('show');$('mask').classList.add('show');syncBodyPad();measureLayout();refreshThumbStat();refreshOrphanStat();if(typeof refreshIdent==='function')refreshIdent();
+ if(typeof aiFetchStatus==='function'){aiFetchStatus().then(st=>{if(st&&st.enabled)aiPoll(st.pending>0?1200:12000)})}
+}
 function closeSettings(){document.documentElement.classList.remove('setopen');$('panel').classList.remove('show');$('mask').classList.remove('show');closeAllPops();syncBodyPad();measureLayout()}
 
 /* ---------- 分组 ---------- */
@@ -12461,11 +12482,77 @@ function aiSyncUI(force){
   const ph=!AI.enabled?'搜索文件名、相机、镜头、标签…':AI.scope==='ocr'?'搜索图片里的文字…':AI.scope==='visual'?'描述画面内容，如：猫、海边日落…':AI.scope==='people'?'输入有人/无人，或人物姓名…':AI.scope==='files'?'搜索文件名、标签、相机、镜头…':'搜索文件、文字、画面或人物…';
   qi.placeholder=ph;
  }
- if(!AI.popOpen)return;
+ if(!AI.popOpen){renderAiSettings(force);return}
  const sig=[AI.enabled,st.phase,st.errors||0,st.semantic_ready?1:0,st.error||'',st.people||0,AI.scope,AI.people.length,(AI.scope==='people'?'':(st.indexed||0)+'/'+(st.total||0)+'/'+(st.download?st.download.percent:''))].join('|');
  const ae=document.activeElement;
  const editing=ae&&ae.closest&&ae.closest('#aiPop')&&ae.tagName==='INPUT';
  if(force||(!editing&&sig!==AI._sig)){AI._sig=sig;renderAiPop()}
+ renderAiSettings(force);
+}
+function aiOpenSettings(){
+ AI.popOpen=false;AI._sig='';aiSyncUI(true);
+ openSettings();
+ setTimeout(()=>{const it=$('setAiItem');if(it&&it.scrollIntoView)it.scrollIntoView({block:'center',behavior:'smooth'})},60);
+}
+function aiSetStatusText(st){
+ if(!st)return '读取中…';
+ if(!st.enabled)return '未启用';
+ if(st.phase==='error')return '出错';
+ if(st.phase==='downloading'&&st.download)return '下载模型 '+(st.download.percent||0)+'%';
+ if(st.phase==='paused')return '已暂停';
+ const total=+st.total||0,idx=+st.indexed||0,pend=+st.pending||0;
+ if(total&&(pend>0||idx<total))return (st.phase==='loading'&&!st.models_ready&&!idx)?'加载模型…':('索引中 '+idx.toLocaleString()+' / '+total.toLocaleString());
+ if(st.phase==='loading'||st.phase==='starting')return '准备中…';
+ if(st.phase==='ready'||(total&&pend===0))return '已就绪';
+ return st.phase||'准备中';
+}
+/* 设置面板里的「AI 搜索索引」：状态、进度和启用/暂停/继续/重建/停用都在这里 */
+function renderAiSettings(force){
+ const statusEl=$('aiSetStatus');if(!statusEl)return;
+ const st=AI.status,err=!!(st&&st.enabled&&st.phase==='error'),dl=st&&st.download;
+ const pct=st&&st.enabled?(dl?(+dl.percent||0):(st.total?(+st.percent||Math.round((+st.indexed||0)/(+st.total||1)*100)):(st.phase==='ready'?100:0))):0;
+ statusEl.textContent=aiSetStatusText(st);
+ const pctEl=$('aiSetPct');if(pctEl)pctEl.textContent=st&&st.enabled&&!(st.phase==='error')?(Math.round(pct)+'%'):'';
+ const prog=$('aiSetProg'),fill=$('aiSetFill');
+ if(prog){
+  const show=!!(st&&st.enabled&&st.phase!=='error'&&(dl||st.phase!=='ready'||(st.total&&st.indexed<st.total)));
+  prog.hidden=!show;
+  if(show&&fill)fill.style.width=Math.max(0,Math.min(100,pct))+'%';
+ }
+ let meta='';
+ if(!st)meta='';
+ else if(!st.enabled)meta='';
+ else if(err)meta='<span class="ai-set-err">'+esc(st.error||'模型加载失败')+'</span>'+(st.last_hint?'<br>'+esc(st.last_hint):'');
+ else if(dl)meta='正在下载模型 '+(dl.file_index||0)+'/'+(dl.files_total||0)+' · '+esc(dl.current||'')+' · '+(+dl.percent||0)+'%';
+ else if(st.phase==='paused')meta='当前进度 '+Math.round(pct)+'%；点「继续索引」恢复后台索引。';
+ else if(st.total){
+  const bits=['已索引 '+(+st.indexed||0).toLocaleString()+' / '+(+st.total||0).toLocaleString()+' 张'];
+  if(st.pending)bits.push('待处理 '+(+st.pending).toLocaleString());
+  if(st.errors)bits.push('失败 '+st.errors);
+  bits.push('人物 '+(st.people||0)+' 组');
+  meta=bits.join(' · ');
+  if(st.current&&st.pending>0)meta+='<span class="ai-set-cur">正在处理：'+esc(st.current)+'</span>';
+ }else meta='正在扫描图库…';
+ const metaEl=$('aiSetMeta');if(metaEl)metaEl.innerHTML=meta;
+ const sig=[AI.enabled,st&&st.phase,err?1:0,st&&st.pending>0?1:0,st&&st.total?1:0].join('|');
+ if(!force&&sig===AI._setSig)return;
+ AI._setSig=sig;
+ const act=$('aiSetActions');if(!act)return;
+ let h='';
+ if(st){
+  if(!st.enabled)h='<button type="button" class="primary" id="aiSetEnable">启用 AI 搜索</button>';
+  else if(st.phase==='error')h='<button type="button" class="primary" id="aiSetRetry">重试</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
+  else if(st.phase==='paused')h='<button type="button" class="primary" id="aiSetResume">继续索引</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
+  else h='<button type="button" id="aiSetPause"'+(st.pending>0?'':' disabled')+'>暂停</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
+ }
+ act.innerHTML=h;
+ const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn};
+ bind('aiSetEnable',()=>aiPost('/api/ai/enable'));
+ bind('aiSetPause',()=>aiPost('/api/ai/pause'));
+ bind('aiSetResume',()=>aiPost('/api/ai/resume'));
+ bind('aiSetRetry',()=>aiPost('/api/ai/retry'));
+ bind('aiSetRebuild',aiRebuild);
+ bind('aiSetDisable',()=>aiPost('/api/ai/disable'));
 }
 async function aiFetchStatus(){
  try{
@@ -12500,7 +12587,7 @@ async function aiPost(path,body){
   return j;
  }catch(e){return null}
 }
-function aiEnable(){AI.popOpen=true;aiPost('/api/ai/enable')}
+function aiEnable(){aiPost('/api/ai/enable')}
 function aiRebuild(){if(!confirm('重建会清空现有 OCR、语义和人物索引，并重新扫描图库。继续吗？'))return;AI.result=null;AI.failedKey='';aiPost('/api/ai/rebuild')}
 async function aiLoadPeople(){
  if(AI._peopleLoading)return;
@@ -12542,26 +12629,14 @@ function renderAiPop(){
  if(!st){
   h='<div class="ai-sub">正在检查 AI 搜索状态…</div>';
  }else if(!st.enabled){
-  h='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state">未启用</span></div>'
-   +'<div class="ai-desc">启用后在本机识别图中文字、画面内容（如猫、狗、海边日落）和人物。首次启用需下载约 400 MB 模型，随后后台静默建立索引；照片不会上传。</div>'
-   +'<div class="ai-actions"><button type="button" class="primary" id="aiEnableBtn">启用 AI 搜索</button></div>';
+  h='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state">未启用</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>'
+   +'<div class="ai-desc">AI 搜索尚未启用。请到「设置 → AI 搜索索引」启用并建立本地索引：首次启用需下载约 400 MB 模型，照片只在本机分析、不会上传。</div>'
+   +'<div class="ai-actions"><button type="button" class="primary" id="aiOpenSetBtn">打开设置</button></div>';
  }else{
-  const dl=st.download,err=st.phase==='error';
-  let sub='',pct=0;
-  if(err){sub='<span class="ai-err">'+esc(st.error||'模型加载失败')+'</span>'+(st.last_hint?'<br>'+esc(st.last_hint):'');}
-  else if(dl){pct=+dl.percent||0;sub='正在下载模型 '+(dl.file_index||0)+'/'+(dl.files_total||0)+' · '+esc(dl.current||'')+' · '+pct+'%';}
-  else if(st.phase==='loading'){sub='正在加载本地模型…';}
-  else if(st.phase==='paused'){pct=+st.percent||0;sub='已暂停，点继续恢复后台索引。';}
-  else if(st.total){pct=+st.percent||0;sub='已索引 '+st.indexed.toLocaleString()+' / '+st.total.toLocaleString()+' 张'+(st.pending?' · 待处理 '+st.pending.toLocaleString():'')+(st.errors?' · 失败 '+st.errors:'')+' · 人物 '+st.people+' 组';}
-  else sub='正在扫描图库…';
-  h+='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state" title="'+esc(aiStatusText(st))+'">'+esc(aiStatusText(st))+'</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>';
-  h+='<div class="ai-sub">'+sub+'</div>';
-  if(!err&&(dl||st.phase==='loading'||st.pending>0||['starting','loading','downloading','indexing','paused'].includes(st.phase)))h+='<div class="ai-prog"><i style="width:'+Math.max(0,Math.min(100,pct))+'%"></i></div>';
-  h+='<div class="ai-actions" style="margin-top:8px">';
-  if(err)h+='<button type="button" class="primary" id="aiRetryBtn">重试</button>';
-  else if(st.phase==='paused')h+='<button type="button" class="primary" id="aiResumeBtn">继续索引</button>';
-  else h+='<button type="button" id="aiPauseBtn"'+(st.pending>0?'':' disabled')+'>暂停</button>';
-  h+='<button type="button" id="aiRebuildBtn">重建索引</button><button type="button" class="danger" id="aiDisableBtn">停用</button></div>';
+  h+='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state" title="'+esc(aiStatusText(st))+'">'+esc(aiSetStatusText(st))+'</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>';
+  if(st.phase==='error')h+='<div class="ai-sub"><span class="ai-err">'+esc(st.error||'模型加载失败')+'</span>，可到「设置 → AI 搜索索引」重试。</div>';
+  else if(st.pending>0)h+='<div class="ai-sub">索引仍在设置中后台进行（'+(+st.indexed||0).toLocaleString()+' / '+(+st.total||0).toLocaleString()+'），结果会随索引完善逐步增加；暂停、继续或重建请到设置。</div>';
+  h+='<div class="ai-actions" style="margin-top:8px"><button type="button" id="aiOpenSetBtn">索引设置</button></div>';
   h+='<div class="ai-scopes">'+AI_SCOPES.map(([k,label])=>'<button type="button" class="ai-scope'+(AI.scope===k?' on':'')+'" data-ai-scope="'+k+'">'+esc(label)+'</button>').join('')+'</div>';
   if(!st.semantic_ready&&st.pending>0)h+='<div class="ai-hint">文字和人物索引边建边搜；开放语义结果会随索引完善逐步增加。</div>';
   if(AI.scope==='people'){
@@ -12577,12 +12652,7 @@ function renderAiPop(){
  pop.innerHTML=h;
  const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn};
  bind('aiCloseBtn',()=>{AI.popOpen=false;AI._sig='';aiSyncUI(true)});
- bind('aiEnableBtn',aiEnable);
- bind('aiPauseBtn',()=>aiPost('/api/ai/pause'));
- bind('aiResumeBtn',()=>aiPost('/api/ai/resume'));
- bind('aiRetryBtn',()=>aiPost('/api/ai/retry'));
- bind('aiRebuildBtn',aiRebuild);
- bind('aiDisableBtn',()=>aiPost('/api/ai/disable'));
+ bind('aiOpenSetBtn',aiOpenSettings);
  pop.querySelectorAll('[data-ai-scope]').forEach(b=>b.onclick=()=>aiSetScope(b.getAttribute('data-ai-scope')));
  pop.querySelectorAll('[data-ai-person]').forEach(el=>el.onclick=()=>aiPickPerson(el.getAttribute('data-ai-person')));
  pop.querySelectorAll('.ai-pname').forEach(inp=>{
