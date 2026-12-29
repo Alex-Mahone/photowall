@@ -116,11 +116,13 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .segmented button.primary{color:#fff}
 .tool-sep{width:1px;height:22px;background:var(--border);margin:0 2px}
 .chips-row{display:flex;gap:6px;align-items:flex-start;margin-top:8px;flex-wrap:wrap}
-.tagmode{display:inline-flex;flex:none;align-self:flex-start;height:26px;border:1px solid var(--border);border-radius:99px;overflow:hidden;background:var(--card);user-select:none}
-.tagmode button{border:0;background:transparent;color:var(--sub);font-size:11px;line-height:24px;height:24px;padding:0 10px;cursor:pointer}
-.tagmode button+button{border-left:1px solid var(--border)}
+.tagmode{position:relative;display:inline-flex;flex:none;align-self:flex-start;height:26px;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--card);user-select:none}
+.tagmode::before{content:"";position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--accent);transition:transform .24s cubic-bezier(.4,0,.2,1);pointer-events:none}
+.tagmode[data-mode="all"]::before{transform:translateX(24px)}
+.tagmode button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sub);cursor:pointer;transition:color .18s}
+.tagmode button svg{display:block;width:14px;height:14px}
 .tagmode button:hover{color:var(--accent)}
-.tagmode button.on{background:var(--accent);color:#fff}
+.tagmode button.on{background:transparent;color:#fff}
 .tagmode button.on:hover{color:#fff}
 .tagmode-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;padding:4px 10px 9px;margin-bottom:4px;border-bottom:1px solid var(--border)}
 .tagmode-row .tmn{font-size:11px;color:var(--sub);white-space:nowrap}
@@ -2914,10 +2916,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   border-color:rgba(255,255,255,.56);
   box-shadow:inset 0 1px 2px rgba(46,76,126,.07);
 }
-:where(:root[data-theme="glass"]) .tagmode button.on{
+:where(:root[data-theme="glass"]) .tagmode::before{
   background:var(--glass-accent);
+}
+:where(:root[data-theme="glass"]) .tagmode button.on{
+  background:transparent;
   color:#fff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.36);
 }
 /* 筛选展开行保持透明平铺，不再套悬浮胶囊底与圆角 */
 :where(:root[data-theme="glass"]) .fitem{border-left-color:var(--glass-hair)}
@@ -8416,12 +8420,14 @@ function justifyTagRows(){
 }
 window.addEventListener('resize',scheduleTagJustify);
 if(window.ResizeObserver){const _tagRO=new ResizeObserver(()=>scheduleTagJustify());const _tc=$('tagChips');if(_tc)_tagRO.observe(_tc)}
-/* 标签筛选：多选，可同时勾「无标签」。默认「任一」= 只要带其中任一标签的；
-   切到「全部」= 必须同时带所有选中的标签（交集，标签之间是且）。 */
+/* 标签筛选：多选，可同时勾「无标签」。默认并集（任一满足）；
+   切到交集（全部满足）= 必须同时带所有选中的标签。 */
 let TAG_SEL=new Set();
 let TAG_MODE=(settings&&settings.tagMode==='all')?'all':'any';
 const TAG_NONE='__none__';
 function syncTagModeUI(){
+ const seg=document.querySelector('#fTagPop .tagmode');
+ if(seg)seg.dataset.mode=TAG_MODE;
  document.querySelectorAll('#fTagPop .tagmode button[data-m]').forEach(b=>{
   const on=b.dataset.m===TAG_MODE;
   b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
@@ -8431,12 +8437,15 @@ function syncTagFromSettings(){
  TAG_MODE=(settings&&settings.tagMode==='all')?'all':'any';
  syncTagModeUI();
 }
+let tagModeRenderTimer=0;
 function setTagMode(m){
  const next=m==='all'?'all':'any';
  TAG_MODE=next;
  settings.tagMode=next;saveSettings();
- syncTagModeUI();
- render();
+ syncTagLabel();
+ /* 先让圆形滑块完成左右滑动，再刷新列表；同步 render 会重建弹层 DOM，导致动画被截断消失 */
+ if(tagModeRenderTimer)clearTimeout(tagModeRenderTimer);
+ tagModeRenderTimer=setTimeout(()=>{tagModeRenderTimer=0;render();},260);
 }
 function tagList(){
  const cnt={};let none=0,edited=0;
@@ -8477,11 +8486,13 @@ function renderTagPop(){
  pop.replaceChildren();
  const modeRow=document.createElement('div');modeRow.className='tagmode-row';
  const modeLb=document.createElement('span');modeLb.className='tmn';modeLb.textContent='多选匹配';
- const modeSeg=document.createElement('div');modeSeg.className='tagmode';modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','多选标签匹配方式');
- [['any','任一'],['all','全部']].forEach(([m,txt])=>{
-  const b=document.createElement('button');b.type='button';b.dataset.m=m;b.textContent=txt;
+ const ICON_UNION='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4"/></svg>';
+ const ICON_INTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20v-8a6 6 0 0 1 12 0v8"/></svg>';
+ const modeSeg=document.createElement('div');modeSeg.className='tagmode';modeSeg.dataset.mode=TAG_MODE;modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','多选标签匹配方式');
+ [['any',ICON_UNION,'并集（任一满足）：带其中任意一个标签就显示'],['all',ICON_INTER,'交集（全部满足）：同时带所有选中的标签才显示']].forEach(([m,icon,label])=>{
+  const b=document.createElement('button');b.type='button';b.dataset.m=m;b.innerHTML=icon;
   b.className=TAG_MODE===m?'on':'';
-  b.title=m==='all'?'全部：同时带所有选中的标签才显示':'任一：带其中任意一个标签就显示';
+  b.title=label;b.setAttribute('aria-label',label);
   b.onmousedown=e=>e.preventDefault();
   b.onclick=e=>{e.stopPropagation();setTagMode(m)};
   modeSeg.appendChild(b);
