@@ -389,7 +389,11 @@ class AISearchService:
         self._stop = False
         self._paused = False
         self._models = None
-        self._vec_cache = {"ver": -1, "paths": [], "mat": None}
+        self._vec_cache = {"ver": -1, "paths": [], "mat": None, "ts": 0.0}
+        self._media_rows_lock = threading.Lock()
+        self._media_rows_cache = None
+        self._media_rows_ts = 0.0
+        self._media_rows_ttl = 600.0
         self._idx_version = 0
         self._media_fp = None
         self._status = {
@@ -1029,8 +1033,14 @@ class AISearchService:
 
     # ---------- 向量缓存/语义检索 ----------
     def _load_vec_cache(self):
-        if self._vec_cache.get("ver") == self._idx_version and self._vec_cache.get("mat") is not None:
-            return self._vec_cache
+        now = time.time()
+        cache = self._vec_cache
+        if cache.get("mat") is not None:
+            if cache.get("ver") == self._idx_version:
+                return cache
+            # 后台索引持续增加向量时，不必每来一张就整库重载矩阵；十几秒内复用旧矩阵即可
+            if now - float(cache.get("ts") or 0.0) < 12.0:
+                return cache
         import numpy as np
         with self._conn() as c:
             rows = c.execute(
@@ -1053,7 +1063,7 @@ class AISearchService:
             norms = np.linalg.norm(mat, axis=1)
             norms[norms < 1e-8] = 1.0
             mat = mat / norms[:, None]
-        self._vec_cache = {"ver": self._idx_version, "paths": paths, "mat": mat}
+        self._vec_cache = {"ver": self._idx_version, "paths": paths, "mat": mat, "ts": time.time()}
         return self._vec_cache
 
     def search_semantic(self, query, top_k=160, min_cos=None, rel=None):
@@ -1124,19 +1134,33 @@ class AISearchService:
         return True
 
     # ---------- 混合搜索 ----------
+    def invalidate_media_cache(self):
+        with self._media_rows_lock:
+            self._media_rows_cache = None
+            self._media_rows_ts = 0.0
+
     def _media_rows(self):
-        try:
-            items = self._media_fn() or []
-        except Exception:
-            items = []
-        out = {}
-        for x in items:
-            if x.get("video"):
-                continue
-            p = x.get("path") or ""
-            if os.path.splitext(p)[1].lower() in _AI_IMAGE_EXTS:
-                out[p] = x
-        return out
+        # /api/files?scope=all 在索引占 CPU 时可能耗时几十秒；搜索不能每次重新组装整库元数据。
+        # 这里长期缓存一层，图库/标签变化由 tag_server._invalidate_files() 主动清掉。
+        now = time.time()
+        with self._media_rows_lock:
+            cached = self._media_rows_cache
+            if cached is not None and now - self._media_rows_ts < self._media_rows_ttl:
+                return cached
+            try:
+                items = self._media_fn() or []
+            except Exception:
+                items = []
+            out = {}
+            for x in items:
+                if x.get("video"):
+                    continue
+                p = x.get("path") or ""
+                if os.path.splitext(p)[1].lower() in _AI_IMAGE_EXTS:
+                    out[p] = x
+            self._media_rows_cache = out
+            self._media_rows_ts = time.time()
+            return out
 
     @staticmethod
     def _field_match(text, terms):

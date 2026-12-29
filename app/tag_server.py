@@ -2939,6 +2939,13 @@ _FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同
 
 def _invalidate_files():
     _FILES_CACHE.clear()
+    # AI 搜索单独缓存了媒体元数据；图库/标签/删除变化时同步作废，避免搜索结果用旧数据
+    _svc = globals().get("_AI_SERVICE")
+    if _svc is not None:
+        try:
+            _svc.invalidate_media_cache()
+        except Exception:
+            pass
 
 
 def _files_sig():
@@ -12808,6 +12815,11 @@ def get_ai():
                 _AI_SERVICE = ai_search.AISearchService(
                     BASE_DIR, _ai_files, _ai_media, fid, log_fn=app_log
                 )
+                # 后台预热 AI 搜索用的媒体元数据缓存，避免用户首次搜索时现组装 2 万多条文件信息
+                try:
+                    threading.Thread(target=_AI_SERVICE._media_rows, name="photowall-ai-media-warm", daemon=True).start()
+                except Exception:
+                    pass
     return _AI_SERVICE
 
 

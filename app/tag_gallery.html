@@ -7700,7 +7700,8 @@ function render(opt){
     一次算完。 */
  const hnHid=hiddenName();
  const hid=hnHid?DATA.reduce((n,x)=>n+((x.tags||[]).includes(hnHid)?1:0),0):0;
- $('count').innerHTML='显示 <span class="numtip" title="格子数：当前筛选后照片墙上实际展示的卡片数">'+shown.length.toLocaleString()+'</span> / <span class="numtip" title="可上墙文件数：当前索引里可上墙的文件数（配对 RAW 已合并前，实况配套 MOV 不占格）">'+DATA.length.toLocaleString()+'</span> 张'+(hid?' · <span class="numtip" title="带隐藏标签、默认不展示的文件数">已隐藏 '+hid.toLocaleString()+' 张</span>':''); const fc=$('folderChip');
+ const _aiSearching=!!($('qbox')&&$('qbox').classList.contains('searching'));
+ $('count').innerHTML=_aiSearching?'正在搜索…':'显示 <span class="numtip" title="格子数：当前筛选后照片墙上实际展示的卡片数">'+shown.length.toLocaleString()+'</span> / <span class="numtip" title="可上墙文件数：当前索引里可上墙的文件数（配对 RAW 已合并前，实况配套 MOV 不占格）">'+DATA.length.toLocaleString()+'</span> 张'+(hid?' · <span class="numtip" title="带隐藏标签、默认不展示的文件数">已隐藏 '+hid.toLocaleString()+' 张</span>':''); const fc=$('folderChip');
  if(folderFilter&&!albumFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
  const ac=$('albumChip'),aalb=albums.find(a=>a.id===albumFilter);
  if(albumUnfiled){ac.style.display='';ac.textContent='📚 未入相册 ×'}
@@ -7724,7 +7725,9 @@ function render(opt){
   groups=[];GPOS=[];POS=[];WALLH=0;lastShownKey='';
   clearWall();
   syncBodyPad();
-  if(LIBINFO.online===false){
+  if($('qbox')&&$('qbox').classList.contains('searching')){
+   g.innerHTML='<div class="empty">正在搜索图片文字和画面内容…首次搜索需要加载本地索引，请稍候。</div>';
+  }else if(LIBINFO.online===false){
    g.innerHTML='<div class="empty">图库未连接。插上移动硬盘后点「重新检测」，或在设置 → 图库位置里切换到别的图库。</div>';
   }else{
    const conds=emptyActiveConditions();
@@ -12427,6 +12430,7 @@ function aiHasQuery(q){return !!String(q||'').trim()}
 function aiNeedsServer(q){return !!AI.enabled&&(aiHasQuery(q)||AI.scope==='people')}
 function aiUseBackend(q){return aiNeedsServer(q)&&AI.failedKey!==aiKeyFor(q)}
 function aiResultActive(q){return aiUseBackend(q)&&AI.result&&AI.result.key===aiKeyFor(q)}
+function aiSetSearching(on){const box=$('qbox');if(box)box.classList.toggle('searching',!!on);AI.loading=!!on}
 function aiBadgeMap(){const qi=$('q');return (AI.result&&qi&&AI.result.key===aiKeyFor(qi.value.toLowerCase()))?AI.result.map:null}
 function aiBadgesFor(id){const m=aiBadgeMap();return m&&m[id]?m[id]:null}
 function aiStatusText(st){
@@ -12529,7 +12533,7 @@ function aiSetScope(sc){
  if(!AI.enabled){render();return}
  AI.reqTok++;
  if(aiNeedsServer($('q').value))aiRunSearch(AI.reqTok);
- else{AI.result=null;AI.failedKey='';render()}
+ else{aiSetSearching(false);AI.result=null;AI.failedKey='';render()}
 }
 function renderAiPop(){
  const pop=$('aiPop');if(!pop)return;
@@ -12612,12 +12616,12 @@ async function aiBoot(){
 }
 async function aiRunSearch(tok){
  const qi=$('q');const q=String(qi?qi.value:'').trim();const key=aiKeyFor(q);
- if(!aiNeedsServer(q)){AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render();return}
- AI.loading=true;
+ if(!aiNeedsServer(q)){aiSetSearching(false);AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render();return}
+ aiSetSearching(true);
  let j=null;
  try{const r=await apiFetch('/api/ai/search?q='+encodeURIComponent(q)+'&scope='+encodeURIComponent(AI.scope)+'&limit=120');j=await r.json()}catch(e){j=null}
  if(tok!==undefined&&tok!==AI.reqTok)return;
- AI.loading=false;
+ aiSetSearching(false);
  if(j&&j.ok){
   const map={},order=[],set=new Set();
   (j.results||[]).forEach((it,i)=>{if(!it.id)return;order.push(it.id);set.add(it.id);map[it.id]={badges:it.badges||[],score:it.score||0,idx:i}});
@@ -12635,6 +12639,7 @@ function clearSearch(){
  clearTimeout(qTimer);qTimer=null;
  qi.value='';
  $('qbox').classList.remove('has-q');
+ aiSetSearching(false);
  AI.reqTok++;
  if(AI.enabled&&AI.scope==='people'){aiRunSearch(AI.reqTok)}
  else{AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render()}
