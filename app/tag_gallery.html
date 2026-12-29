@@ -1400,9 +1400,10 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 /* 其余 EXIF 字段的小浮层：贴着 i 出现，自己带滚动，不挤信息栏 */
 .exifmore{width:max-content;min-width:196px;max-width:302px;max-height:62vh;overflow:auto;z-index:140;
           padding:9px 11px 10px;border-radius:14px}
-.exifmore .em-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
-                font-size:11px;color:var(--sub);margin-bottom:7px}
-.exifmore .em-h b{font-weight:600;color:var(--fg)}
+/* 注意不要用 .em-h：那是裁剪框拖拽把手的类名（固定 16×16 绝对定位），会把标题挤成竖排 */
+.exifmore .em-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;
+                font-size:11px;color:var(--sub);margin-bottom:7px;white-space:nowrap}
+.exifmore .em-hd b{font-weight:600;color:var(--fg)}
 .exifmore .em-x{cursor:pointer;font-size:14px;line-height:1;color:var(--sub);padding:0 1px}
 .exifmore .em-x:hover{color:var(--accent)}
 .exifmore .em-body{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11px;
@@ -4447,7 +4448,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 </div>
 
 <div class="pop exifmore" id="exifMore">
-  <div class="em-h"><b id="exifMoreTitle">其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
+  <div class="em-hd"><b id="exifMoreTitle">其他拍摄信息</b><span class="em-x" id="exifMoreX" role="button" aria-label="关闭">×</span></div>
   <div class="em-body" id="exifMoreBody"></div>
 </div>
 
