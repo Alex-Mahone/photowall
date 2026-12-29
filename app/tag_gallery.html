@@ -20108,10 +20108,14 @@ function kdInitView(dw,dh){
  const cw=Math.max(1,card.offsetWidth||deck.offsetWidth||0),ch=Math.max(1,card.offsetHeight||deck.offsetHeight||0);
  if(cw<=1||ch<=1){KD.view=null;return}
  const bw=cw;
- const naturalH=bw*dh/dw;
- const long=(dh/dw)>=KD_LONG_RATIO&&naturalH>ch+0.5;
- const bh=long?naturalH:ch;
- const v={z:1,x:0,y:0,tx:0,ty:0,bw:bw,bh:bh,dw:bw,dh:bh,cw:cw,ch:ch,long:long,ready:true};
+ /* 所有图片默认都完整适配卡片，卡片宽高比已与图片一致；不再用内部竖向滚动承载长图。
+    之前按 naturalH>ch+0.5 判定长图会因取整误判，使放大后的竖向拖动被限制在几像素内。 */
+ const bh=ch;
+ const long=false;
+ /* 放大上限至少允许到图片原生宽度 1:1（略留余量），避免窄长截图卡在 6 倍仍小于实际大小；极端长图最高 64 倍 */
+ const actualZ=dw/Math.max(1,bw);
+ const maxZ=Math.max(KD_ZOOM_MAX,Math.min(64,actualZ*1.05));
+ const v={z:1,x:0,y:0,tx:0,ty:0,bw:bw,bh:bh,dw:bw,dh:bh,cw:cw,ch:ch,long:long,maxZ:maxZ,ready:true};
  KD.view=v;
  kdApplyView();
 }
@@ -20132,7 +20136,8 @@ function kdViewZoomAt(clientX,clientY,deltaY){
  const fx=((clientX-base.left-v.tx)/v.z-v.x)/Math.max(1,v.bw);
  const fy=((clientY-base.top-v.ty)/v.z-v.y)/Math.max(1,v.bh);
  const f=Math.exp(-deltaY*0.0015);
- const nz=Math.max(KD_ZOOM_MIN,Math.min(KD_ZOOM_MAX,v.z*f));
+ const zMax=Math.max(KD_ZOOM_MAX,v.maxZ||KD_ZOOM_MAX);
+ const nz=Math.max(KD_ZOOM_MIN,Math.min(zMax,v.z*f));
  if(Math.abs(nz-v.z)<0.0005)return true;
  const z=Math.abs(nz-1)<0.004?1:nz;
  if(z===1){
