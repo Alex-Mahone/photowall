@@ -2732,35 +2732,31 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 
 /* ============================================================
-   玻璃质感主题（类似 iOS 27 的液态玻璃）
+   玻璃质感主题（参考 iOS 27 Liquid Glass 的 clear 透明玻璃）
    仅 :root[data-theme="glass"] 生效，不改动浅色/深色主题。
-   结构：环境光底色 → 半透明面板 → 浮层 → 控件，四层材质各有层次；
-   统一高光描边、上缘反光、柔和投影与主色渐变，避免一整片乳白。
-   ============================================================ */
-/* ============================================================
-   玻璃质感主题（类似 iOS 27 的液态玻璃）
-   仅 :root[data-theme="glass"] 生效，不改动浅色/深色主题。
-   采用纯色半透明材质：不使用任何渐变，层次由透明度、磨砂模糊、
-   白色细描边、内高光与投影构成。
+   采用纯色半透明材质：不使用任何渐变；低霜度、低白染、高饱和，
+   靠暗色外缘 + 亮高光细边 + 柔和投影勾出玻璃轮廓，底层色彩自然晕染。
    ============================================================ */
 :root[data-theme="glass"]{
-  --glass-panel:rgba(252,253,255,.70);
-  --glass-float:rgba(255,255,255,.86);
-  --glass-card:rgba(255,255,255,.54);
-  --glass-control:rgba(255,255,255,.66);
-  --glass-control-hover:rgba(255,255,255,.88);
+  /* 透明玻璃：低霜度、低白染、高饱和，靠暗边 + 亮高光勾出玻璃轮廓 */
+  --glass-panel:rgba(255,255,255,.40);
+  --glass-float:rgba(255,255,255,.56);
+  --glass-card:rgba(255,255,255,.26);
+  --glass-control:rgba(255,255,255,.30);
+  --glass-control-hover:rgba(255,255,255,.50);
   --glass-accent:#0a84ff;
-  --glass-accent-soft:rgba(10,132,255,.11);
-  --glass-line:rgba(255,255,255,.76);
-  --glass-line-soft:rgba(255,255,255,.55);
-  --glass-hair:rgba(78,111,160,.16);
-  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.92),inset 0 0 0 .5px rgba(255,255,255,.32);
-  --glass-highlight-soft:inset 0 1px 0 rgba(255,255,255,.78);
-  --glass-shadow:0 26px 68px rgba(34,62,110,.20),0 8px 22px rgba(34,62,110,.10),0 1px 2px rgba(34,62,110,.08);
-  --glass-shadow-soft:0 12px 32px rgba(42,72,124,.14),0 2px 8px rgba(42,72,124,.07);
-  --glass-blur:blur(36px) saturate(160%);
-  --glass-blur-heavy:blur(44px) saturate(170%);
-  --glass-blur-soft:blur(20px) saturate(150%);
+  --glass-accent-soft:rgba(10,132,255,.12);
+  --glass-line:rgba(255,255,255,.86);
+  --glass-line-soft:rgba(255,255,255,.58);
+  --glass-hair:rgba(28,54,94,.22);
+  --glass-edge:rgba(16,38,72,.20);
+  --glass-highlight:inset 0 .75px 0 rgba(255,255,255,.98),inset 0 0 0 .5px rgba(255,255,255,.38);
+  --glass-highlight-soft:inset 0 1px 0 rgba(255,255,255,.88);
+  --glass-shadow:0 26px 64px rgba(16,36,70,.25),0 8px 20px rgba(16,36,70,.15),0 0 0 .5px rgba(16,38,72,.22),0 1px 2px rgba(16,38,72,.16);
+  --glass-shadow-soft:0 12px 30px rgba(16,36,70,.18),0 0 0 .5px rgba(16,38,72,.20),0 2px 6px rgba(16,36,70,.10);
+  --glass-blur:blur(10px) saturate(190%) brightness(1.05);
+  --glass-blur-heavy:blur(14px) saturate(190%) brightness(1.05);
+  --glass-blur-soft:blur(6px) saturate(185%) brightness(1.03);
   --glass-danger-bg:rgba(255,69,58,.10);
   --glass-danger-bg-hover:rgba(255,69,58,.18);
   --glass-ok-bg:rgba(47,195,92,.10);
@@ -2827,7 +2823,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   background:var(--glass-panel);
   -webkit-backdrop-filter:var(--glass-blur-heavy);
   backdrop-filter:var(--glass-blur-heavy);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.82);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98);
 }
 :where(:root[data-theme="glass"]) .brand .sub-info{color:#4c678b;text-shadow:0 1px 0 rgba(255,255,255,.62)}
 :where(:root[data-theme="glass"]) .brand-btn{border-radius:12px;transition:background .16s,color .16s,box-shadow .16s}
@@ -2933,7 +2929,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* ============ 输入框、下拉、开关与通用控件 ============ */
 :where(:root[data-theme="glass"]) input[type=text],
 :where(:root[data-theme="glass"]) textarea{
-  background:rgba(255,255,255,.58);
+  background:rgba(255,255,255,.36);
   border-color:var(--glass-line);
   color:var(--fg);
   box-shadow:inset 0 1px 2px rgba(58,90,138,.07),inset 0 1px 0 rgba(255,255,255,.78);
@@ -2941,7 +2937,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) input[type=text]:focus,
 :where(:root[data-theme="glass"]) textarea:focus{
-  background:rgba(255,255,255,.90);
+  background:rgba(255,255,255,.72);
   border-color:rgba(10,132,255,.55);
   box-shadow:0 0 0 3px rgba(10,132,255,.13),inset 0 1px 2px rgba(82,110,155,.04);
   outline:none;
@@ -2989,15 +2985,15 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* ============ 左侧浏览栏 ============ */
 :where(:root[data-theme="glass"]) .panelL{
   background:var(--glass-panel);
-  border-right:1px solid rgba(255,255,255,.62);
+  border-right:1px solid rgba(255,255,255,.84);
   -webkit-backdrop-filter:var(--glass-blur-heavy);
   backdrop-filter:var(--glass-blur-heavy);
-  box-shadow:inset -1px 0 0 rgba(255,255,255,.55),12px 0 38px rgba(38,68,116,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),inset -1px 0 0 rgba(255,255,255,.74),1px 0 0 rgba(16,38,72,.14),12px 0 38px rgba(16,36,70,.14);
 }
-:where(:root[data-theme="glass"]) .panelL.show{box-shadow:18px 0 54px rgba(32,60,110,.20),inset -1px 0 0 rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .panelL.show{box-shadow:18px 0 54px rgba(16,36,70,.24),inset 0 1px 0 rgba(255,255,255,.98),inset -1px 0 0 rgba(255,255,255,.78)}
 :where(:root[data-theme="glass"]) .panelL.pinned{
-  border-right-color:rgba(255,255,255,.62);
-  box-shadow:inset -1px 0 0 rgba(255,255,255,.55),8px 0 26px rgba(38,68,116,.08);
+  border-right-color:rgba(255,255,255,.84);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.98),inset -1px 0 0 rgba(255,255,255,.74),8px 0 26px rgba(16,36,70,.12);
 }
 :where(:root[data-theme="glass"]) .ltabs{
   background:rgba(88,122,172,.10);
@@ -3100,11 +3096,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) #albumList .arow .anedit{border-radius:8px;background:rgba(255,255,255,.9);border-color:var(--accent)}
 :where(:root[data-theme="glass"]) .pl-foot{
-  background:rgba(248,251,255,.74);
-  border-top-color:rgba(255,255,255,.56);
+  background:rgba(255,255,255,.24);
+  border-top-color:rgba(255,255,255,.62);
   -webkit-backdrop-filter:var(--glass-blur);
   backdrop-filter:var(--glass-blur);
-  box-shadow:0 -6px 18px rgba(42,72,124,.06),inset 0 1px 0 rgba(255,255,255,.62);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78);
 }
 :where(:root[data-theme="glass"]) .pl-foot button{
   height:34px;
@@ -3165,6 +3161,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   background:var(--glass-panel);
   -webkit-backdrop-filter:var(--glass-blur-heavy);
   backdrop-filter:var(--glass-blur-heavy);
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.76),-1px 0 0 rgba(16,38,72,.14);
 }
 :where(:root[data-theme="glass"]) .panel.show{box-shadow:-24px 0 64px rgba(32,60,110,.22),inset 1px 0 0 rgba(255,255,255,.62)}
 /* 面板标题直接融入玻璃面板，不做独立白底浮条 */
@@ -3193,9 +3190,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) .set-item{
   background:var(--glass-card);
-  border-color:rgba(255,255,255,.62);
+  border-color:rgba(255,255,255,.78);
   border-radius:18px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 8px 22px rgba(42,72,124,.06);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 0 0 .5px rgba(16,38,72,.10),0 8px 22px rgba(16,36,70,.08);
 }
 :where(:root[data-theme="glass"]) .set-item .title{color:var(--fg);letter-spacing:.1px}
 :where(:root[data-theme="glass"]) .set-item .desc{color:var(--sub);line-height:1.68}
@@ -3224,9 +3221,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) .panel-foot{border-top-color:rgba(255,255,255,.5);box-shadow:inset 0 1px 0 rgba(86,118,166,.08)}
 :where(:root[data-theme="glass"]) .syncbox{
-  background:rgba(255,255,255,.36);
-  border-color:rgba(255,255,255,.58);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 12px rgba(42,72,124,.05);
+  background:rgba(255,255,255,.24);
+  border-color:rgba(255,255,255,.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 .5px rgba(16,38,72,.08);
 }
 
 /* ============ 浮层 / 菜单 / 弹窗：通透悬浮玻璃 ============ */
@@ -3290,8 +3287,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) .pop .opt:hover,
 :where(:root[data-theme="glass"]) .selpop .opt:hover{
-  background:rgba(255,255,255,.54);
-  border-color:rgba(255,255,255,.66);
+  background:rgba(255,255,255,.40);
+  border-color:rgba(255,255,255,.78);
   color:var(--accent);
 }
 :where(:root[data-theme="glass"]) .pop .opt.on,
@@ -3304,11 +3301,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) .pop .sep{background:rgba(88,122,172,.15)}
 :where(:root[data-theme="glass"]) .pop .zoom2{
-  background:rgba(255,255,255,.34);
-  border-color:rgba(255,255,255,.55);
+  background:rgba(255,255,255,.22);
+  border-color:rgba(255,255,255,.72);
   box-shadow:inset 0 1px 2px rgba(50,80,130,.06);
 }
-:where(:root[data-theme="glass"]) .pop .zoom2 button:hover{background:rgba(255,255,255,.55)}
+:where(:root[data-theme="glass"]) .pop .zoom2 button:hover{background:rgba(255,255,255,.40)}
 :where(:root[data-theme="glass"]) .ctxmenu button,
 :where(:root[data-theme="glass"]) .aeditpop button,
 :where(:root[data-theme="glass"]) .kd-typeopt,
@@ -3321,7 +3318,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) .aeditpop button:hover,
 :where(:root[data-theme="glass"]) .kd-typeopt:hover,
 :where(:root[data-theme="glass"]) .kd-livemenu .kd-lmopt:hover{
-  background:rgba(255,255,255,.58)!important;
+  background:rgba(255,255,255,.42)!important;
   color:var(--accent)!important;
 }
 :where(:root[data-theme="glass"]) .kd-typeopt.on{
@@ -3411,19 +3408,19 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 
 /* ============ 灯箱 ============ */
 :where(:root[data-theme="glass"]) .lbtop{
-  background:rgba(251,253,255,.78);
-  border-bottom-color:rgba(255,255,255,.56);
-  box-shadow:0 8px 26px rgba(40,70,120,.08),inset 0 -1px 0 rgba(84,116,164,.10);
-  -webkit-backdrop-filter:var(--glass-blur);
-  backdrop-filter:var(--glass-blur);
+  background:var(--glass-panel);
+  border-bottom-color:rgba(255,255,255,.72);
+  box-shadow:0 8px 26px rgba(16,36,70,.14),inset 0 -1px 0 rgba(16,38,72,.12),inset 0 1px 0 rgba(255,255,255,.96);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
 }
 :where(:root[data-theme="glass"]) .lbtop .tbtn:not(.back){
   width:28px;
   height:28px;
   border-radius:9px;
-  background:rgba(255,255,255,.52);
-  border:1px solid rgba(255,255,255,.62);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(42,72,124,.06);
+  background:rgba(255,255,255,.30);
+  border:1px solid rgba(255,255,255,.86);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 0 0 .5px rgba(16,38,72,.12),0 2px 6px rgba(16,36,70,.08);
   color:var(--sub);
   transition:background .14s,border-color .14s,color .14s;
 }
@@ -3457,15 +3454,15 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   background:transparent;
 }
 :where(:root[data-theme="glass"]) .lbarrow{
-  background:rgba(255,255,255,.64);
-  border:1px solid rgba(255,255,255,.72);
-  color:#365274;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.86),0 4px 14px rgba(32,58,100,.16);
-  -webkit-backdrop-filter:blur(18px) saturate(160%);
-  backdrop-filter:blur(18px) saturate(160%);
+  background:rgba(255,255,255,.38);
+  border:1px solid rgba(255,255,255,.86);
+  color:#243f62;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 0 0 .5px rgba(16,38,72,.16),0 4px 14px rgba(16,36,70,.14);
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
 }
 :where(:root[data-theme="glass"]) .lbarrow:hover{
-  background:rgba(255,255,255,.88);
+  background:rgba(255,255,255,.62);
   color:var(--accent);
 }
 :where(:root[data-theme="glass"]) .lbmain:not(.zoom):not(.vidmode) #big{
@@ -3474,9 +3471,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) #livevid{border-radius:14px}
 :where(:root[data-theme="glass"]) .side{
-  background:rgba(252,253,255,.86);
-  border-left-color:rgba(255,255,255,.62);
-  box-shadow:-16px 0 44px rgba(38,68,116,.12),inset 1px 0 0 rgba(255,255,255,.72);
+  background:rgba(255,255,255,.52);
+  border-left-color:rgba(255,255,255,.82);
+  box-shadow:0 0 0 .5px rgba(16,38,72,.14),-16px 0 44px rgba(16,36,70,.16),inset 1px 0 0 rgba(255,255,255,.90);
 }
 :where(:root[data-theme="glass"]) .side h3{
   font-size:10.5px;
@@ -3489,9 +3486,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) .side h3:first-child{margin-top:0;padding-top:0;border-top:none}
 :where(:root[data-theme="glass"]) .side input[type=text]{border-radius:10px}
-:where(:root[data-theme="glass"]) .side textarea{border-radius:12px;background:rgba(255,255,255,.58);border-color:rgba(255,255,255,.66);box-shadow:inset 0 1px 2px rgba(60,92,140,.06),inset 0 1px 0 rgba(255,255,255,.72)}
+:where(:root[data-theme="glass"]) .side textarea{border-radius:12px;background:rgba(255,255,255,.36);border-color:rgba(255,255,255,.80);box-shadow:inset 0 1px 2px rgba(60,92,140,.06),inset 0 1px 0 rgba(255,255,255,.86)}
 :where(:root[data-theme="glass"]) .side .tagfield input[type=text]{border-radius:999px}
-:where(:root[data-theme="glass"]) .side .tagfield{background:rgba(255,255,255,.94)}
+:where(:root[data-theme="glass"]) .side .tagfield{background:rgba(255,255,255,.66);box-shadow:0 0 0 .5px rgba(16,38,72,.10)}
 :where(:root[data-theme="glass"]) .side .tagfield .taggo,
 :where(:root[data-theme="glass"]) .tagline .taggo{
   background:var(--glass-accent);
@@ -3518,12 +3515,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   border-color:rgba(10,132,255,.32);
   color:var(--accent);
 }
-:where(:root[data-theme="glass"]) .ibtn{background:rgba(255,255,255,.45);border-color:rgba(255,255,255,.6);color:var(--sub)}
+:where(:root[data-theme="glass"]) .ibtn{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.78);color:var(--sub)}
 :where(:root[data-theme="glass"]) .exifk{color:#50698c}
 :where(:root[data-theme="glass"]) .lbfilm{
-  background:rgba(249,251,255,.76);
-  border-top-color:rgba(255,255,255,.6);
-  box-shadow:0 -8px 24px rgba(40,70,120,.06),inset 0 1px 0 rgba(255,255,255,.62);
+  background:rgba(255,255,255,.38);
+  border-top-color:rgba(255,255,255,.78);
+  box-shadow:0 -8px 24px rgba(16,36,70,.12),inset 0 1px 0 rgba(255,255,255,.92);
   -webkit-backdrop-filter:var(--glass-blur);
   backdrop-filter:var(--glass-blur);
 }
@@ -3534,8 +3531,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 :where(:root[data-theme="glass"]) #mpvbar{
   background:var(--glass-float);
-  border-top-color:rgba(255,255,255,.62);
-  box-shadow:0 -8px 24px rgba(40,70,120,.08),inset 0 1px 0 rgba(255,255,255,.65);
+  border-top-color:rgba(255,255,255,.84);
+  box-shadow:0 -8px 24px rgba(16,36,70,.14),inset 0 1px 0 rgba(255,255,255,.94);
   -webkit-backdrop-filter:var(--glass-blur);
   backdrop-filter:var(--glass-blur);
 }
@@ -3549,11 +3546,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 
 /* ============ 整理模式 ============ */
 :where(:root[data-theme="glass"]) .kd-top{
-  background:rgba(251,253,255,.78);
-  border-bottom:1px solid rgba(255,255,255,.56);
-  box-shadow:inset 0 -1px 0 rgba(84,116,164,.10),0 10px 28px rgba(42,72,124,.08);
-  -webkit-backdrop-filter:var(--glass-blur);
-  backdrop-filter:var(--glass-blur);
+  background:var(--glass-panel);
+  border-bottom:1px solid rgba(255,255,255,.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(16,38,72,.12),0 10px 28px rgba(16,36,70,.14);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
 }
 :where(:root[data-theme="glass"]) .kd-title{text-shadow:0 1px 0 rgba(255,255,255,.6)}
 :where(:root[data-theme="glass"]) .kd-topright .kd-circle,
@@ -3680,10 +3677,10 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 
 /* 整理设置 / 照片详情弹窗 */
 :where(:root[data-theme="glass"]) .kd-sheet{
-  background:rgba(252,253,255,.92);
-  border-color:rgba(255,255,255,.78);
+  background:rgba(255,255,255,.66);
+  border-color:rgba(255,255,255,.88);
   border-radius:22px;
-  box-shadow:0 32px 86px rgba(24,49,96,.26),0 10px 28px rgba(24,49,96,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.35);
+  box-shadow:0 32px 86px rgba(16,36,70,.28),0 10px 28px rgba(16,36,70,.16),0 0 0 .5px rgba(16,38,72,.18),inset 0 1px 0 rgba(255,255,255,.98),inset 0 0 0 .5px rgba(255,255,255,.42);
   -webkit-backdrop-filter:var(--glass-blur-heavy);
   backdrop-filter:var(--glass-blur-heavy);
 }
@@ -3779,9 +3776,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 14px rgba(10,132,255,.26);
 }
 :where(:root[data-theme="glass"]) .kd-info-more{
-  background:rgba(255,255,255,.34);
-  border-color:rgba(255,255,255,.58);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+  background:rgba(255,255,255,.22);
+  border-color:rgba(255,255,255,.76);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82);
 }
 :where(:root[data-theme="glass"]) .kd-info-copy,
 :where(:root[data-theme="glass"]) .kd-info-fav{
@@ -3800,7 +3797,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* 整理结算 / 临时垃圾桶：整屏薄玻璃幕帘 */
 :where(:root[data-theme="glass"]) .kd-summary,
 :where(:root[data-theme="glass"]) .kd-tmp{
-  background:rgba(247,250,253,.80);
+  background:rgba(255,255,255,.56);
   border:0;
   box-shadow:none;
   -webkit-backdrop-filter:var(--glass-blur-heavy);
