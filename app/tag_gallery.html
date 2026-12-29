@@ -20738,6 +20738,15 @@ function kdDropHit(x,y){
  });
  return best;
 }
+/* 向下拖出功能浮窗后，手指移向浮窗选项时经过的区域也算「瞄准浮窗」：
+   此时横向移动是为了选功能，不能切回左右滑整理，避免误触左滑删除并把浮窗收掉 */
+function kdDropZoneHit(x,y){
+ const menu=kdEl('kdDropMenu');
+ if(!menu||!menu.classList.contains('show'))return false;
+ const r=menu.getBoundingClientRect();
+ if(!r.width||!r.height)return false;
+ return x>=r.left-36&&x<=r.right+36&&y>=r.top-96&&y<=r.bottom+36;
+}
 function kdSetDropHot(key){
  const menu=kdEl('kdDropMenu');if(!menu)return;
  menu.querySelectorAll('.kd-dropopt').forEach(b=>{
@@ -21212,7 +21221,7 @@ function kdBindEvents(){
   const sr=stage?stage.getBoundingClientRect():null,dr=deck?deck.getBoundingClientRect():null;
   const head=(sr&&dr)?Math.max(0,dr.top-sr.top):0;
   const v=KD.view;
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,ax:0,ay:0,hOffX:0,hOffY:0,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0),tx0:(v&&v.ready?v.tx||0:0),ty0:(v&&v.ready?v.ty||0:0)};
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,ax:0,ay:0,hOffX:0,hOffY:0,dx:0,dy:0,mode:'',hot:'',dropHover:false,t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0),tx0:(v&&v.ready?v.tx||0:0),ty0:(v&&v.ready?v.ty||0:0)};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
   card.style.transition='';
@@ -21238,9 +21247,12 @@ function kdBindEvents(){
     d.mode='up';d.hot='';kdHideDropMenu();kdSetDropHot('');
    }
   }
+  /* 向下拖出功能浮窗后，手指进入浮窗瞄准区就锁定为下滑功能手势；
+     去点左/右侧的「评星级」等选项时横向位移不应被当成左右滑整理 */
+  if(d.mode==='down'&&kdDropZoneHit(e.clientX,e.clientY))d.dropHover=true;
   /* 先竖向拖出方向后，不松手再改横向拖动要能直接切回左右滑：
      按最近移动方向立刻切换，并把横向/竖向偏移折算成衔接量，卡片从当前位置继续跟手，不黏住也不瞬移。 */
-  if(horizIntent&&(d.mode==='up'||d.mode==='down')){
+  if(horizIntent&&(d.mode==='up'||d.mode==='down')&&!(d.mode==='down'&&d.dropHover)){
    const k=d.mode==='up'?0.22:0.18;
    const curX=d.dx*k;
    const deg0=curX*0.04,rad0=Math.abs(deg0)*Math.PI/180;
