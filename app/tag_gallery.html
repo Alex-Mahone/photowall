@@ -10556,14 +10556,16 @@ function placeBatchClear(){
  const w=c.offsetWidth||78;
  c.style.left=Math.max(8,Math.min(innerWidth-w-8,rb.right+10))+'px';
 }
-/* 信息框（toast）居中对齐照片区中心；灯箱开着时铺满窗口，退回视口中心 */
+/* 信息框（toast）居中对齐照片区中心；灯箱/整理模式铺满窗口时退回视口中心 */
 function placeToast(){
  const t=$('toast');if(!t||!t.style.display||t.style.display==='none')return;
  const w=t.getBoundingClientRect().width;if(!w)return;
  const lb=$('lb'),lbOpen=!!(lb&&lb.classList.contains('show'));
+ const kdOpen=!!(window.KD&&KD.open);
  const area=document.querySelector('.wall'),ar=area&&area.getBoundingClientRect();
- const L=!lbOpen&&ar&&ar.width>0?Math.max(0,ar.left):0;
- const R=!lbOpen&&ar&&ar.width>0?Math.min(innerWidth,ar.right):innerWidth;
+ /* 整理模式铺满窗口，没有左侧栏；此时按视口居中，避免沿用主界面照片区中轴而偏右 */
+ const L=!lbOpen&&!kdOpen&&ar&&ar.width>0?Math.max(0,ar.left):0;
+ const R=!lbOpen&&!kdOpen&&ar&&ar.width>0?Math.min(innerWidth,ar.right):innerWidth;
  const cx=Math.round(Math.max(L+w/2+8,Math.min(innerWidth-w/2-8,(L+R)/2)));
  t.style.left=cx+'px';   /* CSS 里 #toast 自带 translateX(-50%)，这里只给中心点 */
 }
@@ -20455,7 +20457,6 @@ async function kdDeleteSelected(){
   toast('已删除 '+success.size+' 项'+(failed.length?('，'+failed.length+' 项失败，已保留在列表'):''));
   return;
  }
- if(success.size)toast('已删除 '+success.size+' 项，已移入「最近删除」');
  KD.willDelete.clear();KD.deletePool.clear();
  kdStartRound();
 }
@@ -20492,7 +20493,6 @@ async function kdConfirmTempDelete(){
   if(wasSummary){
    KD.willDelete.clear();KD.deletePool.clear();
    kdSyncTrashUI();
-   toast('已删除 '+success.size+' 项，已移入「最近删除」');
    kdStartRound();
    return;
   }
@@ -20503,7 +20503,6 @@ async function kdConfirmTempDelete(){
   if(idx>=0)KD.pos=idx;
   else if(remain)KD.pos=Math.min(KD.pos,remain-1);
   kdSyncTrashUI();kdRenderTempTrash();
-  toast('已删除 '+success.size+' 项，已移入「最近删除」');
   if(remain)kdRender();
   else kdShowSummary();
   return;
