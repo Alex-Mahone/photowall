@@ -19987,6 +19987,8 @@ function kdCardBaseRect(){
  if(deck)return deck.getBoundingClientRect();
  return card.getBoundingClientRect();
 }
+/* 放大后的平移边界：超出舞台的轴按“始终铺满舞台”限制，未超出的轴保持居中，
+   不允许整张卡片被拖到侧边漂浮或滑出视野 */
 function kdClampCardPan(v){
  if(!v||!v.ready||v.z<=1.0005)return;
  const stage=kdEl('kdStage'),base=kdCardBaseRect();if(!stage||!base)return;
@@ -19994,9 +19996,9 @@ function kdClampCardPan(v){
  const cw=v.cw*v.z,ch=v.ch*v.z;
  const minTx=sr.left-base.left,maxTx=sr.right-base.left;
  const minTy=sr.top-base.top,maxTy=sr.bottom-base.top;
- if(cw<=sr.width+0.5)v.tx=Math.min(maxTx-cw,Math.max(minTx,v.tx));
+ if(cw<=sr.width+0.5)v.tx=sr.left-base.left+(sr.width-cw)/2;
  else v.tx=Math.min(minTx,Math.max(maxTx-cw,v.tx));
- if(ch<=sr.height+0.5)v.ty=Math.min(maxTy-ch,Math.max(minTy,v.ty));
+ if(ch<=sr.height+0.5)v.ty=sr.top-base.top+(sr.height-ch)/2;
  else v.ty=Math.min(minTy,Math.max(maxTy-ch,v.ty));
 }
 function kdApplyView(){
@@ -21231,7 +21233,12 @@ function kdBindEvents(){
    setTimeout(()=>{KD.suppressClick=false},70);
    return;
   }
-  if(e.type==='pointercancel'){card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);return}
+  /* 放大状态下的原地点击/轻触不能把缩放变换清掉，否则画面先弹回 1 倍、再一动又跳回放大态 */
+  const restoreZoomedTransform=()=>{
+   const v=KD.view;
+   if(v&&v.ready&&v.z>1.0005)kdApplyView();else card.style.transform='';
+  };
+  if(e.type==='pointercancel'){restoreZoomedTransform();kdSetStamps(0,0,true);kdSetBackReveal(0);return}
   const x=kdCur();if(!x){return}
   const w=card.offsetWidth||400;
   const thW=Math.max(64,w*0.24),thV=64;
@@ -21247,7 +21254,7 @@ function kdBindEvents(){
    card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);
    if(hot){kdOpenTool(hot,x);acted=true}
   }
-  if(!acted){card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0)}
+  if(!acted){restoreZoomedTransform();kdSetStamps(0,0,true);kdSetBackReveal(0)}
   setTimeout(()=>{KD.suppressClick=false},70);
  };
  card.addEventListener('dragstart',e=>e.preventDefault());
