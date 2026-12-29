@@ -19290,13 +19290,7 @@ function kdFitBoxDims(dw,dh,isVid){
  const videoSpace=isVid?96:0;
  const sideExtra=sw<760?0:48;
  const availW=Math.max(120,cw-sideExtra),availH=Math.max(120,ch-videoSpace);
- /* 长图不再按整张高度压成极窄一条：默认给足可读宽度，卡片作为竖向视口，上下拖动查看、滚轮缩放 */
- if(!isVid&&dw>0&&dh>0&&(dh/dw)>=KD_LONG_RATIO){
-  const lw=Math.min(availW,Math.max(200,Math.min(420,Math.round(availH*0.55))));
-  const lh=lw/ar;
-  if(lh>availH+0.5)return {w:Math.round(lw),h:Math.round(availH),long:true};
-  return {w:Math.round(lw),h:Math.round(lh)};
- }
+ /* 所有图片（含长截图）默认都完整适配到可视区内，不裁切、不需要上下拖动；看细节时再用滚轮放大 */
  let w=Math.min(availW,1220),h=w/ar;
  if(h>availH){h=availH;w=h*ar}
  if(w>availW){w=availW;h=w/ar}
