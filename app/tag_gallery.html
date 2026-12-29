@@ -2734,44 +2734,56 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* ============================================================
    玻璃质感主题（类似 iOS 27 的液态玻璃）
    仅 :root[data-theme="glass"] 生效，不改动浅色/深色主题。
-   底色：柔和多彩的环境光；表面：半透明磨砂 + 白色高光描边。
+   结构：环境光底色 → 半透明面板 → 浮层 → 控件，四层材质各有层次；
+   统一高光描边、上缘反光、柔和投影与主色渐变，避免一整片乳白。
    ============================================================ */
 :root[data-theme="glass"]{
   --glass-ambient:
-    radial-gradient(42% 46% at 10% 6%, rgba(96,166,255,.50) 0%, rgba(96,166,255,0) 70%),
-    radial-gradient(36% 42% at 92% 8%, rgba(255,152,214,.42) 0%, rgba(255,152,214,0) 72%),
-    radial-gradient(48% 50% at 78% 94%, rgba(122,222,255,.44) 0%, rgba(122,222,255,0) 72%),
-    radial-gradient(42% 46% at 18% 96%, rgba(178,156,255,.38) 0%, rgba(178,156,255,0) 72%),
-    linear-gradient(135deg,#edf5ff 0%,#f8f0ff 48%,#eaf8ff 100%);
-  --glass-surface:rgba(247,251,255,.64);
-  --glass-strong:rgba(250,253,255,.78);
-  --glass-thin:rgba(255,255,255,.42);
+    radial-gradient(48% 50% at 8% 2%, rgba(84,155,255,.48) 0%, rgba(84,155,255,0) 68%),
+    radial-gradient(34% 40% at 94% 4%, rgba(255,146,207,.36) 0%, rgba(255,146,207,0) 72%),
+    radial-gradient(46% 48% at 82% 94%, rgba(98,216,255,.40) 0%, rgba(98,216,255,0) 70%),
+    radial-gradient(40% 44% at 12% 98%, rgba(163,139,255,.34) 0%, rgba(163,139,255,0) 72%),
+    radial-gradient(30% 34% at 50% 36%, rgba(255,255,255,.58) 0%, rgba(255,255,255,0) 76%),
+    linear-gradient(150deg,#e9f2ff 0%,#f4eeff 50%,#e7f6ff 100%);
+  --glass-panel:linear-gradient(168deg,rgba(255,255,255,.76) 0%,rgba(245,251,255,.58) 48%,rgba(244,250,255,.52) 100%);
+  --glass-float:linear-gradient(165deg,rgba(255,255,255,.88) 0%,rgba(247,252,255,.74) 52%,rgba(241,248,255,.66) 100%);
+  --glass-card:linear-gradient(160deg,rgba(255,255,255,.60) 0%,rgba(255,255,255,.32) 100%);
+  --glass-control:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.46) 100%);
+  --glass-control-hover:linear-gradient(180deg,rgba(255,255,255,.94) 0%,rgba(255,255,255,.64) 100%);
+  --glass-accent:linear-gradient(180deg,#3aa5ff 0%,#0a84ff 55%,#0875f0 100%);
+  --glass-accent-soft:linear-gradient(180deg,rgba(78,173,255,.17) 0%,rgba(10,132,255,.09) 100%);
   --glass-line:rgba(255,255,255,.72);
-  --glass-edge:rgba(255,255,255,.88);
-  --glass-shadow:0 18px 48px rgba(61,92,142,.20),0 2px 8px rgba(61,92,142,.09);
-  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.86),inset 0 -1px 0 rgba(255,255,255,.28);
-  --bg:rgba(244,249,255,.46);
-  --fg:#12233e;
-  --sub:#5b708c;
+  --glass-line-soft:rgba(255,255,255,.52);
+  --glass-hair:rgba(78,111,160,.16);
+  --glass-highlight:inset 0 1px 0 rgba(255,255,255,.94),inset 0 0 0 .5px rgba(255,255,255,.34);
+  --glass-highlight-soft:inset 0 1px 0 rgba(255,255,255,.78);
+  --glass-shadow:0 26px 68px rgba(34,62,110,.22),0 8px 22px rgba(34,62,110,.11),0 1px 2px rgba(34,62,110,.08);
+  --glass-shadow-soft:0 12px 32px rgba(42,72,124,.15),0 2px 8px rgba(42,72,124,.07);
+  --glass-blur:blur(34px) saturate(190%);
+  --glass-blur-heavy:blur(44px) saturate(200%);
+  --glass-blur-soft:blur(20px) saturate(175%);
+  --bg:rgba(244,249,255,.42);
+  --fg:#10213a;
+  --sub:#465f82;
   --card:rgba(250,252,255,.62);
-  --border:rgba(112,143,186,.24);
+  --border:rgba(96,128,176,.20);
   --page-bg:transparent;
   --accent:#0a84ff;
-  --accent-soft:rgba(10,132,255,.13);
-  --accent-sel:rgba(10,132,255,.22);
+  --accent-soft:rgba(10,132,255,.11);
+  --accent-sel:rgba(10,132,255,.20);
   --accent-ink:#fff;
   --danger:#ff453a;
-  --ok:#30c759;
-  --drawer-bg:rgba(255,255,255,.48);
-  --shadow:0 20px 54px rgba(54,86,138,.22),0 3px 10px rgba(54,86,138,.10);
-  background-color:#edf4ff;
+  --ok:#2fc35c;
+  --drawer-bg:rgba(235,243,255,.42);
+  --shadow:0 26px 68px rgba(34,62,110,.22),0 8px 22px rgba(34,62,110,.11),0 1px 2px rgba(34,62,110,.08);
+  background-color:#e9f2ff;
 }
 /* 环境光底色：主界面、灯箱、整理模式共用同一套，切页不跳色 */
 :where(:root[data-theme="glass"]) body,
 :where(:root[data-theme="glass"]) #lb,
 :where(:root[data-theme="glass"]) #kdReview,
 :where(:root[data-theme="glass"]) .kd-shell{
-  background-color:#edf4ff;
+  background-color:#e9f2ff;
   background-image:var(--glass-ambient);
   background-attachment:fixed;
   background-size:cover;
@@ -2780,103 +2792,439 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* 玻璃主题是浅色系：系统深色模式、以及原有的 not([data-theme=light]) 深色滚动条规则要压回去 */
 :where(:root[data-theme="glass"]) ::-webkit-scrollbar-track,
 :where(:root[data-theme="glass"]) ::-webkit-scrollbar-corner{background:transparent}
-:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb{background:rgba(74,106,152,.26);background-clip:content-box}
-:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:hover{background:rgba(74,106,152,.42);background-clip:content-box}
-:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:active{background:rgba(74,106,152,.56);background-clip:content-box}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb{background:rgba(62,94,142,.26);background-clip:content-box;border-radius:99px}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:hover{background:rgba(62,94,142,.40);background-clip:content-box}
+:where(:root[data-theme="glass"]) ::-webkit-scrollbar-thumb:active{background:rgba(62,94,142,.54);background-clip:content-box}
 :where(:root[data-theme="glass"]) .pop.selpop>.sl::-webkit-scrollbar-thumb,
-:where(:root[data-theme="glass"]) .pop.selpop>.sl::-webkit-scrollbar-thumb:hover{background:rgba(74,106,152,.30);background-clip:content-box}
+:where(:root[data-theme="glass"]) .pop.selpop>.sl::-webkit-scrollbar-thumb:hover{background:rgba(62,94,142,.30);background-clip:content-box}
 :where(:root[data-theme="glass"]) .panel::-webkit-scrollbar-track,
 :where(:root[data-theme="glass"]) .panelL::-webkit-scrollbar-track,
 :where(:root[data-theme="glass"]) .pop::-webkit-scrollbar-track,
 :where(:root[data-theme="glass"]) .tagquick::-webkit-scrollbar-track{background:transparent}
 
-/* 顶栏：整条悬浮磨砂，下面露出柔和环境光 */
+/* ============ 主界面顶栏与工具区 ============ */
 :where(:root[data-theme="glass"]) .app-header{
-  background:rgba(248,252,255,.62);
-  -webkit-backdrop-filter:blur(28px) saturate(180%);
-  backdrop-filter:blur(28px) saturate(180%);
-  box-shadow:0 1px 0 rgba(118,148,193,.16),0 10px 30px rgba(74,105,155,.08);
+  background:transparent;
+  border-bottom:1px solid rgba(255,255,255,.58);
+  border-radius:0 0 22px 22px;
+  box-shadow:inset 0 -1px 0 rgba(84,116,164,.10),0 16px 38px rgba(44,76,128,.10),0 2px 6px rgba(44,76,128,.05);
+}
+/* 磨砂底放在伪元素上：backdrop-filter 会变成定位包含块，若直接放在顶栏/侧栏/设置面板上，
+   会把内部 position:fixed 的下拉弹层（筛选、主题、标签输入）坐标算乱甚至裁出可视区 */
+:where(:root[data-theme="glass"]) .app-header::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(252,254,255,.84) 0%,rgba(247,252,255,.64) 100%);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82);
+}
+:where(:root[data-theme="glass"]) .brand .sub-info{color:#4c678b;text-shadow:0 1px 0 rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .brand-btn{border-radius:12px;transition:background .16s,color .16s,box-shadow .16s}
+:where(:root[data-theme="glass"]) .brand-btn:hover{
+  background:var(--glass-control);
+  box-shadow:var(--glass-highlight-soft),0 4px 12px rgba(42,72,124,.08);
+  color:var(--accent);
 }
 :where(:root[data-theme="glass"]) .actions>button,
 :where(:root[data-theme="glass"]) #q{
-  background:rgba(255,255,255,.46);
-  border-color:rgba(255,255,255,.72);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(64,95,145,.07);
-  -webkit-backdrop-filter:blur(14px) saturate(160%);
-  backdrop-filter:blur(14px) saturate(160%);
+  background:var(--glass-control);
+  border:1px solid var(--glass-line);
+  color:var(--fg);
+  box-shadow:var(--glass-highlight-soft),0 4px 14px rgba(42,72,124,.08);
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
+  transition:background .16s,border-color .16s,box-shadow .16s,color .16s;
 }
-:where(:root[data-theme="glass"]) #q::placeholder{color:var(--sub)}
+:where(:root[data-theme="glass"]) .actions>button:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(255,255,255,.94);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 18px rgba(42,72,124,.12);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .actions>button.on,
+:where(:root[data-theme="glass"]) #btnFilter.on,
+:where(:root[data-theme="glass"]) #btnTagBar.on{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.34);
+  color:var(--accent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 0 0 2px rgba(10,132,255,.10),0 4px 14px rgba(10,132,255,.10);
+}
+:where(:root[data-theme="glass"]) #q{
+  padding-left:14px;
+  color:var(--fg);
+  box-shadow:inset 0 1px 2px rgba(58,90,138,.07),inset 0 1px 0 rgba(255,255,255,.82),0 4px 12px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) #q::placeholder{color:#5b7496}
 :where(:root[data-theme="glass"]) #q:focus{
-  background:rgba(255,255,255,.66);
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.64));
   border-color:rgba(10,132,255,.55);
-  box-shadow:0 0 0 3px rgba(10,132,255,.14),inset 0 1px 0 rgba(255,255,255,.85);
+  box-shadow:0 0 0 3px rgba(10,132,255,.13),inset 0 1px 0 rgba(255,255,255,.94),0 4px 16px rgba(10,132,255,.08);
+}
+:where(:root[data-theme="glass"]) .qclear{
+  background:rgba(255,255,255,.55);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8);
 }
 :where(:root[data-theme="glass"]) .chip{
-  background:rgba(255,255,255,.44);
-  border-color:rgba(255,255,255,.66);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.72);
+  background:var(--glass-control);
+  border-color:var(--glass-line-soft);
+  color:#4d6689;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.68),0 1px 4px rgba(46,78,128,.05);
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
 }
-:where(:root[data-theme="glass"]) .chip.tagchip{background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.18)}
-:where(:root[data-theme="glass"]) .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-:where(:root[data-theme="glass"]) .tagmode{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.68)}
-:where(:root[data-theme="glass"]) .fitem{border-left-color:rgba(112,143,186,.20)}
+:where(:root[data-theme="glass"]) .chip:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.35);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .chip.on{
+  background:var(--glass-accent);
+  border-color:rgba(255,255,255,.45);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 3px 10px rgba(10,132,255,.26);
+}
+:where(:root[data-theme="glass"]) .chip.tagchip{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.16);
+  color:var(--accent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
+}
+:where(:root[data-theme="glass"]) .chip.tagchip.on{background:var(--glass-accent);color:#fff}
+:where(:root[data-theme="glass"]) .tagmode{
+  background:rgba(94,126,176,.10);
+  border-color:rgba(255,255,255,.56);
+  box-shadow:inset 0 1px 2px rgba(46,76,126,.07);
+}
+:where(:root[data-theme="glass"]) .tagmode button.on{
+  background:var(--glass-accent);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36);
+}
+:where(:root[data-theme="glass"]) .filters.show{
+  background:rgba(255,255,255,.34);
+  border:1px solid rgba(255,255,255,.55);
+  border-radius:16px;
+  padding:7px 12px;
+  box-shadow:inset 0 1px 2px rgba(58,90,138,.05),0 2px 8px rgba(42,72,124,.05);
+}
+:where(:root[data-theme="glass"]) .fitem{border-left-color:var(--glass-hair)}
+:where(:root[data-theme="glass"]) .filters .ratebtn,
+:where(:root[data-theme="glass"]) .filters .selbtn{color:var(--fg)}
+:where(:root[data-theme="glass"]) .filters .ratebtn.on,
+:where(:root[data-theme="glass"]) .filters .selbtn.on{
+  color:var(--accent);
+  background:var(--glass-accent-soft);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+}
+:where(:root[data-theme="glass"]) .freset{border-radius:8px;padding:3px 8px}
+:where(:root[data-theme="glass"]) .date-float{
+  background:var(--glass-control);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-highlight-soft),0 4px 14px rgba(42,72,124,.10);
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
+}
 
-/* 输入框、下拉按钮、开关：浅玻璃胶囊 */
+/* ============ 输入框、下拉、开关与通用控件 ============ */
 :where(:root[data-theme="glass"]) input[type=text],
-:where(:root[data-theme="glass"]) textarea,
-:where(:root[data-theme="glass"]) .setsel{
-  background:rgba(255,255,255,.5);
-  border-color:rgba(255,255,255,.74);
-  box-shadow:inset 0 1px 2px rgba(82,110,155,.08),inset 0 1px 0 rgba(255,255,255,.76);
+:where(:root[data-theme="glass"]) textarea{
+  background:linear-gradient(180deg,rgba(255,255,255,.68),rgba(255,255,255,.42));
+  border-color:var(--glass-line);
+  color:var(--fg);
+  box-shadow:inset 0 1px 2px rgba(58,90,138,.07),inset 0 1px 0 rgba(255,255,255,.78);
+  transition:background .15s,border-color .15s,box-shadow .15s;
 }
 :where(:root[data-theme="glass"]) input[type=text]:focus,
 :where(:root[data-theme="glass"]) textarea:focus{
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.62));
   border-color:rgba(10,132,255,.55);
-  box-shadow:0 0 0 3px rgba(10,132,255,.14),inset 0 1px 2px rgba(82,110,155,.06);
+  box-shadow:0 0 0 3px rgba(10,132,255,.13),inset 0 1px 2px rgba(82,110,155,.04);
+  outline:none;
 }
-:where(:root[data-theme="glass"]) .setsel:hover{border-color:rgba(10,132,255,.55);background:rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .setsel{
+  background:var(--glass-control);
+  border-color:var(--glass-line);
+  border-radius:999px;
+  color:var(--fg);
+  box-shadow:var(--glass-highlight-soft),0 2px 6px rgba(46,78,128,.06);
+}
+:where(:root[data-theme="glass"]) .setsel:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.42);
+}
 :where(:root[data-theme="glass"]) .switch .slider,
-:where(:root[data-theme="glass"]) .kd-switch i{background:rgba(104,131,170,.28)}
-/* 通用按钮（非实心、非危险）给一层浅浅的玻璃高光；各处的透明/实心规则仍在后面自有优先级 */
+:where(:root[data-theme="glass"]) .kd-switch i{
+  background:linear-gradient(180deg,rgba(118,142,180,.34),rgba(118,142,180,.24));
+  box-shadow:inset 0 1px 2px rgba(40,66,110,.14),inset 0 1px 0 rgba(255,255,255,.36);
+}
+:where(:root[data-theme="glass"]) .switch .slider:before,
+:where(:root[data-theme="glass"]) .kd-switch i:before{
+  box-shadow:0 1px 4px rgba(30,55,100,.24),0 0 0 .5px rgba(255,255,255,.55);
+}
+:where(:root[data-theme="glass"]) .switch input:checked+.slider,
+:where(:root[data-theme="glass"]) .kd-switch input:checked+i{
+  background:var(--glass-accent);
+  box-shadow:inset 0 1px 2px rgba(0,50,130,.16),0 2px 8px rgba(10,132,255,.26);
+}
+/* 通用按钮（非实心、非危险）给一层克制的玻璃高光；各处的透明/实心规则仍在后面自有优先级 */
 :where(:root[data-theme="glass"]) button:not(.primary):not(.danger):not(.selbtn):not(.ratebtn):not(.tbtn):not(.bico):not(.kd-act):not(.kd-circle){
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.66),0 1px 2px rgba(64,95,145,.06);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.58),0 1px 2px rgba(46,78,128,.05);
+}
+:where(:root[data-theme="glass"]) button.primary{
+  background:var(--glass-accent);
+  border:1px solid rgba(255,255,255,.42);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 3px 10px rgba(10,132,255,.24);
+}
+:where(:root[data-theme="glass"]) button.primary:hover{
+  filter:brightness(1.04);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.48),0 5px 14px rgba(10,132,255,.30);
 }
 
-/* 左右抽屉与设置面板 */
-:where(:root[data-theme="glass"]) .panel,
+/* ============ 左侧浏览栏 ============ */
 :where(:root[data-theme="glass"]) .panelL{
-  background:rgba(247,251,255,.70);
-  border-color:rgba(255,255,255,.68);
-  -webkit-backdrop-filter:blur(30px) saturate(185%);
-  backdrop-filter:blur(30px) saturate(185%);
+  background:var(--glass-panel);
+  border-right:1px solid rgba(255,255,255,.62);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.55),12px 0 38px rgba(38,68,116,.10);
 }
-:where(:root[data-theme="glass"]) .panel.show{box-shadow:-18px 0 52px rgba(45,72,118,.20),inset 1px 0 0 rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .panelL.show{box-shadow:18px 0 52px rgba(45,72,118,.20),inset -1px 0 0 rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .panelL.pinned{box-shadow:none;border-right-color:rgba(255,255,255,.66)}
-:where(:root[data-theme="glass"]) .panel-head{
-  background:rgba(246,250,255,.90);
-  border-bottom-color:rgba(112,143,186,.18);
-  -webkit-backdrop-filter:blur(20px) saturate(160%);
-  backdrop-filter:blur(20px) saturate(160%);
-  box-shadow:0 6px 14px rgba(61,92,142,.06);
+:where(:root[data-theme="glass"]) .panelL.show{box-shadow:18px 0 54px rgba(32,60,110,.20),inset -1px 0 0 rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .panelL.pinned{
+  border-right-color:rgba(255,255,255,.62);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.55),8px 0 26px rgba(38,68,116,.08);
 }
-:where(:root[data-theme="glass"]) .panel-x{background:rgba(255,255,255,.46);border-color:rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .set-item{
-  background:rgba(255,255,255,.38);
-  border-color:rgba(255,255,255,.72);
-  border-radius:16px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.76),0 4px 14px rgba(74,104,152,.06);
+:where(:root[data-theme="glass"]) .ltabs{
+  background:rgba(88,122,172,.10);
+  border:1px solid rgba(255,255,255,.52);
+  padding:3px;
+  border-radius:13px;
+  box-shadow:inset 0 1px 2px rgba(46,76,126,.08),0 1px 0 rgba(255,255,255,.45);
 }
+:where(:root[data-theme="glass"]) .ltab{
+  border-radius:10px;
+  padding:7px 0;
+  color:var(--sub);
+  font-weight:500;
+  transition:color .16s;
+}
+:where(:root[data-theme="glass"]) .ltab.on{color:#fff;font-weight:600;text-shadow:0 1px 1px rgba(0,55,135,.22)}
+:where(:root[data-theme="glass"]) .ltab-ind{
+  border-radius:10px;
+  background:var(--glass-accent);
+  box-shadow:0 3px 10px rgba(10,132,255,.30),inset 0 1px 0 rgba(255,255,255,.42);
+}
+:where(:root[data-theme="glass"]) .treehint{color:#506a8d;padding:0 4px}
+:where(:root[data-theme="glass"]) .tnode{
+  border-radius:10px;
+  padding:6px 8px;
+  color:var(--fg);
+  transition:background .14s,box-shadow .14s,color .14s;
+}
+:where(:root[data-theme="glass"]) .tnode:hover{
+  background:rgba(255,255,255,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.64);
+}
+:where(:root[data-theme="glass"]) .tnode.on{
+  background:var(--glass-accent-soft);
+  color:var(--accent);
+  box-shadow:inset 0 0 0 1px rgba(10,132,255,.24),0 1px 3px rgba(46,78,128,.06);
+}
+:where(:root[data-theme="glass"]) .tnode .cnt{
+  padding:1px 6px;
+  border-radius:999px;
+  background:rgba(255,255,255,.34);
+  color:#4f698d;
+}
+:where(:root[data-theme="glass"]) .tnode.on .cnt{background:rgba(10,132,255,.12);color:var(--accent)}
+:where(:root[data-theme="glass"]) .libextra{border-top-color:rgba(88,122,172,.18)}
+:where(:root[data-theme="glass"]) .librow{
+  border:1px solid transparent;
+  border-radius:10px;
+  padding:7px 10px;
+  color:var(--fg);
+}
+:where(:root[data-theme="glass"]) .librow:hover{
+  background:rgba(255,255,255,.44);
+  border-color:rgba(255,255,255,.58);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65);
+}
+:where(:root[data-theme="glass"]) .librow.on{
+  background:var(--glass-accent);
+  border-color:rgba(255,255,255,.4);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 3px 10px rgba(10,132,255,.24);
+}
+:where(:root[data-theme="glass"]) .smartlist .srow{
+  background:var(--glass-card);
+  border-color:rgba(255,255,255,.62);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.74),0 4px 14px rgba(42,72,124,.05);
+}
+:where(:root[data-theme="glass"]) .smartlist .srow:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(255,255,255,.85);
+}
+:where(:root[data-theme="glass"]) .smartlist .srow.on{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 0 0 2px rgba(10,132,255,.09);
+}
+:where(:root[data-theme="glass"]) .album-new input{border-radius:999px}
+:where(:root[data-theme="glass"]) #albumList .arow{
+  border-radius:14px;
+  box-shadow:0 4px 14px rgba(40,70,120,.12);
+}
+:where(:root[data-theme="glass"]) #albumList .arow .acover{border-radius:14px}
+:where(:root[data-theme="glass"]) #albumList .arow .an{border-radius:0 0 14px 14px}
+:where(:root[data-theme="glass"]) #albumList .arow.on::after{border-radius:14px}
+:where(:root[data-theme="glass"]) #albumList .arow.unfiled{
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.72),0 4px 14px rgba(42,72,124,.08);
+}
+:where(:root[data-theme="glass"]) #albumList .arow.unfiled .acover{
+  background:linear-gradient(160deg,rgba(255,255,255,.80) 0%,rgba(222,240,255,.62) 100%)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) #albumList .arow.unfiled .an{
+  color:#123f80;
+  background:linear-gradient(to top,rgba(255,255,255,.92),rgba(255,255,255,.38) 60%,transparent);
+  text-shadow:none;
+}
+:where(:root[data-theme="glass"]) #albumList .arow.unfiled .ac{
+  color:#0b62d6;
+  background:rgba(255,255,255,.72);
+}
+:where(:root[data-theme="glass"]) #albumList .arow .anedit{border-radius:8px;background:rgba(255,255,255,.9);border-color:var(--accent)}
 :where(:root[data-theme="glass"]) .pl-foot{
-  background:rgba(247,251,255,.72);
-  border-top-color:rgba(255,255,255,.7);
-  -webkit-backdrop-filter:blur(22px) saturate(170%);
-  backdrop-filter:blur(22px) saturate(170%);
+  background:linear-gradient(180deg,rgba(251,254,255,.62) 0%,rgba(241,248,255,.78) 100%);
+  border-top-color:rgba(255,255,255,.56);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:0 -6px 18px rgba(42,72,124,.06),inset 0 1px 0 rgba(255,255,255,.62);
 }
-:where(:root[data-theme="glass"]) .pl-foot button{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .smartlist .srow{background:rgba(255,255,255,.38);border-color:rgba(255,255,255,.68)}
+:where(:root[data-theme="glass"]) .pl-foot button{
+  height:34px;
+  background:var(--glass-control);
+  border:1px solid var(--glass-line);
+  border-radius:12px;
+  color:var(--fg);
+  box-shadow:var(--glass-highlight-soft),0 2px 8px rgba(42,72,124,.07);
+}
+:where(:root[data-theme="glass"]) .pl-foot button:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.35);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .pl-foot #btnReviewEntry{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.32);
+  color:#0878f0;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.76),0 4px 14px rgba(10,132,255,.12);
+}
+:where(:root[data-theme="glass"]) .pl-foot #btnReviewEntry:hover{
+  background:var(--glass-accent);
+  border-color:rgba(255,255,255,.42);
+  color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 14px rgba(10,132,255,.26);
+}
+:where(:root[data-theme="glass"]) .pl-foot #btnReviewEntry.on{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.32);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .pl-foot .rv-chip{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.28);
+  border-radius:12px;
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .pl-foot .hint{color:#4d688d;line-height:1.5;padding-top:1px;text-align:center}
 
-/* 浮层 / 菜单 / 弹窗：统一高强度磨砂玻璃 */
+/* ============ 右侧设置面板 ============ */
+:where(:root[data-theme="glass"]) .panel{
+  background:transparent;
+  border-left:1px solid rgba(255,255,255,.62);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+:where(:root[data-theme="glass"]) .panel::before{
+  content:"";
+  position:fixed;
+  top:0;
+  right:0;
+  bottom:0;
+  width:356px;
+  max-width:92vw;
+  z-index:-1;
+  pointer-events:none;
+  background:var(--glass-panel);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
+}
+:where(:root[data-theme="glass"]) .panel.show{box-shadow:-24px 0 64px rgba(32,60,110,.22),inset 1px 0 0 rgba(255,255,255,.62)}
+:where(:root[data-theme="glass"]) .panel-head{
+  background:linear-gradient(180deg,rgba(252,254,255,.97) 0%,rgba(248,252,255,.88) 100%);
+  border-bottom-color:rgba(255,255,255,.54);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:0 6px 18px rgba(50,80,130,.05),inset 0 -1px 0 rgba(86,118,166,.10);
+}
+:where(:root[data-theme="glass"]) .panel-head h2{font-weight:680;letter-spacing:.1px}
+:where(:root[data-theme="glass"]) .panel-x{
+  background:var(--glass-control);
+  border-color:rgba(255,255,255,.65);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(42,72,124,.06);
+  color:var(--sub);
+}
+:where(:root[data-theme="glass"]) .panel-x:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.35);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .set-item{
+  background:var(--glass-card);
+  border-color:rgba(255,255,255,.62);
+  border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 8px 22px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .set-item .title{color:var(--fg);letter-spacing:.1px}
+:where(:root[data-theme="glass"]) .set-item .desc{color:var(--sub);line-height:1.68}
+:where(:root[data-theme="glass"]) .panel .set-item input[type=text]{border-radius:10px}
+:where(:root[data-theme="glass"]) .panel .set-item button{
+  background:var(--glass-control);
+  border:1px solid var(--glass-line-soft);
+  border-radius:999px;
+  color:var(--fg);
+  box-shadow:var(--glass-highlight-soft),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .panel .set-item button:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.35);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .panel .set-item button.danger{
+  color:var(--danger);
+  border-color:rgba(255,69,58,.26);
+  background:linear-gradient(180deg,rgba(255,255,255,.64),rgba(255,238,236,.52));
+}
+:where(:root[data-theme="glass"]) .panel .set-item button.primary{
+  background:var(--glass-accent);
+  border-color:rgba(255,255,255,.4);
+  color:#fff;
+}
+:where(:root[data-theme="glass"]) .panel-foot{border-top-color:rgba(255,255,255,.5);box-shadow:inset 0 1px 0 rgba(86,118,166,.08)}
+:where(:root[data-theme="glass"]) .syncbox{
+  background:rgba(255,255,255,.36);
+  border-color:rgba(255,255,255,.58);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 12px rgba(42,72,124,.05);
+}
+
+/* ============ 浮层 / 菜单 / 弹窗：通透悬浮玻璃 ============ */
 :where(:root[data-theme="glass"]) .pop,
 :where(:root[data-theme="glass"]) .ctxmenu,
 :where(:root[data-theme="glass"]) .tagquick,
@@ -2888,7 +3236,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) .kd-livemenu,
 :where(:root[data-theme="glass"]) #liveMenu,
 :where(:root[data-theme="glass"]) .kd-sheet,
-:where(:root[data-theme="glass"]) .kd-actions,
 :where(:root[data-theme="glass"]) .kd-dropmenu,
 :where(:root[data-theme="glass"]) .kd-progrow,
 :where(:root[data-theme="glass"]) .kd-typebtn,
@@ -2896,6 +3243,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) .impbox,
 :where(:root[data-theme="glass"]) .sharebox,
 :where(:root[data-theme="glass"]) .cmpbox,
+:where(:root[data-theme="glass"]) .eh-box,
 :where(:root[data-theme="glass"]) .batch,
 :where(:root[data-theme="glass"]) .batchclear,
 :where(:root[data-theme="glass"]) .batch .btagfield,
@@ -2903,140 +3251,610 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) #devPanel,
 :where(:root[data-theme="glass"]) #icoPanel,
 :where(:root[data-theme="glass"]) #icoEdit{
-  background:var(--glass-strong);
+  background:var(--glass-float);
   border-color:var(--glass-line);
   box-shadow:var(--glass-shadow),var(--glass-highlight);
-  -webkit-backdrop-filter:blur(30px) saturate(185%);
-  backdrop-filter:blur(30px) saturate(185%);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
 }
-/* 这些弹层原来的阴影/圆角各不相同，统一给更柔和的玻璃浮起感并适度放大圆角 */
 :where(:root[data-theme="glass"]) .pop{border-radius:18px}
 :where(:root[data-theme="glass"]) .ctxmenu,
 :where(:root[data-theme="glass"]) .aeditpop,
-:where(:root[data-theme="glass"]) .arnpop{border-radius:14px}
+:where(:root[data-theme="glass"]) .arnpop,
+:where(:root[data-theme="glass"]) .tagquick{border-radius:16px}
 :where(:root[data-theme="glass"]) .exifmore{border-radius:16px}
 :where(:root[data-theme="glass"]) .kd-roundpop,
 :where(:root[data-theme="glass"]) .kd-typepop,
-:where(:root[data-theme="glass"]) .kd-livemenu{border-radius:14px}
+:where(:root[data-theme="glass"]) .kd-livemenu{border-radius:16px}
 :where(:root[data-theme="glass"]) .dlgbox{border-radius:999px}
 :where(:root[data-theme="glass"]) .impbox,
 :where(:root[data-theme="glass"]) .sharebox,
-:where(:root[data-theme="glass"]) .cmpbox{border-radius:20px}
-:where(:root[data-theme="glass"]) .kd-sheet{border-radius:20px}
+:where(:root[data-theme="glass"]) .cmpbox,
+:where(:root[data-theme="glass"]) .eh-box{border-radius:22px}
 :where(:root[data-theme="glass"]) .batch{border-radius:999px}
 :where(:root[data-theme="glass"]) .batch .btagfield,
 :where(:root[data-theme="glass"]) .side .tagfield{border-radius:18px}
+:where(:root[data-theme="glass"]) .pop .grp>label{color:#4f698d;font-weight:500;letter-spacing:.2px}
+:where(:root[data-theme="glass"]) .pop .opt,
+:where(:root[data-theme="glass"]) .selpop .opt{
+  border-color:transparent;
+  border-radius:10px;
+  background:transparent;
+  color:var(--fg);
+  transition:background .14s,border-color .14s,color .14s;
+}
+:where(:root[data-theme="glass"]) .pop .opt:hover,
+:where(:root[data-theme="glass"]) .selpop .opt:hover{
+  background:rgba(255,255,255,.54);
+  border-color:rgba(255,255,255,.66);
+  color:var(--accent);
+}
 :where(:root[data-theme="glass"]) .pop .opt.on,
-:where(:root[data-theme="glass"]) .selpop .opt.on{background:var(--accent);color:#fff}
-:where(:root[data-theme="glass"]) .selpop .opt{border-radius:10px}
-:where(:root[data-theme="glass"]) #setThemePop .opt,
-:where(:root[data-theme="glass"]) #setLibPop .opt{border-radius:10px}
+:where(:root[data-theme="glass"]) .selpop .opt.on{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.24);
+  color:#0878f0;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.56);
+}
+:where(:root[data-theme="glass"]) .pop .sep{background:rgba(88,122,172,.15)}
+:where(:root[data-theme="glass"]) .pop .zoom2{
+  background:rgba(255,255,255,.34);
+  border-color:rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 2px rgba(50,80,130,.06);
+}
+:where(:root[data-theme="glass"]) .pop .zoom2 button:hover{background:rgba(255,255,255,.55)}
+:where(:root[data-theme="glass"]) .ctxmenu button,
+:where(:root[data-theme="glass"]) .aeditpop button,
+:where(:root[data-theme="glass"]) .kd-typeopt,
+:where(:root[data-theme="glass"]) .kd-livemenu .kd-lmopt{
+  color:var(--fg);
+  border-radius:10px!important;
+  transition:background .14s,color .14s;
+}
+:where(:root[data-theme="glass"]) .ctxmenu button:hover,
+:where(:root[data-theme="glass"]) .aeditpop button:hover,
+:where(:root[data-theme="glass"]) .kd-typeopt:hover,
+:where(:root[data-theme="glass"]) .kd-livemenu .kd-lmopt:hover{
+  background:rgba(255,255,255,.58)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) .kd-typeopt.on{
+  background:var(--glass-accent-soft)!important;
+  color:#0878f0!important;
+  box-shadow:inset 0 0 0 1px rgba(10,132,255,.2);
+}
+:where(:root[data-theme="glass"]) .kd-typeopt.on .cnt{color:var(--accent)}
+:where(:root[data-theme="glass"]) .ctxmenu hr{background:rgba(88,122,172,.15);border-color:transparent}
+:where(:root[data-theme="glass"]) .ctxmenu button.danger,
+:where(:root[data-theme="glass"]) .aeditpop button.danger{color:var(--danger)}
+:where(:root[data-theme="glass"]) .tagquick .tq{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.17);
+  color:var(--accent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+}
+:where(:root[data-theme="glass"]) .tagquick .tq:hover{
+  background:var(--glass-accent);
+  border-color:transparent;
+  color:#fff;
+}
+:where(:root[data-theme="glass"]) .tagquick .tq.more{background:transparent;border-color:rgba(88,122,172,.18);color:var(--sub)}
 
 /* 模态遮罩：更深的景深感（背景虚化） */
 :where(:root[data-theme="glass"]) .imp,
 :where(:root[data-theme="glass"]) .sharemask,
 :where(:root[data-theme="glass"]) .cmp,
 :where(:root[data-theme="glass"]) #editHistMask{
-  background:rgba(28,44,72,.28);
-  -webkit-backdrop-filter:blur(10px) saturate(120%);
-  backdrop-filter:blur(10px) saturate(120%);
+  background:rgba(22,38,66,.30);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+  backdrop-filter:blur(18px) saturate(125%);
 }
 :where(:root[data-theme="glass"]) .mask,
-:where(:root[data-theme="glass"]) .maskL{background:rgba(28,44,72,.20);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+:where(:root[data-theme="glass"]) .maskL{background:rgba(22,38,66,.18);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 :where(:root[data-theme="glass"]) .kd-mask,
 :where(:root[data-theme="glass"]) .sharemask{
-  background:rgba(28,44,72,.24);
-  -webkit-backdrop-filter:blur(14px) saturate(130%);
-  backdrop-filter:blur(14px) saturate(130%);
+  background:rgba(22,38,66,.25);
+  -webkit-backdrop-filter:blur(20px) saturate(130%);
+  backdrop-filter:blur(20px) saturate(130%);
 }
 
-/* 灯箱 */
-:where(:root[data-theme="glass"]) .lbtop{
-  background:rgba(249,252,255,.60);
-  border-bottom-color:rgba(255,255,255,.66);
-  box-shadow:0 1px 0 rgba(118,148,193,.14),0 8px 24px rgba(74,105,155,.07);
-  -webkit-backdrop-filter:blur(28px) saturate(180%);
-  backdrop-filter:blur(28px) saturate(180%);
+/* 批量操作条与底部提示 */
+:where(:root[data-theme="glass"]) .batch button.bico{
+  background:var(--glass-control)!important;
+  border:1px solid rgba(255,255,255,.62)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 6px rgba(46,78,128,.06)!important;
+  color:var(--fg);
 }
-:where(:root[data-theme="glass"]) .zoomseg{background:rgba(255,255,255,.44);border-color:rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .lbmain{background:rgba(255,255,255,.22)}
-:where(:root[data-theme="glass"]) #big{background:rgba(255,255,255,.30)}
-:where(:root[data-theme="glass"]) .side{
-  background:rgba(247,251,255,.70);
-  border-left-color:rgba(255,255,255,.66);
-  box-shadow:-12px 0 34px rgba(61,92,142,.10),inset 1px 0 0 rgba(255,255,255,.66);
-  -webkit-backdrop-filter:blur(30px) saturate(185%);
-  backdrop-filter:blur(30px) saturate(185%);
+:where(:root[data-theme="glass"]) .batch button.bico:hover{
+  background:var(--glass-control-hover)!important;
+  border-color:rgba(10,132,255,.35)!important;
+  color:var(--accent);
 }
-:where(:root[data-theme="glass"]) .lbfilm{
-  background:rgba(249,252,255,.56);
-  border-top-color:rgba(255,255,255,.64);
-  -webkit-backdrop-filter:blur(24px) saturate(170%);
-  backdrop-filter:blur(24px) saturate(170%);
+:where(:root[data-theme="glass"]) .batch button.bico.on{
+  background:var(--glass-accent)!important;
+  border-color:rgba(255,255,255,.4)!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 3px 10px rgba(10,132,255,.24)!important;
 }
-:where(:root[data-theme="glass"]) #mpvbar{
-  background:rgba(249,252,255,.62);
-  border-top-color:rgba(255,255,255,.64);
-  -webkit-backdrop-filter:blur(24px) saturate(170%);
-  backdrop-filter:blur(24px) saturate(170%);
+:where(:root[data-theme="glass"]) .batch #batchDel.danger{
+  color:var(--danger)!important;
+  border-color:rgba(255,69,58,.28)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,238,236,.55))!important;
 }
-/* 沉浸态本来就是纯黑沉浸画面，控制栏别被浅色玻璃破坏 */
-:where(:root[data-theme="glass"]) #lb.immersive #mpvbar{background:rgba(20,22,28,.48)}
-
-/* 整理模式 */
-:where(:root[data-theme="glass"]) .kd-top{
-  background:rgba(248,252,255,.52);
-  -webkit-backdrop-filter:blur(26px) saturate(180%);
-  backdrop-filter:blur(26px) saturate(180%);
-  box-shadow:0 1px 0 rgba(118,148,193,.12);
+:where(:root[data-theme="glass"]) .batchclear{
+  height:40px;
+  color:var(--fg);
+  border-radius:999px;
 }
-:where(:root[data-theme="glass"]) .kd-topright .kd-circle,
-:where(:root[data-theme="glass"]) .kd-typebtn{background:rgba(255,255,255,.46)!important;border-color:rgba(255,255,255,.74)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 2px 6px rgba(64,95,145,.07)}
-:where(:root[data-theme="glass"]) .kd-progrow .kd-remain{background:rgba(255,255,255,.32)}
-:where(:root[data-theme="glass"]) .kd-stage{
-  background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.28) 0%,transparent 72%);
-}
-:where(:root[data-theme="glass"]) .kd-actions{
-  background:rgba(249,252,255,.62);
-  box-shadow:var(--glass-shadow),var(--glass-highlight);
-}
-:where(:root[data-theme="glass"]) .kd-act{background:rgba(255,255,255,.30)!important;border-color:rgba(255,255,255,.62)!important}
-:where(:root[data-theme="glass"]) .kd-act:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important}
-:where(:root[data-theme="glass"]) .kd-act.del{background:rgba(255,255,255,.28)!important;border-color:var(--kd-del)!important}
-:where(:root[data-theme="glass"]) .kd-act.keep{background:rgba(255,255,255,.28)!important;border-color:var(--kd-keep)!important}
-:where(:root[data-theme="glass"]) .kd-act.info.on{background:var(--accent)!important;border-color:var(--accent)!important}
-:where(:root[data-theme="glass"]) .kd-dropmenu{background:rgba(249,252,255,.62)}
-:where(:root[data-theme="glass"]) .kd-stamp{background:rgba(249,252,255,.70);border-color:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
-:where(:root[data-theme="glass"]) .kd-summary,
-:where(:root[data-theme="glass"]) .kd-tmp{background:rgba(249,252,255,.78);border-color:rgba(255,255,255,.72);box-shadow:var(--glass-shadow),var(--glass-highlight);-webkit-backdrop-filter:blur(30px) saturate(185%);backdrop-filter:blur(30px) saturate(185%)}
-:where(:root[data-theme="glass"]) .kd-seg{background:rgba(255,255,255,.34);border-color:rgba(255,255,255,.64)}
-:where(:root[data-theme="glass"]) .kd-vbar input[type=range]::-webkit-slider-thumb{background:#fff}
-
-/* 底部黑色提示胶囊也做成暗色玻璃，不再是一块生硬的纯黑 */
+:where(:root[data-theme="glass"]) .batchclear:hover{color:var(--accent);border-color:rgba(10,132,255,.35)}
 :where(:root[data-theme="glass"]) #toast,
 :where(:root[data-theme="glass"]) #reviewBar{
-  background:rgba(20,28,42,.58);
+  background:linear-gradient(180deg,rgba(24,34,52,.72) 0%,rgba(16,25,40,.62) 100%);
   border:1px solid rgba(255,255,255,.16);
-  box-shadow:0 10px 30px rgba(22,38,65,.22),inset 0 1px 0 rgba(255,255,255,.18);
-  -webkit-backdrop-filter:blur(20px) saturate(160%);
-  backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:0 14px 38px rgba(16,30,56,.26),inset 0 1px 0 rgba(255,255,255,.20);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);
+  backdrop-filter:blur(24px) saturate(170%);
 }
 :where(:root[data-theme="glass"]) .totop{
-  background:rgba(250,253,255,.68);
-  border-color:rgba(255,255,255,.76);
-  box-shadow:0 8px 24px rgba(61,92,142,.18),inset 0 1px 0 rgba(255,255,255,.85);
-  -webkit-backdrop-filter:blur(20px) saturate(170%);
-  backdrop-filter:blur(20px) saturate(170%);
+  background:var(--glass-float);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-shadow-soft),var(--glass-highlight);
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
 }
-/* 对话框（开发者/导入/分享）里的子按钮也跟玻璃面板统一 */
+
+/* ============ 灯箱 ============ */
+:where(:root[data-theme="glass"]) .lbtop{
+  background:linear-gradient(180deg,rgba(252,254,255,.84) 0%,rgba(247,252,255,.64) 100%);
+  border-bottom-color:rgba(255,255,255,.56);
+  box-shadow:0 8px 26px rgba(40,70,120,.08),inset 0 -1px 0 rgba(84,116,164,.10);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+:where(:root[data-theme="glass"]) .lbtop .tbtn:not(.back){
+  width:28px;
+  height:28px;
+  border-radius:9px;
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.34));
+  border:1px solid rgba(255,255,255,.62);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(42,72,124,.06);
+  color:var(--sub);
+  transition:background .14s,border-color .14s,color .14s;
+}
+:where(:root[data-theme="glass"]) .lbtop .tbtn:not(.back):hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(255,255,255,.92);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .lbtop .tbtn.on{
+  background:var(--glass-accent-soft);
+  border-color:rgba(10,132,255,.30);
+  color:var(--accent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+}
+:where(:root[data-theme="glass"]) .lbtop .tbtn.back:hover{background:rgba(255,255,255,.46);color:var(--accent)}
+:where(:root[data-theme="glass"]) .zoomseg{
+  background:rgba(94,126,176,.10);
+  border-color:rgba(255,255,255,.55);
+  border-radius:10px;
+  padding:3px;
+  box-shadow:inset 0 1px 2px rgba(50,80,130,.06);
+}
+:where(:root[data-theme="glass"]) .zoomseg button{border-radius:7px;color:var(--sub)}
+:where(:root[data-theme="glass"]) .zoomseg button.on{
+  background:var(--glass-accent);
+  color:#fff;
+  box-shadow:0 2px 6px rgba(10,132,255,.26),inset 0 1px 0 rgba(255,255,255,.35);
+}
+:where(:root[data-theme="glass"]) .zoomseg button.on:hover{color:#fff}
+:where(:root[data-theme="glass"]) .lbmain{
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 100%);
+}
+:where(:root[data-theme="glass"]) .lbarrow{
+  background:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.50) 100%);
+  border:1px solid rgba(255,255,255,.72);
+  color:#365274;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.86),0 4px 14px rgba(32,58,100,.16);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  backdrop-filter:blur(18px) saturate(160%);
+}
+:where(:root[data-theme="glass"]) .lbarrow:hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.94) 0%,rgba(255,255,255,.68) 100%);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .lbmain:not(.zoom):not(.vidmode) #big{
+  border-radius:14px;
+  box-shadow:0 18px 48px rgba(25,48,86,.18),0 0 0 1px rgba(255,255,255,.55);
+}
+:where(:root[data-theme="glass"]) #livevid{border-radius:14px}
+:where(:root[data-theme="glass"]) .side{
+  background:linear-gradient(168deg,rgba(255,255,255,.84) 0%,rgba(246,251,255,.72) 50%,rgba(242,249,255,.68) 100%);
+  border-left-color:rgba(255,255,255,.62);
+  box-shadow:-16px 0 44px rgba(38,68,116,.12),inset 1px 0 0 rgba(255,255,255,.72);
+}
+:where(:root[data-theme="glass"]) .side h3{
+  font-size:10.5px;
+  font-weight:650;
+  color:#50698c;
+  letter-spacing:.08em;
+  margin:18px 0 8px;
+  padding-top:14px;
+  border-top:1px solid rgba(86,118,166,.15);
+}
+:where(:root[data-theme="glass"]) .side h3:first-child{margin-top:0;padding-top:0;border-top:none}
+:where(:root[data-theme="glass"]) .side input[type=text]{border-radius:10px}
+:where(:root[data-theme="glass"]) .side textarea{border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.58),rgba(255,255,255,.38));border-color:rgba(255,255,255,.66);box-shadow:inset 0 1px 2px rgba(60,92,140,.06),inset 0 1px 0 rgba(255,255,255,.72)}
+:where(:root[data-theme="glass"]) .side .tagfield input[type=text]{border-radius:999px}
+:where(:root[data-theme="glass"]) .side .tagfield{background:linear-gradient(165deg,rgba(255,255,255,.95) 0%,rgba(247,252,255,.86) 100%)}
+:where(:root[data-theme="glass"]) .side .tagfield .taggo,
+:where(:root[data-theme="glass"]) .tagline .taggo{
+  background:var(--glass-accent);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 2px 6px rgba(10,132,255,.22);
+}
+:where(:root[data-theme="glass"]) .tagline .taggo:hover,
+:where(:root[data-theme="glass"]) .tagline .taggo.on{filter:brightness(1.05)}
+:where(:root[data-theme="glass"]) .side .close,
+:where(:root[data-theme="glass"]) .copybtn,
+:where(:root[data-theme="glass"]) .gpsmap{
+  background:var(--glass-control);
+  border-color:rgba(255,255,255,.62);
+  border-radius:9px;
+  color:var(--sub);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 6px rgba(42,72,124,.05);
+}
+:where(:root[data-theme="glass"]) .side .close{border-radius:12px;padding:7px 10px}
+:where(:root[data-theme="glass"]) .side .close:hover,
+:where(:root[data-theme="glass"]) .copybtn:hover,
+:where(:root[data-theme="glass"]) .gpsmap:hover{
+  background:var(--glass-control-hover);
+  border-color:rgba(10,132,255,.32);
+  color:var(--accent);
+}
+:where(:root[data-theme="glass"]) .ibtn{background:rgba(255,255,255,.45);border-color:rgba(255,255,255,.6);color:var(--sub)}
+:where(:root[data-theme="glass"]) .exifk{color:#50698c}
+:where(:root[data-theme="glass"]) .lbfilm{
+  background:linear-gradient(180deg,rgba(252,254,255,.72) 0%,rgba(244,250,255,.54) 100%);
+  border-top-color:rgba(255,255,255,.6);
+  box-shadow:0 -8px 24px rgba(40,70,120,.06),inset 0 1px 0 rgba(255,255,255,.62);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+:where(:root[data-theme="glass"]) .lbfilm .fitem{
+  border-radius:8px;
+  box-shadow:0 2px 8px rgba(30,55,95,.12);
+  overflow:hidden;
+}
+:where(:root[data-theme="glass"]) #mpvbar{
+  background:var(--glass-float);
+  border-top-color:rgba(255,255,255,.62);
+  box-shadow:0 -8px 24px rgba(40,70,120,.08),inset 0 1px 0 rgba(255,255,255,.65);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+:where(:root[data-theme="glass"]) #mpvbar .mbtn{color:#4f698d;border-radius:50%}
+:where(:root[data-theme="glass"]) #mpvbar .mbtn:hover{background:rgba(255,255,255,.5);color:var(--accent)}
+:where(:root[data-theme="glass"]) #mpvbar .mbtn.play{background:var(--glass-accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(10,132,255,.26)}
+/* 沉浸态本来就是纯黑沉浸画面，控制栏别被浅色玻璃破坏 */
+:where(:root[data-theme="glass"]) #lb.immersive #mpvbar{background:rgba(18,22,30,.52);border-top-color:rgba(255,255,255,.12);box-shadow:none}
+:where(:root[data-theme="glass"]) #lb.immersive #mpvbar .mbtn{color:rgba(255,255,255,.78)}
+:where(:root[data-theme="glass"]) #lb.immersive #mpvbar .mbtn:hover{background:rgba(255,255,255,.14);color:#fff}
+
+/* ============ 整理模式 ============ */
+:where(:root[data-theme="glass"]) .kd-top{
+  background:linear-gradient(180deg,rgba(252,254,255,.82) 0%,rgba(247,252,255,.60) 100%);
+  border-bottom:1px solid rgba(255,255,255,.56);
+  box-shadow:inset 0 -1px 0 rgba(84,116,164,.10),0 10px 28px rgba(42,72,124,.08);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+:where(:root[data-theme="glass"]) .kd-title{text-shadow:0 1px 0 rgba(255,255,255,.6)}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle,
+:where(:root[data-theme="glass"]) .kd-typebtn{
+  background:var(--glass-control)!important;
+  border:1px solid var(--glass-line)!important;
+  color:var(--fg)!important;
+  box-shadow:var(--glass-highlight-soft),0 3px 10px rgba(42,72,124,.08)!important;
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
+}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle:hover,
+:where(:root[data-theme="glass"]) .kd-typebtn:hover{
+  background:var(--glass-control-hover)!important;
+  border-color:rgba(255,255,255,.92)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle.on{
+  background:var(--glass-accent-soft)!important;
+  border-color:rgba(10,132,255,.32)!important;
+  color:var(--accent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 0 0 2px rgba(10,132,255,.10)!important;
+}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle.has{
+  background:linear-gradient(180deg,rgba(255,120,110,.18),rgba(255,69,58,.10))!important;
+  border-color:rgba(255,69,58,.36)!important;
+  color:#e4352b!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 2px 8px rgba(255,69,58,.12)!important;
+}
+:where(:root[data-theme="glass"]) .kd-topright .kd-circle:disabled{
+  background:rgba(255,255,255,.28)!important;
+  border-color:rgba(255,255,255,.42)!important;
+  box-shadow:none!important;
+  opacity:.42;
+}
+:where(:root[data-theme="glass"]) .kd-typebtn{font-weight:550!important}
+:where(:root[data-theme="glass"]) .kd-progrow{
+  background:var(--glass-control);
+  border:1px solid var(--glass-line);
+  box-shadow:var(--glass-highlight-soft),0 3px 10px rgba(42,72,124,.07);
+  -webkit-backdrop-filter:var(--glass-blur-soft);
+  backdrop-filter:var(--glass-blur-soft);
+}
+:where(:root[data-theme="glass"]) .kd-prog{background:rgba(96,128,176,.16);box-shadow:inset 0 1px 1px rgba(40,66,110,.10)}
+:where(:root[data-theme="glass"]) .kd-progfill{background:var(--glass-accent);box-shadow:0 0 8px rgba(10,132,255,.35)}
+:where(:root[data-theme="glass"]) .kd-progrow .kd-remain{
+  background:rgba(10,132,255,.10);
+  color:#0878f0;
+  border-radius:999px;
+  padding:1px 7px;
+  margin-right:-4px;
+}
+:where(:root[data-theme="glass"]) .kd-progrow .kd-remain:hover{background:rgba(10,132,255,.18)}
+:where(:root[data-theme="glass"]) .kd-hint{color:#4d678b;font-size:11.5px;padding-top:5px}
+:where(:root[data-theme="glass"]) .kd-stage{
+  background:radial-gradient(ellipse at 50% 44%,rgba(255,255,255,.24) 0%,transparent 68%);
+}
+:where(:root[data-theme="glass"]) .kd-actions{
+  background:var(--glass-float);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-shadow),var(--glass-highlight);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
+}
+:where(:root[data-theme="glass"]) .kd-act{
+  height:34px;
+  padding:0 14px!important;
+  background:var(--glass-control)!important;
+  border:1px solid rgba(255,255,255,.66)!important;
+  color:var(--fg)!important;
+  box-shadow:var(--glass-highlight-soft),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .kd-act:hover{
+  background:var(--glass-control-hover)!important;
+  border-color:rgba(10,132,255,.34)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) .kd-act.del{
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,235,233,.56))!important;
+  border-color:rgba(255,69,58,.30)!important;
+  color:#e4392f!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(255,69,58,.08);
+}
+:where(:root[data-theme="glass"]) .kd-act.del:hover{
+  background:linear-gradient(180deg,rgba(255,118,108,.20),rgba(255,69,58,.13))!important;
+  border-color:rgba(255,69,58,.48)!important;
+}
+:where(:root[data-theme="glass"]) .kd-act.keep{
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(232,250,238,.56))!important;
+  border-color:rgba(47,195,92,.32)!important;
+  color:#1f9d48!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(47,195,92,.08);
+}
+:where(:root[data-theme="glass"]) .kd-act.keep:hover{
+  background:linear-gradient(180deg,rgba(100,220,140,.20),rgba(47,195,92,.13))!important;
+  border-color:rgba(47,195,92,.48)!important;
+}
+:where(:root[data-theme="glass"]) .kd-act.info.on{
+  background:var(--glass-accent)!important;
+  border-color:rgba(255,255,255,.42)!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(10,132,255,.26);
+}
+:where(:root[data-theme="glass"]) .kd-dropmenu{
+  background:var(--glass-float);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-shadow),var(--glass-highlight);
+}
+:where(:root[data-theme="glass"]) .kd-dropopt{border-radius:999px!important}
+:where(:root[data-theme="glass"]) .kd-dropopt.hot{
+  background:var(--glass-accent)!important;
+  border-color:rgba(255,255,255,.4)!important;
+  color:#fff!important;
+}
+:where(:root[data-theme="glass"]) .kd-stamp{
+  background:var(--glass-float);
+  border-color:var(--glass-line);
+  box-shadow:var(--glass-shadow-soft),var(--glass-highlight);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+:where(:root[data-theme="glass"]) .kd-vbar button{background:var(--glass-accent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(0,0,0,.35)!important}
+:where(:root[data-theme="glass"]) .kd-vbar input[type=range]::-webkit-slider-thumb{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28),0 0 0 1px rgba(255,255,255,.5)}
+
+/* 整理设置 / 照片详情弹窗 */
+:where(:root[data-theme="glass"]) .kd-sheet{
+  background:linear-gradient(168deg,rgba(255,255,255,.93) 0%,rgba(247,252,255,.84) 52%,rgba(243,250,255,.80) 100%);
+  border-color:rgba(255,255,255,.78);
+  border-radius:22px;
+  box-shadow:0 32px 86px rgba(24,49,96,.26),0 10px 28px rgba(24,49,96,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.35);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
+}
+:where(:root[data-theme="glass"]) #kdInfoSheet,
+:where(:root[data-theme="glass"]) #kdSetSheet{border-radius:20px}
+:where(:root[data-theme="glass"]) .kd-sheet-head{padding:15px 2px 12px;border-bottom-color:rgba(86,118,166,.14)}
+:where(:root[data-theme="glass"]) .kd-sheet-head h3{font-size:14.5px;font-weight:680;letter-spacing:.1px}
+:where(:root[data-theme="glass"]) .kd-x{
+  width:28px;
+  height:28px;
+  background:var(--glass-control)!important;
+  border:1px solid rgba(255,255,255,.66)!important;
+  color:var(--sub)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .kd-x:hover{
+  background:var(--glass-control-hover)!important;
+  border-color:rgba(10,132,255,.34)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) .kd-setrow{padding:11px 2px}
+:where(:root[data-theme="glass"]) .kd-setblock{padding:11px 2px}
+:where(:root[data-theme="glass"]) .kd-setlabel small{color:var(--sub)}
+:where(:root[data-theme="glass"]) .kd-numval{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:34px;
+  height:24px;
+  padding:0 9px;
+  border-radius:999px;
+  background:var(--glass-accent-soft);
+  border:1px solid rgba(10,132,255,.22);
+  color:#0878f0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.62);
+}
+:where(:root[data-theme="glass"]) .kd-range::-webkit-slider-runnable-track{
+  height:4px;
+  background:linear-gradient(to right,#39a3ff 0,var(--accent) var(--p,0%),rgba(93,125,174,.24) var(--p,0%),rgba(93,125,174,.24) 100%);
+  box-shadow:inset 0 1px 2px rgba(40,66,110,.08);
+}
+:where(:root[data-theme="glass"]) .kd-range::-webkit-slider-thumb{
+  width:14px;
+  height:14px;
+  margin-top:-5px;
+  background:#fff;
+  border:2px solid var(--accent);
+  box-shadow:0 2px 6px rgba(10,98,210,.28);
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-seg{
+  background:rgba(92,126,176,.09);
+  border:1px solid rgba(255,255,255,.52);
+  border-radius:12px;
+  padding:3px;
+  gap:2px;
+  box-shadow:inset 0 1px 2px rgba(46,76,126,.07),0 1px 0 rgba(255,255,255,.45);
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-seg button{
+  min-height:28px;
+  border:0!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  color:var(--sub)!important;
+  font-weight:500;
+  box-shadow:none;
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-seg button:hover{
+  background:rgba(255,255,255,.38)!important;
+  color:var(--accent)!important;
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-seg button.on{
+  background:var(--glass-accent)!important;
+  color:#fff!important;
+  font-weight:600;
+  box-shadow:0 2px 8px rgba(10,132,255,.26),inset 0 1px 0 rgba(255,255,255,.36)!important;
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-setfoot{border-top-color:rgba(86,118,166,.14)}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-exitbtn{
+  border:1px solid rgba(255,255,255,.66)!important;
+  background:var(--glass-control)!important;
+  color:var(--sub)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-exitbtn:hover{
+  border-color:rgba(255,69,58,.34)!important;
+  color:var(--danger)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,238,236,.58))!important;
+}
+:where(:root[data-theme="glass"]) #kdSetSheet .kd-setdone,
+:where(:root[data-theme="glass"]) .kd-setdone{
+  background:var(--glass-accent)!important;
+  color:#fff!important;
+  border:1px solid rgba(255,255,255,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 14px rgba(10,132,255,.26);
+}
+:where(:root[data-theme="glass"]) .kd-info-more{
+  background:rgba(255,255,255,.34);
+  border-color:rgba(255,255,255,.58);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+}
+:where(:root[data-theme="glass"]) .kd-info-copy,
+:where(:root[data-theme="glass"]) .kd-info-fav{
+  background:var(--glass-control)!important;
+  border-color:rgba(255,255,255,.62)!important;
+  color:var(--fg)!important;
+  box-shadow:var(--glass-highlight-soft),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .kd-info-fav.on{
+  background:var(--glass-accent)!important;
+  border-color:rgba(255,255,255,.42)!important;
+  color:#fff!important;
+}
+:where(:root[data-theme="glass"]) .kd-info-row{border-bottom-color:rgba(86,118,166,.13)}
+
+/* 整理结算 / 临时垃圾桶：整屏薄玻璃幕帘 */
+:where(:root[data-theme="glass"]) .kd-summary,
+:where(:root[data-theme="glass"]) .kd-tmp{
+  background:linear-gradient(160deg,rgba(249,253,255,.86) 0%,rgba(241,248,255,.74) 100%);
+  border:0;
+  box-shadow:none;
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
+}
+:where(:root[data-theme="glass"]) .kd-sumcell,
+:where(:root[data-theme="glass"]) .kd-tmpcell{
+  border-radius:14px!important;
+  border-color:rgba(255,255,255,.6);
+  box-shadow:0 4px 14px rgba(40,70,120,.12);
+}
+:where(:root[data-theme="glass"]) .kd-sum-del{
+  background:linear-gradient(180deg,#ff6b62 0%,#ff453a 60%,#e9372d 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 18px rgba(255,69,58,.28);
+}
+:where(:root[data-theme="glass"]) .kd-sum-head .right .kd-circle{
+  background:var(--glass-control)!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  box-shadow:var(--glass-highlight-soft),0 3px 10px rgba(42,72,124,.14)!important;
+}
+:where(:root[data-theme="glass"]) .kd-sum-head .right .kd-textbtn{
+  padding:6px 12px;
+  border-radius:999px;
+  background:var(--glass-accent-soft);
+  border:1px solid rgba(10,132,255,.22);
+  color:#0878f0;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+}
+
+/* 对话框（开发者/导入/分享/编辑历史）里的子按钮也跟玻璃面板统一 */
 :where(:root[data-theme="glass"]) .shareurl button,
 :where(:root[data-theme="glass"]) .sharebtns button,
-:where(:root[data-theme="glass"]) .dlgact .dcno{background:rgba(255,255,255,.44);border-color:rgba(255,255,255,.7)}
-:where(:root[data-theme="glass"]) .kd-sheet-head{border-bottom-color:rgba(255,255,255,.55)}
+:where(:root[data-theme="glass"]) .eh-btn,
+:where(:root[data-theme="glass"]) .dlgact .dcno{
+  background:var(--glass-control);
+  border-color:rgba(255,255,255,.66);
+  color:var(--fg);
+  box-shadow:var(--glass-highlight-soft),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .eh-seg{
+  background:rgba(92,126,176,.09);
+  border-color:rgba(255,255,255,.52);
+  box-shadow:inset 0 1px 2px rgba(46,76,126,.07);
+}
+:where(:root[data-theme="glass"]) .eh-seg button.on{background:var(--glass-accent);color:#fff}
+:where(:root[data-theme="glass"]) .sharebox .shareclose,
+:where(:root[data-theme="glass"]) .eh-head .shareclose{
+  background:var(--glass-control);
+  border:1px solid rgba(255,255,255,.62);
+  border-radius:50%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 2px 6px rgba(42,72,124,.06);
+}
+:where(:root[data-theme="glass"]) .kd-sheet-head,
 :where(:root[data-theme="glass"]) .imp-head,
 :where(:root[data-theme="glass"]) .imp-foot,
 :where(:root[data-theme="glass"]) .cmp-head,
-:where(:root[data-theme="glass"]) .cmp-foot{border-color:rgba(255,255,255,.58)}
+:where(:root[data-theme="glass"]) .cmp-foot{border-color:rgba(255,255,255,.55)}
 </style>
 </head>
 <body>
