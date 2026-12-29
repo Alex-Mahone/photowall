@@ -12625,8 +12625,6 @@ function renderAiPop(){
  }else{
   h+='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state" title="'+esc(aiStatusText(st))+'">'+esc(aiSetStatusText(st))+'</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>';
   if(st.phase==='error')h+='<div class="ai-sub"><span class="ai-err">'+esc(st.error||'模型加载失败')+'</span>，可到「设置 → AI 搜索索引」重试。</div>';
-  else if(st.pending>0)h+='<div class="ai-sub">索引仍在设置中后台进行（'+(+st.indexed||0).toLocaleString()+' / '+(+st.total||0).toLocaleString()+'），结果会随索引完善逐步增加；暂停、继续或重建请到设置。</div>';
-  h+='<div class="ai-actions" style="margin-top:8px"><button type="button" id="aiOpenSetBtn">索引设置</button></div>';
   h+='<div class="ai-scopes">'+AI_SCOPES.map(([k,label])=>'<button type="button" class="ai-scope'+(AI.scope===k?' on':'')+'" data-ai-scope="'+k+'">'+esc(label)+'</button>').join('')+'</div>';
   if(!st.semantic_ready&&st.pending>0)h+='<div class="ai-hint">文字和人物索引边建边搜；开放语义结果会随索引完善逐步增加。</div>';
   if(AI.scope==='people'){
