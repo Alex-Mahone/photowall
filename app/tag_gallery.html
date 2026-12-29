@@ -5271,7 +5271,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   <div class="kd-summary" id="kdSummary" aria-hidden="true">
    <div class="kd-sum-head">
     <div><h2 id="kdSumTitle">本轮清理 0 项</h2><div class="date" id="kdSumDate"></div></div>
-    <div class="right"><button type="button" class="kd-textbtn" id="kdSumNext">下一轮</button><button type="button" class="kd-circle" id="kdSumClose" title="退出整理" aria-label="退出整理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="right"><button type="button" class="kd-circle" id="kdSumClose" title="退出整理" aria-label="退出整理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
    </div>
    <div class="kd-sum-grid" id="kdSumGrid"></div>
    <div class="kd-sum-foot">
@@ -20389,14 +20389,17 @@ function kdRenderSummary(){
   });
  }
  const btn=kdEl('kdSumDelete');
- btn.hidden=!cnt;
+ /* 有待删除项时只保留底部删除按钮，不再提供跳过删除的「下一轮」入口；
+    本轮全部保留（没有待删除项）时，才用同一位置提供「继续整理」进入下一批。 */
+ btn.hidden=false;
+ btn.disabled=false;
  if(cnt){
   const bytes=sel.reduce((s,x)=>s+((+x.mb||0)*1048576),0);
   btn.textContent='删除 '+cnt+' 项 · 释放 '+kdFmtRelease(bytes);
-  btn.disabled=false;
   kdEl('kdSumNote').textContent='删除后进入「最近删除」，可随时还原';
  }else{
-  kdEl('kdSumNote').textContent='点右上角「下一轮」继续整理';
+  btn.textContent='继续整理';
+  kdEl('kdSumNote').textContent='本轮全部保留，点「继续整理」开始下一批';
  }
  kdSyncTrashUI();
 }
@@ -20414,14 +20417,6 @@ async function kdRunDeleteBatch(items,onProgress){
   if(onProgress)onProgress(Math.min(items.length,i+10),items.length);
  }
  return {success:success,failed:failed};
-}
-function kdRequestNextRound(){
- const n=KD.willDelete.size;
- if(n){
-  kdConfirmAsk('还有 '+n+' 项待删除','直接进入下一轮将不会删除这些照片，标记会被取消。','继续下一轮','返回结算',false).then(ok=>{
-   if(ok){KD.willDelete.clear();KD.deletePool.clear();kdStartRound()}
-  });
- }else kdStartRound();
 }
 async function kdDeleteSelected(){
  if(KD.delBusy)return;
@@ -21526,9 +21521,12 @@ function kdBindEvents(){
   KD.cfg.videoSound=e.target.checked;kdSaveCfg();
   const v=kdEl('kdVideo');if(v)v.muted=!KD.cfg.videoSound;
  };
- kdEl('kdSumNext').onclick=()=>kdRequestNextRound();
  kdEl('kdSumClose').onclick=()=>kdRequestClose();
- kdEl('kdSumDelete').onclick=()=>kdDeleteSelected();
+ kdEl('kdSumDelete').onclick=()=>{
+  if(KD.delBusy)return;
+  if(KD.willDelete.size)kdDeleteSelected();
+  else kdStartRound();
+ };
  kdEl('kdEmptyRestart').onclick=()=>{KD.seen.clear();kdStartRound()};
  kdEl('kdEmptyScope').onclick=()=>kdShowFilterBar(true);
  kdEl('kdEmptyExit').onclick=()=>kdClose();
