@@ -102,8 +102,8 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .icon-btn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:16px}
 .icon-btn svg{display:block}
 /* 搜索框并入顶栏按钮组，紧挨「筛选」左侧；窄窗口自动收缩让整行放得下 */
-.searchbox{position:relative;flex:0 0 240px;width:240px;min-width:240px;max-width:240px;display:flex;align-items:center}
-#q{width:100%;min-width:0;padding-right:34px;background:var(--card);border-radius:var(--btn-radius)}
+.searchbox{position:relative;flex:0 0 240px;width:240px;min-width:240px;max-width:240px;height:32px;display:flex;align-items:center}
+#q{width:100%;min-width:0;height:32px;box-sizing:border-box;padding-top:0;padding-bottom:0;padding-right:34px;background:var(--card);border-radius:var(--btn-radius)}
 /* 清除按钮：只在搜索框里有字时出现，贴右侧，不额外占一行 */
 .qclear{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;
   align-items:center;justify-content:center;width:23px;height:23px;padding:0;border:0;border-radius:50%;
