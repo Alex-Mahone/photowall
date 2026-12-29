@@ -5218,7 +5218,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="kd-sheet-handle"></div>
     <div class="kd-sheet-head"><h3 id="kdInfoTitle">照片详情</h3><button type="button" class="kd-x" id="kdInfoClose" title="关闭" aria-label="关闭">×</button></div>
     <div id="kdInfoBody"></div>
-    <button type="button" class="kd-info-fav" id="kdInfoFav">♡ 收藏到相册「喜欢」</button>
    </div>
   </div>
 
@@ -21360,7 +21359,6 @@ function kdBindEvents(){
   if(typeof copyPathText==='function')copyPathText(x.path,'已复制路径');
   else toast('已复制路径');
  });
- kdEl('kdInfoFav').onclick=()=>{const x=KD.dataMap.get(KD.infoId);if(x)kdToggleFav(x)};
  kdEl('kdToolClose').onclick=()=>kdCloseTool();
  kdEl('kdToolMask').onclick=e=>{if(e.target===kdEl('kdToolMask'))kdCloseTool()};
  kdEl('kdSetClose').onclick=()=>kdCloseSet();
