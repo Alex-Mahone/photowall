@@ -20012,9 +20012,11 @@ function kdApplyView(){
   card.classList.toggle('kd-zoomed',zoomed);
   if(zoomed){
    card.style.transformOrigin='0 0';
-   /* 放大时取消 will-change 的独立合成层：否则 WebView2 会把卡片按 fit 尺寸栅格化后整层拉伸，
-      长图放大到 3~6 倍仍是模糊缩略图观感；交给主线程按当前缩放比例重新栅格化才清晰 */
-   card.style.willChange='auto';
+   /* 静止放大时取消 will-change，避免 WebView2 复用按 fit 尺寸栅格化的旧纹理导致模糊；
+      拖动平移期间临时提升为独立合成层，只更新 translate 矩阵，避免每帧重绘超大图造成卡顿，
+      松手后恢复 auto（已有清晰纹理不会丢）。 */
+   const kdPanning=!!(window.KD&&KD.dragging&&KD.dragging.mode==='pan');
+   card.style.willChange=kdPanning?'transform':'auto';
    card.style.transform='translate('+v.tx.toFixed(2)+'px,'+v.ty.toFixed(2)+'px) scale('+v.z.toFixed(4)+')';
    card.style.transition='none';
   }else if(wasZoomed){
@@ -21229,6 +21231,7 @@ function kdBindEvents(){
   kdHideDropMenu();
   if(d.mode==='pan'){
    kdSetStamps(0,0,true);kdSetBackReveal(0);
+   const v=KD.view;if(v&&v.ready&&v.z>1.0005)kdApplyView();
    setTimeout(()=>{KD.suppressClick=false},70);
    return;
   }
