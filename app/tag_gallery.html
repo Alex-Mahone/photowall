@@ -2854,10 +2854,10 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) .actions>button.on,
 :where(:root[data-theme="glass"]) #btnFilter.on,
 :where(:root[data-theme="glass"]) #btnTagBar.on{
-  background:var(--glass-accent-soft);
-  border-color:rgba(10,132,255,.34);
+  background:var(--glass-float);
+  border-color:var(--glass-line);
   color:var(--accent);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 0 0 2px rgba(10,132,255,.10),0 4px 14px rgba(10,132,255,.10);
+  box-shadow:var(--glass-highlight-soft),0 4px 14px rgba(42,72,124,.10);
 }
 :where(:root[data-theme="glass"]) #q{
   padding-left:14px;
