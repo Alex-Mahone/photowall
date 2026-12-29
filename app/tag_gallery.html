@@ -2778,10 +2778,10 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   --ok:#2fc35c;
   --drawer-bg:rgba(235,243,255,.42);
   --shadow:0 26px 68px rgba(34,62,110,.20),0 8px 22px rgba(34,62,110,.10),0 1px 2px rgba(34,62,110,.08);
-  background-color:#e9eef5;
+  background-color:#f6fcff;
 }
-/* 纯色底：主界面、灯箱、整理模式共用同一套，切页不跳色 */
-:where(:root[data-theme="glass"]) body,
+/* 主界面底色与顶栏静止时的高光色一致，避免顶栏和内容区上下出现色差；灯箱/整理模式保留原纯色底 */
+:where(:root[data-theme="glass"]) body{background-color:#f6fcff;background-image:none}
 :where(:root[data-theme="glass"]) #lb,
 :where(:root[data-theme="glass"]) #kdReview,
 :where(:root[data-theme="glass"]) .kd-shell{
@@ -2823,6 +2823,13 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   z-index:-1;
   border-radius:inherit;
   pointer-events:none;
+  background:transparent;
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+  box-shadow:none;
+}
+/* 只有内容滚到顶栏下方后才启用磨砂玻璃和顶部高光；停在页首时顶栏与内容底色完全一致 */
+:where(:root[data-theme="glass"].head-scrolled) .app-header::before{
   background:var(--glass-panel);
   -webkit-backdrop-filter:var(--glass-blur-heavy);
   backdrop-filter:var(--glass-blur-heavy);
@@ -3409,7 +3416,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   backdrop-filter:var(--glass-blur-soft);
 }
 /* 右侧年份时间轴栏：与顶栏共用同一块透明玻璃底，避免右栏露出底色形成竖向色差 */
-:where(:root[data-theme="glass"]) #tlRail::before{
+:where(:root[data-theme="glass"].head-scrolled) #tlRail::before{
   content:"";
   position:absolute;
   left:0;
