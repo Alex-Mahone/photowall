@@ -20462,7 +20462,9 @@ function kdInfoHtml(x,d){
   if(!allOff)rows='<div class="exifk">信息</div><div class="exifv">这张图没有读取到拍摄参数</div>';
  }
  const showRating=(typeof infoRowOn!=='function')||infoRowOn('rating');
- return '<div class="exifbox kd-exifbox" id="kdInfoExif"><div class="exifrow" id="kdInfoRatingRow"'+(showRating?'':' style="display:none"')+'><div class="exifk">评分</div><div class="exifv"><div class="starpick" id="kdInfoStars"></div></div></div><div class="exifrows" id="kdInfoRows">'+rows+'</div></div>';
+ const nm=String((x&&x.name)||'');
+ const nameRow=nm?'<div class="exifrow kd-info-namerow"><div class="exifk">名称</div><div class="exifv kd-info-name">'+esc(nm)+'</div></div>':'';
+ return '<div class="exifbox kd-exifbox" id="kdInfoExif">'+nameRow+'<div class="exifrow" id="kdInfoRatingRow"'+(showRating?'':' style="display:none"')+'><div class="exifk">评分</div><div class="exifv"><div class="starpick" id="kdInfoStars"></div></div></div><div class="exifrows" id="kdInfoRows">'+rows+'</div></div>';
 }
 function kdPlaceInfoRating(){
  const rows=kdEl('kdInfoRows'),r=kdEl('kdInfoRatingRow');
