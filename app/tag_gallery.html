@@ -2758,9 +2758,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   --glass-highlight-soft:inset 0 1px 0 rgba(255,255,255,.78);
   --glass-shadow:0 26px 68px rgba(34,62,110,.20),0 8px 22px rgba(34,62,110,.10),0 1px 2px rgba(34,62,110,.08);
   --glass-shadow-soft:0 12px 32px rgba(42,72,124,.14),0 2px 8px rgba(42,72,124,.07);
-  --glass-blur:blur(36px) saturate(130%);
-  --glass-blur-heavy:blur(44px) saturate(140%);
-  --glass-blur-soft:blur(20px) saturate(125%);
+  --glass-blur:blur(36px) saturate(160%);
+  --glass-blur-heavy:blur(44px) saturate(170%);
+  --glass-blur-soft:blur(20px) saturate(150%);
   --glass-danger-bg:rgba(255,69,58,.10);
   --glass-danger-bg-hover:rgba(255,69,58,.18);
   --glass-ok-bg:rgba(47,195,92,.10);
@@ -3795,11 +3795,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 /* 整理结算 / 临时垃圾桶：整屏薄玻璃幕帘 */
 :where(:root[data-theme="glass"]) .kd-summary,
 :where(:root[data-theme="glass"]) .kd-tmp{
-  background:rgba(247,249,252,.95);
+  background:rgba(247,250,253,.80);
   border:0;
   box-shadow:none;
-  -webkit-backdrop-filter:blur(28px) saturate(115%);
-  backdrop-filter:blur(28px) saturate(115%);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
 }
 :where(:root[data-theme="glass"]) .kd-sumcell,
 :where(:root[data-theme="glass"]) .kd-tmpcell{
