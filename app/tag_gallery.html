@@ -20343,6 +20343,7 @@ async function kdDeleteSelected(){
  const success=res.success,failed=res.failed;
  KD.delBusy=false;
  if(success.size){
+  btn.textContent='已删除 '+success.size+' 项，正在刷新列表…';
   for(const id of [...success]){
    KD.seen.add(id);KD.dataMap.delete(id);KD.willDelete.delete(id);KD.deletePool.delete(id);
    KD.baseIds=KD.baseIds.filter(v=>v!==id);

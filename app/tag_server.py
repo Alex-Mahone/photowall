@@ -2574,7 +2574,7 @@ def remove_from_index(paths):
         globals()["FILES"] = [p for p in FILES if p not in gone]
         globals()["PATHSET"] = PATHSET - gone
         globals()["IDMAP"] = {fid(p): p for p in FILES}
-    _invalidate_files()   # 删完立刻让 /api/files 重新组装，否则列表里还留着已删的图
+    _prune_files_cache(gone)   # 只摘掉被删条目，不整库重算；否则删除后刷新会卡几十秒
 
 
 # ---------- 批量删除：先暂存（8 秒内可撤销），窗口结束才送回收站 ----------
@@ -2940,6 +2940,32 @@ _FILES_BUILD_LOCK = threading.Lock()   # 预热线程与页面请求同时算同
 def _invalidate_files():
     _FILES_CACHE.clear()
     # AI 搜索单独缓存了媒体元数据；图库/标签/删除变化时同步作废，避免搜索结果用旧数据
+    _svc = globals().get("_AI_SERVICE")
+    if _svc is not None:
+        try:
+            _svc.invalidate_media_cache()
+        except Exception:
+            pass
+
+
+def _prune_files_cache(gone):
+    """删除后从已缓存的列表里摘掉对应条目，不整库重算。
+    整库 2.8 万条在 AI 索引抢 CPU 时重建一次要几十秒，删除本身只是同盘改名；
+    缓存里已有的 scope 原位过滤并重新落盘，AI 媒体缓存仍需单独失效。"""
+    gone = set(p for p in (gone or []) if p)
+    if gone:
+        gone_ids = {fid(p) for p in gone}
+        now = time.time()
+        for sc, hit in list(_FILES_CACHE.items()):
+            try:
+                items = hit[1]
+                kept = [it for it in items if it.get("path") not in gone and it.get("id") not in gone_ids]
+            except Exception:
+                _FILES_CACHE.pop(sc, None)
+                continue
+            if len(kept) != len(items):
+                _FILES_CACHE[sc] = (now, kept)
+                _save_files_disk(sc, kept)
     _svc = globals().get("_AI_SERVICE")
     if _svc is not None:
         try:

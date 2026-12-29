@@ -822,8 +822,8 @@ class AISearchService:
             if pid not in covers:
                 covers[pid] = int(fid_)
         if valid:
-            c.executemany("DELETE FROM ai_people WHERE id NOT IN (%s)" % ",".join("?" * len(valid)),
-                          [(x,) for x in valid])
+            c.execute("DELETE FROM ai_people WHERE id NOT IN (%s)" % ",".join("?" * len(valid)),
+                      tuple(valid))
             now = _now_iso()
             for pid in valid:
                 v = sums[pid]
