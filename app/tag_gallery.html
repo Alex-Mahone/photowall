@@ -21133,6 +21133,14 @@ function kdBindEvents(){
   d.dx=e.clientX-d.x0;d.dy=e.clientY-d.y0;
   if(Math.hypot(d.dx,d.dy)>6){KD.dragMoved=true;KD.suppressClick=true}
   const x=kdCur();if(!x)return;
+  /* 竖直手势不要一锁到底：先向上轻拖再反向向下时，应切到「下滑功能」并正常弹出功能浮层 */
+  if((d.mode==='up'||d.mode==='down')&&Math.abs(d.dy)>Math.abs(d.dx)*0.85){
+   if(d.mode==='up'&&d.dy>0){
+    d.mode='down';d.hot='';kdSetDropHot('');
+   }else if(d.mode==='down'&&d.dy<0){
+    d.mode='up';d.hot='';kdHideDropMenu();kdSetDropHot('');
+   }
+  }
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
    const v=KD.view;
    let panHere=false;
