@@ -2803,10 +2803,16 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 :where(:root[data-theme="glass"]) .tagquick::-webkit-scrollbar-track{background:transparent}
 
 /* ============ 主界面顶栏与工具区 ============ */
+/* 静止在页首时不投阴影，避免与左侧玻璃栏之间出现明暗断层；内容滚到顶栏下方后再显示投影 */
 :where(:root[data-theme="glass"]) .app-header{
   background:transparent;
-  border-bottom:1px solid rgba(255,255,255,.58);
+  border-bottom:1px solid transparent;
   border-radius:0;
+  box-shadow:inset 0 -1px 0 rgba(84,116,164,0);
+  transition:box-shadow .24s ease,border-color .24s ease;
+}
+:where(:root[data-theme="glass"].head-scrolled) .app-header{
+  border-bottom-color:rgba(255,255,255,.58);
   box-shadow:inset 0 -1px 0 rgba(84,116,164,.10),0 16px 38px rgba(44,76,128,.10),0 2px 6px rgba(44,76,128,.05);
 }
 /* 磨砂底放在伪元素上：backdrop-filter 会变成定位包含块，若直接放在顶栏/侧栏/设置面板上，
@@ -2818,9 +2824,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   z-index:-1;
   border-radius:inherit;
   pointer-events:none;
-  background:rgba(251,253,255,.78);
-  -webkit-backdrop-filter:var(--glass-blur);
-  backdrop-filter:var(--glass-blur);
+  background:var(--glass-panel);
+  -webkit-backdrop-filter:var(--glass-blur-heavy);
+  backdrop-filter:var(--glass-blur-heavy);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.82);
 }
 :where(:root[data-theme="glass"]) .brand .sub-info{color:#4c678b;text-shadow:0 1px 0 rgba(255,255,255,.62)}
@@ -7635,7 +7641,7 @@ function measureLayout(){
 }
 function headH(){return _headH||($('head').offsetHeight)}
 let rafPending=false;
-function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;syncFloat();syncToTop();paint(false)})}
+function onScroll(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;document.documentElement.classList.toggle('head-scrolled',window.scrollY>1);syncFloat();syncToTop();paint(false)})}
 /* 回到顶部按钮：超过一屏半才出现；灯箱打开时、右侧时间轴开着时都藏起来
    —— 那会儿右下角是时间轴的短杠和日期气泡，箭头会跟它叠在一起 */
 function syncToTop(){
@@ -7683,6 +7689,7 @@ function syncFloat(){
  if(typeof syncRailBar==='function')syncRailBar();
 }
 window.addEventListener('scroll',onScroll,{passive:true});
+document.documentElement.classList.toggle('head-scrolled',window.scrollY>1);
 $('toTop').addEventListener('click',()=>{
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
