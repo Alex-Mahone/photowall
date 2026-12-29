@@ -4856,7 +4856,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <button id="btnImport">导入标签</button>
       <button id="btnClearAllTags" class="danger" title="清除全部图片上的标签（评分和备注保留，清空前自动拍快照）">清除所有标签</button>
     </div>
-    <div class="desc">同步在两侧只新增标签、不删除已有标签；Lightroom 通过同名 .xmp 侧车交换元数据。标签导入导出使用 JSON 文件。「清除所有标签」会清空全部图片标签（评分、备注保留），清空前自动拍一张库快照，可在下方「库快照」回滚。</div>
     <div class="syncbox" id="syncbox"></div>
     <div class="syncbox" id="lrbbox"></div>
     <input type="file" id="fileImport" accept=".json" style="display:none">
@@ -4866,7 +4865,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
     <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
-    <div class="desc">时间轴在窗口最右边，每条刻度是一个月份，鼠标停住看张数。RAW 合并只在「同目录 + 文件名完全相同 + 分辨率接近」时生效：低分辨率预览 JPG 不会和高分辨率 RAW 合并；JPEG 那格右下角标「J&R」（JPEG + RAW 共存），RAW 文件本身不动、也不删，关掉开关就恢复各占一格。文件类型角标开启后，实况照片保留 LIVE，其余文件右下角显示扩展名（JPG / HEIC / PNG / GIF / MP4 等），J&R 角标就是合并格的文件类型，不再重复叠扩展名；视频时长仍并排保留。</div>
   </div>
   <div class="set-item" id="setAiItem">
     <span class="title">AI 搜索索引</span>
@@ -4874,28 +4872,23 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="ai-set-prog" id="aiSetProg" hidden><i id="aiSetFill"></i></div>
     <div class="ai-set-meta" id="aiSetMeta"></div>
     <div class="ai-set-actions" id="aiSetActions"></div>
-    <div class="desc">启用后在本机识别图中文字、画面内容（如猫、狗、海边日落）和人物，索引在后台进行，可随时暂停、继续或重建；照片不会上传。索引完成度只影响 AI 搜索的覆盖范围，不影响普通浏览。</div>
   </div>
   <div class="set-item">
     <span class="title">库快照</span>
     <div class="set-line"><span id="snapStat" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnSnapNow">立即快照</button></div>
     <div class="syncbox" id="snapList" style="margin-top:8px"></div>
-    <div class="desc">tags.db 是标签、评分、备注的唯一数据源。程序启动后自动拍一张、每次批量删除前也补拍一张（同一小时内只拍一次），保留最近 12 张。点某一张回滚——回滚前会先把当前库另存一张，点错也能回去。</div>
   </div>
   <div class="set-item">
     <span class="title">删除前二次确认</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
-    <div class="desc">默认开启。关闭后点「删除」会直接送入回收站，不再询问；回收站里仍可还原。</div>
   </div>
   <div class="set-item">
     <span class="title">更多动效</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除 / 清空回收站动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
-    <div class="desc">开启后：选中的图四周是一圈<b>流动的黄黑警示条纹</b>，删除时条纹从边框伸开吞掉图片、其余图片平滑上移让位；清空回收站时整个回收站页面会整体上移淡出，内容清空后再淡入空状态。关闭则回到静止的蓝灰色边框，删除和清空都直接完成（不做动画）。</div>
   </div>
   <div class="set-item">
     <span class="title">显示隐藏图片</span>
     <div class="set-line"><span style="font-size:12px;color:var(--sub)">临时查看已隐藏的图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
-    <div class="desc">带「<b id="hiddenTagName">隐藏</b>」标签的图片默认不显示，不会删除原片。这里是唯一入口：打开后它们会重新出现并带「隐藏」标记，关闭即恢复隐藏；大图里点「隐藏此图」或批量栏可一键打标/取消。</div>
   </div>
   <div class="set-item">
     <span class="title">启动时默认展示</span>
@@ -4903,7 +4896,6 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <span style="font-size:12px;color:var(--sub);flex:1 0 100%">当前 <b id="setStartFolderVal">全部文件夹</b></span>
       <button id="btnStartFolderNow">设为当前文件夹</button><button id="btnStartFolderClear">全部</button>
     </div>
-    <div class="desc">先在左栏点一个文件夹，再按「设为当前文件夹」，下次打开就直接停在那儿；点「全部」回到整库。只记文件夹，不记相册/标签筛选。</div>
   </div>
   <div class="set-item">
     <span class="title">图库位置</span>
@@ -4914,14 +4906,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   <div class="set-item">
     <span class="title">重复文件</span>
     <div class="set-line"><span id="dupSetText" style="font-size:12px;color:var(--sub);white-space:nowrap">改名另存的同一份</span><button id="setDupBtn">开始查找</button></div>
-    <div class="desc">只读大小 + 头尾和中段各 64KB 的指纹，不读整份文件。结果成组列出，点「对比」把两份并排看（视频能各自播放），确认后再把多出来的那份送进回收站。</div>
   </div>
   <div class="set-item">
     <span class="title">缩略图缓存</span>
     <div class="set-line"><span id="thumbStatText" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
     <div class="set-line" style="margin-top:8px"><span id="orphStatText" style="font-size:12px;color:var(--sub)">正在统计孤儿缓存…</span><button id="btnCleanOrphans">清除孤儿缓存</button></div>
-    <div class="desc">程序自己管版本：缩略图规格变了会自动作废旧图并在后台补齐，一般不用手动点。重建在后台跑，不耽误浏览。<br>
-      <b>孤儿缓存</b>＝已经删掉或挪走的那些图留下的缩略图 / 预览 / 动图 / 视频 / RAW 解码文件：文件早没了，缓存还占着盘。清除只删对不上任何现存图片的那些（含 dims / devices / videometa 里的无主记录），现存图片的缓存一个不碰。</div>
   </div>
   <div class="set-item">
     <span class="title">图库体检 · 文件身份</span>
@@ -4931,14 +4920,13 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <button id="btnIdentReconcile">对账找回</button>
       <button id="btnIdentForget">丢弃失联记录</button>
     </div>
-    <div class="desc">标签、评分、备注是按<b>文件路径</b>存的。在资源管理器里改名、挪目录、换盘符之后，路径对不上，标签就成了无主记录；同一路径换了一张新图，旧标签还会粘上去。这里给每张图记一份身份（NTFS 文件编号 + 大小与头尾内容指纹），对账时能顺着身份把标签搬过去；找不回的列在下面等你决定。</div>
     <div class="syncbox" id="identbox"></div>
   </div>
   <div class="set-item set-row">
     <span class="title">界面主题</span>
     <div class="set-line"><span class="selwrap"><select id="setTheme" hidden><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option><option value="glass">玻璃质感</option></select><button type="button" class="setsel" id="setThemeBtn" aria-haspopup="true" aria-expanded="false"><span id="setThemeText">跟随系统</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop selpop" id="setThemePop"></div></span></div>
   </div>
-  <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button><span class="note">设置与标签分开保存，不写入图片本身。</span></div>
+  <div class="panel-foot"><button id="btnResetSettings">恢复默认设置</button></div>
 </aside>
 
 <!-- 整理面板：三块合一个侧滑 —— 打标进度、最近删除、相似图 -->
@@ -6741,7 +6729,7 @@ function applySettings(){
  if($('fRatingPop')&&$('fRatingPop').classList.contains('show'))renderRatePop();
  syncDevRanges();   /* 自绘滑杆的填充长度（--p）跟着当前值重算一次 */
  placeDevPanel();
- $('hiddenTagName').textContent=hiddenName()||'隐藏';
+ const htn=$('hiddenTagName');if(htn)htn.textContent=hiddenName()||'隐藏';
  settings.pinTree=true;   /* 顶栏浏览入口已撤，左栏固定常驻 */
  applyPin();applyTreeVisibility();
 }
