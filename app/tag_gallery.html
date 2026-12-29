@@ -19977,7 +19977,7 @@ function kdFitBox(x,isVid){
 function kdViewClearImg(){
  const img=kdEl('kdImg'),card=kdEl('kdCard'),stage=kdEl('kdStage');
  if(img){img.style.width='';img.style.height='';img.style.left='';img.style.top='';img.style.right='';img.style.bottom='';img.style.transform='';img.style.objectFit='';}
- if(card){card.style.transformOrigin='';card.classList.remove('kd-zoomed');}
+ if(card){card.style.transformOrigin='';card.style.willChange='';card.classList.remove('kd-zoomed');}
  if(stage)stage.classList.remove('kd-zoomed');
 }
 function kdCardBaseRect(){
@@ -20010,10 +20010,13 @@ function kdApplyView(){
   card.classList.toggle('kd-zoomed',zoomed);
   if(zoomed){
    card.style.transformOrigin='0 0';
+   /* 放大时取消 will-change 的独立合成层：否则 WebView2 会把卡片按 fit 尺寸栅格化后整层拉伸，
+      长图放大到 3~6 倍仍是模糊缩略图观感；交给主线程按当前缩放比例重新栅格化才清晰 */
+   card.style.willChange='auto';
    card.style.transform='translate('+v.tx.toFixed(2)+'px,'+v.ty.toFixed(2)+'px) scale('+v.z.toFixed(4)+')';
    card.style.transition='none';
   }else if(wasZoomed){
-   card.style.transformOrigin='';card.style.transform='';card.style.transition='';
+   card.style.transformOrigin='';card.style.transform='';card.style.transition='';card.style.willChange='';
   }
  }
  if(stage)stage.classList.toggle('kd-zoomed',zoomed);
