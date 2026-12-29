@@ -120,10 +120,14 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .tagmode::before{content:"";position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--accent);transition:transform .24s cubic-bezier(.4,0,.2,1);pointer-events:none}
 .tagmode[data-mode="all"]::before{transform:translateX(24px)}
 .tagmode button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sub);cursor:pointer;transition:color .18s}
-.tagmode button svg{display:block;width:14px;height:14px}
+.tagmode button svg{display:block;width:14px;height:14px;flex:none;overflow:visible}
 .tagmode button:hover{color:var(--accent)}
 .tagmode button.on{background:transparent;color:#fff}
 .tagmode button.on:hover{color:#fff}
+.tagmode.textmode{width:86px}
+.tagmode.textmode::before{width:42px;border-radius:999px}
+.tagmode.textmode[data-mode="all"]::before{transform:translateX(42px)}
+.tagmode.textmode button{flex:1 1 0;width:auto;min-width:0;font-size:11px;font-weight:600;line-height:1;letter-spacing:0;white-space:nowrap}
 .tagmode-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;padding:4px 10px 9px;margin-bottom:4px;border-bottom:1px solid var(--border)}
 .tagmode-row .tmn{font-size:11px;color:var(--sub);white-space:nowrap}
 .row-label{flex:none;color:var(--sub);font-size:12px;line-height:16px;padding-top:5px;white-space:nowrap}
@@ -4654,6 +4658,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="dv-sec">菜单</div>
     <div class="dv-row"><span class="dv-k">筛选菜单中间宽度 <b id="devSelPopGapVal">35px</b></span><input type="range" id="devSelPopGap" min="0" max="60" step="1" value="35"></div>
     <div class="dv-row"><span class="dv-k">评分菜单样式</span><div class="segmented" id="devRateSeg" style="flex:1"><button type="button" data-r="0">整行多选</button><button type="button" data-r="1">复选框</button></div></div>
+    <div class="dv-row" title="标签多选匹配方式：并集/交集图标，或「任一 / 全部」文字"><span class="dv-k">标签匹配样式</span><div class="segmented" id="devTagModeStyleSeg" style="flex:1"><button type="button" data-tms="1">图标</button><button type="button" data-tms="0">任一 / 全部</button></div></div>
 
     <div class="dv-sec">整理与导入</div>
     <div class="dv-row"><span class="dv-k">更多色彩 <b id="devMoreColorVal">关</b></span><label class="switch"><input type="checkbox" id="devMoreColor"><span class="slider"></span></label></div>
@@ -5670,13 +5675,13 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagModeText:false,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
  const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
-  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,moreColor:false,tagPack:true,pressY:1,
+  selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,tagModeText:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
@@ -6302,6 +6307,9 @@ function applySettings(){
  /* 评分菜单样式：整行多选 / 老版复选框（带全选·清空）。开关一变就重画一次，弹层开着也立刻换样 */
  const rck=!!settings.rateCk;
  if($('devRateSeg'))[...$('devRateSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.r==='1')===rck));
+ /* 标签多选匹配样式：交/并集图标（默认）或「任一 / 全部」文字 */
+ const tmt=!!settings.tagModeText;
+ if($('devTagModeStyleSeg'))[...$('devTagModeStyleSeg').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',(b.dataset.tms==='0')===tmt));
  /* 顶栏三颗钮：文字 / 图标 + 各自的图标序号（老设置里的 tagIco 顺手搬进 btnIco.tag） */
  if(!settings.btnIco||typeof settings.btnIco!=='object')settings.btnIco={};
  if(settings.btnIco.tag==null&&settings.tagIco!=null)settings.btnIco.tag=+settings.tagIco||0;
@@ -8516,11 +8524,13 @@ function renderTagPop(){
  pop.replaceChildren();
  const modeRow=document.createElement('div');modeRow.className='tagmode-row';
  const modeLb=document.createElement('span');modeLb.className='tmn';modeLb.textContent='多选匹配';
- const ICON_UNION='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4"/></svg>';
- const ICON_INTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20v-8a6 6 0 0 1 12 0v8"/></svg>';
- const modeSeg=document.createElement('div');modeSeg.className='tagmode';modeSeg.dataset.mode=TAG_MODE;modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','多选标签匹配方式');
- [['any',ICON_UNION,'并集（任一满足）：带其中任意一个标签就显示'],['all',ICON_INTER,'交集（全部满足）：同时带所有选中的标签才显示']].forEach(([m,icon,label])=>{
-  const b=document.createElement('button');b.type='button';b.dataset.m=m;b.innerHTML=icon;
+ /* 两枚图标在 24×24 视框里上下按 5–19 对称，描边/圆头一起落在圆心，不再偏上或偏下 */
+ const ICON_UNION='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v8a6 6 0 0 0 12 0V5"/></svg>';
+ const ICON_INTER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19v-8a6 6 0 0 1 12 0v8"/></svg>';
+ const textMode=!!settings.tagModeText;
+ const modeSeg=document.createElement('div');modeSeg.className='tagmode'+(textMode?' textmode':'');modeSeg.dataset.mode=TAG_MODE;modeSeg.setAttribute('role','group');modeSeg.setAttribute('aria-label','多选标签匹配方式');
+ [['any',ICON_UNION,'任一','并集（任一满足）：带其中任意一个标签就显示'],['all',ICON_INTER,'全部','交集（全部满足）：同时带所有选中的标签才显示']].forEach(([m,icon,txt,label])=>{
+  const b=document.createElement('button');b.type='button';b.dataset.m=m;b.innerHTML=textMode?txt:icon;
   b.className=TAG_MODE===m?'on':'';
   b.title=label;b.setAttribute('aria-label',label);
   b.onmousedown=e=>e.preventDefault();
@@ -13230,6 +13240,10 @@ $('icoPanel').addEventListener('click',e=>{
  settings[m.flag]=(b.dataset.v==='1');saveSettings();applySettings();
 });
 /* 评分菜单样式：整行多选（默认）/ 复选框（全选·清空）。只换弹层画法，筛选语义不变 */
+$('devTagModeStyleSeg').onclick=e=>{
+ const b=e.target.closest('button[data-tms]');if(!b)return;
+ settings.tagModeText=(b.dataset.tms==='0');saveSettings();applySettings();renderTagPop();syncTagLabel();
+};
 $('devRateSeg').onclick=e=>{
  const b=e.target.closest('button[data-r]');if(!b)return;
  settings.rateCk=(b.dataset.r==='1');saveSettings();applySettings();
