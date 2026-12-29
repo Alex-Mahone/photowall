@@ -21142,7 +21142,7 @@ function kdBindEvents(){
   const sr=stage?stage.getBoundingClientRect():null,dr=deck?deck.getBoundingClientRect():null;
   const head=(sr&&dr)?Math.max(0,dr.top-sr.top):0;
   const v=KD.view;
-  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0),tx0:(v&&v.ready?v.tx||0:0),ty0:(v&&v.ready?v.ty||0:0)};
+  KD.dragging={pid:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,ax:0,ay:0,hOffX:0,hOffY:0,dx:0,dy:0,mode:'',hot:'',t0:performance.now(),cw:card.offsetWidth||400,ch:card.offsetHeight||400,head:head,vx0:(v&&v.ready?v.x:0),vy0:(v&&v.ready?v.y:0),tx0:(v&&v.ready?v.tx||0:0),ty0:(v&&v.ready?v.ty||0:0)};
   KD.dragMoved=false;KD.suppressClick=false;
   card.classList.remove('kd-fly-left','kd-fly-right','kd-fly-up');
   card.style.transition='';
@@ -21153,6 +21153,11 @@ function kdBindEvents(){
  card.addEventListener('pointermove',e=>{
   const d=KD.dragging;if(!d||d.pid!==e.pointerId)return;
   d.dx=e.clientX-d.x0;d.dy=e.clientY-d.y0;
+  /* 用最近移动方向的平滑值判断「手势中途改方向」，不能拿从按下起的累计位移判断：
+     先上下拖出 80px 后，向左要累计超过 80px 才会被判定成横向，手感就是先黏住再瞬间跳一截。 */
+  d.ax=d.ax*0.5+(e.clientX-d.lx);d.ay=d.ay*0.5+(e.clientY-d.ly);
+  d.lx=e.clientX;d.ly=e.clientY;
+  const horizIntent=Math.abs(d.ax)>2&&Math.abs(d.ax)>Math.abs(d.ay)*1.25;
   if(Math.hypot(d.dx,d.dy)>6){KD.dragMoved=true;KD.suppressClick=true}
   const x=kdCur();if(!x)return;
   /* 竖直手势不要一锁到底：先向上轻拖再反向向下时，应切到「下滑功能」并正常弹出功能浮层 */
@@ -21161,6 +21166,27 @@ function kdBindEvents(){
     d.mode='down';d.hot='';kdSetDropHot('');
    }else if(d.mode==='down'&&d.dy<0){
     d.mode='up';d.hot='';kdHideDropMenu();kdSetDropHot('');
+   }
+  }
+  /* 先竖向拖出方向后，不松手再改横向拖动要能直接切回左右滑：
+     按最近移动方向立刻切换，并把横向/竖向偏移折算成衔接量，卡片从当前位置继续跟手，不黏住也不瞬移。 */
+  if(horizIntent&&(d.mode==='up'||d.mode==='down')){
+   const k=d.mode==='up'?0.22:0.18;
+   const curX=d.dx*k;
+   const deg0=curX*0.04,rad0=Math.abs(deg0)*Math.PI/180;
+   const lift0=(d.cw/2)*Math.sin(rad0)+(d.ch/2)*(1-Math.cos(rad0));
+   const baseY0=Math.max(d.dy*0.18,lift0-Math.max(0,d.head||0)+6);
+   d.hOffX=d.dx-curX;d.hOffY=d.dy-baseY0;
+   d.mode='h';d.hot='';kdSetDropHot('');kdHideDropMenu();
+   kdEl('kdStampUp').style.opacity=0;
+  }else if(horizIntent&&d.mode==='pan'){
+   const v=KD.view;
+   /* 长图未放大时先上下滚动浏览，再横向拖动同样交还给左右滑整理；保留滚动位置，未滑走时松手仍停在原处 */
+   if(v&&v.ready&&v.long&&(v.z||1)<=1.001){
+    d.mode='h';
+    card.classList.remove('kd-panning');card.classList.add('dragging');
+    const stage0=kdEl('kdStage');if(stage0)stage0.classList.add('dragging');
+    const back0=kdEl('kdCardBack');if(back0){back0.classList.add('dragging');kdFitBack()}
    }
   }
   if(!d.mode&&Math.hypot(d.dx,d.dy)>5){
@@ -21216,19 +21242,20 @@ function kdBindEvents(){
    return;
   }
   if(d.mode==='h'){
-   const deg=d.dx*0.04;
+   const hx=d.dx-(d.hOffX||0);
+   const deg=hx*0.04;
    const rad=Math.abs(deg)*Math.PI/180;
    const cw=d.cw||card.offsetWidth||400,ch=d.ch||card.offsetHeight||400;
    const lift=(cw/2)*Math.sin(rad)+(ch/2)*(1-Math.cos(rad));
-   const arcY=Math.max(d.dy*0.18,lift-Math.max(0,d.head||0)+6);
-   card.style.transform='translate('+d.dx+'px,'+arcY.toFixed(1)+'px) rotate('+deg.toFixed(2)+'deg)';
+   const arcY=Math.max(d.dy*0.18,lift-Math.max(0,d.head||0)+6)+(d.hOffY||0);
+   card.style.transform='translate('+hx+'px,'+arcY.toFixed(1)+'px) rotate('+deg.toFixed(2)+'deg)';
    const w=card.offsetWidth||400;
    const th=Math.max(60,w*0.22);
-   const p=Math.min(1,Math.abs(d.dx)/th);
-   const glowP=Math.min(1,Math.abs(d.dx)/Math.max(64,w*0.24));
-   kdSetBackReveal(kdBackExposedProgress(d.dx,0));
-   if(d.dx<0){kdSetStamps(p,0,false);kdSetEdgeGlow('left',glowP)}
-   else if(d.dx>0){kdSetStamps(0,p,false);kdSetEdgeGlow('right',glowP)}
+   const p=Math.min(1,Math.abs(hx)/th);
+   const glowP=Math.min(1,Math.abs(hx)/Math.max(64,w*0.24));
+   kdSetBackReveal(kdBackExposedProgress(hx,0));
+   if(hx<0){kdSetStamps(p,0,false);kdSetEdgeGlow('left',glowP)}
+   else if(hx>0){kdSetStamps(0,p,false);kdSetEdgeGlow('right',glowP)}
    else{kdSetStamps(0,0,false);kdClearEdgeGlow()}
    kdEl('kdStampUp').style.opacity=0;
   }else if(d.mode==='up'){
@@ -21275,8 +21302,9 @@ function kdBindEvents(){
   const w=card.offsetWidth||400;
   const thW=Math.max(64,w*0.24),thV=64;
   let acted=false;
-  if(d.mode==='h'&&Math.abs(d.dx)>=thW){
-   const side=d.dx<0?'left':'right';
+  const hx=d.mode==='h'?d.dx-(d.hOffX||0):0;
+  if(d.mode==='h'&&Math.abs(hx)>=thW){
+   const side=hx<0?'left':'right';
    kdDecide(kdSwipeAction(side),side);acted=true;
   }else if(d.mode==='up'&&d.dy<=-thV){
    card.style.transform='';kdSetStamps(0,0,true);kdSetBackReveal(0);
