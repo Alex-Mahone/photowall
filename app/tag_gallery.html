@@ -229,16 +229,13 @@ html.notagbar .chips-row{display:none}
 /* 菜单上下留白要一样：用 flex gap 控制项间距，不靠 .opt 自带的 margin-bottom
    （通用 .opt 有 margin-bottom:6px，最后一项不去掉会让下方空白比上方多 6px） */
 #setThemePop.show,#setLibPop.show{display:flex;flex-direction:column;gap:2px}
-/* 选项字号跟按钮一致（13px），内距让文字跟按钮文字左对齐；选中项不再是一整块实心主题色，
-   改成淡主题色底 + 主题色字 + 右侧小勾，跟设置面板的轻量风格统一。
-   选项用 flex 布局，勾是独立 flex 项，不参与换行：长选项（跟随系统）不会把选中行撑高。 */
+/* 选项字号跟按钮一致（13px），内距让文字跟按钮文字左对齐；选中项用淡主题色底 + 主题色字表示，不再显示右侧勾号。 */
 #setThemePop>.sl,#setLibPop>.sl{padding:0;scrollbar-gutter:auto}
 #setThemePop .opt,#setLibPop .opt{display:flex;align-items:center;justify-content:flex-start;gap:8px;box-sizing:border-box;
   border-radius:7px;margin:0;padding:7px 8px;font-size:13px;line-height:1.35;white-space:nowrap}
 #setThemePop .opt .opt-t,#setLibPop .opt .opt-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 #setThemePop .opt:hover,#setLibPop .opt:hover{background:var(--accent-soft);color:var(--fg)}
 #setThemePop .opt.on,#setLibPop .opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
-#setThemePop .opt.on::after,#setLibPop .opt.on::after{content:"✓";float:none;flex:0 0 auto;margin-left:0;font-size:11px;font-weight:400;line-height:1}
 .libsel{flex:1;min-width:0}
 .libsel .setsel{width:100%}
 #setLibPop .opt{overflow:hidden;text-overflow:ellipsis}
@@ -748,7 +745,6 @@ html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radi
 #liveMenu .lmopt{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent;color:var(--fg);font:inherit;font-size:12px;padding:7px 8px;border-radius:7px;cursor:pointer;text-align:left;white-space:nowrap}
 #liveMenu .lmopt:hover{background:var(--accent-soft)}
 #liveMenu .lmopt.on{color:var(--accent);font-weight:600}
-#liveMenu .lmchk{width:13px;height:13px;flex:0 0 auto;display:inline-grid;place-items:center;font-size:12px;line-height:1}
 /* 信息栏宽度可拖动（拖 #lbSplitR 改 --side-w，松手落 settings.lbSideW）。
    三处一起跟着走：正文让出的位置、信息栏本身、胶片条右边让出的 300px。 */
 .lbbody{flex:1;display:flex;min-height:0;padding-right:var(--side-w,300px)} /* 给贴底延伸的信息栏留位，隐藏信息栏时下面撤销 */
@@ -2448,7 +2444,6 @@ body.kdopen{overflow:hidden}
 .kd-livemenu .kd-lmopt{display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent!important;color:var(--fg)!important;font:inherit;font-size:12px!important;padding:7px 8px!important;border-radius:7px!important;cursor:pointer;text-align:left;white-space:nowrap}
 .kd-livemenu .kd-lmopt:hover{background:var(--accent-soft)!important}
 .kd-livemenu .kd-lmopt.on{color:var(--accent)!important;font-weight:600}
-.kd-livemenu .kd-lmchk{width:13px;height:13px;flex:0 0 auto;display:inline-grid;place-items:center;font-size:12px;line-height:1}
 .kd-edgeglow{position:absolute;top:0;bottom:0;width:min(30vw,360px);z-index:18;pointer-events:none;opacity:0;--kd-edge:var(--kd-del);transition:opacity .16s ease;will-change:opacity}
 .kd-edgeglow.left{left:0;background:radial-gradient(ellipse 125% 82% at 0% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
 .kd-edgeglow.right{right:0;background:radial-gradient(ellipse 125% 82% at 100% 50%,color-mix(in srgb,var(--kd-edge) 80%,transparent) 0%,color-mix(in srgb,var(--kd-edge) 48%,transparent) 32%,color-mix(in srgb,var(--kd-edge) 16%,transparent) 60%,transparent 80%)}
@@ -4092,8 +4087,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   <button type="button" id="btnLive" title="播放实况照片" aria-label="播放实况照片"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M10.5 9.5 14.3 12l-3.8 2.5z" fill="currentColor" stroke="none"/></svg></button>
   <button type="button" id="btnLiveMenu" title="实况播放方式" aria-label="实况播放方式" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <div id="liveMenu" role="menu">
-   <button type="button" class="lmopt" role="menuitemradio" data-auto="0"><span class="lmchk"></span><span>点 LIVE 图标再播放</span></button>
-   <button type="button" class="lmopt" role="menuitemradio" data-auto="1"><span class="lmchk"></span><span>打开时直接播放</span></button>
+   <button type="button" class="lmopt" role="menuitemradio" data-auto="0"><span>点 LIVE 图标再播放</span></button>
+   <button type="button" class="lmopt" role="menuitemradio" data-auto="1"><span>打开时直接播放</span></button>
   </div>
  </div>
  <div class="lbtop">
@@ -4809,8 +4804,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
        <button type="button" class="kd-livebtn" id="kdLiveBtn" aria-label="播放实况照片" title="播放实况照片"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><path d="M10.5 9.5 14.3 12l-3.8 2.5z" fill="currentColor" stroke="none"/></svg></button>
        <button type="button" class="kd-livemenu-btn" id="kdLiveMenuBtn" title="实况播放方式" aria-label="实况播放方式" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
        <div class="kd-livemenu" id="kdLiveMenu" role="menu">
-        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="0"><span class="kd-lmchk"></span><span>点 LIVE 图标再播放</span></button>
-        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="1"><span class="kd-lmchk"></span><span>打开时直接播放</span></button>
+        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="0"><span>点 LIVE 图标再播放</span></button>
+        <button type="button" class="kd-lmopt" role="menuitemradio" data-auto="1"><span>打开时直接播放</span></button>
        </div>
       </div>
      <div class="kd-vbar" id="kdVBar">
@@ -10194,7 +10189,6 @@ function syncLiveMenu(){
   const on=(b.dataset.auto==='1')===auto;
   b.classList.toggle('on',on);
   b.setAttribute('aria-checked',on?'true':'false');
-  const c=b.querySelector('.lmchk');if(c)c.textContent=on?'✓':'';
  });
 }
 function closeLiveMenu(){
@@ -18801,7 +18795,6 @@ function kdSyncLiveMenu(){
   const on=(b.dataset.auto==='1')===auto;
   b.classList.toggle('on',on);
   b.setAttribute('aria-checked',on?'true':'false');
-  const c=b.querySelector('.kd-lmchk');if(c)c.textContent=on?'✓':'';
  });
 }
 function kdCloseLiveMenu(){
@@ -19077,7 +19070,7 @@ function kdBuildTypePop(){
  KD_TYPES.forEach(([k,label])=>{
   const b=document.createElement('button');
   b.type='button';b.className='kd-typeopt'+(k===KD.kind?' on':'');b.dataset.kind=k;
-  b.innerHTML='<span>'+label+'</span><span class="cnt">'+(counts.get(k)||0)+(k===KD.kind?' ✓':'')+'</span>';
+  b.innerHTML='<span>'+label+'</span><span class="cnt">'+(counts.get(k)||0)+'</span>';
   b.onclick=()=>kdChooseType(k);
   pop.appendChild(b);
  });
