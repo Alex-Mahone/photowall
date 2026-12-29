@@ -17707,13 +17707,14 @@ function kdIsNet(x){
 function kdKindMatch(x,kind){
  if(kind==='all')return true;
  if(kind==='network')return kdIsNet(x);
- /* 网络素材单列，不再混进照片/截屏/实况等本地图库类型 */
+ /* 截屏是跨来源的媒体属性：网络素材里保存的手机 / 平板截图同样计入「截屏」；
+    照片、自拍、实况等仍按本地图库统计，不混入网络素材 */
+ if(kind==='screenshot')return kdIsScreenshot(x);
  if(kdIsNet(x))return false;
  if(kind==='photo')return !isVideo(x);
  if(kind==='video')return isVideo(x);
  if(kind==='screenrec')return isVideo(x)&&kdIsScreenRec(x);
  if(kind==='live')return !isVideo(x)&&!!x.liveId;
- if(kind==='screenshot')return kdIsScreenshot(x);
  if(kind==='selfie')return kdIsSelfie(x);
  return false;
 }
