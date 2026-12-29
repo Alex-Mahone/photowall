@@ -20275,6 +20275,22 @@ function kdShowSummary(){
  kdSetStamps(0,0,true);
  const s=kdEl('kdSummary');s.classList.add('show');s.setAttribute('aria-hidden','false');
  kdRenderSummary();
+ kdPrefetchNextRound();
+}
+/* 结算页停留时，把下一轮第一张直接预载进 #kdImg 并解码。
+   面板是不透明整屏，底下换图看不见；点「下一轮」时 src 相同无需重新请求/解码，首图立刻露出。 */
+function kdPrefetchNextRound(){
+ const img=kdEl('kdImg');if(!img)return;
+ let pool;
+ try{pool=kdOrderedPool(KD.kind)}catch(e){return}
+ const id=pool.find(v=>!KD.seen.has(v)&&KD.dataMap.has(v));
+ const x=id?KD.dataMap.get(id):null;
+ KD.preloadId=x&&!isVideo(x)?x.id:'';
+ if(!KD.preloadId){img.onload=null;img.onerror=null;return}
+ img.onload=null;img.onerror=null;
+ img.style.display='block';
+ img.src=previewUrl(x.id);
+ if(img.decode)img.decode().catch(()=>{});
 }
 function kdRenderSummary(){
  const pool=[...KD.deletePool.values()];
@@ -20353,10 +20369,15 @@ async function kdDeleteSelected(){
    KD.seen.add(id);KD.dataMap.delete(id);KD.willDelete.delete(id);KD.deletePool.delete(id);
    KD.baseIds=KD.baseIds.filter(v=>v!==id);
   }
-  try{await refreshAfterDelete()}catch(e){}
   KD.favAid=0;
-  KD.dataMap=new Map(DATA.map(x=>[x.id,x]));
-  KD.baseIds=KD.baseIds.filter(id=>KD.dataMap.has(id));
+  /* 主图库列表有约 20MB，刷新和重建主墙约需 1.4 秒：放到后台做，不阻塞整理模式立刻进入下一轮。
+     先让下一轮首图露出，再拉列表，避免后台重建主墙和首图展示抢同一帧。 */
+  setTimeout(()=>{
+   refreshAfterDelete().then(()=>{
+    KD.dataMap=new Map(DATA.map(x=>[x.id,x]));
+    KD.baseIds=KD.baseIds.filter(id=>KD.dataMap.has(id));
+   }).catch(e=>console.error('refreshAfterDelete',e));
+  },80);
  }
  if(failed.length){
   failed.forEach(x=>{const nx=KD.dataMap.get(x.id)||x;KD.willDelete.set(x.id,nx);KD.deletePool.set(x.id,nx)});
