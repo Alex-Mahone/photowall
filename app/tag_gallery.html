@@ -5485,7 +5485,7 @@ const THUMB_MAX=720;   /* 布局面板「缩放」最大卡片宽度（px）；�
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
 const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
 let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
-const AI={enabled:false,status:null,scope:'all',result:null,failedKey:'',loading:false,popOpen:false,people:[],poll:null,reqTok:0,_sig:'',_busy:false,_peopleLoading:false,_scopeAnim:false};
+const AI={enabled:false,status:null,scope:'all',result:null,failedKey:'',loading:false,popOpen:false,people:[],pets:[],poll:null,reqTok:0,_sig:'',_busy:false,_peopleLoading:false,_petsLoading:false,_scopeAnim:false};
 try{const _as=localStorage.getItem('pw_ai_scope');if(['all','files','ocr','visual','people'].includes(_as))AI.scope=_as}catch(e){}
 /* 选择状态不是独立模式：selected 里有图就自动进入，清空自动退出。SEL_ANCHOR 用于 Shift 连选 */
 let SEL_ANCHOR=null;
@@ -10740,8 +10740,10 @@ async function toggleLive(){
  }catch(e){if(tok===liveTok)finishErr()}
 }
 function openLb(id,resumeLive){
+ if(typeof aiFeedbackClose==='function')aiFeedbackClose();
  const prev=shown[cur],prevIdx=cur,tok=++lbSeq;
  cur=shown.findIndex(x=>x.id===id);if(cur<0){cur=prevIdx;return}const x=shown[cur];if(!x)return;
+ if(typeof aiFeedbackOpen==='function')aiFeedbackOpen(x);
  const isVid=isVideo(x);
  /* 视频→视频别先 mpvClose：close/open 并发时旧的 close 可能把新画面一起杀掉。
     helper 的 mpvopen 自己会替换上一部；只有切到图片才真正关闭。 */
@@ -11823,7 +11825,7 @@ document.querySelectorAll('#liveMenu .lmopt').forEach(b=>b.onclick=e=>{
 document.addEventListener('click',e=>{if($('liveMenu')&&$('liveMenu').classList.contains('show')&&!e.target.closest('#liveCtl'))closeLiveMenu()});
 /* 移动后临时留在列表里的那张（搬到别的分类后大图还要继续看它，退出大图就收走） */
 let lbTempId=null;
-function closeLb(){closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;lbSrcSeq++;clearTimeout(lbTimer);clearTimeout(lbRawTimer);const l=$('lb');
+function closeLb(){if(typeof aiFeedbackClose==='function')aiFeedbackClose();closeExifMore();closeInfoPick();if(lbZoom)setZoom(false);lbSeq++;lbSrcSeq++;clearTimeout(lbTimer);clearTimeout(lbRawTimer);const l=$('lb');
  mpvClose();
  stopLive();
  const v=$('bigvid');try{v.pause()}catch(e){};v.removeAttribute('src');v.style.display='none';
@@ -12509,9 +12511,9 @@ const AI_SCOPE_ICON={
  visual:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 4"/></svg>',
  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>'
 };
-const AI_SCOPE_LABEL={all:'全部',files:'文件·标签',ocr:'图中文字',visual:'画面内容',people:'人物'};
+const AI_SCOPE_LABEL={all:'全部',files:'文件·标签',ocr:'图中文字',visual:'画面内容',people:'人物·宠物'};
 const AI_SCOPE_SHORT={all:'全部',files:'文件',ocr:'文字',visual:'画面',people:'人物'};
-const AI_BADGE_LABEL={'文件名':'文件','标签':'标签','信息':'信息','图中文字':'文字','人物':'人物','画面语义':'语义'};
+const AI_BADGE_LABEL={'文件名':'文件','标签':'标签','信息':'信息','图中文字':'文字','人物':'人物','宠物':'宠物','画面语义':'语义'};
 function aiKeyFor(q){return AI.scope+'|'+String(q||'').trim().toLowerCase()}
 function aiHasQuery(q){return !!String(q||'').trim()}
 function aiNeedsServer(q){return !!AI.enabled&&(aiHasQuery(q)||AI.scope==='people')}
@@ -12546,11 +12548,11 @@ function aiSyncUI(force){
  btn.textContent=busy?'AI…':(AI.enabled?('AI '+AI_SCOPE_SHORT[AI.scope]):'AI');
  btn.title='AI 搜索：'+aiStatusText(st);
  if(qi){
-  const ph=!AI.enabled?'搜索文件名、相机、镜头、标签…':AI.scope==='ocr'?'搜索图片里的文字…':AI.scope==='visual'?'描述画面内容，如：猫、海边日落…':AI.scope==='people'?'输入有人/无人，或人物姓名…':AI.scope==='files'?'搜索文件名、标签、相机、镜头…':'搜索文件、文字、画面或人物…';
+  const ph=!AI.enabled?'搜索文件名、相机、镜头、标签…':AI.scope==='ocr'?'搜索图片里的文字…':AI.scope==='visual'?'描述画面内容，如：猫、海边日落…':AI.scope==='people'?'输入有人/无人，或人物 / 宠物姓名…':AI.scope==='files'?'搜索文件名、标签、相机、镜头…':'搜索文件、文字、画面或人物…';
   qi.placeholder=ph;
  }
  if(!AI.popOpen){renderAiSettings(force);return}
- const sig=[AI.enabled,st.phase,st.errors||0,st.semantic_ready?1:0,st.error||'',st.people||0,AI.scope,AI.people.length,(AI.scope==='people'?'':(st.indexed||0)+'/'+(st.total||0)+'/'+(st.download?st.download.percent:''))].join('|');
+ const sig=[AI.enabled,st.phase,st.errors||0,st.semantic_ready?1:0,st.error||'',st.people||0,st.pets||0,AI.scope,AI.people.length,AI.pets.length,(AI.scope==='people'?'':(st.indexed||0)+'/'+(st.total||0)+'/'+(st.download?st.download.percent:''))].join('|');
  const ae=document.activeElement;
  const editing=ae&&ae.closest&&ae.closest('#aiPop')&&ae.tagName==='INPUT';
  if(force||(!editing&&sig!==AI._sig)){AI._sig=sig;renderAiPop()}
@@ -12646,7 +12648,8 @@ async function aiPost(path,body){
    AI._busy=AI.enabled&&['downloading','loading','indexing','starting'].includes(j.status.phase);
   }
   if(j&&j.people)AI.people=j.people;
-  if(path==='/api/ai/disable'){AI.result=null;AI.failedKey='';AI.people=[]}
+  if(j&&j.pets)AI.pets=j.pets;
+  if(path==='/api/ai/disable'){AI.result=null;AI.failedKey='';AI.people=[];AI.pets=[]}
   AI._sig='';aiSyncUI(true);
   if(AI.enabled){
    aiPoll(AI._busy?800:1200);
@@ -12664,8 +12667,11 @@ async function aiLoadPeople(){
  if(AI._peopleLoading)return;
  AI._peopleLoading=true;
  try{
-  const r=await apiFetch('/api/ai/people');const j=await r.json();
-  if(j&&j.ok){AI.people=j.people||[];if(AI.popOpen&&AI.scope==='people'){AI._sig='';aiSyncUI(true)}}
+  const [rp,rpt]=await Promise.all([apiFetch('/api/ai/people'),apiFetch('/api/ai/pets')]);
+  const j=await rp.json(),jt=await rpt.json();
+  if(j&&j.ok)AI.people=j.people||[];
+  if(jt&&jt.ok)AI.pets=jt.pets||[];
+  if(AI.popOpen&&AI.scope==='people'){AI._sig='';aiSyncUI(true)}
  }catch(e){}
  finally{AI._peopleLoading=false}
 }
@@ -12676,6 +12682,30 @@ async function aiRenamePerson(pid,val){
  if(nv===oldv)return;
  const j=await aiPost('/api/ai/person_rename',{id:pid,name:nv});
  if(j&&j.ok&&j.people){AI.people=j.people;AI._sig='';aiSyncUI(true)}
+}
+async function aiRenamePet(pid,val){
+ const cur=(AI.pets||[]).find(p=>p.id===pid);
+ const oldv=cur?(cur.name||''):'';
+ const nv=String(val||'').trim();
+ if(nv===oldv)return;
+ const j=await aiPost('/api/ai/pet_rename',{id:pid,name:nv});
+ if(j&&j.ok&&j.pets){AI.pets=j.pets;AI._sig='';aiSyncUI(true)}
+}
+let AI_FB_OPEN=null,AI_FB_LAST={key:'',ts:0};
+function aiFeedbackOpen(x){
+ if(!AI.result||!x||!x.path||!x.id||!AI.result.set||!AI.result.set.has(x.id))return;
+ const q=AI.result.q||'';if(!q)return;
+ AI_FB_OPEN={q:q,path:x.path,ts:Date.now()};
+ const k=q+'|'+x.path,now=Date.now();
+ if(AI_FB_LAST.key===k&&now-AI_FB_LAST.ts<30000)return;
+ AI_FB_LAST={key:k,ts:now};
+ try{apiFetch('/api/ai/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q,path:x.path,action:'click'})}).catch(()=>{})}catch(e){}
+}
+function aiFeedbackClose(){
+ const o=AI_FB_OPEN;AI_FB_OPEN=null;if(!o)return;
+ const ms=Date.now()-o.ts;
+ if(ms<1200)return;
+ try{apiFetch('/api/ai/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:o.q,path:o.path,action:'dwell',dwell_ms:Math.min(ms,120000)})}).catch(()=>{})}catch(e){}
 }
 function aiPickPerson(name){
  const qi=$('q');if(!qi||!name)return;
@@ -12710,12 +12740,19 @@ function renderAiPop(){
   AI._scopeAnim=false;
   if(!st.semantic_ready&&st.pending>0)h+='<div class="ai-hint">文字和人物索引边建边搜；开放语义结果会随索引完善逐步增加。</div>';
   if(AI.scope==='people'){
-   h+='<div class="ai-sub" style="margin-top:10px">输入“有人 / 无人”筛选，或点人物名查看对应照片；未命名人物可直接改名。</div>';
+   h+='<div class="ai-sub" style="margin-top:10px">输入“有人 / 无人”筛选，或点人物 / 宠物名查看对应照片；未命名可直接改名。</div>';
    const ppl=AI.people||[];
    if(!ppl.length)h+='<div class="ai-empty">还没有聚类到人物'+(st.pending>0?'，索引仍在后台进行。':'。')+'</div>';
    else{
     h+='<div class="ai-people">'+ppl.slice(0,60).map(p=>{const nm=p.name||('人物 '+p.id);return '<div class="ai-person">'+(p.coverId?'<img class="ai-pthumb" data-ai-person="'+esc(nm)+'" src="'+thumbUrl(p.coverId)+'" alt="">':'<span class="ai-pthumb"></span>')+'<input type="text" class="ai-pname" data-pid="'+p.id+'" value="'+esc(p.name||'')+'" placeholder="'+esc(nm)+'"><span class="ai-pcount">'+p.count+' 张</span><button type="button" class="ai-pgo" data-ai-person="'+esc(nm)+'">看</button></div>'}).join('')+'</div>';
     if(ppl.length>60)h+='<div class="ai-hint">仅显示前 60 位，输入姓名可直接搜索。</div>';
+   }
+   const pets=AI.pets||[];
+   h+='<div class="ai-sub" style="margin-top:12px">宠物'+(pets.length?('（'+pets.length+' 组）'):'')+'</div>';
+   if(!pets.length)h+='<div class="ai-empty">还没有聚类到猫 / 狗'+(st.pending>0||st.detect_pending>0?'，索引仍在后台进行。':'。')+'</div>';
+   else{
+    h+='<div class="ai-people">'+pets.slice(0,40).map(p=>{const nm=p.name||('宠物 '+p.id);const sp=p.species==='cat'?'猫':(p.species==='dog'?'狗':'宠物');return '<div class="ai-person">'+(p.coverId?'<img class="ai-pthumb" data-ai-person="'+esc(nm)+'" src="'+thumbUrl(p.coverId)+'" alt="">':'<span class="ai-pthumb"></span>')+'<input type="text" class="ai-petname" data-petid="'+p.id+'" value="'+esc(p.name||'')+'" placeholder="'+esc(nm)+'"><span class="ai-pcount">'+esc(sp)+' · '+p.count+' 张</span><button type="button" class="ai-pgo" data-ai-person="'+esc(nm)+'">看</button></div>'}).join('')+'</div>';
+    if(pets.length>40)h+='<div class="ai-hint">仅显示前 40 组，改个名字后可直接搜索。</div>';
    }
   }
  }
@@ -12729,6 +12766,10 @@ function renderAiPop(){
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}};
   inp.onblur=()=>aiRenamePerson(+inp.getAttribute('data-pid'),inp.value);
  });
+ pop.querySelectorAll('.ai-petname').forEach(inp=>{
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}};
+  inp.onblur=()=>aiRenamePet(+inp.getAttribute('data-petid'),inp.value);
+ });
 }
 function aiPoll(delay){
  clearTimeout(AI.poll);
@@ -12741,10 +12782,10 @@ function aiPoll(delay){
   if(wasBusy&&!busy){
    if(AI.scope==='people')aiLoadPeople();
    if(aiNeedsServer($('q').value)){AI.reqTok++;aiRunSearch(AI.reqTok)}
-  }else if(AI.scope==='people'&&AI.popOpen&&(st.people||0)!==(AI.people||[]).length){
+  }else if(AI.scope==='people'&&AI.popOpen&&((st.people||0)!==(AI.people||[]).length||(st.pets||0)!==(AI.pets||[]).length)){
    aiLoadPeople();
   }
-  if((st.indexed||0)>prevIndexed&&AI.scope==='people'&&AI.popOpen&&(st.people||0)!==(AI.people||[]).length)aiLoadPeople();
+  if((st.indexed||0)>prevIndexed&&AI.scope==='people'&&AI.popOpen&&((st.people||0)!==(AI.people||[]).length||(st.pets||0)!==(AI.pets||[]).length))aiLoadPeople();
   aiPoll(busy?1000:(st.pending>0?2500:12000));
  },delay);
 }

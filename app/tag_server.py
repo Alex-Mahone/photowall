@@ -11924,6 +11924,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_json({"ok": False, "error": str(e), "people": []})
             return
+        if path == "/api/ai/pets":
+            try:
+                self.send_json({"ok": True, "pets": get_ai().list_pets()})
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e), "pets": []})
+            return
         if path == "/api/import_progress":
             self.send_json(_imp_snapshot())
             return
@@ -12004,7 +12010,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             return
         if u.path in ("/api/ai/enable", "/api/ai/disable", "/api/ai/pause", "/api/ai/resume",
-                      "/api/ai/retry", "/api/ai/rebuild", "/api/ai/person_rename"):
+                      "/api/ai/retry", "/api/ai/rebuild", "/api/ai/person_rename",
+                      "/api/ai/pet_rename", "/api/ai/feedback"):
             try:
                 d = json.loads(body) if body.strip() else {}
             except Exception:
@@ -12035,6 +12042,22 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         ai.rename_person(pid, d.get("name") or "")
                         self.send_json({"ok": True, "people": ai.list_people()})
+                elif u.path == "/api/ai/pet_rename":
+                    try:
+                        pid = int(d.get("id") or 0)
+                    except Exception:
+                        pid = 0
+                    if pid <= 0:
+                        self.send_json({"ok": False, "error": "宠物不存在"})
+                    else:
+                        ai.rename_pet(pid, d.get("name") or "")
+                        self.send_json({"ok": True, "pets": ai.list_pets()})
+                elif u.path == "/api/ai/feedback":
+                    ok = ai.record_feedback(
+                        d.get("q") or "", d.get("path") or "",
+                        d.get("action") or "click", d.get("dwell_ms") or 0,
+                    )
+                    self.send_json({"ok": bool(ok)})
             except Exception as e:
                 app_log_exc("AI 控制接口失败 %s" % u.path)
                 self.send_json({"ok": False, "error": str(e)})

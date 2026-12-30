@@ -74,7 +74,7 @@ _MODEL_MANIFEST = [
 ]
 
 _AI_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".heic", ".heif", ".tif", ".tiff"}
-_BADGE_ORDER = ("文件名", "标签", "信息", "图中文字", "人物", "画面语义")
+_BADGE_ORDER = ("文件名", "标签", "信息", "图中文字", "人物", "宠物", "画面语义")
 # COCO 80 类（YOLO11n 输出顺序）
 _COCO_NAMES = (
     "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
@@ -195,12 +195,26 @@ _FACE_SKIP_DIRS = ("03_网络素材",)
 _DETECT_MIN_SCORE = 0.16
 _DETECT_NMS = 0.45
 _DETECT_MAX_OBJECTS = 32
-_DETECT_PIPELINE_VER = 1
-_REGION_PIPELINE_VER = 1
+# v2：个人拍摄照片追加 2×2 重叠切块检测，补小目标；网络素材保持整图一次检测。
+_DETECT_PIPELINE_VER = 2
+_DETECT_TILE_MIN_SCORE = 0.18
+_DETECT_TILE_MAX_OBJECTS = 40
+# v2：历史全量局部裁剪向量统一按批次重算，并跳过人物框以减少无谓占用。
+_REGION_PIPELINE_VER = 2
 _REGION_MIN_SCORE = 0.35
 _REGION_MAX_PER_ITEM = 2
 _SEMANTIC_MIN_COS = 0.072
 _SEMANTIC_REL = 0.78
+# 否定词语义排除阈值：只有相似度明显偏高才排除，避免把“不要墨镜”误当成泛语义负例。
+_NEG_SEMANTIC_COS = 0.105
+# 宠物个体聚类（猫=15，狗=16）：SigLIP 裁剪向量为主，加入少量颜色特征抑制同品种误并。
+_PET_CLASSES = (15, 16)
+_PET_MIN_SCORE = 0.26
+_PET_PIPELINE_VER = 1
+_PET_CLUSTER_SIM = 0.885
+_PET_MERGE_SIM = 0.905
+_PET_COLOR_WEIGHT = 0.38
+_FEEDBACK_MAX_BOOST = 0.06
 _QUERY_LIMIT_MAX = 200
 _INDEX_CHUNK_SLEEP = 0.01
 _OCR_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -264,6 +278,42 @@ def _ocr_search_score(text, qn, terms):
     return round(min(0.90, score), 3)
 
 
+
+
+def _embed_images_batched(models, ims, batch=8, workers=4):
+    """并行跑多组 SigLIP 视觉 batch（ONNX session 线程安全），返回与输入等长的向量列表。"""
+    n = len(ims or [])
+    out = [None] * n
+    if not n:
+        return out
+    tasks = []
+    for st in range(0, n, int(batch)):
+        tasks.append((st, list(ims[st:st + int(batch)])))
+
+    def _run(task):
+        st, chunk = task
+        try:
+            vs = models.embed_images(chunk)
+            if len(vs) == len(chunk):
+                return st, vs
+        except Exception:
+            pass
+        vals = []
+        for im in chunk:
+            try:
+                vals.append(models.embed_image(im))
+            except Exception:
+                vals.append(None)
+        return st, vals
+
+    mx = max(1, min(int(workers), len(tasks)))
+    with ThreadPoolExecutor(max_workers=mx, thread_name_prefix="pw-emb") as ex:
+        for st, vals in ex.map(_run, tasks):
+            for i, v in enumerate(vals):
+                out[st + i] = v
+    return out
+
+
 def _to_f16(vec):
     import numpy as np
     return np.asarray(vec, dtype=np.float16).tobytes()
@@ -272,6 +322,56 @@ def _to_f16(vec):
 def _from_f16(blob):
     import numpy as np
     return np.frombuffer(blob, dtype=np.float16).astype(np.float32)
+
+
+def _pet_color_feature(im):
+    """宠物外观的轻量颜色特征（HSV 直方图），用于抑制同品种不同毛色被误并到一组。"""
+    import numpy as np
+    a = np.asarray(im.convert("RGB").resize((48, 48)), dtype=np.float32) / 255.0
+    mx = a.max(axis=2)
+    mn = a.min(axis=2)
+    df = mx - mn
+    m = df > 1e-5
+    h = np.zeros_like(mx)
+    if m.any():
+        r, g, b = a[..., 0][m], a[..., 1][m], a[..., 2][m]
+        dm, mm = df[m], mx[m]
+        hh = np.zeros_like(mm)
+        i = mm == r
+        hh[i] = ((g[i] - b[i]) / dm[i]) % 6.0
+        i2 = (~i) & (mm == g)
+        hh[i2] = (b[i2] - r[i2]) / dm[i2] + 2.0
+        i3 = (~i) & (~i2) & (mm == b)
+        hh[i3] = (r[i3] - g[i3]) / dm[i3] + 4.0
+        h[m] = hh / 6.0
+    s = np.where(mx > 1e-5, df / np.maximum(mx, 1e-5), 0.0)
+    v = mx
+    H = np.histogram(h, bins=12, range=(0, 1), weights=(s > 0.15) & (v > 0.12))[0].astype(np.float32)
+    S = np.histogram(s, bins=4, range=(0, 1), weights=(v > 0.12))[0].astype(np.float32)
+    V = np.histogram(v, bins=4, range=(0, 1), weights=(s > 0.15))[0].astype(np.float32)
+    f = np.concatenate([
+        H / (float(H.sum()) + 1e-6),
+        S / (float(S.sum()) + 1e-6),
+        V / (float(V.sum()) + 1e-6),
+    ])
+    n = float(np.linalg.norm(f))
+    return f / n if n > 1e-8 else f
+
+
+def _pet_combined_feature(vec_raw, color_raw):
+    """SigLIP 裁剪向量 + 颜色特征，拼成 L2 归一化的宠物外观向量。"""
+    import numpy as np
+    v = np.asarray(vec_raw, dtype=np.float32)
+    n = float(np.linalg.norm(v))
+    if n > 1e-8:
+        v = v / n
+    c = np.asarray(color_raw, dtype=np.float32)
+    cn = float(np.linalg.norm(c))
+    if cn > 1e-8:
+        c = c / cn
+    x = np.concatenate([v, c * _PET_COLOR_WEIGHT]).astype(np.float32)
+    xn = float(np.linalg.norm(x))
+    return x / xn if xn > 1e-8 else x
 
 
 def _image_ext(path):
@@ -290,15 +390,15 @@ def _is_personal_capture(path):
     return "/01_拍摄照片/" in p or "/02_拍摄视频/" in p
 
 
-def _detect_classes_for_query(query):
-    """把中文/英文查询词映射到 COCO 类别；长词优先并遮蔽，避免「熊猫」命中「猫」。"""
-    raw = str(query or "").strip().lower()
+def _mask_detect_aliases(text):
+    """返回 (命中的 COCO 类别集合, 把命中别名替换成 □ 后的文本)。"""
+    raw = str(text or "").strip().lower()
+    matched = set()
     if not raw:
-        return set()
+        return matched, ""
     compact = re.sub(r"[\s，,。.!！?？、~～]+", "", raw)
     if not compact:
-        return set()
-    matched = set()
+        return matched, raw
     cjk_work = compact
     ascii_work = raw
     for alias, cid in _DETECT_ALIAS_LIST:
@@ -318,7 +418,194 @@ def _detect_classes_for_query(query):
                 if re.search(pat, ascii_work):
                     matched.add(cid)
                     ascii_work = re.sub(pat, " ", ascii_work)
-    return matched
+    # 中文串里命中的别名已被遮蔽；英文原串里命中的词也遮蔽，方便取“剩下的限定语”。
+    out = ascii_work
+    if _OCR_CJK_RE.search(raw):
+        out = cjk_work
+    return matched, out
+
+
+def _detect_classes_for_query(query):
+    """把中文/英文查询词映射到 COCO 类别；长词优先并遮蔽，避免「熊猫」命中「猫」。"""
+    return _mask_detect_aliases(query)[0]
+
+
+_QUERY_LEAD_RE = re.compile(
+    r"^(?:请|帮我|帮忙|我想看|我想|想要|想看|要看|找一下|找找|找|搜索|搜|查看|看看|看|"
+    r"给我|有没有|有|含有|包含|含|要|一张|两张|一个|一只|一条|一些|很多|几张|照片|图片|画面|的)+"
+)
+_QUERY_TAIL_RE = re.compile(
+    r"(?:同时出现|都出现|一起出现|都有|同框|在一起|也出现|出现|在画面里|画面里|画面中|画面中|"
+    r"的照片|的图片|图片|照片|画面|视频|的图|图|里|中|上|的)+$"
+)
+_NEG_WORD_RE = re.compile(
+    r"(?:不要|不想看|不想|不含|不包含|没有|没|排除|去掉|除了|不是|别要|别|不戴|不带|不拿|不穿)"
+)
+_NEG_SPLIT_RE = re.compile(r"\s*(?:和|或者|或|与|及|、|,)\s*")
+
+
+def _clean_query_clause(text):
+    s = str(text or "").strip().lower()
+    if not s:
+        return ""
+    # 先去掉首尾口语词；首部口语可能连写（“有没有猫”），多剥一轮。
+    for _ in range(2):
+        ns = _QUERY_LEAD_RE.sub("", s).strip()
+        if ns == s:
+            break
+        s = ns
+    for _ in range(2):
+        ns = _QUERY_TAIL_RE.sub("", s).strip()
+        if ns == s:
+            break
+        s = ns
+    s = s.strip(" ，,。.!！?？、~～的")
+    return s
+
+
+def _residual_clause_text(masked):
+    """类目词被遮蔽后剩下的限定语（如“海边的猫”→“海边”）；纯量词返回空。"""
+    s = str(masked or "").replace("□", " ").strip().lower()
+    if not s:
+        return ""
+    s = re.sub(r"^(?:的|在|有|正在|画面里|画面中|照片里|照片中|里面|中)+", "", s).strip()
+    s = re.sub(r"(?:的|在|里|中|上|下|里面)+$", "", s).strip()
+    s = re.sub(r"\s+", " ", s).strip(" ，,。.!！?？、~～")
+    if not s or s in ("的", "在", "有", "和", "与", "或", "画面", "照片", "图片", "一张", "一只", "一个"):
+        return ""
+    return s
+
+
+def _build_query_clause(text):
+    clean = _clean_query_clause(text)
+    if not clean:
+        return None
+    classes, masked = _mask_detect_aliases(clean)
+    residual = _residual_clause_text(masked)
+    # 有类目词时，剩下的限定语用于“类目 + 语义”交集；没有类目词时整段都走文本/语义通道。
+    if classes:
+        if residual:
+            sem = residual if _OCR_CJK_RE.search(residual) else clean
+        else:
+            sem = ""
+    else:
+        sem = clean
+    return {
+        "text": clean,
+        "classes": set(classes),
+        "sem": sem or "",
+        "residual": residual,
+        "has_detect": bool(classes),
+    }
+
+
+def _parse_search_query(query):
+    """解析 AND/OR/排除条件，返回可直接执行的分支计划。
+
+    - `和/且/与/、/逗号` → AND；`或/或者/|` → OR
+    - `不要/没有/不含/排除/去掉/除了/不是/...` → 全局排除
+    - “海边的人”会拆成 人物检测 AND 语义“海边”
+    """
+    raw = str(query or "").strip().lower()
+    raw = raw.replace("有没有", "有")
+    raw = raw.replace("，", ",").replace("；", ",").replace(";", ",").replace("、", ",")
+    raw = raw.replace("并且", "且").replace("以及", "和").replace("还有", "和")
+    if not raw:
+        return {"branches": [], "excluded": [], "simple": True, "raw": raw}
+    # 常见“无人/有人”走原来的人物通道，不拆成全局否定。
+    compact0 = re.sub(r"\s+", "", raw)
+    if compact0 in ("有人", "无人", "没有人", "没人", "不含人", "无人物", "含人", "人物", "人"):
+        clause = _build_query_clause(raw)
+        return {"branches": [[clause]] if clause else [], "excluded": [],
+                "simple": True, "raw": raw}
+
+    neg_terms = []
+
+    def _add_neg(term):
+        t = str(term or "").strip().lower()
+        t = re.sub(r"^(?:戴|穿|带|拿|抱|是|有)", "", t)
+        t = re.sub(r"(?:同时出现|都出现|一起出现|同框|在一起|出现|的照片|照片|图片|画面)+$", "", t)
+        t = t.strip(" ，,。.!！?？、~～的")
+        if not t:
+            return
+        for sub in _NEG_SPLIT_RE.split(t):
+            sub = sub.strip(" 的")
+            if not sub:
+                continue
+            cls, masked = _mask_detect_aliases(sub)
+            res = _residual_clause_text(masked)
+            neg_terms.append({
+                "text": sub,
+                "classes": set(cls),
+                "sem": (res if res and _OCR_CJK_RE.search(res) else sub) if sub else "",
+            })
+
+    # 行内短横线排除：`猫 -狗` / `猫 - 狗`
+    for m in list(re.finditer(r"(?:^|\s)-([^\s,]+)", raw)):
+        _add_neg(m.group(1))
+    raw = re.sub(r"(?:^|\s)-[^\s,]+", " ", raw)
+
+    # 按逗号切块；每块内识别否定短语，剩下的正例继续参与 AND/OR 解析。
+    pos_chunks = []
+    for chunk in re.split(r",+", raw):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        spans = []
+        for m in _NEG_WORD_RE.finditer(chunk):
+            # “非”容易误伤“非机动车”等词，不放进通用否定；其余按前缀处理
+            spans.append((m.start(), m.end()))
+        if not spans:
+            if chunk:
+                pos_chunks.append(chunk)
+            continue
+        last = 0
+        for st, en in spans:
+            if st > last:
+                left = chunk[last:st].strip(" 的")
+                if left:
+                    pos_chunks.append(left)
+            # 否定词后直到这块结尾，都是被排除对象（如“不要墨镜和帽子”）
+            term = chunk[en:].strip()
+            if term:
+                _add_neg(term)
+            last = len(chunk)
+            break
+        if last < len(chunk):
+            tail = chunk[last:].strip(" 的")
+            if tail:
+                pos_chunks.append(tail)
+
+    # 把 OR 展开为分支，分支内各块/连词为 AND。
+    plans = [[]]
+    for chunk in pos_chunks:
+        or_parts = [p.strip() for p in re.split(r"或者|或|\|", chunk) if p.strip()]
+        if not or_parts:
+            continue
+        new_plans = []
+        for base in plans:
+            for op in or_parts:
+                clauses = []
+                for part in re.split(r"\s*(?:和|且|与|以及|同框|同时有|同时出现|/)\s*", op):
+                    part = part.strip()
+                    if not part:
+                        continue
+                    c = _build_query_clause(part)
+                    if c:
+                        clauses.append(c)
+                if clauses:
+                    new_plans.append(base + clauses)
+        if new_plans:
+            plans = new_plans
+
+    # 若没有正例（例如只有“不要狗”），建一个空正例分支，表示从全库排除。
+    if not plans:
+        plans = [[]]
+    # 单条件且没有“类目+限定语”叠加、没有排除时沿用旧的简单搜索，避免改变既有召回。
+    one = plans[0][0] if (len(plans) == 1 and len(plans[0]) == 1) else None
+    simple = (len(neg_terms) == 0 and one is not None
+              and not (one["has_detect"] and one["sem"]))
+    return {"branches": plans, "excluded": neg_terms, "simple": bool(simple), "raw": raw}
 
 
 class _ModelBundle:
@@ -423,18 +710,40 @@ class _ModelBundle:
                 v = v / n
             return v
 
-    def embed_image(self, im):
+    @staticmethod
+    def _siglip_tensor(im):
         from PIL import Image
-        np = self.np
+        import numpy as _np
         im = im.convert("RGB").resize((_SIGLIP_SIZE, _SIGLIP_SIZE), Image.BICUBIC)
-        arr = np.asarray(im, dtype=np.float32)
-        arr = (arr / 127.5 - 1.0).transpose(2, 0, 1)[None]
+        arr = _np.asarray(im, dtype=_np.float32)
+        return (arr / 127.5 - 1.0).transpose(2, 0, 1)
+
+    def embed_image(self, im):
+        return self.embed_images([im])[0]
+
+    def embed_images(self, ims):
+        """批量 SigLIP2 图像向量；局部裁剪回填时一次喂多张，CPU 上比逐张快数倍。"""
+        np = self.np
+        ims = [im for im in (ims or []) if im is not None]
+        if not ims:
+            return []
+        arr = np.stack([self._siglip_tensor(im) for im in ims], axis=0).astype(np.float32)
         out = self.vision_sess.run([self.v_out], {self.v_in: arr})[0]
-        v = np.asarray(out[0], dtype=np.float32)
-        n = float(np.linalg.norm(v))
-        if n > 1e-8:
-            v = v / n
-        return v
+        out = np.asarray(out, dtype=np.float32)
+        if out.ndim == 1:
+            out = out.reshape(1, -1)
+        elif out.ndim == 3:
+            out = out[:, 0, :] if out.shape[1] == 1 else out[:, -1, :]
+        if out.shape[0] != len(ims):
+            # 兼容个别导出把 batch 维压平的输出：只取前 len(ims) 行或报错让上层降级。
+            if out.shape[0] > len(ims):
+                out = out[:len(ims)]
+            else:
+                return [self.embed_image(im) for im in ims]
+        norms = np.linalg.norm(out, axis=1)
+        norms[norms < 1e-8] = 1.0
+        out = out / norms[:, None]
+        return [out[i] for i in range(out.shape[0])]
 
     # ---------- 目标检测（YOLO11n COCO 80 类） ----------
     def detect_objects(self, im, min_score=_DETECT_MIN_SCORE):
@@ -510,6 +819,90 @@ class _ModelBundle:
                 _COCO_NAMES[cid],
             ))
         return res
+
+    def detect_objects_multi(self, im, min_score=_DETECT_MIN_SCORE, tiles=True, tile_workers=None):
+        """整图检测 + 2×2 重叠切块检测（小目标补召回）；返回合并去重后的检测框。"""
+        full = self.detect_objects(im, min_score=min_score)
+        if not tiles:
+            return full
+        from PIL import Image
+        np = self.np
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        if w < 720 or h < 600:
+            return full
+        mx, my = int(w * 0.08), int(h * 0.08)
+        hw, hh = w // 2, h // 2
+        rects = [
+            (0, 0, min(w, hw + mx), min(h, hh + my)),
+            (max(0, hw - mx), 0, w, min(h, hh + my)),
+            (0, max(0, hh - my), min(w, hw + mx), h),
+            (max(0, hw - mx), max(0, hh - my), w, h),
+        ]
+
+        def _one(rect):
+            x0, y0, x1, y1 = rect
+            if x1 - x0 < 64 or y1 - y0 < 64:
+                return rect, []
+            try:
+                crop = rgb.crop((x0, y0, x1, y1))
+                ds = self.detect_objects(crop, min_score=_DETECT_TILE_MIN_SCORE)
+                return rect, ds
+            except Exception:
+                return rect, []
+
+        # 小块推理很轻；4 块并行能明显缩短历史个人照片的回填时间。
+        tw = int(tile_workers or 4)
+        if tw > 1:
+            with ThreadPoolExecutor(max_workers=min(tw, len(rects)), thread_name_prefix="pw-ytile") as ex:
+                tile_results = list(ex.map(_one, rects))
+        else:
+            tile_results = [_one(r) for r in rects]
+
+        rows = []
+        seen = set()
+        for box, score, cid, cname in full:
+            key = (int(cid), round(box[0] / 8), round(box[1] / 8), round(box[2] / 8), round(box[3] / 8))
+            if key not in seen:
+                seen.add(key)
+                rows.append(([float(v) for v in box], float(score), int(cid), str(cname)))
+        for (x0, y0, x1, y1), ds in tile_results:
+            for box, score, cid, cname in ds:
+                bx = [box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0]
+                # 贴切块边界且被截断的框置信度通常偏低，仍保留但压一点分，去重时让整图框胜出。
+                edge = (box[0] <= 2 or box[1] <= 2 or box[2] >= (x1 - x0) - 2 or box[3] >= (y1 - y0) - 2)
+                sc = float(score) * (0.94 if edge else 1.0)
+                key = (int(cid), round(bx[0] / 8), round(bx[1] / 8), round(bx[2] / 8), round(bx[3] / 8))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(([float(v) for v in bx], sc, int(cid), str(cname)))
+        if not rows:
+            return []
+        # 按类别 NMS（整图框分数高，切块重复框会被压掉）。
+        out = []
+        by_cls = {}
+        for box, sc, cid, cname in rows:
+            by_cls.setdefault(cid, []).append((box, sc, cname))
+        for cid, vals in by_cls.items():
+            if len(vals) == 1:
+                out.append((vals[0][0], vals[0][1], cid, vals[0][2]))
+                continue
+            boxes = np.asarray([v[0] for v in vals], dtype=np.float32)
+            scs = np.asarray([v[1] for v in vals], dtype=np.float32)
+            keep = self._nms(boxes, scs, 0.50)
+            for k in keep:
+                b = vals[k][0]
+                out.append((b, vals[k][1], cid, vals[k][2]))
+        for b, sc, cid, cname in out:
+            b[0] = max(0.0, min(float(w), b[0]))
+            b[1] = max(0.0, min(float(h), b[1]))
+            b[2] = max(0.0, min(float(w), b[2]))
+            b[3] = max(0.0, min(float(h), b[3]))
+        out.sort(key=lambda x: x[1], reverse=True)
+        out = out[:_DETECT_TILE_MAX_OBJECTS]
+        return [([round(float(v), 1) for v in b], round(float(sc), 3), int(cid), cname)
+                for b, sc, cid, cname in out]
 
     # ---------- OCR ----------
     def ocr_text(self, im):
@@ -815,7 +1208,8 @@ class AISearchService:
                     detect_count INTEGER NOT NULL DEFAULT 0,
                     detect_ver INTEGER NOT NULL DEFAULT 0,
                     region_ok INTEGER NOT NULL DEFAULT 0,
-                    region_ver INTEGER NOT NULL DEFAULT 0
+                    region_ver INTEGER NOT NULL DEFAULT 0,
+                    pet_ver INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE INDEX IF NOT EXISTS idx_ai_items_status ON ai_items(status);
                 CREATE TABLE IF NOT EXISTS ai_meta (
@@ -870,6 +1264,40 @@ class AISearchService:
                     vec BLOB NOT NULL,
                     PRIMARY KEY(path, det_idx)
                 );
+                CREATE TABLE IF NOT EXISTS ai_pet_regions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    path TEXT NOT NULL,
+                    det_idx INTEGER NOT NULL DEFAULT 0,
+                    class_id INTEGER NOT NULL DEFAULT 0,
+                    class_name TEXT NOT NULL DEFAULT '',
+                    score REAL NOT NULL DEFAULT 0,
+                    vec BLOB NOT NULL,
+                    color BLOB,
+                    pet_id INTEGER NOT NULL DEFAULT 0,
+                    updated TEXT NOT NULL DEFAULT '',
+                    UNIQUE(path, det_idx)
+                );
+                CREATE INDEX IF NOT EXISTS idx_ai_pet_regions_pet ON ai_pet_regions(pet_id);
+                CREATE INDEX IF NOT EXISTS idx_ai_pet_regions_path ON ai_pet_regions(path);
+                CREATE TABLE IF NOT EXISTS ai_pets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL DEFAULT '',
+                    species TEXT NOT NULL DEFAULT '',
+                    cover_region_id INTEGER NOT NULL DEFAULT 0,
+                    region_count INTEGER NOT NULL DEFAULT 0,
+                    centroid BLOB,
+                    created TEXT NOT NULL DEFAULT '',
+                    updated TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS ai_feedback (
+                    q TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    clicks INTEGER NOT NULL DEFAULT 0,
+                    dwell_ms INTEGER NOT NULL DEFAULT 0,
+                    updated TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY(q, path)
+                );
+                CREATE INDEX IF NOT EXISTS idx_ai_feedback_path ON ai_feedback(path);
                 """
             )
             cols = [str(r[1]) for r in c.execute("PRAGMA table_info(ai_items)").fetchall()]
@@ -880,15 +1308,30 @@ class AISearchService:
                 "detect_ver": "INTEGER NOT NULL DEFAULT 0",
                 "region_ok": "INTEGER NOT NULL DEFAULT 0",
                 "region_ver": "INTEGER NOT NULL DEFAULT 0",
+                "pet_ver": "INTEGER NOT NULL DEFAULT 0",
             }
             for col, ddl in extra_cols.items():
                 if col not in cols:
                     c.execute("ALTER TABLE ai_items ADD COLUMN %s %s" % (col, ddl))
+            # 一次性流水线升级：v1→v2 重算局部裁剪语义（跳过人物框）；目标检测只对个人拍摄照片重跑多尺度。
+            old_region_ver = int(self._meta_get(c, "region_built_ver", "0") or 0)
+            if old_region_ver == 1 and _REGION_PIPELINE_VER >= 2:
+                c.execute("DELETE FROM ai_regions")
+                c.execute("UPDATE ai_items SET region_ok=0, region_ver=0")
+                self._meta_set(c, "region_built_ver", "0")
+            old_detect_ver = int(self._meta_get(c, "detect_built_ver", "0") or 0)
+            if old_detect_ver == 1 and _DETECT_PIPELINE_VER >= 2:
+                c.execute(
+                    "UPDATE ai_items SET detect_ver=2 WHERE status='done' AND NOT ("
+                    "path LIKE '%01_拍摄照片%' OR path LIKE '%02_拍摄视频%')"
+                )
+                self._meta_set(c, "detect_built_ver", "0")
             c.commit()
         self._face_built_ver = self._meta_get_int("face_built_ver", 0)
         self._face_scope_ver = self._meta_get_int("face_scope_ver", 0)
         self._detect_built_ver = self._meta_get_int("detect_built_ver", 0)
         self._region_built_ver = self._meta_get_int("region_built_ver", 0)
+        self._pet_built_ver = self._meta_get_int("pet_built_ver", 0)
 
     @staticmethod
     def _meta_get(c, key, default=""):
@@ -918,6 +1361,9 @@ class AISearchService:
 
     def _region_built_ok(self):
         return int(getattr(self, "_region_built_ver", 0) or 0) >= _REGION_PIPELINE_VER
+
+    def _pet_built_ok(self):
+        return int(getattr(self, "_pet_built_ver", 0) or 0) >= _PET_PIPELINE_VER
 
     def _apply_face_scope_filter(self):
         """清掉网络素材里的人脸记录并让聚类重建；只跑一次。"""
@@ -980,6 +1426,7 @@ class AISearchService:
                     "COALESCE(SUM(region_ok),0) FROM ai_items"
                 ).fetchone()
                 people = c.execute("SELECT COUNT(*) FROM ai_people").fetchone()[0]
+                pets = c.execute("SELECT COUNT(*) FROM ai_pets WHERE region_count>0").fetchone()[0]
                 face_pending = c.execute(
                     "SELECT COUNT(*) FROM ai_items WHERE status='done' AND face_ver<? AND face_count>0",
                     (_FACE_PIPELINE_VER,),
@@ -992,16 +1439,25 @@ class AISearchService:
                     "SELECT COUNT(*) FROM ai_items WHERE status='done' AND region_ver<?",
                     (_REGION_PIPELINE_VER,),
                 ).fetchone()[0]
+                pet_pending = c.execute(
+                    "SELECT COUNT(*) FROM ai_items i WHERE i.status='done' AND i.detect_ok=1 "
+                    "AND i.pet_ver<? AND (i.path LIKE '%01_拍摄照片%' OR i.path LIKE '%02_拍摄视频%') "
+                    "AND EXISTS(SELECT 1 FROM ai_detections d WHERE d.path=i.path "
+                    "AND d.class_id IN (15,16))",
+                    (_PET_PIPELINE_VER,),
+                ).fetchone()[0]
             total, done, errs, ocr, clip, face, faces, det, det_objs, reg = [int(x or 0) for x in r]
             val = {
                 "total": total, "indexed": done, "errors": errs,
                 "pending": max(0, total - done - errs),
                 "ocr_done": ocr, "clip_done": clip, "face_done": face,
                 "faces": faces, "people": int(people or 0),
+                "pets": int(pets or 0),
                 "face_pending": int(face_pending or 0),
                 "detect_done": det, "detect_pending": int(detect_pending or 0),
                 "detect_objects": det_objs, "region_done": reg,
                 "region_pending": int(region_pending or 0),
+                "pet_pending": int(pet_pending or 0),
             }
             with self._counts_lock:
                 self._counts_cache = {"ver": ver, "ts": now, "val": dict(val)}
@@ -1009,8 +1465,9 @@ class AISearchService:
         except Exception:
             return {"total": 0, "indexed": 0, "errors": 0, "pending": 0,
                     "ocr_done": 0, "clip_done": 0, "face_done": 0, "faces": 0, "people": 0,
-                    "face_pending": 0, "detect_done": 0, "detect_pending": 0,
-                    "detect_objects": 0, "region_done": 0, "region_pending": 0}
+                    "pets": 0, "face_pending": 0, "detect_done": 0, "detect_pending": 0,
+                    "detect_objects": 0, "region_done": 0, "region_pending": 0,
+                    "pet_pending": 0}
 
     def models_ready(self):
         for m in _MODEL_MANIFEST:
@@ -1052,7 +1509,8 @@ class AISearchService:
         if (enabled and cnt["face_pending"] > 0 and cnt["pending"] == 0
                 and cnt["indexed"] >= cnt["total"] and cnt["total"] > 0):
             st["percent"] = round(100.0 * (cnt["total"] - cnt["face_pending"]) / cnt["total"], 1)
-        extra_pending = int(cnt.get("detect_pending") or 0) + int(cnt.get("region_pending") or 0)
+        extra_pending = (int(cnt.get("detect_pending") or 0) + int(cnt.get("region_pending") or 0)
+                         + int(cnt.get("pet_pending") or 0))
         if (enabled and extra_pending > 0 and cnt["pending"] == 0
                 and cnt["indexed"] >= cnt["total"] and cnt["total"] > 0):
             st["percent"] = min(st["percent"], round(100.0 * max(0, cnt["total"] - extra_pending) / cnt["total"], 1))
@@ -1063,7 +1521,8 @@ class AISearchService:
             st["download"] = None
         elif (st.get("phase") in ("disabled", "starting") and cnt["pending"] == 0
               and cnt["face_pending"] == 0 and extra_pending == 0
-              and self._face_built_ok() and self._detect_built_ok() and cnt["total"] > 0):
+              and self._face_built_ok() and self._detect_built_ok()
+              and self._region_built_ok() and self._pet_built_ok() and cnt["total"] > 0):
             st["phase"] = "ready"
         return st
 
@@ -1116,13 +1575,15 @@ class AISearchService:
             c.executescript(
                 "DELETE FROM ai_items; DELETE FROM ai_embeddings; DELETE FROM ai_faces; "
                 "DELETE FROM ai_people; DELETE FROM ai_detections; DELETE FROM ai_regions; "
-                "DELETE FROM ai_meta WHERE key IN ('face_built_ver','detect_built_ver','region_built_ver'); "
-                "DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people','ai_detections');"
+                "DELETE FROM ai_pet_regions; DELETE FROM ai_pets; DELETE FROM ai_feedback; "
+                "DELETE FROM ai_meta WHERE key IN ('face_built_ver','detect_built_ver','region_built_ver','pet_built_ver'); "
+                "DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people','ai_detections','ai_pets','ai_pet_regions');"
             )
             c.commit()
         self._face_built_ver = 0
         self._detect_built_ver = 0
         self._region_built_ver = 0
+        self._pet_built_ver = 0
         try:
             bp = self._face_names_backup_path()
             if os.path.exists(bp):
@@ -1588,9 +2049,12 @@ class AISearchService:
         else:
             face_ok = 1
             face_count = 0
-        # 常见类别目标检测
+        # 常见类别目标检测：个人拍摄照片追加切块多尺度，补小目标
         try:
-            det_list = models.detect_objects(im)
+            if _is_personal_capture(path):
+                det_list = models.detect_objects_multi(im, tile_workers=2)
+            else:
+                det_list = models.detect_objects(im)
             detect_ok = 1
             detect_count = len(det_list)
         except Exception as e:
@@ -1640,7 +2104,7 @@ class AISearchService:
             c.execute(
                 "UPDATE ai_items SET status='done', ocr_text=?, ocr_ok=?, clip_ok=?, face_ok=?, "
                 "face_count=?, error=?, updated=?, face_ver=?, detect_ok=?, detect_count=?, "
-                "detect_ver=?, region_ok=?, region_ver=? WHERE path=?",
+                "detect_ver=?, region_ok=?, region_ver=?, pet_ver=0 WHERE path=?",
                 (ocr_text, ocr_ok, clip_ok, face_ok, face_count, "; ".join(warn), now,
                  _FACE_PIPELINE_VER, detect_ok, detect_count, _DETECT_PIPELINE_VER,
                  region_ok, region_ver, path),
@@ -1912,13 +2376,16 @@ class AISearchService:
 
         def work(p):
             try:
-                im = self._open_image_fast(p, max_side=640)
-                dets = models.detect_objects(im)
+                im = self._open_image_fast(p, max_side=900)
+                if _is_personal_capture(p):
+                    dets = models.detect_objects_multi(im, tile_workers=1)
+                else:
+                    dets = models.detect_objects(im)
                 return (p, dets, im.size, 1, "")
             except Exception as e:
                 return (p, [], (0, 0), 0, str(e)[:120])
 
-        workers = min(6, max(1, len(paths)))
+        workers = min(8, max(1, len(paths)))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-detect") as ex:
             results = list(ex.map(work, paths))
         now = _now_iso()
@@ -1929,7 +2396,7 @@ class AISearchService:
                 if not ok:
                     c.execute(
                         "UPDATE ai_items SET detect_ok=0, detect_count=0, detect_ver=?, "
-                        "region_ok=0, region_ver=?, updated=? WHERE path=?",
+                        "region_ok=0, region_ver=?, pet_ver=0, updated=? WHERE path=?",
                         (_DETECT_PIPELINE_VER, _REGION_PIPELINE_VER, now, p),
                     )
                     continue
@@ -1942,7 +2409,7 @@ class AISearchService:
                     )
                 c.execute(
                     "UPDATE ai_items SET detect_ok=1, detect_count=?, detect_ver=?, "
-                    "region_ok=0, region_ver=0, updated=? WHERE path=?",
+                    "region_ok=0, region_ver=0, pet_ver=0, updated=? WHERE path=?",
                     (len(norm), _DETECT_PIPELINE_VER, now, p),
                 )
             c.commit()
@@ -1951,8 +2418,8 @@ class AISearchService:
         self._set(current=os.path.basename(paths[0]), phase="indexing")
         return len(paths)
 
-    def _region_refresh_batch(self, limit=48):
-        """给检测框补算局部裁剪的 SigLIP2 向量；无检测结果的图直接标记完成。"""
+    def _region_refresh_batch(self, limit=96):
+        """给检测框补算局部裁剪的 SigLIP2 向量；批量跑 SigLIP 视觉编码，无检测框直接完成。"""
         if not self._ensure_loaded():
             return 0
         with self._conn() as c:
@@ -1974,6 +2441,9 @@ class AISearchService:
                 tuple(paths),
             ).fetchall()
             for p, cid, cname, score, box in drows:
+                # 人物框已有人脸通道；低分框也不会做局部裁剪。先过滤掉，避免为空白图片解码。
+                if int(cid) == 0 or float(score or 0) < _REGION_MIN_SCORE:
+                    continue
                 try:
                     b = json.loads(box)
                 except Exception:
@@ -1988,20 +2458,29 @@ class AISearchService:
             try:
                 im = self._open_image_fast(p, max_side=640)
                 crops = self._detect_region_crops(im, dets, normalized=True)
-                out = []
-                for det_idx, cid, cname, score, crop in crops:
-                    rv = models.embed_image(crop)
-                    out.append((det_idx, cid, cname, score, rv))
-                return (p, out, 1, "")
+                return (p, crops, 1, "")
             except Exception as e:
                 return (p, [], 0, str(e)[:120])
 
         workers = min(6, max(1, len(paths)))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-region") as ex:
-            results = list(ex.map(work, paths))
+            prepared = list(ex.map(work, paths))
+
+        # 把所有局部裁剪集中起来并行做批量视觉编码
+        flat = []
+        meta = []
+        for pi, (p, crops, ok, _warn) in enumerate(prepared):
+            for det_idx, cid, cname, score, crop in crops:
+                flat.append(crop)
+                meta.append((pi, det_idx, cid, cname, score))
+        vecs = _embed_images_batched(models, flat, batch=8, workers=4)
+        per_item = {}
+        for (pi, det_idx, cid, cname, score), rv in zip(meta, vecs):
+            if rv is not None:
+                per_item.setdefault(pi, []).append((det_idx, cid, cname, score, rv))
         now = _now_iso()
         with self._conn() as c:
-            for p, regs, ok, _warn in results:
+            for pi, (p, _crops, ok, _warn) in enumerate(prepared):
                 c.execute("DELETE FROM ai_regions WHERE path=?", (p,))
                 if not ok:
                     c.execute(
@@ -2009,6 +2488,7 @@ class AISearchService:
                         (_REGION_PIPELINE_VER, now, p),
                     )
                     continue
+                regs = per_item.get(pi, [])
                 for det_idx, cid, cname, score, rv in regs:
                     c.execute(
                         "INSERT INTO ai_regions(path, det_idx, class_id, class_name, score, vec) "
@@ -2024,6 +2504,366 @@ class AISearchService:
         self._region_cache = {"ver": -1, "paths": [], "mat": None}
         self._set(current=os.path.basename(paths[0]), phase="indexing")
         return len(paths)
+
+    # ---------- 宠物个体聚类（猫/狗） ----------
+    def _pet_names_backup_path(self):
+        return os.path.join(self.data_dir, "ai_pet_names_backup.json")
+
+    def _prepare_pet_backup(self):
+        path = self._pet_names_backup_path()
+        try:
+            data = []
+            with self._conn() as c:
+                rows = c.execute(
+                    "SELECT id, name, species FROM ai_pets WHERE name<>''"
+                ).fetchall()
+                for pid, name, species in rows:
+                    ps = [r[0] for r in c.execute(
+                        "SELECT DISTINCT path FROM ai_pet_regions WHERE pet_id=?", (int(pid),)
+                    ).fetchall()]
+                    if ps:
+                        data.append({"name": str(name), "species": str(species or ""), "paths": ps})
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception as e:
+            self._log("保存宠物命名备份失败：%s" % e)
+
+    def _pet_refresh_batch(self, limit=64):
+        """给个人拍摄照片里的猫/狗检测框算外观向量，供宠物个体聚类与命名。"""
+        if not self._ensure_loaded():
+            return 0
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT path FROM ai_items i WHERE i.status='done' AND i.detect_ok=1 "
+                "AND i.pet_ver<? AND (i.path LIKE '%01_拍摄照片%' OR i.path LIKE '%02_拍摄视频%') "
+                "AND EXISTS(SELECT 1 FROM ai_detections d WHERE d.path=i.path "
+                "AND d.class_id IN (15,16)) ORDER BY rowid LIMIT ?",
+                (_PET_PIPELINE_VER, int(limit)),
+            ).fetchall()
+        paths = [r[0] for r in rows]
+        if not paths:
+            return 0
+        det_map = {}
+        with self._conn() as c:
+            qmarks = ",".join("?" * len(paths))
+            drows = c.execute(
+                "SELECT path, det_idx, class_id, class_name, score, box FROM ai_detections "
+                "WHERE path IN (%s) AND class_id IN (15,16) ORDER BY path, det_idx" % qmarks,
+                tuple(paths),
+            ).fetchall()
+            for p, didx, cid, cname, score, box in drows:
+                if float(score or 0) < _PET_MIN_SCORE:
+                    continue
+                try:
+                    b = json.loads(box)
+                except Exception:
+                    continue
+                det_map.setdefault(p, []).append((int(didx), int(cid), str(cname), float(score), b))
+        models = self._models
+
+        def work(p):
+            dets = det_map.get(p) or []
+            if not dets:
+                return (p, [], 1, "")
+            try:
+                im = self._open_image_fast(p, max_side=800)
+                w, h = im.size
+                out = []
+                for didx, cid, cname, score, box in dets:
+                    try:
+                        x1, y1, x2, y2 = [float(v) for v in box[:4]]
+                        x1, x2, y1, y2 = x1 * w, x2 * w, y1 * h, y2 * h
+                        bw, bh = x2 - x1, y2 - y1
+                        if bw < 10 or bh < 10:
+                            continue
+                        px, py = bw * 0.12, bh * 0.12
+                        c = (max(0, int(x1 - px)), max(0, int(y1 - py)),
+                             min(w, int(x2 + px) + 1), min(h, int(y2 + py) + 1))
+                        if c[2] - c[0] < 8 or c[3] - c[1] < 8:
+                            continue
+                        crop = im.crop(c)
+                        out.append((didx, cid, cname, score, crop))
+                    except Exception:
+                        continue
+                return (p, out, 1, "")
+            except Exception as e:
+                return (p, [], 0, str(e)[:120])
+
+        workers = min(5, max(1, len(paths)))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-pet") as ex:
+            prepared = list(ex.map(work, paths))
+        flat, meta = [], []
+        for pi, (p, crops, ok, _warn) in enumerate(prepared):
+            for didx, cid, cname, score, crop in crops:
+                flat.append(crop)
+                meta.append((pi, didx, cid, cname, score))
+        vecs = _embed_images_batched(models, flat, batch=8, workers=4)
+        # 颜色特征按同一份 crop 顺序算，避免与向量下标错位
+        color_by_idx = [None] * len(flat)
+        for i, crop in enumerate(flat):
+            try:
+                color_by_idx[i] = _pet_color_feature(crop)
+            except Exception:
+                color_by_idx[i] = None
+        # 重新按 pi 汇总（包含颜色）
+        per_item = {}
+        for mi, (pi, didx, cid, cname, score) in enumerate(meta):
+            rv = vecs[mi]
+            if rv is None:
+                continue
+            col = color_by_idx[mi]
+            if col is None:
+                col = __import__("numpy").zeros(20, dtype="float32")
+            per_item.setdefault(pi, []).append((didx, cid, cname, score, rv, col))
+        now = _now_iso()
+        with self._conn() as c:
+            for pi, (p, _crops, ok, _warn) in enumerate(prepared):
+                c.execute("DELETE FROM ai_pet_regions WHERE path=?", (p,))
+                if ok:
+                    for didx, cid, cname, score, rv, col in per_item.get(pi, []):
+                        c.execute(
+                            "INSERT OR REPLACE INTO ai_pet_regions(path, det_idx, class_id, class_name, "
+                            "score, vec, color, pet_id, updated) VALUES(?,?,?,?,?,?,?,0,?)",
+                            (p, int(didx), int(cid), str(cname), float(score),
+                             _to_f16(rv), _to_f16(col), now),
+                        )
+                c.execute(
+                    "UPDATE ai_items SET pet_ver=?, updated=? WHERE path=?",
+                    (_PET_PIPELINE_VER, now, p),
+                )
+            c.commit()
+        self._idx_version += 1
+        self._set(current=os.path.basename(paths[0]), phase="indexing")
+        return len(paths)
+
+    @staticmethod
+    def _pet_cluster_matrix(X):
+        """宠物外观向量的并查集聚类：高相似连边 + 簇质心合并。"""
+        import numpy as np
+        n = len(X)
+        if n == 0:
+            return np.zeros(0, dtype=np.int32), 0
+        V = X.astype(np.float32)
+        norms = np.linalg.norm(V, axis=1)
+        norms[norms < 1e-8] = 1.0
+        V = V / norms[:, None]
+        parent = list(range(n))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        def union(a, b):
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+        block = 512
+        for start in range(0, n, block):
+            end = min(n, start + block)
+            S = V[start:end] @ V.T
+            ri, cj = np.nonzero(S >= _PET_CLUSTER_SIM)
+            if ri.size:
+                keep = cj > (ri + start)
+                for a, b in zip(ri[keep].tolist(), cj[keep].tolist()):
+                    union(start + int(a), int(b))
+
+        def compact(labs):
+            mp = {}
+            out = np.empty(n, dtype=np.int32)
+            for i in range(n):
+                v = int(labs[i])
+                if v not in mp:
+                    mp[v] = len(mp)
+                out[i] = mp[v]
+            return out, len(mp)
+
+        labels, k = compact([find(i) for i in range(n)])
+
+        def centroids(lbls, kk):
+            C = np.zeros((kk, V.shape[1]), dtype=np.float32)
+            np.add.at(C, lbls, V)
+            nn = np.linalg.norm(C, axis=1)
+            nn[nn < 1e-8] = 1.0
+            return C / nn[:, None]
+
+        for _ in range(6):
+            C = centroids(labels, k)
+            S = C @ C.T
+            np.fill_diagonal(S, -9.0)
+            ii, jj = np.nonzero(np.triu(S >= _PET_MERGE_SIM, 1))
+            if ii.size == 0:
+                break
+            mp2 = list(range(k))
+
+            def f2(a):
+                while mp2[a] != a:
+                    mp2[a] = mp2[mp2[a]]
+                    a = mp2[a]
+                return a
+
+            for a, b in zip(ii.tolist(), jj.tolist()):
+                ra, rb = f2(int(a)), f2(int(b))
+                if ra != rb:
+                    mp2[rb] = ra
+            new_labs = np.asarray([f2(int(x)) for x in labels], dtype=np.int32)
+            labels, k2 = compact(new_labs)
+            if k2 >= k:
+                break
+            k = k2
+        return labels, k
+
+    def _rebuild_pets_all(self):
+        """全部宠物裁剪向量落库后做一次按物种（猫/狗）分开的聚类，并接回旧名字。"""
+        import numpy as np
+        self._prepare_pet_backup()
+        backup = []
+        try:
+            with open(self._pet_names_backup_path(), "r", encoding="utf-8") as f:
+                backup = json.load(f) or []
+        except Exception:
+            backup = []
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT r.id, r.path, r.class_id, r.class_name, r.score, r.vec, r.color "
+                "FROM ai_pet_regions r ORDER BY r.id"
+            ).fetchall()
+        groups = {}
+        features = {}
+        for rid, path, cid, cname, score, vec, col in rows:
+            try:
+                v = _from_f16(vec)
+                cf = _from_f16(col) if col else np.zeros(20, dtype=np.float32)
+                features[int(rid)] = _pet_combined_feature(v, cf)
+                groups.setdefault(int(cid), []).append((int(rid), path, str(cname), float(score or 0)))
+            except Exception:
+                continue
+        clusters = []
+        for cid, items in groups.items():
+            ids = [x[0] for x in items]
+            X = np.stack([features[i] for i in ids], axis=0)
+            labels, k = self._pet_cluster_matrix(X)
+            by_lab = {}
+            for i, lab in enumerate(labels.tolist()):
+                by_lab.setdefault(int(lab), []).append(i)
+            for lab, idxs in by_lab.items():
+                sub = [items[i] for i in idxs]
+                cover = max(sub, key=lambda x: x[3])
+                cent = np.mean(np.stack([features[x[0]] for x in sub], axis=0), axis=0)
+                cn = float(np.linalg.norm(cent))
+                if cn > 1e-8:
+                    cent = cent / cn
+                clusters.append({
+                    "species": sub[0][2] or ("cat" if cid == 15 else "dog"),
+                    "region_ids": [x[0] for x in sub],
+                    "paths": set(x[1] for x in sub),
+                    "cover": cover[0],
+                    "count": len(sub),
+                    "centroid": cent,
+                })
+        clusters.sort(key=lambda x: -x["count"])
+        # 旧名字按路径重合度接回最像的新组
+        used_names = set()
+        for old in backup:
+            nm = str(old.get("name") or "").strip()
+            if not nm:
+                continue
+            op = set(old.get("paths") or [])
+            if not op:
+                continue
+            best, best_ov = None, 0
+            for ci, cl in enumerate(clusters):
+                if ci in used_names:
+                    continue
+                ov = len(op & cl["paths"])
+                if ov > best_ov:
+                    best, best_ov = ci, ov
+            if best is not None:
+                clusters[best]["name"] = nm
+                used_names.add(best)
+        now = _now_iso()
+        with self._conn() as c:
+            c.execute("UPDATE ai_pet_regions SET pet_id=0")
+            c.execute("DELETE FROM ai_pets")
+            c.execute("DELETE FROM sqlite_sequence WHERE name='ai_pets'")
+            for cl in clusters:
+                cur = c.execute(
+                    "INSERT INTO ai_pets(name, species, cover_region_id, region_count, centroid, created, updated) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (cl.get("name", ""), cl["species"], int(cl["cover"]), int(cl["count"]),
+                     _to_f16(cl["centroid"]), now, now),
+                )
+                pid = int(cur.lastrowid)
+                c.executemany("UPDATE ai_pet_regions SET pet_id=? WHERE id=?",
+                              [(pid, rid) for rid in cl["region_ids"]])
+            self._meta_set(c, "pet_built_ver", str(_PET_PIPELINE_VER))
+            c.commit()
+        self._pet_built_ver = _PET_PIPELINE_VER
+        self._idx_version += 1
+        self._log("宠物重聚类完成：%d 个区域 -> %d 组" % (len(rows), len(clusters)))
+
+    def _assign_new_pet_regions(self):
+        """索引完成后新进来的宠物区域：按质心相似度并入已有宠物，不够像则新建。"""
+        import numpy as np
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT id, path, class_id, class_name, score, vec, color FROM ai_pet_regions "
+                "WHERE pet_id=0 ORDER BY id"
+            ).fetchall()
+            if not rows:
+                return 0
+            pets = c.execute("SELECT id, species, region_count, centroid FROM ai_pets").fetchall()
+            now = _now_iso()
+            changed = 0
+            for rid, path, cid, cname, score, vec, col in rows:
+                try:
+                    v = _from_f16(vec)
+                    cf = _from_f16(col) if col else np.zeros(20, dtype=np.float32)
+                    x = _pet_combined_feature(v, cf)
+                except Exception:
+                    continue
+                sp = str(cname or ("cat" if int(cid) == 15 else "dog"))
+                best_pid, best_sim, best_count, best_cent = 0, -9.0, 0, None
+                for pid, species, cnt, blob in pets:
+                    if str(species or "") != sp or not blob:
+                        continue
+                    cv = _from_f16(blob)
+                    n = float(np.linalg.norm(cv))
+                    if n > 1e-8:
+                        cv = cv / n
+                    sim = float(np.dot(x, cv))
+                    if sim > best_sim:
+                        best_pid, best_sim, best_count, best_cent = int(pid), sim, int(cnt or 0), cv
+                if best_pid and best_sim >= _PET_CLUSTER_SIM:
+                    ncnt = best_count + 1
+                    if best_cent is None:
+                        best_cent = x
+                    total = best_cent * max(1, best_count) + x
+                    nn = float(np.linalg.norm(total))
+                    total = total / nn if nn > 1e-8 else x
+                    c.execute("UPDATE ai_pets SET region_count=?, centroid=?, updated=? WHERE id=?",
+                              (ncnt, _to_f16(total), now, best_pid))
+                    c.execute("UPDATE ai_pet_regions SET pet_id=?, updated=? WHERE id=?",
+                              (best_pid, now, int(rid)))
+                else:
+                    cur = c.execute(
+                        "INSERT INTO ai_pets(name, species, cover_region_id, region_count, centroid, "
+                        "created, updated) VALUES('',?,?,1,?,?,?)",
+                        (sp, int(rid), _to_f16(x), now, now),
+                    )
+                    pid = int(cur.lastrowid)
+                    c.execute("UPDATE ai_pet_regions SET pet_id=?, updated=? WHERE id=?",
+                              (pid, now, int(rid)))
+                    pets.append((pid, sp, 1, _to_f16(x)))
+                changed += 1
+            c.commit()
+        if changed:
+            self._idx_version += 1
+        return changed
 
     def _worker(self):
         try:
@@ -2111,6 +2951,30 @@ class AISearchService:
                         c.commit()
                     self._region_built_ver = _REGION_PIPELINE_VER
                     self._idx_version += 1
+                    continue
+                # 宠物个体聚类：先补齐个人照片里的猫/狗裁剪向量，再做一次按物种的全局聚类
+                if not self._pet_built_ok():
+                    cnt = self._counts()
+                    if cnt.get("pet_pending", 0) > 0:
+                        self._stage("indexing", error="", download=None)
+                        self._set(started_at=self._status.get("started_at") or time.time())
+                        n = self._pet_refresh_batch()
+                        if n <= 0:
+                            time.sleep(0.2)
+                        continue
+                    self._stage("indexing", error="", download=None)
+                    self._rebuild_pets_all()
+                    continue
+                cnt = self._counts()
+                if cnt.get("pet_pending", 0) > 0:
+                    self._stage("indexing", error="", download=None)
+                    self._set(started_at=self._status.get("started_at") or time.time())
+                    n = self._pet_refresh_batch()
+                    if n > 0:
+                        self._assign_new_pet_regions()
+                        self._set(phase="ready", current="")
+                    else:
+                        time.sleep(0.2)
                     continue
                 # 没活了就每 2 秒轻量对账一次，导入新照片后自动继续
                 self._set(phase="ready", current="", download=None)
@@ -2299,6 +3163,163 @@ class AISearchService:
             c.execute("UPDATE ai_people SET name=?, updated=? WHERE id=?", (name, _now_iso(), int(pid)))
             c.commit()
         return True
+
+    # ---------- 宠物 ----------
+    def list_pets(self):
+        pets = []
+        try:
+            with self._conn() as c:
+                rows = c.execute(
+                    "SELECT id, name, species, region_count, cover_region_id, updated FROM ai_pets "
+                    "WHERE region_count>0 ORDER BY region_count DESC, id ASC"
+                ).fetchall()
+                for pid, name, species, cnt, cover_rid, updated in rows:
+                    cover_path = ""
+                    if cover_rid:
+                        r = c.execute("SELECT path FROM ai_pet_regions WHERE id=?", (int(cover_rid),)).fetchone()
+                        if r:
+                            cover_path = r[0]
+                    if not cover_path:
+                        r = c.execute("SELECT path FROM ai_pet_regions WHERE pet_id=? LIMIT 1",
+                                      (int(pid),)).fetchone()
+                        if r:
+                            cover_path = r[0]
+                    cover_id = ""
+                    try:
+                        cover_id = self._fid_fn(cover_path) if cover_path else ""
+                    except Exception:
+                        cover_id = ""
+                    pets.append({
+                        "id": int(pid), "name": name or "", "species": species or "",
+                        "count": int(cnt or 0), "coverId": cover_id, "coverPath": cover_path,
+                        "updated": updated or "",
+                    })
+        except Exception:
+            return []
+        return pets
+
+    def rename_pet(self, pid, name):
+        name = str(name or "").strip()[:40]
+        with self._conn() as c:
+            c.execute("UPDATE ai_pets SET name=?, updated=? WHERE id=?", (name, _now_iso(), int(pid)))
+            c.commit()
+        return True
+
+    def _pet_matches(self, q, qn, scope, limit):
+        out = {}
+        if not qn:
+            return out
+        sql_limit = -1 if limit is None else int(limit)
+        try:
+            with self._conn() as c:
+                pets = c.execute("SELECT id, name, species FROM ai_pets WHERE region_count>0").fetchall()
+                matched = []
+                if qn in ("宠物", "宠物照片", "猫猫狗狗"):
+                    matched = [(int(r[0]), 0.88) for r in pets]
+                else:
+                    for pid, name, species in pets:
+                        nm = _norm_text(name)
+                        if nm and (nm == qn or (len(nm) >= 2 and nm in qn)) and (qn in nm or nm in qn):
+                            matched.append((int(pid), 0.94 if nm == qn else 0.91))
+                    m_anon = re.match(r"^宠物(\d+)$", qn)
+                    if m_anon:
+                        pid = int(m_anon.group(1))
+                        if any(int(r[0]) == pid for r in pets):
+                            matched.append((pid, 0.94))
+                if not matched:
+                    return out
+                ids = sorted({m[0] for m in matched})
+                best = max(m[1] for m in matched)
+                qmarks = ",".join("?" * len(ids))
+                rows = c.execute(
+                    "SELECT path, MAX(score) FROM ai_pet_regions WHERE pet_id IN (%s) "
+                    "GROUP BY path ORDER BY MAX(score) DESC LIMIT ?" % qmarks,
+                    (*ids, sql_limit),
+                ).fetchall()
+                for p, _s in rows:
+                    out[p] = {"score": round(best, 3), "badges": ["宠物"]}
+        except Exception:
+            return {}
+        return out
+
+    # ---------- 反馈重排 ----------
+    def record_feedback(self, q, path, action="click", dwell_ms=0):
+        qn = _norm_text(q)
+        path = str(path or "").strip()
+        if not qn or not path:
+            return False
+        with self._conn() as c:
+            exists = c.execute("SELECT 1 FROM ai_items WHERE path=?", (path,)).fetchone()
+            if not exists:
+                return False
+            now = _now_iso()
+            c.execute(
+                "INSERT OR IGNORE INTO ai_feedback(q, path, clicks, dwell_ms, updated) VALUES(?,?,0,0,?)",
+                (qn, path, now),
+            )
+            if action == "dwell":
+                try:
+                    ms = max(0, min(120000, int(dwell_ms or 0)))
+                except Exception:
+                    ms = 0
+                if ms > 0:
+                    c.execute(
+                        "UPDATE ai_feedback SET dwell_ms=dwell_ms+?, updated=? WHERE q=? AND path=?",
+                        (ms, now, qn, path),
+                    )
+            else:
+                c.execute(
+                    "UPDATE ai_feedback SET clicks=clicks+1, updated=? WHERE q=? AND path=?",
+                    (now, qn, path),
+                )
+            c.commit()
+        return True
+
+    def _apply_feedback_rerank(self, q, merged, rows):
+        """轻量学习排序：同一查询的点击/停留、全局点击/停留、评分/收藏都只做小幅加分。"""
+        if not merged:
+            return
+        qn = _norm_text(q)
+        same = {}
+        total = {}
+        try:
+            with self._conn() as c:
+                if qn:
+                    for path, clicks, dwell in c.execute(
+                            "SELECT path, clicks, dwell_ms FROM ai_feedback WHERE q=?", (qn,)).fetchall():
+                        same[path] = (int(clicks or 0), int(dwell or 0))
+                for path, clicks, dwell in c.execute(
+                        "SELECT path, SUM(clicks), SUM(dwell_ms) FROM ai_feedback GROUP BY path").fetchall():
+                    total[path] = (int(clicks or 0), int(dwell or 0))
+        except Exception:
+            pass
+        import math
+        for p, v in merged.items():
+            sc, dw = same.get(p, (0, 0))
+            tc, td = total.get(p, (0, 0))
+            boost = 0.0
+            if sc:
+                boost += 0.030 * min(1.0, sc / 2.0)
+            if dw:
+                boost += 0.018 * min(1.0, dw / 30000.0)
+            if tc:
+                boost += 0.006 * min(1.0, math.log1p(tc) / 3.0)
+            if td:
+                boost += 0.004 * min(1.0, math.log1p(td / 1000.0) / 6.0)
+            x = rows.get(p) or {}
+            try:
+                rating = int(x.get("rating") or 0)
+            except Exception:
+                rating = 0
+            if rating >= 4:
+                boost += 0.008 * (rating / 5.0)
+            tags = [str(t).strip().lower() for t in (x.get("tags") or [])]
+            if any(t in ("收藏", "喜欢", "favorite", "favourites", "fav") for t in tags):
+                boost += 0.006
+            if boost > 0:
+                boost = min(_FEEDBACK_MAX_BOOST, boost)
+                v["feedback_boost"] = round(boost, 4)
+                v["score"] = min(0.999, float(v["score"]) + boost)
 
     # ---------- 混合搜索 ----------
     def invalidate_media_cache(self):
@@ -2619,7 +3640,276 @@ class AISearchService:
             }
         return out
 
+    def _semantic_negative_matches(self, query):
+        """否定词只按固定高阈值检查语义相似，不采用正向查询的低门槛自适应阈值。"""
+        q = str(query or "").strip()
+        if not q or not self._enabled or self._models is None:
+            return set()
+        cache = self._load_vec_cache()
+        region = self._load_region_cache()
+        if not ((cache.get("mat") is not None and cache.get("paths"))
+                or (region.get("mat") is not None and region.get("paths"))):
+            return set()
+        try:
+            with self._model_lock:
+                if self._models is None:
+                    return set()
+                qkey = "__neg__" + q
+                qv = self._text_vec_cache.get(qkey)
+                if qv is None:
+                    qv = self._models.embed_text(q)
+                    if len(self._text_vec_cache) >= 64:
+                        self._text_vec_cache.clear()
+                    self._text_vec_cache[qkey] = qv
+        except Exception:
+            return set()
+        import numpy as np
+        out = set()
+        for cc in (cache, region):
+            mat = cc.get("mat")
+            if mat is None or not cc.get("paths"):
+                continue
+            scores = mat @ qv
+            idx = np.nonzero(scores >= _NEG_SEMANTIC_COS)[0]
+            for i in idx.tolist():
+                out.add(cc["paths"][i])
+        return out
+
+    def _text_channel_hits(self, text, scope, rows, limit=None, include_semantic=True):
+        """对一段查询词跑文件/OCR/人物/宠物/语义各文本通道，返回融合后的命中字典。"""
+        out = {}
+        ct = str(text or "").strip()
+        if not ct:
+            return out
+        cn = _norm_text(ct)
+        terms = [t for t in (_norm_text(x) for x in ct.split()) if t] or ([cn] if cn else [])
+
+        def add(p, score, badges, sem_cos=None):
+            if p not in rows:
+                return
+            cur = out.get(p)
+            if cur is None:
+                cur = {"score": float(score), "badges": list(badges)}
+                out[p] = cur
+            else:
+                cur["score"] = max(cur["score"], float(score))
+                for b in badges:
+                    if b not in cur["badges"]:
+                        cur["badges"].append(b)
+            if sem_cos is not None:
+                cur["sem_cos"] = max(float(cur.get("sem_cos") or 0), float(sem_cos))
+
+        if scope in ("all", "files"):
+            for p, r in self._file_matches(rows, ct, cn, terms).items():
+                add(p, r["score"], r["badges"])
+        if scope in ("all", "ocr") and cn:
+            for p, r in self._ocr_matches(ct, cn, terms).items():
+                add(p, r["score"], r["badges"])
+        if scope in ("all", "people"):
+            for p, r in self._face_matches(ct, cn, scope, limit).items():
+                add(p, r["score"], r["badges"])
+            for p, r in self._pet_matches(ct, cn, scope, limit).items():
+                add(p, r["score"], r["badges"])
+        if include_semantic and scope in ("all", "visual") and cn:
+            for p, cos in self.search_semantic(ct, top_k=None):
+                norm = 0.62 + min(0.17, max(0.0, (cos - _SEMANTIC_MIN_COS) * 1.35))
+                add(p, norm, ["画面语义"], sem_cos=cos)
+        return out
+
+    def _clause_hits(self, clause, scope, rows, limit=None):
+        classes = clause.get("classes") or set()
+        if not classes:
+            return self._text_channel_hits(clause.get("text") or "", scope, rows, limit, True)
+        det = self._detect_matches(classes) if scope in ("all", "visual") else {}
+        # 目标检测通道在非 visual 范围不生效，但类目词仍可通过文件名/OCR/人物/宠物匹配。
+        if not det:
+            return self._text_channel_hits(clause.get("text") or "", scope, rows, limit,
+                                         scope in ("all", "visual"))
+        out = {}
+        for p, r in det.items():
+            if p not in rows:
+                continue
+            out[p] = {
+                "score": float(r["score"]), "badges": list(r["badges"]),
+                "det_score": r.get("det_score"), "det_count": r.get("det_count"),
+            }
+        sem_text = clause.get("sem") or ""
+        if sem_text:
+            extra = self._text_channel_hits(sem_text, scope, rows, limit, True)
+            inter = {}
+            for p, r in out.items():
+                e = extra.get(p)
+                if not e:
+                    continue
+                merged = dict(r)
+                merged["score"] = min(0.99, max(float(r["score"]), float(e["score"])) + 0.012)
+                merged["badges"] = list(r["badges"])
+                for b in e["badges"]:
+                    if b not in merged["badges"]:
+                        merged["badges"].append(b)
+                if e.get("sem_cos") is not None:
+                    merged["sem_cos"] = e["sem_cos"]
+                if e.get("det_score") is not None and merged.get("det_score") is None:
+                    merged["det_score"] = e["det_score"]
+                    merged["det_count"] = e.get("det_count")
+                inter[p] = merged
+            out = inter
+        return out
+
+    def _search_structured(self, plan, q, scope, limit, rows):
+        branches = plan.get("branches") or []
+        scope = scope if scope in ("all", "files", "ocr", "visual", "people") else "all"
+        branch_results = []
+        any_det = False
+        for br in branches:
+            if not br:
+                # 只有否定条件的查询：从当前范围的全集里减去排除项
+                cur = {p: {"score": 0.45, "badges": []} for p in rows}
+            else:
+                cur = None
+                for cl in br:
+                    if cl.get("has_detect"):
+                        any_det = True
+                    hits = self._clause_hits(cl, scope, rows, limit)
+                    if cur is None:
+                        cur = hits
+                    else:
+                        nxt = {}
+                        for p, a in cur.items():
+                            b = hits.get(p)
+                            if not b:
+                                continue
+                            m = {
+                                "score": min(0.99, (float(a["score"]) + float(b["score"])) * 0.5 + 0.015),
+                                "badges": list(a.get("badges") or []),
+                            }
+                            for bd in (b.get("badges") or []):
+                                if bd not in m["badges"]:
+                                    m["badges"].append(bd)
+                            for k in ("det_score", "det_count", "sem_cos"):
+                                va, vb = a.get(k), b.get(k)
+                                if va is not None or vb is not None:
+                                    if k == "det_count":
+                                        m[k] = max(int(va or 0), int(vb or 0))
+                                    else:
+                                        m[k] = max(float(va or 0), float(vb or 0))
+                            nxt[p] = m
+                        cur = nxt
+                    if not cur:
+                        break
+                if cur is None:
+                    cur = {}
+            branch_results.append(cur)
+
+        merged = {}
+        for cur in branch_results:
+            for p, r in cur.items():
+                if p not in rows:
+                    continue
+                curm = merged.get(p)
+                if curm is None:
+                    merged[p] = {
+                        "score": float(r["score"]), "badges": list(r.get("badges") or []),
+                    }
+                    for k in ("det_score", "det_count", "sem_cos"):
+                        if r.get(k) is not None:
+                            merged[p][k] = r[k]
+                else:
+                    curm["score"] = max(float(curm["score"]), float(r["score"]))
+                    for b in (r.get("badges") or []):
+                        if b not in curm["badges"]:
+                            curm["badges"].append(b)
+                    for k in ("det_score", "sem_cos"):
+                        if r.get(k) is not None:
+                            curm[k] = max(float(curm.get(k) or 0), float(r[k]))
+                    if r.get("det_count") is not None:
+                        curm["det_count"] = max(int(curm.get("det_count") or 0), int(r["det_count"]))
+
+        # 全局排除：类目检测 + 文本通道 + 固定高阈值语义
+        excluded = set()
+        for ex in plan.get("excluded") or []:
+            ext = ex.get("text") or ""
+            ecls = ex.get("classes") or set()
+            if ecls and scope in ("all", "visual"):
+                excluded.update(self._detect_matches(ecls).keys())
+            th = self._text_channel_hits(ext, scope, rows, None, False)
+            excluded.update(th.keys())
+            # 已映射到 COCO 类目（如“没有狗”）时，检测通道已足够准确；语义排除只留给“墨镜”这类无检测类目的词。
+            if not ecls and scope in ("all", "visual"):
+                excluded.update(self._semantic_negative_matches(ex.get("sem") or ext))
+        if excluded:
+            for p in list(merged.keys()):
+                if p in excluded:
+                    merged.pop(p, None)
+
+        for v in merged.values():
+            extra = min(0.04, 0.015 * max(0, len(v["badges"]) - 1))
+            v["score"] = min(0.999, v["score"] + extra)
+            if v.get("det_score") is not None and v.get("sem_cos") is not None:
+                v["score"] = min(0.985, v["score"] + 0.025)
+            order = {b: i for i, b in enumerate(_BADGE_ORDER)}
+            v["badges"].sort(key=lambda b: order.get(b, 99))
+        self._apply_feedback_rerank(q, merged, rows)
+
+        if scope == "all":
+            if any_det:
+                def _tier(kv):
+                    p, v = kv
+                    personal = _is_personal_capture(p)
+                    has_det = v.get("det_score") is not None
+                    has_sem = v.get("sem_cos") is not None
+                    if has_det:
+                        tier = 0 if personal else 3
+                    elif has_sem:
+                        tier = 1 if personal else 5
+                    else:
+                        tier = 2 if personal else 4
+                    return (tier, -float(v["score"]),
+                            -float(v.get("det_score") or 0), -float(v.get("sem_cos") or 0), p)
+                ordered = sorted(merged.items(), key=_tier)
+            else:
+                ordered = sorted(merged.items(), key=lambda kv: (
+                    0 if _is_personal_capture(kv[0]) else 1,
+                    -float(kv[1]["score"]), kv[0],
+                ))
+        else:
+            ordered = sorted(merged.items(), key=lambda kv: (-float(kv[1]["score"]), kv[0]))
+        if limit is not None:
+            ordered = ordered[:limit]
+        results = []
+        for p, v in ordered:
+            x = rows.get(p) or {}
+            results.append({
+                "id": x.get("id") or (self._fid_fn(p) if self._fid_fn else ""),
+                "score": round(float(v["score"]), 4),
+                "badges": v["badges"],
+            })
+        counts = self._counts()
+        return {
+            "ok": True, "q": q, "scope": scope, "results": results,
+            "counts": counts, "partial": False,
+            "model_ready": self._models is not None,
+            "parsed": {
+                "and": len(branches) == 1 and len(branches[0]) > 1,
+                "or": len(branches) > 1,
+                "excluded": [x.get("text") for x in (plan.get("excluded") or [])],
+            },
+        }
+
     def search(self, q, scope="all", limit=None):
+        q = str(q or "").strip()
+        if limit is not None:
+            try:
+                limit = max(1, min(_QUERY_LIMIT_MAX, int(limit)))
+            except Exception:
+                limit = None
+        plan = _parse_search_query(q)
+        if plan.get("simple"):
+            return self._search_simple(q, scope, limit)
+        rows = self._media_rows()
+        return self._search_structured(plan, q, scope, limit, rows)
+
+    def _search_simple(self, q, scope="all", limit=None):
         q = str(q or "").strip()
         scope = scope if scope in ("all", "files", "ocr", "visual", "people") else "all"
         if limit is not None:
@@ -2659,9 +3949,11 @@ class AISearchService:
         if scope in ("all", "ocr") and qn:
             for p, r in self._ocr_matches(q, qn, terms).items():
                 add(p, r["score"], r["badges"])
-        # 3) 人物
+        # 3) 人物 / 宠物
         if scope in ("all", "people"):
             for p, r in self._face_matches(q, qn, scope, limit).items():
+                add(p, r["score"], r["badges"])
+            for p, r in self._pet_matches(q, qn, scope, limit).items():
                 add(p, r["score"], r["badges"])
         # 4) 常见类别目标检测（猫/狗/人/车等）
         det_classes = _detect_classes_for_query(q) if (qn and scope in ("all", "visual")) else set()
@@ -2691,6 +3983,7 @@ class AISearchService:
                 v["score"] = min(0.985, v["score"] + 0.025)
             order = {b: i for i, b in enumerate(_BADGE_ORDER)}
             v["badges"].sort(key=lambda b: order.get(b, 99))
+        self._apply_feedback_rerank(q, merged, rows)
         if scope == "all":
             if det_classes:
                 def _visual_tier(kv):
@@ -2725,7 +4018,7 @@ class AISearchService:
                 exact.sort(key=lambda kv: (-kv[1]["score"], kv[0]))
                 visual.sort(key=lambda kv: (
                     0 if _is_personal_capture(kv[0]) else 1,
-                    -kv[1].get("sem_cos", kv[1]["score"]),
+                    -(kv[1].get("sem_cos", kv[1]["score"]) + float(kv[1].get("feedback_boost") or 0) * 1.5),
                     kv[0],
                 ))
                 ordered = []
