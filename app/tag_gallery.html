@@ -5032,7 +5032,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
     <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
-    <div class="dv-row" title="顶部搜索栏长度（px）；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="140" max="480" step="2" value="240"></div>
+    <div class="dv-row" title="顶部搜索栏长度（px）；最小 240px，保证 AI 面板五个图标完整显示；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="240" max="480" step="2" value="240"></div>
     <div class="dv-row" title="NSFW 是特殊隐藏标签：默认隐藏该标签和带此标签的图片，只有打开这里才会在图库显示"><span class="dv-k">显示 NSFW <b id="devShowNSFWVal">关</b></span><label class="switch"><input type="checkbox" id="devShowNSFW"><span class="slider"></span></label></div>
     <div class="dv-row" title="四个角统一；Windows 11 原生标题栏只支持 0 / 4 / 8px 三档圆角（系统 DWM 限制）"><span class="dv-k">窗口圆角 <b id="devWinRVal">8px</b></span><div class="segmented" id="devWinRSeg" style="flex:1"><button type="button" data-wr="0">直角</button><button type="button" data-wr="4">4px</button><button type="button" data-wr="8">8px</button></div></div>
 
@@ -6605,7 +6605,7 @@ function applySettings(){
   $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
  }
  /* 搜索栏长度：基础宽度喂 CSS 变量，AI 模式在此基础上自动加 44px 容纳 AI 按钮 */
- const sw=Math.max(140,Math.min(480,Math.round(settings.searchW==null?240:+settings.searchW||240)));
+ const sw=Math.max(240,Math.min(480,Math.round(settings.searchW==null?240:+settings.searchW||240)));
  document.documentElement.style.setProperty('--search-w',sw+'px');
  if($('devSearchW')){
   $('devSearchW').value=sw;$('devSearchWVal').textContent=sw+'px';
