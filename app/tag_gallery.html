@@ -5033,6 +5033,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     </div></div>
     <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
     <div class="dv-row" title="顶部搜索栏长度（px）；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="140" max="480" step="2" value="240"></div>
+    <div class="dv-row" title="NSFW 是特殊隐藏标签：默认隐藏该标签和带此标签的图片，只有打开这里才会在图库显示"><span class="dv-k">显示 NSFW <b id="devShowNSFWVal">关</b></span><label class="switch"><input type="checkbox" id="devShowNSFW"><span class="slider"></span></label></div>
     <div class="dv-row" title="四个角统一；Windows 11 原生标题栏只支持 0 / 4 / 8px 三档圆角（系统 DWM 限制）"><span class="dv-k">窗口圆角 <b id="devWinRVal">8px</b></span><div class="segmented" id="devWinRSeg" style="flex:1"><button type="button" data-wr="0">直角</button><button type="button" data-wr="4">4px</button><button type="button" data-wr="8">8px</button></div></div>
 
     <div class="dv-sec">图片墙</div>
@@ -6087,7 +6088,7 @@ const $=id=>document.getElementById(id);
 mpvModeUI();
 const SETTINGS_KEY='photowall.settings.v1';
 const VIEW_KEY='photowall.view.v1';
-const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
+const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:false,showNSFW:false,theme:'system',pinTree:true,moreMotion:true,liveAuto:false,showTypeBadge:false,
  tlRail:true,rawPair:true,
  devMode:false,accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,devX:null,devY:null,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
@@ -6098,7 +6099,7 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,searchW:240,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,searchW:240,showNSFW:false,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,tagModeText:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -6215,12 +6216,18 @@ window.addEventListener('pagehide',()=>{
 })();
 function hiddenName(){return String(settings.hiddenTag==null?'隐藏':settings.hiddenTag).trim()}
 function isHidden(x){const h=hiddenName();return !!h&&(x.tags||[]).includes(h)}
+/* NSFW 是特殊隐藏标签：默认不出现在标签栏、也不展示带该标签的图片；
+   只有开发者自定义里打开「显示 NSFW」才进入图库。大小写不敏感（NSFW/nsfw 都认）。 */
+const NSFW_TAG='NSFW';
+function isNsfwTag(t){return String(t||'').trim().toLowerCase()==='nsfw'}
+function hasNsfwTag(x){return (x.tags||[]).some(isNsfwTag)}
+function isLibHidden(x){return (!settings.showHidden&&isHidden(x))||(!settings.showNSFW&&hasNsfwTag(x))}
 /* 「已编辑」是系统生成的虚拟特殊标签：筛选/搜索/计数直接读 x.edited，
    不写进用户 tags，也不出现在打标快捷标签里。 */
 const EDITED_TAG='已编辑';
 function hasEditedTag(x){return !!(x&&(x.edited||(x.tags||[]).includes(EDITED_TAG)))}
 function visibleTags(x){
- return (x.tags||[]).filter(v=>(settings.showHidden||v!==hiddenName())&&v!==EDITED_TAG);
+ return (x.tags||[]).filter(v=>v!==EDITED_TAG&&(settings.showHidden||v!==hiddenName())&&(settings.showNSFW||!isNsfwTag(v)));
 }
 /* 开发者浮窗位置：记住上次拖到的地方；没拖过就用 CSS 里的右上角。
    隐藏时（offsetParent 为空）不写位置，免得量到 0 宽高把窗口挤到边角上 */
@@ -6513,6 +6520,10 @@ function applySettings(){
  if($('setSizeVal'))$('setSizeVal').textContent=s+'px';
  $('setConfirmDelete').checked=!!settings.confirmDelete;
  $('setShowHidden').checked=!!settings.showHidden;
+ if($('devShowNSFW')){
+  $('devShowNSFW').checked=!!settings.showNSFW;
+  $('devShowNSFWVal').textContent=settings.showNSFW?'开':'关';
+ }
  {const cb=$('setTypeBadge');if(cb)cb.checked=!!settings.showTypeBadge}
  /* 「启动时默认展示」的名字：只显示末级目录名，没设就是整库 */
  if($('setStartFolderVal')){
@@ -7757,7 +7768,12 @@ function render(opt){
     （settings 取值 + String + trim），7052 张就是 7052 次字符串拼接。这里把标签名提到循环外，
     一次算完。 */
  const hnHid=hiddenName();
- const hid=hnHid?DATA.reduce((n,x)=>n+((x.tags||[]).includes(hnHid)?1:0),0):0;
+ const nsfwOff=!settings.showNSFW;
+ const hid=DATA.reduce((n,x)=>{
+  const g=hnHid&&(x.tags||[]).includes(hnHid);
+  const ns=nsfwOff&&hasNsfwTag(x);
+  return n+(g||ns?1:0);
+ },0);
  const _aiSearching=!!($('qbox')&&$('qbox').classList.contains('searching'));
  $('count').innerHTML=_aiSearching?'正在搜索…':'显示 <span class="numtip" title="格子数：当前筛选后照片墙上实际展示的卡片数">'+shown.length.toLocaleString()+'</span> / <span class="numtip" title="可上墙文件数：当前索引里可上墙的文件数（配对 RAW 已合并前，实况配套 MOV 不占格）">'+DATA.length.toLocaleString()+'</span> 张'+(hid?' · <span class="numtip" title="带隐藏标签、默认不展示的文件数">已隐藏 '+hid.toLocaleString()+' 张</span>':''); const fc=$('folderChip');
  if(folderFilter&&!albumFilter){fc.style.display='';fc.textContent='📁 '+folderFilter.split('/').pop()+' ×'}else{fc.style.display='none'}
@@ -8417,7 +8433,7 @@ let FILTER_MAIN_CACHE={src:null,key:'',base:null,kind:'',items:null};
 function mainScopeKey(){
  const q=$('q')?$('q').value.toLowerCase():'';
  return [folderFilter||'',cat||'',albumFilter||0,albumUnfiled?1:0,noAlbumOnly?1:0,smartFilter||'',
-  (typeof SIM_SEL!=='undefined'&&SIM_SEL)?[...SIM_SEL].sort().join(','):'',q,settings.showHidden?1:0,groupFilter||''].join('|');
+  (typeof SIM_SEL!=='undefined'&&SIM_SEL)?[...SIM_SEL].sort().join(','):'',q,settings.showHidden?1:0,settings.showNSFW?1:0,groupFilter||''].join('|');
 }
 function mainKindMatch(x,kv){
  if(!kv)return true;
@@ -8435,7 +8451,7 @@ function mainBaseItems(){
  const out=[];
  for(const x of DATA){
   if(!wallMatch(x,q,false,{skipAll:true}))continue;
-  if(!settings.showHidden&&isHidden(x))continue;
+  if(isLibHidden(x))continue;
   if(groupFilter&&!groupMatch(x))continue;
   out.push(x);
  }
@@ -8861,9 +8877,10 @@ function refreshTagChips(){
  }
  Object.keys(tagCount).sort((a,b)=>tagCount[b]-tagCount[a]).forEach(t=>{
   if(!settings.showHidden&&t===hiddenName())return;
+  if(!settings.showNSFW&&isNsfwTag(t))return;
   const on=TAG_SEL.has(t);
   const b=document.createElement('div');
-  b.className='chip tagchip'+(t===hiddenName()?' hidden-chip':'')+(on?' on':'');
+  b.className='chip tagchip'+((t===hiddenName()||isNsfwTag(t))?' hidden-chip':'')+(on?' on':'');
   b.textContent=t+' ('+tagCount[t]+')';
   b.title=on?'再点一下取消「'+t+'」':'加上「'+t+'」（可多选）';
   b.onclick=()=>tagSelPick(t,!on);
@@ -9468,7 +9485,7 @@ function treeShownCounts(){
  if(!DATA||!DATA.length)return m;
  DATA.forEach(x=>{
   if(isPairedRaw(x))return;
-  if(!settings.showHidden&&isHidden(x))return;   /* 隐藏的不上墙，也就不该算进目录张数 */
+  if(isLibHidden(x))return;   /* 隐藏的不上墙，也就不该算进目录张数 */
   let p=String(x.rel||'');
   while(p){
    m.set(p,(m.get(p)||0)+1);
@@ -10456,7 +10473,7 @@ function syncRateUI(){
 }
 function setRates(list){RATE_SEL.clear();list.forEach(r=>RATE_SEL.add(+r));syncRateUI();render()}
 function passFilter(x,opt){
- if(!settings.showHidden&&isHidden(x))return false;
+ if(isLibHidden(x))return false;
  if(!groupMatch(x))return false;
  if(!(opt&&opt.skipRate)&&RATE_SEL.size<6&&!RATE_SEL.has(Math.min(5,+x.rating||0)))return false;
  const svs=MULTI_SEL.fSize;
@@ -11279,7 +11296,7 @@ let tagQuickMore=false;
 const MORE_DOTS='<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5.6" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="18.4" cy="12" r="2.1"/></svg>';
 function renderTagQuick(){
  const el=$('tagQuick');if(!el)return;
- const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
+ const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName()&&(settings.showNSFW||!isNsfwTag(t)))cnt[t]=(cnt[t]||0)+1}));
  const all=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
  const list=tagQuickMore?all.slice(0,40):all.slice(0,10);
  const x=shown[cur],applied=new Set((x&&x.tags)||[]),f=document.createDocumentFragment();
@@ -11363,7 +11380,7 @@ function toggleBatchPick(t){
 }
 function renderBatchTagQuick(){
  const el=$('batchTagQuick');if(!el)return;
- const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName())cnt[t]=(cnt[t]||0)+1}));
+ const cnt={};DATA.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hiddenName()&&(settings.showNSFW||!isNsfwTag(t)))cnt[t]=(cnt[t]||0)+1}));
  const all=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
  const list=batchTagQuickMore?all.slice(0,40):all.slice(0,15);
  const ids=[...selected],f=document.createDocumentFragment();
@@ -13997,6 +14014,11 @@ function devGapApply(key,val){
 $('devGapCozy').oninput=e=>devGapApply('gapCozy',+e.target.value);
 $('devGapCompact').oninput=e=>devGapApply('gapCompact',+e.target.value);
 $('devSearchW').oninput=e=>{settings.searchW=+e.target.value;saveSettings();applySettings()};
+$('devShowNSFW').onchange=e=>{
+ settings.showNSFW=!!e.target.checked;
+ if(!settings.showNSFW){const s=$('fTag');if(s)[...s.options].forEach(o=>{if(isNsfwTag(o.value))o.selected=false});}
+ saveSettings();applySettings();if(TREE)renderTree(TREE);render();
+};
 /* 筛选菜单中间宽度：只改 CSS 变量，弹层是 flex 排版，改完立刻重排，不用重画墙 */
 $('devSelPopGap').oninput=e=>{settings.selPopGap=+e.target.value;saveSettings();applySettings()};
 /* 编辑器调整项间距：只改 CSS 变量，光色/局部面板即时生效，不用重画墙或重渲染照片 */
@@ -14860,6 +14882,7 @@ function progressGridStats(){
  for(const x of DATA){
   if(isPairedRaw(x))continue;
   if(hn&&(x.tags||[]).includes(hn))continue;
+  if(!settings.showNSFW&&hasNsfwTag(x))continue;
   bump(progressYearOf(x),(x.tags||[]).length>0,(+x.rating||0)>0);
  }
  return {by,total,tagged,rated};
@@ -15237,7 +15260,7 @@ function reviewQuickLabels(st){
 }
 function hasReviewQuickFilter(st){return reviewQuickLabels(st).length>0}
 function reviewVisibleTags(x){
- return (x.tags||[]).filter(v=>settings.showHidden||v!==hiddenName());
+ return (x.tags||[]).filter(v=>(settings.showHidden||v!==hiddenName())&&(settings.showNSFW||!isNsfwTag(v)));
 }
 /* 单个条件的计数：计算这一项时临时忽略它自身的旧选择，另外两项和目录/搜索等条件仍叠加。 */
 function reviewFacetCount(key){
@@ -19338,7 +19361,8 @@ function kdKindMatch(x,kind){
 function kdIsHidden(x){
  let h='';
  try{if(typeof hiddenName==='function')h=hiddenName()}catch(e){}
- return !!(h&&(x.tags||[]).includes(h));
+ if(h&&(x.tags||[]).includes(h))return true;
+ return !settings.showNSFW&&hasNsfwTag(x);
 }
 function kdBaseOk(x){return !!(x&&x.id&&x.path&&!isPairedRaw(x)&&!kdIsHidden(x))}
 /* 整理模式直接复用主界面筛选菜单：把当前 #filters 的整套条件当作候选池过滤条件 */
@@ -20839,7 +20863,7 @@ function kdToolTagStats(){
  const cnt={};
  const hidden=(typeof hiddenName==='function')?hiddenName():'';
  const list=(KD.dataMap&&KD.dataMap.size)?[...KD.dataMap.values()]:DATA;
- list.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hidden)cnt[t]=(cnt[t]||0)+1}));
+ list.forEach(x=>(x.tags||[]).forEach(t=>{if(t&&t!==hidden&&(settings.showNSFW||!isNsfwTag(t)))cnt[t]=(cnt[t]||0)+1}));
  return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'zh'));
 }
 function kdRenderToolTag(x,body){
