@@ -666,10 +666,13 @@ html.rz-nofx .card img{transition:none!important}
 .impwarn button{flex:none}
 
 
-/* 动态日期（固定在顶部信息栏，不压图片） */
-.date-float{display:none;align-items:center;gap:7px;margin-top:9px;font-size:11px;color:var(--sub);width:fit-content;height:26px;box-sizing:border-box;padding:0 11px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.10)}
+/* 动态日期（固定在顶部信息栏，不压图片）
+   分组高度必须与内联模式一致：内联胶囊高 ~20px、连同下方 4px 间距 = 24px 分组带；
+   这里同样用 20px 高胶囊 + 4px 下间距（margin-bottom:-6px 抵消顶栏 10px 下内边距），
+   切换动态/内联时日期标题和首行图片上下位置不跳动。 */
+.date-float{display:none;align-items:center;gap:7px;margin-top:10px;margin-bottom:-6px;font-size:11px;color:var(--sub);width:fit-content;height:20px;box-sizing:border-box;padding:0 11px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.10)}
 /* 「无框」：动态模式这条浮动日期也只剩文字，跟内联日期带一致 */
-html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radius:0;padding:0;height:26px;box-sizing:border-box;margin-top:9px}
+html.band-plain .date-float{background:none;border:0;box-shadow:none;border-radius:0;padding:0;height:20px;box-sizing:border-box;margin-top:10px;margin-bottom:-6px}
 .date-float.show{display:flex}
 /* 原来的小圆点是给「无框」纯文字当项目符号的，套进胶囊后像多打了一个点，去掉 */
 .date-float:before{display:none}
