@@ -4237,8 +4237,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 
 /* ===== 本地 AI 搜索（OCR / 语义向量 / 人物） ===== */
-.searchbox{flex:0 0 276px;width:276px;min-width:276px;max-width:276px}
-.searchbox.ai-on{flex:0 0 322px;width:322px;min-width:322px;max-width:322px}
+.searchbox{flex:0 0 240px;width:240px;min-width:240px;max-width:240px}
+.searchbox.ai-on{flex:0 0 284px;width:284px;min-width:284px;max-width:284px}
 .searchbox #q{padding-left:40px!important}
 .searchbox.ai-on #q{padding-left:70px!important}
 .ai-btn{position:absolute;left:5px;top:50%;transform:translateY(-50%);z-index:2;height:24px;min-width:28px;padding:0 7px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--sub);font-size:10.5px;font-weight:700;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;white-space:nowrap}
@@ -4271,10 +4271,24 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .ai-prog>i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .25s}
 .ai-sub{font-size:11px;color:var(--sub);line-height:1.55;margin-top:4px}
 .ai-err{color:var(--danger)}
-.ai-scopes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-.ai-scope{border:1px solid var(--border);background:transparent;padding:6px 4px;border-radius:10px;font-size:11.5px;color:var(--sub);white-space:nowrap}
+.ai-scopes{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:0 2px}
+.ai-scope{width:40px;height:40px;padding:0;border:1px solid var(--border);background:transparent;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer;flex:0 0 auto}
+.ai-scope svg{width:18px;height:18px;display:block;flex:none}
 .ai-scope.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
 .ai-scope:hover{color:var(--accent);border-color:var(--accent)}
+.ai-scopes.pop-anim .ai-scope{animation:aiScopePop .52s cubic-bezier(.2,.8,.2,1) backwards}
+.ai-scopes.pop-anim .ai-scope:nth-child(1){animation-delay:0s}
+.ai-scopes.pop-anim .ai-scope:nth-child(2){animation-delay:.055s}
+.ai-scopes.pop-anim .ai-scope:nth-child(3){animation-delay:.11s}
+.ai-scopes.pop-anim .ai-scope:nth-child(4){animation-delay:.165s}
+.ai-scopes.pop-anim .ai-scope:nth-child(5){animation-delay:.22s}
+@keyframes aiScopePop{
+  0%{opacity:0;transform:translateY(8px) scale(.25)}
+  60%{opacity:1;transform:translateY(-2px) scale(1.12)}
+  80%{transform:translateY(0) scale(.96)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@media (prefers-reduced-motion:reduce){.ai-scopes.pop-anim .ai-scope{animation:none}}
 .ai-people{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
 .ai-person{display:flex;align-items:center;gap:7px}
 .ai-pthumb{width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--border);flex:0 0 30px;cursor:pointer}
@@ -5460,7 +5474,7 @@ const THUMB_MAX=720;   /* 布局面板「缩放」最大卡片宽度（px）；�
 const STAR_D='M12 17.27 18.18 21 16.54 13.97 22 9.24 14.81 8.63 12 2 9.19 8.63 2 9.24 7.46 13.97 5.82 21Z';
 const starSVG=(on,cls)=>'<svg class="'+(cls||'')+(on?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR_D+'"/></svg>';
 let DATA=[],scope='all',cat='',tagFilter='',shown=[],cur=0,selected=new Set(),groups=[];
-const AI={enabled:false,status:null,scope:'all',result:null,failedKey:'',loading:false,popOpen:false,people:[],poll:null,reqTok:0,_sig:'',_busy:false,_peopleLoading:false};
+const AI={enabled:false,status:null,scope:'all',result:null,failedKey:'',loading:false,popOpen:false,people:[],poll:null,reqTok:0,_sig:'',_busy:false,_peopleLoading:false,_scopeAnim:false};
 try{const _as=localStorage.getItem('pw_ai_scope');if(['all','files','ocr','visual','people'].includes(_as))AI.scope=_as}catch(e){}
 /* 选择状态不是独立模式：selected 里有图就自动进入，清空自动退出。SEL_ANCHOR 用于 Shift 连选 */
 let SEL_ANCHOR=null;
@@ -12451,6 +12465,13 @@ document.onkeydown=e=>{
 };
 /* ===== 本地 AI 搜索：OCR / SigLIP2 语义 / 人物 ===== */
 const AI_SCOPES=[['all','全部'],['files','文件·标签'],['ocr','图中文字'],['visual','画面内容'],['people','人物']];
+const AI_SCOPE_ICON={
+ all:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+ files:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22 3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+ ocr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 8.5h8M12 8.5v8"/></svg>',
+ visual:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 4"/></svg>',
+ people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>'
+};
 const AI_SCOPE_LABEL={all:'全部',files:'文件·标签',ocr:'图中文字',visual:'画面内容',people:'人物'};
 const AI_SCOPE_SHORT={all:'全部',files:'文件',ocr:'文字',visual:'画面',people:'人物'};
 const AI_BADGE_LABEL={'文件名':'文件','标签':'标签','信息':'信息','图中文字':'文字','人物':'人物','画面语义':'语义'};
@@ -12476,6 +12497,7 @@ function aiStatusText(st){
 function aiSyncUI(force){
  const btn=$('aiBtn'),box=$('qbox'),qi=$('q');
  if(!btn||!box)return;
+ if(!AI.popOpen)AI._scopeAnim=false;
  box.classList.toggle('ai-on',!!AI.enabled);
  const st=AI.status||{};
  const busy=AI.enabled&&['downloading','loading','indexing','starting'].includes(st.phase);
@@ -12622,7 +12644,7 @@ function aiPickPerson(name){
 function aiSetScope(sc){
  if(!AI_SCOPE_LABEL[sc])sc='all';
  AI.scope=sc;try{localStorage.setItem('pw_ai_scope',sc)}catch(e){}
- AI.popOpen=(sc==='people');
+ AI.popOpen=(sc==='people');AI._scopeAnim=false;
  if(sc==='people')aiLoadPeople();
  AI._sig='';aiSyncUI(true);
  if(!AI.enabled){render();return}
@@ -12642,7 +12664,8 @@ function renderAiPop(){
  }else{
   h+='<div class="ai-head"><span class="ai-title">AI 搜索</span><span class="ai-state" title="'+esc(aiStatusText(st))+'">'+esc(aiSetStatusText(st))+'</span><button type="button" class="ai-close" id="aiCloseBtn" title="收起">×</button></div>';
   if(st.phase==='error')h+='<div class="ai-sub"><span class="ai-err">'+esc(st.error||'模型加载失败')+'</span>，可到「设置 → AI 搜索索引」重试。</div>';
-  h+='<div class="ai-scopes">'+AI_SCOPES.map(([k,label])=>'<button type="button" class="ai-scope'+(AI.scope===k?' on':'')+'" data-ai-scope="'+k+'">'+esc(label)+'</button>').join('')+'</div>';
+  h+='<div class="ai-scopes'+(AI._scopeAnim?' pop-anim':'')+'">'+AI_SCOPES.map(([k,label])=>'<button type="button" class="ai-scope'+(AI.scope===k?' on':'')+'" data-ai-scope="'+k+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" aria-pressed="'+(AI.scope===k?'true':'false')+'">'+(AI_SCOPE_ICON[k]||'')+'</button>').join('')+'</div>';
+  AI._scopeAnim=false;
   if(!st.semantic_ready&&st.pending>0)h+='<div class="ai-hint">文字和人物索引边建边搜；开放语义结果会随索引完善逐步增加。</div>';
   if(AI.scope==='people'){
    h+='<div class="ai-sub" style="margin-top:10px">输入“有人 / 无人”筛选，或点人物名查看对应照片；未命名人物可直接改名。</div>';
@@ -12734,7 +12757,7 @@ $('q').oninput=()=>{
 };
 $('aiBtn').onclick=e=>{
  e.stopPropagation();
- AI.popOpen=!AI.popOpen;AI._sig='';aiSyncUI(true);
+ AI.popOpen=!AI.popOpen;AI._scopeAnim=AI.popOpen;AI._sig='';aiSyncUI(true);
  if(AI.popOpen){aiFetchStatus();if(AI.scope==='people')aiLoadPeople()}
 };
 document.addEventListener('pointerdown',e=>{
