@@ -4280,9 +4280,9 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 .ai-prog>i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .25s}
 .ai-sub{font-size:11px;color:var(--sub);line-height:1.55;margin-top:4px}
 .ai-err{color:var(--danger)}
-.ai-scopes{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:0 2px}
-.ai-scope{width:40px;height:40px;padding:0;border:1px solid var(--border);background:transparent;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer;flex:0 0 auto}
-.ai-scope svg{width:18px;height:18px;display:block;flex:none}
+.ai-scopes{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;padding:0 2px}
+.ai-scope{width:var(--ai-scope-sz,40px);height:var(--ai-scope-sz,40px);padding:0;border:1px solid var(--border);background:transparent;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer;flex:0 0 auto}
+.ai-scope svg{width:var(--ai-scope-ico,18px);height:var(--ai-scope-ico,18px);display:block;flex:none}
 .ai-scope.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
 .ai-scope:hover{color:var(--accent);border-color:var(--accent)}
 .ai-scopes.pop-anim .ai-scope{animation:aiScopePop .52s cubic-bezier(.2,.8,.2,1) backwards}
@@ -5031,7 +5031,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
     <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
-    <div class="dv-row" title="顶部搜索栏长度（px）；最小 240px，保证 AI 面板五个图标完整显示；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="240" max="480" step="2" value="240"></div>
+    <div class="dv-row" title="顶部搜索栏长度（px）；最小 160px，窄栏时 AI 面板图标会自动缩小以完整显示；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="160" max="480" step="2" value="240"></div>
     <div class="dv-row" title="NSFW 是特殊隐藏标签：默认隐藏该标签和带此标签的图片，只有打开这里才会在图库显示"><span class="dv-k">显示 NSFW <b id="devShowNSFWVal">关</b></span><label class="switch"><input type="checkbox" id="devShowNSFW"><span class="slider"></span></label></div>
     <div class="dv-row" title="四个角统一；Windows 11 原生标题栏只支持 0 / 4 / 8px 三档圆角（系统 DWM 限制）"><span class="dv-k">窗口圆角 <b id="devWinRVal">8px</b></span><div class="segmented" id="devWinRSeg" style="flex:1"><button type="button" data-wr="0">直角</button><button type="button" data-wr="4">4px</button><button type="button" data-wr="8">8px</button></div></div>
 
@@ -6604,8 +6604,12 @@ function applySettings(){
   $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
  }
  /* 搜索栏长度：基础宽度喂 CSS 变量，AI 模式在此基础上自动加 44px 容纳 AI 按钮 */
- const sw=Math.max(240,Math.min(480,Math.round(settings.searchW==null?240:+settings.searchW||240)));
+ const sw=Math.max(160,Math.min(480,Math.round(settings.searchW==null?240:+settings.searchW||240)));
  document.documentElement.style.setProperty('--search-w',sw+'px');
+ /* AI 面板五个圆形图标按宽度自适应：窄到 160px 时缩到 29px，宽时回到 40px */
+ const scSz=Math.max(28,Math.min(40,Math.floor((sw-12)/5)));
+ document.documentElement.style.setProperty('--ai-scope-sz',scSz+'px');
+ document.documentElement.style.setProperty('--ai-scope-ico',Math.max(13,Math.round(scSz*0.45))+'px');
  if($('devSearchW')){
   $('devSearchW').value=sw;$('devSearchWVal').textContent=sw+'px';
  }
