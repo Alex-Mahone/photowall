@@ -2929,8 +2929,7 @@ def snapshot():
         return list(FILES), LIB
 
 
-_FILES_CACHE = {}          # scope -> (ts, items)
-_FILES_CACHE_TTL = 20.0    # 秒：删/导入/换库/重扫都会主动清，这个 TTL 只是兜底
+_FILES_CACHE = {}          # scope -> (ts, items)；常驻内存，图库/标签/元数据变化时主动失效
 _FILES_DISK = os.path.join(BASE_DIR, "files_cache.json")   # 上次退出前的文件列表
 _FILES_DISK_VER = 3        # 条目字段有增改时递增，旧磁盘缓存直接作废重建（v3 增加完整拍摄时刻 st）
 _FILES_DISK_TRIED = [False]    # 磁盘缓存只在第一次请求时读，不占启动时间
@@ -3109,26 +3108,26 @@ def _clipboard_json():
 
 
 def _files_json(scope):
-    """按 scope 组装文件列表（内存 20 秒缓存 + 磁盘冷启动缓存）。
+    """按 scope 组装文件列表（常驻内存缓存 + 磁盘冷启动缓存）。
 
-    整库 7000 多个文件要逐个 stat，冷启动第一次约 1.5 秒；页面首屏就卡在这里，
-    表现是先画"显示 0 / 0 张"的空墙、过一会儿才跳满。磁盘缓存第一次请求时才读
-    （不在模块导入时读，省掉启动路径上的 3MB JSON 解析）；文件真变了的地方
-    （删除、批量删除、导入、同步、换库、重扫）都调 _invalidate_files()。
+    整库三万多文件逐个 stat 一次要几十秒，页面首屏和刷新都等不起；磁盘缓存
+    第一次请求时才读（不在模块导入时读，省掉启动路径上的大 JSON 解析），
+    文件真变了的地方（删除、批量删除、导入、同步、换库、重扫、标签或元数据
+    变化）都调 _invalidate_files() 主动失效。缓存不按时间自然过期——否则
+    空闲 20 秒后再刷新会把同一份列表重新 stat 几十秒。
     """
-    now = time.time()
     hit = _FILES_CACHE.get(scope)
-    if hit and now - hit[0] < _FILES_CACHE_TTL:
+    if hit:
         return hit[1]
     if not _FILES_DISK_TRIED[0]:
         _FILES_DISK_TRIED[0] = True
         _load_files_disk()
         hit = _FILES_CACHE.get(scope)
-        if hit and time.time() - hit[0] < _FILES_CACHE_TTL:
+        if hit:
             return hit[1]
     with _FILES_BUILD_LOCK:
         hit = _FILES_CACHE.get(scope)      # 双检：等锁期间预热线程可能已经算好
-        if hit and time.time() - hit[0] < _FILES_CACHE_TTL:
+        if hit:
             return hit[1]
         items = _build_files_json(scope)
         _FILES_CACHE[scope] = (time.time(), items)
