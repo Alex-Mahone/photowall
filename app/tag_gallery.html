@@ -12723,7 +12723,7 @@ async function aiRunSearch(tok){
  if(!aiNeedsServer(q)){aiSetSearching(false);AI.result=null;AI.failedKey='';if(AI.enabled)aiSyncUI();render();return}
  aiSetSearching(true);
  let j=null;
- try{const r=await apiFetch('/api/ai/search?q='+encodeURIComponent(q)+'&scope='+encodeURIComponent(AI.scope)+'&limit=120');j=await r.json()}catch(e){j=null}
+ try{const r=await apiFetch('/api/ai/search?q='+encodeURIComponent(q)+'&scope='+encodeURIComponent(AI.scope));j=await r.json()}catch(e){j=null}
  if(tok!==undefined&&tok!==AI.reqTok)return;
  aiSetSearching(false);
  if(j&&j.ok){

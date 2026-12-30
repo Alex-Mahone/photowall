@@ -162,6 +162,12 @@ def _face_allowed(path):
     return not any(seg in _FACE_SKIP_DIRS for seg in parts)
 
 
+def _is_personal_capture(path):
+    """判断是否个人拍摄目录（照片/视频），排序时优先于网络素材。"""
+    p = str(path or "").replace("\\", "/")
+    return "/01_拍摄照片/" in p or "/02_拍摄视频/" in p
+
+
 class _ModelBundle:
     """一次加载三套本地模型；只有索引线程和搜索线程会用它。"""
 
@@ -1570,7 +1576,7 @@ class AISearchService:
         self._vec_cache = {"ver": self._idx_version, "paths": paths, "mat": mat, "ts": time.time()}
         return self._vec_cache
 
-    def search_semantic(self, query, top_k=160, min_cos=None, rel=None):
+    def search_semantic(self, query, top_k=None, min_cos=None, rel=None):
         if not self._enabled or self._models is None or not str(query or "").strip():
             return []
         cache = self._load_vec_cache()
@@ -1601,7 +1607,7 @@ class AISearchService:
         idx = np.nonzero(scores >= cutoff)[0]
         if idx.size == 0:
             return []
-        if idx.size > top_k:
+        if top_k is not None and idx.size > top_k:
             part = idx[(scores[idx]).argsort()[::-1][:top_k]]
         else:
             part = idx[(scores[idx]).argsort()[::-1]]
@@ -1886,12 +1892,13 @@ class AISearchService:
 
     def _face_matches(self, q, qn, scope, limit):
         out = {}
+        sql_limit = -1 if limit is None else int(limit)
         generic = self._person_generic(qn, scope, q)
         with self._conn() as c:
             if generic == "any":
                 rows = c.execute(
                     "SELECT path, COUNT(*) AS n, MAX(det_score) AS s FROM ai_faces "
-                    "GROUP BY path ORDER BY n DESC, s DESC LIMIT ?", (limit,)
+                    "GROUP BY path ORDER BY n DESC, s DESC LIMIT ?", (sql_limit,)
                 ).fetchall()
                 for p, n, s in rows:
                     out[p] = {"score": 0.80 + min(0.08, 0.01 * int(n or 1)), "badges": ["人物"]}
@@ -1899,7 +1906,7 @@ class AISearchService:
             if generic == "none":
                 rows = c.execute(
                     "SELECT path FROM ai_items WHERE face_ok=1 AND face_count=0 "
-                    "ORDER BY updated DESC LIMIT ?", (limit,)
+                    "ORDER BY updated DESC LIMIT ?", (sql_limit,)
                 ).fetchall()
                 for (p,) in rows:
                     out[p] = {"score": 0.78, "badges": ["人物"]}
@@ -1929,35 +1936,39 @@ class AISearchService:
                 rows = c.execute(
                     "SELECT DISTINCT f.path, MAX(f.det_score) FROM ai_faces f WHERE f.person_id IN (%s) "
                     "GROUP BY f.path ORDER BY MAX(f.det_score) DESC LIMIT ?" % qmarks,
-                    (*ids, limit),
+                    (*ids, sql_limit),
                 ).fetchall()
                 for p, _s in rows:
                     out[p] = {"score": best_score, "badges": ["人物"]}
         return out
 
-    def search(self, q, scope="all", limit=120):
+    def search(self, q, scope="all", limit=None):
         q = str(q or "").strip()
         scope = scope if scope in ("all", "files", "ocr", "visual", "people") else "all"
-        try:
-            limit = max(1, min(_QUERY_LIMIT_MAX, int(limit or 120)))
-        except Exception:
-            limit = 120
+        if limit is not None:
+            try:
+                limit = max(1, min(_QUERY_LIMIT_MAX, int(limit)))
+            except Exception:
+                limit = None
         qn = _norm_text(q)
         terms = [t for t in (_norm_text(x) for x in q.split()) if t]
         rows = self._media_rows()
         merged = {}
 
-        def add(path, score, badges):
+        def add(path, score, badges, sem_cos=None):
             if path not in rows:
                 return
             cur = merged.get(path)
             if cur is None:
-                merged[path] = {"score": float(score), "badges": list(badges)}
+                cur = {"score": float(score), "badges": list(badges)}
+                merged[path] = cur
             else:
                 cur["score"] = max(cur["score"], float(score))
                 for b in badges:
                     if b not in cur["badges"]:
                         cur["badges"].append(b)
+            if sem_cos is not None:
+                cur["sem_cos"] = max(float(cur.get("sem_cos") or 0), float(sem_cos))
 
         partial = False
         # 1) 文件/标签/信息
@@ -1970,29 +1981,56 @@ class AISearchService:
                 add(p, r["score"], r["badges"])
         # 3) 人物
         if scope in ("all", "people"):
-            lim = max(limit * 2, 240) if scope == "people" else limit
-            for p, r in self._face_matches(q, qn, scope, lim).items():
+            for p, r in self._face_matches(q, qn, scope, limit).items():
                 add(p, r["score"], r["badges"])
-        # 4) 开放语义
+        # 4) 开放语义：与精确命中共存时不收紧阈值，避免有 OCR/文件名命中时把真正的
+        # 实拍画面匹配全部挤掉；结果无上限，语义候选也不再按 top_k 截断。
         if scope in ("all", "visual") and qn:
-            precise = bool(merged)
             sem = self.search_semantic(
-                q, top_k=max(limit * 2, 240),
-                min_cos=(0.092 if (scope == "all" and precise) else _SEMANTIC_MIN_COS),
-                rel=(0.86 if (scope == "all" and precise) else _SEMANTIC_REL),
+                q, top_k=None,
+                min_cos=_SEMANTIC_MIN_COS,
+                rel=_SEMANTIC_REL,
             )
             if not sem and not (self._models is not None and self._counts()["clip_done"] > 0):
                 partial = True
             for p, cos in sem:
                 norm = 0.62 + min(0.17, max(0.0, (cos - _SEMANTIC_MIN_COS) * 1.35))
-                add(p, norm, ["画面语义"])
+                add(p, norm, ["画面语义"], sem_cos=cos)
         # 多路命中给一点融合加分，但不超过精确匹配
         for v in merged.values():
             extra = min(0.04, 0.015 * max(0, len(v["badges"]) - 1))
             v["score"] = min(0.999, v["score"] + extra)
             order = {b: i for i, b in enumerate(_BADGE_ORDER)}
             v["badges"].sort(key=lambda b: order.get(b, 99))
-        ordered = sorted(merged.items(), key=lambda kv: (-kv[1]["score"], kv[0]))[:limit]
+        if scope == "all":
+            # 精确/OCR 命中按原分排序；语义命中里优先个人拍摄照片，再按余弦排序。
+            # 每 2 条精确命中穿插 1 条画面语义，避免实拍匹配被上百条文件名/OCR 挤到末尾。
+            exact, visual = [], []
+            for p, v in merged.items():
+                if "画面语义" in v["badges"] and len(v["badges"]) == 1:
+                    visual.append((p, v))
+                else:
+                    exact.append((p, v))
+            exact.sort(key=lambda kv: (-kv[1]["score"], kv[0]))
+            visual.sort(key=lambda kv: (
+                0 if _is_personal_capture(kv[0]) else 1,
+                -kv[1].get("sem_cos", kv[1]["score"]),
+                kv[0],
+            ))
+            ordered = []
+            i = j = 0
+            while i < len(exact) or j < len(visual):
+                for _ in range(2):
+                    if i < len(exact):
+                        ordered.append(exact[i])
+                        i += 1
+                if j < len(visual):
+                    ordered.append(visual[j])
+                    j += 1
+        else:
+            ordered = sorted(merged.items(), key=lambda kv: (-kv[1]["score"], kv[0]))
+        if limit is not None:
+            ordered = ordered[:limit]
         results = []
         for p, v in ordered:
             x = rows.get(p) or {}

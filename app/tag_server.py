@@ -11906,7 +11906,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 qq = q.get("q", [""])[0]
                 qs = q.get("scope", ["all"])[0]
-                ql = int(q.get("limit", ["120"])[0] or 120)
+                lim_raw = q.get("limit", [""])[0]
+                ql = None
+                if lim_raw not in ("", None):
+                    try:
+                        ql = int(lim_raw)
+                    except Exception:
+                        ql = None
                 self.send_json(get_ai().search(qq, qs, ql))
             except Exception as e:
                 app_log_exc("AI 搜索失败")
