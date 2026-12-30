@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import pickle
 import re
 import sqlite3
 import threading
@@ -493,10 +494,19 @@ class AISearchService:
         self._paused = False
         self._models = None
         self._vec_cache = {"ver": -1, "paths": [], "mat": None, "ts": 0.0}
-        self._media_rows_lock = threading.Lock()
+        self._media_rows_lock = threading.RLock()
         self._media_rows_cache = None
         self._media_rows_ts = 0.0
         self._media_rows_ttl = 600.0
+        self._media_disk_path = os.path.join(self.data_dir, "ai_media_cache.pkl")
+        self._media_disk_tried = False
+        self._media_refreshing = False
+        self._media_gen = 0
+        self._file_index = None
+        self._ocr_cache = None
+        self._text_vec_cache = {}
+        self._counts_cache = {"ver": -1, "ts": 0.0, "val": None}
+        self._counts_lock = threading.Lock()
         self._idx_version = 0
         self._media_fp = None
         self._status = {
@@ -669,6 +679,12 @@ class AISearchService:
             self._status.update(kw)
 
     def _counts(self):
+        ver = self._idx_version
+        now = time.time()
+        with self._counts_lock:
+            cc = self._counts_cache
+            if cc.get("val") is not None and cc.get("ver") == ver and now - cc.get("ts", 0.0) < 1.0:
+                return dict(cc["val"])
         try:
             with self._conn() as c:
                 r = c.execute(
@@ -684,13 +700,16 @@ class AISearchService:
                     (_FACE_PIPELINE_VER,),
                 ).fetchone()[0]
             total, done, errs, ocr, clip, face, faces = [int(x or 0) for x in r]
-            return {
+            val = {
                 "total": total, "indexed": done, "errors": errs,
                 "pending": max(0, total - done - errs),
                 "ocr_done": ocr, "clip_done": clip, "face_done": face,
                 "faces": faces, "people": int(people or 0),
                 "face_pending": int(face_pending or 0),
             }
+            with self._counts_lock:
+                self._counts_cache = {"ver": ver, "ts": now, "val": dict(val)}
+            return val
         except Exception:
             return {"total": 0, "indexed": 0, "errors": 0, "pending": 0,
                     "ocr_done": 0, "clip_done": 0, "face_done": 0, "faces": 0, "people": 0,
@@ -1558,10 +1577,16 @@ class AISearchService:
         if cache.get("mat") is None or not cache["paths"]:
             return []
         try:
+            qkey = str(query).strip()
             with self._model_lock:
                 if self._models is None:
                     return []
-                qv = self._models.embed_text(query)
+                qv = self._text_vec_cache.get(qkey)
+                if qv is None:
+                    qv = self._models.embed_text(query)
+                    if len(self._text_vec_cache) >= 64:
+                        self._text_vec_cache.clear()
+                    self._text_vec_cache[qkey] = qv
         except Exception as e:
             self._log("语义查询失败：%s" % e)
             return []
@@ -1623,31 +1648,145 @@ class AISearchService:
     # ---------- 混合搜索 ----------
     def invalidate_media_cache(self):
         with self._media_rows_lock:
-            self._media_rows_cache = None
+            self._media_gen += 1
+            # 保留上一份索引作为兜底立即响应搜索，同时标记过期触发后台重建
             self._media_rows_ts = 0.0
 
+    @staticmethod
+    def _make_file_index(rows):
+        """把文件名/标签/备注/信息字段预先转小写拼好，搜索时只做子串判断。"""
+        idx = []
+        for p, x in rows.items():
+            tags = x.get("tags") or []
+            tags_low = [str(t).strip().lower() for t in tags]
+            info_low = " ".join(
+                str(x.get(k) or "") for k in ("cam", "lens", "place", "near", "ext")
+            ).lower()
+            idx.append((
+                p,
+                str(x.get("name") or "").lower(),
+                str(x.get("rel") or "").lower(),
+                tags_low,
+                " ".join(tags_low),
+                str(x.get("note") or "").lower(),
+                info_low,
+            ))
+        return idx
+
+    def _load_media_disk(self):
+        try:
+            with open(self._media_disk_path, "rb") as f:
+                d = pickle.load(f)
+            if not isinstance(d, dict) or d.get("ver") != 1:
+                return None
+            idx = d.get("index")
+            if not isinstance(idx, list) or not idx:
+                return None
+            try:
+                files = self._files_fn() or []
+                present = {p for p in files
+                           if os.path.splitext(p)[1].lower() in _AI_IMAGE_EXTS}
+                idx = [e for e in idx
+                       if isinstance(e, (tuple, list)) and len(e) == 7 and e[0] in present]
+            except Exception:
+                pass
+            return idx if idx else None
+        except Exception:
+            return None
+
+    def _save_media_disk(self, idx):
+        try:
+            tmp = self._media_disk_path + ".tmp"
+            with open(tmp, "wb") as f:
+                pickle.dump({"ver": 1, "index": idx}, f, protocol=4)
+            os.replace(tmp, self._media_disk_path)
+        except Exception:
+            pass
+
+    def _schedule_media_refresh_locked(self):
+        if self._media_refreshing:
+            return
+        self._media_refreshing = True
+        threading.Thread(
+            target=self._media_refresh_worker, name="photowall-ai-media-build", daemon=True
+        ).start()
+
+    def _media_refresh_worker(self):
+        try:
+            while True:
+                gen = self._media_gen
+                try:
+                    items = self._media_fn() or []
+                except Exception as e:
+                    with self._media_rows_lock:
+                        self._media_refreshing = False
+                    self._log("搜索媒体索引构建失败：%s" % e)
+                    return
+                out = {}
+                for x in items:
+                    if x.get("video"):
+                        continue
+                    p = x.get("path") or ""
+                    if os.path.splitext(p)[1].lower() in _AI_IMAGE_EXTS:
+                        out[p] = x
+                idx = self._make_file_index(out)
+                with self._media_rows_lock:
+                    if gen != self._media_gen:
+                        continue
+                    self._media_rows_cache = out
+                    self._file_index = idx
+                    self._media_rows_ts = time.time()
+                    self._media_refreshing = False
+                self._save_media_disk(idx)
+                return
+        except Exception as e:
+            with self._media_rows_lock:
+                self._media_refreshing = False
+            self._log("搜索媒体索引构建异常：%s" % e)
+
     def _media_rows(self):
-        # /api/files?scope=all 在索引占 CPU 时可能耗时几十秒；搜索不能每次重新组装整库元数据。
-        # 这里长期缓存一层，图库/标签变化由 tag_server._invalidate_files() 主动清掉。
+        """/api/files?scope=all 全量组装可能耗时几秒到几十秒，搜索不能等它：
+        优先用内存缓存；其次读上次落盘的索引；都没有就先用文件列表搭一个只含路径的
+        兜底索引立即返回，标签/备注/相机等完整元数据都在后台线程补齐。"""
         now = time.time()
         with self._media_rows_lock:
             cached = self._media_rows_cache
-            if cached is not None and now - self._media_rows_ts < self._media_rows_ttl:
+            if cached is not None:
+                if now - self._media_rows_ts < self._media_rows_ttl:
+                    return cached
+                self._schedule_media_refresh_locked()
                 return cached
+            if not self._media_disk_tried:
+                self._media_disk_tried = True
+                idx = self._load_media_disk()
+                if idx:
+                    rows = {e[0]: {"id": ""} for e in idx}
+                    self._media_rows_cache = rows
+                    self._file_index = idx
+                    self._media_rows_ts = 0.0
+                    self._schedule_media_refresh_locked()
+                    return rows
+            # 首次运行且无磁盘缓存：先用路径搭最小索引，完整元数据后台补
             try:
-                items = self._media_fn() or []
+                files = self._files_fn() or []
             except Exception:
-                items = []
-            out = {}
-            for x in items:
-                if x.get("video"):
+                files = []
+            idx = []
+            for p in files:
+                if os.path.splitext(p)[1].lower() not in _AI_IMAGE_EXTS:
                     continue
-                p = x.get("path") or ""
-                if os.path.splitext(p)[1].lower() in _AI_IMAGE_EXTS:
-                    out[p] = x
-            self._media_rows_cache = out
-            self._media_rows_ts = time.time()
-            return out
+                idx.append((
+                    p,
+                    os.path.basename(p).lower(),
+                    str(p).replace("\\", "/").lower(),
+                    [], "", "", "",
+                ))
+            rows = {e[0]: {"id": ""} for e in idx}
+            self._media_rows_cache = rows
+            self._file_index = idx
+            self._media_rows_ts = 0.0
+            self._schedule_media_refresh_locked()
+            return rows
 
     @staticmethod
     def _field_match(text, terms):
@@ -1659,45 +1798,78 @@ class AISearchService:
         out = {}
         if not qn:
             return out
-        for p, x in rows.items():
+        idx = self._file_index
+        if idx is None:
+            idx = self._make_file_index(rows)
+            self._file_index = idx
+        ql = q.lower()
+        n_terms = len(terms)
+
+        def has(s):
+            if not s:
+                return False
+            if n_terms == 1:
+                return terms[0] in s
+            return all(t in s for t in terms)
+
+        for p, name, rel, tags_low, tag_text, note, info_text in idx:
             badges = []
             score = 0.0
-            name = str(x.get("name") or "")
-            rel = str(x.get("rel") or "")
-            if self._field_match(name, terms):
-                score = max(score, 0.99 if name.lower() == q.lower() else 0.93)
+            if name and (terms[0] in name if n_terms == 1 else all(t in name for t in terms)):
+                score = max(score, 0.99 if name == ql else 0.93)
                 badges.append("文件名")
-            elif self._field_match(rel, terms):
+            elif rel and (terms[0] in rel if n_terms == 1 else all(t in rel for t in terms)):
                 score = max(score, 0.82)
                 badges.append("文件名")
-            tags = x.get("tags") or []
-            tag_text = " ".join(str(t) for t in tags)
-            tag_hit = self._field_match(tag_text, terms)
-            exact_tag = any(str(t).strip().lower() == q.lower() for t in tags)
+            tag_hit = has(tag_text)
+            exact_tag = (ql in tags_low) if tags_low else False
             if tag_hit:
                 score = max(score, 0.96 if exact_tag else 0.90)
                 badges.append("标签")
-            if self._field_match(x.get("note") or "", terms):
+            if note and has(note):
                 score = max(score, 0.84)
                 if "标签" not in badges:
                     badges.append("标签")
-            info_text = " ".join(str(x.get(k) or "") for k in ("cam", "lens", "place", "near", "ext"))
-            if self._field_match(info_text, terms):
+            if info_text and has(info_text):
                 score = max(score, 0.83)
                 badges.append("信息")
             if badges:
                 out[p] = {"score": score, "badges": badges}
         return out
 
-    def _ocr_matches(self, q, qn, terms):
-        out = {}
-        if not qn:
-            return out
+    def _ocr_docs(self):
+        """按索引版本缓存 OCR 文本的规范化文本；无新索引时不重复查库/去掉空白。"""
+        ver = self._idx_version
+        cache = self._ocr_cache
+        if cache is not None and cache.get("ver") == ver:
+            return cache["docs"]
         with self._conn() as c:
             rows = c.execute(
                 "SELECT path, ocr_text FROM ai_items WHERE ocr_ok=1 AND ocr_text<>''"
             ).fetchall()
+        docs = []
         for p, text in rows:
+            tn = _norm_text(text)
+            if tn:
+                docs.append((p, tn, text))
+        self._ocr_cache = {"ver": ver, "docs": docs}
+        return docs
+
+    def _ocr_matches(self, q, qn, terms):
+        out = {}
+        if not qn:
+            return out
+        multi = len(terms) > 1
+        for p, tn, text in self._ocr_docs():
+            hit = qn in tn
+            if not hit and multi:
+                hit = all(t in tn for t in terms)
+            if not hit:
+                continue
+            # 12 字及以上正文质量分恒为 1.0，最终分值固定 0.90，跳过重复正则/分词
+            if len(tn) >= 12:
+                out[p] = {"score": 0.90, "badges": ["图中文字"]}
+                continue
             sc = _ocr_search_score(text, qn, terms)
             if sc is not None:
                 out[p] = {"score": sc, "badges": ["图中文字"]}
