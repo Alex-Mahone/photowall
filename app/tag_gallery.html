@@ -1417,14 +1417,29 @@ html.more-motion .ltab-stage.anim .ltab-track{transition:transform .28s cubic-be
 .panel-head h2{font-size:17px;font-weight:650}
 .panel-x{width:30px;height:30px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--card);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;transition:color .12s,background .12s,border-color .12s}
 .panel-x:hover{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
-.set-item{border:1px solid var(--border);border-radius:11px;padding:13px}
-.set-item .title{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.set-item{border:1px solid var(--border);border-radius:12px;padding:12px 13px}
+.set-item .title{display:block;font-size:12.5px;font-weight:600;margin-bottom:9px;letter-spacing:.1px}
 /* 单行设置项：标题在左、控件在右，省一截纵向高度 */
-.set-item.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.set-item.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px}
 .set-item.set-row .title{margin-bottom:0}
 .set-item.set-row .set-line{flex:0 0 auto}
 .set-item .desc{font-size:11px;color:var(--sub);margin-top:7px;line-height:1.65}
 .set-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* 设置卡片内多行列表 / 两组并排按钮 / 标题+副文案单行布局 */
+.set-rows{display:flex;flex-direction:column;gap:9px}
+.set-opt{font-size:12px;color:var(--sub);line-height:1.45}
+.set-sub{font-size:11.5px;color:var(--sub);line-height:1.45;min-width:0}
+.set-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.set-main .title{margin-bottom:0}
+.set-head-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.set-head-row+.syncbox.show{margin-top:9px}
+.set-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.set-btns.cols3{grid-template-columns:repeat(3,1fr);gap:6px}
+.set-btns button{width:100%;min-width:0;padding:6px 8px}
+.set-btns.cols3 button{padding:6px 4px;font-size:12px}
+.set-btns .wide{grid-column:1/-1}
+.set-inline-btns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.set-inline-btns button{padding:5px 9px;font-size:12px}
 /* 设置面板里的按钮一律不折行：面板窄，按钮文字被挤成两行很丑；
    一行放不下就让调用处自己换行（见「启动时默认展示」那行） */
 #panel button,.panel-foot button{white-space:nowrap;flex:0 0 auto}
@@ -4849,12 +4864,12 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   <div class="panel-head"><h2>设置</h2><button id="btnCloseSettings" class="panel-x" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="set-item">
     <span class="title">同步与标签数据</span>
-    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start">
+    <div class="set-btns">
       <button id="btnSync">同步 Billfish</button>
       <button id="btnLrSync">同步 Lightroom</button>
       <button id="btnExport">导出标签</button>
       <button id="btnImport">导入标签</button>
-      <button id="btnClearAllTags" class="danger" title="清除全部图片上的标签（评分和备注保留，清空前自动拍快照）">清除所有标签</button>
+      <button id="btnClearAllTags" class="danger wide" title="清除全部图片上的标签（评分和备注保留，清空前自动拍快照）">清除所有标签</button>
     </div>
     <div class="syncbox" id="syncbox"></div>
     <div class="syncbox" id="lrbbox"></div>
@@ -4862,9 +4877,11 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
   </div>
   <div class="set-item">
     <span class="title">浏览辅助</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
-    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
-    <div class="set-line" style="margin-top:8px"><span style="font-size:12px;color:var(--sub)">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
+    <div class="set-rows">
+      <div class="set-line"><span class="set-opt">右侧时间轴（点年份跳到那一年）</span><label class="switch"><input type="checkbox" id="setTlRail"><span class="slider"></span></label></div>
+      <div class="set-line"><span class="set-opt">RAW 与同名 JPEG 合成一格</span><label class="switch"><input type="checkbox" id="setRawPair"><span class="slider"></span></label></div>
+      <div class="set-line"><span class="set-opt">缩略图右下角显示文件类型角标</span><label class="switch"><input type="checkbox" id="setTypeBadge"><span class="slider"></span></label></div>
+    </div>
   </div>
   <div class="set-item" id="setAiItem">
     <span class="title">AI 搜索索引</span>
@@ -4874,27 +4891,25 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="ai-set-actions" id="aiSetActions"></div>
   </div>
   <div class="set-item">
-    <span class="title">库快照</span>
-    <div class="set-line"><span id="snapStat" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnSnapNow">立即快照</button></div>
-    <div class="syncbox" id="snapList" style="margin-top:8px"></div>
+    <div class="set-head-row">
+      <div class="set-main"><span class="title">库快照</span><span class="set-sub" id="snapStat">读取中…</span></div>
+      <button id="btnSnapNow">立即快照</button>
+    </div>
+    <div class="syncbox" id="snapList"></div>
   </div>
   <div class="set-item">
-    <span class="title">删除前二次确认</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">弹出确认对话框</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
-  </div>
-  <div class="set-item">
-    <span class="title">更多动效</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">选中预警条纹 + 删除 / 清空回收站动画</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
-  </div>
-  <div class="set-item">
-    <span class="title">显示隐藏图片</span>
-    <div class="set-line"><span style="font-size:12px;color:var(--sub)">临时查看已隐藏的图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
+    <span class="title">整理与显示</span>
+    <div class="set-rows">
+      <div class="set-line" title="删除前弹出确认对话框"><span class="set-opt">删除前二次确认</span><label class="switch"><input type="checkbox" id="setConfirmDelete"><span class="slider"></span></label></div>
+      <div class="set-line" title="选中预警条纹 + 删除 / 清空回收站动画"><span class="set-opt">更多动效</span><label class="switch"><input type="checkbox" id="setMoreMotion"><span class="slider"></span></label></div>
+      <div class="set-line" title="临时查看已隐藏的图片"><span class="set-opt">显示隐藏图片</span><label class="switch"><input type="checkbox" id="setShowHidden"><span class="slider"></span></label></div>
+    </div>
   </div>
   <div class="set-item">
     <span class="title">启动时默认展示</span>
-    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start;gap:8px">
-      <span style="font-size:12px;color:var(--sub);flex:1 0 100%">当前 <b id="setStartFolderVal">全部文件夹</b></span>
-      <button id="btnStartFolderNow">设为当前文件夹</button><button id="btnStartFolderClear">全部</button>
+    <div class="set-head-row">
+      <span class="set-sub">当前 <b id="setStartFolderVal">全部文件夹</b></span>
+      <div class="set-inline-btns"><button id="btnStartFolderNow">设为当前</button><button id="btnStartFolderClear">恢复全部</button></div>
     </div>
   </div>
   <div class="set-item">
@@ -4903,19 +4918,21 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
     <div class="set-line" style="margin-top:8px"><input type="text" id="setLibPath" placeholder="D:\照片\整理库"><button id="btnLibAdd">添加并切换</button></div>
     <div class="desc" id="libDesc">读取中…</div>
   </div>
-  <div class="set-item">
-    <span class="title">重复文件</span>
-    <div class="set-line"><span id="dupSetText" style="font-size:12px;color:var(--sub);white-space:nowrap">改名另存的同一份</span><button id="setDupBtn">开始查找</button></div>
+  <div class="set-item set-row">
+    <div class="set-main"><span class="title">重复文件</span><span class="set-sub" id="dupSetText">改名另存的同一份</span></div>
+    <button id="setDupBtn">开始查找</button>
   </div>
   <div class="set-item">
     <span class="title">缩略图缓存</span>
-    <div class="set-line"><span id="thumbStatText" style="font-size:12px;color:var(--sub)">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
-    <div class="set-line" style="margin-top:8px"><span id="orphStatText" style="font-size:12px;color:var(--sub)">正在统计孤儿缓存…</span><button id="btnCleanOrphans">清除孤儿缓存</button></div>
+    <div class="set-rows">
+      <div class="set-line"><span class="set-sub" id="thumbStatText">读取中…</span><button id="btnRebuildThumbs">重建缩略图</button></div>
+      <div class="set-line"><span class="set-sub" id="orphStatText">正在统计孤儿缓存…</span><button id="btnCleanOrphans">清除孤儿缓存</button></div>
+    </div>
   </div>
   <div class="set-item">
     <span class="title">图库体检 · 文件身份</span>
-    <div class="set-line"><span id="identStatText" style="font-size:12px;color:var(--sub)">读取中…</span></div>
-    <div class="set-line" style="flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:8px">
+    <div class="set-line"><span class="set-sub" id="identStatText">读取中…</span></div>
+    <div class="set-btns cols3" style="margin-top:9px">
       <button id="btnIdentBuild">建立文件身份</button>
       <button id="btnIdentReconcile">对账找回</button>
       <button id="btnIdentForget">丢弃失联记录</button>
