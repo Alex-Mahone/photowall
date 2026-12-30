@@ -2462,7 +2462,7 @@ class AISearchService:
             except Exception as e:
                 return (p, [], 0, str(e)[:120])
 
-        workers = min(6, max(1, len(paths)))
+        workers = min(16, max(1, len(paths)))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-region") as ex:
             prepared = list(ex.map(work, paths))
 
@@ -2473,7 +2473,7 @@ class AISearchService:
             for det_idx, cid, cname, score, crop in crops:
                 flat.append(crop)
                 meta.append((pi, det_idx, cid, cname, score))
-        vecs = _embed_images_batched(models, flat, batch=8, workers=4)
+        vecs = _embed_images_batched(models, flat, batch=8, workers=8)
         per_item = {}
         for (pi, det_idx, cid, cname, score), rv in zip(meta, vecs):
             if rv is not None:
