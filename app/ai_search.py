@@ -63,10 +63,125 @@ _MODEL_MANIFEST = [
         ],
         "size": 174383860,
     },
+    {
+        "rel": "detect/yolo11n.onnx",
+        "urls": [
+            _HF_MIRROR + "/webnn/yolo11n/resolve/main/onnx/yolo11n.onnx",
+            _HF_OFFICIAL + "/webnn/yolo11n/resolve/main/onnx/yolo11n.onnx",
+        ],
+        "size": 10720228,
+    },
 ]
 
 _AI_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".heic", ".heif", ".tif", ".tiff"}
 _BADGE_ORDER = ("文件名", "标签", "信息", "图中文字", "人物", "画面语义")
+# COCO 80 类（YOLO11n 输出顺序）
+_COCO_NAMES = (
+    "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
+    "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat",
+    "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack",
+    "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball",
+    "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket",
+    "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+    "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake",
+    "chair", "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop",
+    "mouse", "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink",
+    "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush",
+)
+_COCO_ID = {name: i for i, name in enumerate(_COCO_NAMES)}
+# 中文/英文检索词 -> COCO 类别。按长度降序匹配并遮蔽已匹配片段，避免「熊猫」同时命中「猫」。
+_DETECT_ALIASES = {
+    "person": ("人", "人物", "人像", "人脸", "有人", "人物照", "男人", "女人", "男生", "女生",
+               "孩子", "小孩", "婴儿", "人群", "合影", "自拍", "我", "他", "她",
+               "people", "person", "man", "woman", "boy", "girl", "kid", "child", "selfie"),
+    "bicycle": ("自行车", "单车", "山地车", "公路车", "bike", "bicycle"),
+    "car": ("汽车", "轿车", "小汽车", "车辆", "私家车", "车", "suv", "car", "vehicle"),
+    "motorcycle": ("摩托车", "机车", "电瓶车", "电动车", "motorbike", "motorcycle"),
+    "airplane": ("飞机", "客机", "航班", "机场", "airplane", "plane", "aircraft", "flight"),
+    "bus": ("公交车", "巴士", "大巴", "公交", "bus"),
+    "train": ("火车", "列车", "高铁", "动车", "地铁", "train", "subway", "metro"),
+    "truck": ("卡车", "货车", "皮卡", "truck", "pickup"),
+    "boat": ("船", "小船", "轮船", "游艇", "帆船", "boat", "ship", "yacht"),
+    "traffic light": ("红绿灯", "信号灯", "traffic light"),
+    "fire hydrant": ("消防栓", "fire hydrant"),
+    "stop sign": ("停车标志", "停止标志", "stop sign"),
+    "parking meter": ("停车计时器", "停车收费表", "parking meter"),
+    "bench": ("长椅", "长凳", "公园长椅", "bench"),
+    "bird": ("鸟", "小鸟", "鸟类", "麻雀", "鸽子", "bird", "birds"),
+    "cat": ("猫", "猫咪", "小猫", "喵", "喵星人", "橘猫", "白猫", "黑猫", "猫猫", "英短",
+            "美短", "布偶", "狸花", "幼猫", "小奶猫", "cat", "cats", "kitten", "kitty"),
+    "dog": ("狗", "狗狗", "小狗", "汪", "汪星人", "宠物狗", "柴犬", "金毛", "柯基", "哈士奇",
+            "泰迪", "边牧", "拉布拉多", "幼犬", "dog", "dogs", "puppy", "puppies"),
+    "horse": ("马", "马匹", "horse", "pony"),
+    "sheep": ("羊", "绵羊", "山羊", "sheep", "goat"),
+    "cow": ("牛", "奶牛", "黄牛", "cow", "cattle"),
+    "elephant": ("大象", "象", "elephant"),
+    "bear": ("熊", "熊猫", "大熊猫", "北极熊", "bear", "panda"),
+    "zebra": ("斑马", "zebra"),
+    "giraffe": ("长颈鹿", "giraffe"),
+    "backpack": ("背包", "书包", "双肩包", "backpack"),
+    "umbrella": ("雨伞", "遮阳伞", "伞", "umbrella"),
+    "handbag": ("手提包", "女包", "包包", "手包", "handbag", "purse"),
+    "tie": ("领带", "tie"),
+    "suitcase": ("行李箱", "拉杆箱", "箱子", "suitcase", "luggage"),
+    "frisbee": ("飞盘", "frisbee"),
+    "skis": ("滑雪板", "双板", "skis"),
+    "snowboard": ("滑雪单板", "单板", "snowboard"),
+    "sports ball": ("体育球", "足球", "篮球", "排球", "网球", "乒乓球", "球", "soccer ball",
+                    "basketball", "football", "volleyball", "tennis ball", "ball"),
+    "kite": ("风筝", "kite"),
+    "baseball bat": ("棒球棒", "球棒", "baseball bat"),
+    "baseball glove": ("棒球手套", "棒球手套", "baseball glove"),
+    "skateboard": ("滑板", "skateboard"),
+    "surfboard": ("冲浪板", "surfboard"),
+    "tennis racket": ("网球拍", "网球拍", "tennis racket"),
+    "bottle": ("矿泉水瓶", "水瓶", "酒瓶", "瓶子", "bottle"),
+    "wine glass": ("红酒杯", "高脚杯", "酒杯", "wine glass"),
+    "cup": ("咖啡杯", "茶杯", "马克杯", "杯子", "cup", "mug"),
+    "fork": ("叉子", "fork"),
+    "knife": ("餐刀", "小刀", "刀", "knife"),
+    "spoon": ("汤匙", "勺子", "spoon"),
+    "bowl": ("碗", "bowl"),
+    "banana": ("香蕉", "banana"),
+    "apple": ("苹果", "apple"),
+    "sandwich": ("三明治", "sandwich"),
+    "orange": ("橙子", "橘子", "柑橘", "orange", "tangerine"),
+    "broccoli": ("西兰花", "花椰菜", "broccoli"),
+    "carrot": ("胡萝卜", "carrot"),
+    "hot dog": ("热狗", "hot dog"),
+    "pizza": ("披萨", "比萨", "pizza"),
+    "donut": ("甜甜圈", "多拿滋", "donut", "doughnut"),
+    "cake": ("生日蛋糕", "蛋糕", "cake"),
+    "chair": ("椅子", "凳子", "座椅", "chair", "stool"),
+    "couch": ("沙发", "沙发床", "couch", "sofa"),
+    "potted plant": ("盆栽", "绿植", "植物", "花草", "potted plant", "houseplant"),
+    "bed": ("床", "床铺", "bed"),
+    "dining table": ("餐桌", "饭桌", "桌子", "dining table", "table"),
+    "toilet": ("马桶", "厕所", "卫生间", "toilet"),
+    "tv": ("电视", "电视机", "显示屏", "屏幕", "tv", "monitor", "television"),
+    "laptop": ("笔记本电脑", "笔记本", "电脑", "笔电", "laptop", "computer"),
+    "mouse": ("鼠标", "mouse"),
+    "remote": ("遥控器", "remote", "remote control"),
+    "keyboard": ("键盘", "keyboard"),
+    "cell phone": ("智能手机", "手机", "电话", "cell phone", "smartphone", "phone"),
+    "microwave": ("微波炉", "microwave"),
+    "oven": ("烤箱", "oven"),
+    "toaster": ("烤面包机", "烤面包机", "toaster"),
+    "sink": ("洗手池", "洗碗池", "水槽", "sink"),
+    "refrigerator": ("冰箱", "refrigerator", "fridge"),
+    "book": ("书本", "书籍", "图书", "书", "book", "books"),
+    "clock": ("时钟", "钟表", "挂钟", "闹钟", "钟", "clock"),
+    "vase": ("花瓶", "vase"),
+    "scissors": ("剪刀", "scissors"),
+    "teddy bear": ("泰迪熊", "毛绒玩具", "玩具熊", "teddy bear", "plush"),
+    "hair drier": ("电吹风", "吹风机", "hair drier", "hair dryer"),
+    "toothbrush": ("牙刷", "toothbrush"),
+}
+_DETECT_ALIAS_LIST = sorted(
+    [(alias.strip().lower(), _COCO_ID[name])
+     for name, aliases in _DETECT_ALIASES.items() for alias in aliases if alias.strip()],
+    key=lambda x: -len(x[0]),
+)
 _SIGLIP_SIZE = 224
 _SIGLIP_MAX_LEN = 64
 _FACE_MIN_SCORE = 0.65
@@ -77,6 +192,13 @@ _FACE_LINK_SIM = 0.52
 _FACE_PIPELINE_VER = 2
 _FACE_SCOPE_VER = 2
 _FACE_SKIP_DIRS = ("03_网络素材",)
+_DETECT_MIN_SCORE = 0.16
+_DETECT_NMS = 0.45
+_DETECT_MAX_OBJECTS = 32
+_DETECT_PIPELINE_VER = 1
+_REGION_PIPELINE_VER = 1
+_REGION_MIN_SCORE = 0.35
+_REGION_MAX_PER_ITEM = 2
 _SEMANTIC_MIN_COS = 0.072
 _SEMANTIC_REL = 0.78
 _QUERY_LIMIT_MAX = 200
@@ -168,6 +290,37 @@ def _is_personal_capture(path):
     return "/01_拍摄照片/" in p or "/02_拍摄视频/" in p
 
 
+def _detect_classes_for_query(query):
+    """把中文/英文查询词映射到 COCO 类别；长词优先并遮蔽，避免「熊猫」命中「猫」。"""
+    raw = str(query or "").strip().lower()
+    if not raw:
+        return set()
+    compact = re.sub(r"[\s，,。.!！?？、~～]+", "", raw)
+    if not compact:
+        return set()
+    matched = set()
+    cjk_work = compact
+    ascii_work = raw
+    for alias, cid in _DETECT_ALIAS_LIST:
+        if not alias:
+            continue
+        if _OCR_CJK_RE.search(alias):
+            if alias in cjk_work:
+                matched.add(cid)
+                cjk_work = cjk_work.replace(alias, "□" * len(alias))
+        else:
+            if " " in alias:
+                if alias in ascii_work:
+                    matched.add(cid)
+                    ascii_work = ascii_work.replace(alias, " " * len(alias))
+            else:
+                pat = r"(?<![a-z])" + re.escape(alias) + r"(?:s|es)?(?![a-z])"
+                if re.search(pat, ascii_work):
+                    matched.add(cid)
+                    ascii_work = re.sub(pat, " ", ascii_work)
+    return matched
+
+
 class _ModelBundle:
     """一次加载三套本地模型；只有索引线程和搜索线程会用它。"""
 
@@ -183,6 +336,7 @@ class _ModelBundle:
         self.vision_sess = None
         self.face_det = None
         self.face_rec = None
+        self.detect_sess = None
         self._text_lock = threading.Lock()
         self._load()
 
@@ -219,10 +373,13 @@ class _ModelBundle:
         self.text_sess = self._session(os.path.join(sig, "text_model.onnx"), 2)
         self.face_det = self._session(os.path.join(face, "detection.onnx"), 2)
         self.face_rec = self._session(os.path.join(face, "recognition.onnx"), 2)
+        self.detect_sess = self._session(os.path.join(self.dir, "detect", "yolo11n.onnx"), 2)
         self.v_in = self.vision_sess.get_inputs()[0].name
         self.v_out = self._pick_output(self.vision_sess, ("pooler_output", "image_embeds"))
         self.t_in = self.text_sess.get_inputs()[0].name
         self.t_out = self._pick_output(self.text_sess, ("pooler_output", "text_embeds"))
+        self.d_in = self.detect_sess.get_inputs()[0].name
+        self.d_out = self.detect_sess.get_outputs()[0].name
         # RapidOCR 3.x 自带 PP-OCRv6 small ONNX 模型和字典，不需要再下 OCR 文件。
         try:
             params = {
@@ -278,6 +435,81 @@ class _ModelBundle:
         if n > 1e-8:
             v = v / n
         return v
+
+    # ---------- 目标检测（YOLO11n COCO 80 类） ----------
+    def detect_objects(self, im, min_score=_DETECT_MIN_SCORE):
+        """返回 [([x1,y1,x2,y2], score, class_id, class_name), ...]。"""
+        from PIL import Image
+        np = self.np
+        rgb = im.convert("RGB")
+        w, h = rgb.size
+        if w < 16 or h < 16:
+            return []
+        scale = min(640.0 / w, 640.0 / h)
+        nw = max(1, int(round(w * scale)))
+        nh = max(1, int(round(h * scale)))
+        nw, nh = min(640, nw), min(640, nh)
+        resized = rgb.resize((nw, nh), Image.BILINEAR)
+        pad_x = (640 - nw) // 2
+        pad_y = (640 - nh) // 2
+        canvas = np.full((640, 640, 3), 114, dtype=np.uint8)
+        canvas[pad_y:pad_y + nh, pad_x:pad_x + nw] = np.asarray(resized)
+        blob = (canvas.astype(np.float32) / 255.0).transpose(2, 0, 1)[None]
+        out = self.detect_sess.run([self.d_out], {self.d_in: blob})[0]
+        arr = np.asarray(out, dtype=np.float32)
+        if arr.ndim == 3:
+            arr = arr[0]
+        # YOLO11 导出格式通常为 [84, 8400]，也兼容 [8400, 84]
+        if arr.ndim != 2:
+            return []
+        if arr.shape[0] <= 100 and arr.shape[1] > arr.shape[0]:
+            pred = arr.T
+        else:
+            pred = arr
+        if pred.shape[1] < 5:
+            return []
+        ncls = min(len(_COCO_NAMES), pred.shape[1] - 4)
+        cls_scores = pred[:, 4:4 + ncls]
+        cids = cls_scores.argmax(axis=1)
+        scores = cls_scores[np.arange(cls_scores.shape[0]), cids]
+        keep_mask = scores >= float(min_score)
+        idxs = np.nonzero(keep_mask)[0]
+        if idxs.size == 0:
+            return []
+        xywh = pred[idxs, :4]
+        scs = scores[idxs]
+        cls = cids[idxs]
+        cx, cy, bw, bh = xywh[:, 0], xywh[:, 1], xywh[:, 2], xywh[:, 3]
+        x1 = np.clip((cx - bw * 0.5 - pad_x) / scale, 0, w)
+        y1 = np.clip((cy - bh * 0.5 - pad_y) / scale, 0, h)
+        x2 = np.clip((cx + bw * 0.5 - pad_x) / scale, 0, w)
+        y2 = np.clip((cy + bh * 0.5 - pad_y) / scale, 0, h)
+        boxes = np.stack([x1, y1, x2, y2], axis=1).astype(np.float32)
+        valid = ((boxes[:, 2] - boxes[:, 0]) >= 6) & ((boxes[:, 3] - boxes[:, 1]) >= 6)
+        boxes, scs, cls = boxes[valid], scs[valid], cls[valid]
+        if boxes.shape[0] == 0:
+            return []
+        picked = []
+        for cid in np.unique(cls).tolist():
+            sel = np.nonzero(cls == cid)[0]
+            if sel.size == 1:
+                picked.append(int(sel[0]))
+                continue
+            keep = self._nms(boxes[sel], scs[sel], _DETECT_NMS)
+            picked.extend(int(sel[k]) for k in keep)
+        picked.sort(key=lambda i: float(scs[i]), reverse=True)
+        res = []
+        for i in picked[:_DETECT_MAX_OBJECTS]:
+            cid = int(cls[i])
+            if cid < 0 or cid >= len(_COCO_NAMES):
+                continue
+            res.append((
+                [round(float(x), 1) for x in boxes[i]],
+                round(float(scs[i]), 3),
+                cid,
+                _COCO_NAMES[cid],
+            ))
+        return res
 
     # ---------- OCR ----------
     def ocr_text(self, im):
@@ -500,6 +732,7 @@ class AISearchService:
         self._paused = False
         self._models = None
         self._vec_cache = {"ver": -1, "paths": [], "mat": None, "ts": 0.0}
+        self._region_cache = {"ver": -1, "paths": [], "mat": None, "ts": 0.0}
         self._media_rows_lock = threading.RLock()
         self._media_rows_cache = None
         self._media_rows_ts = 0.0
@@ -577,7 +810,12 @@ class AISearchService:
                     face_count INTEGER NOT NULL DEFAULT 0,
                     error TEXT NOT NULL DEFAULT '',
                     updated TEXT NOT NULL DEFAULT '',
-                    face_ver INTEGER NOT NULL DEFAULT 0
+                    face_ver INTEGER NOT NULL DEFAULT 0,
+                    detect_ok INTEGER NOT NULL DEFAULT 0,
+                    detect_count INTEGER NOT NULL DEFAULT 0,
+                    detect_ver INTEGER NOT NULL DEFAULT 0,
+                    region_ok INTEGER NOT NULL DEFAULT 0,
+                    region_ver INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE INDEX IF NOT EXISTS idx_ai_items_status ON ai_items(status);
                 CREATE TABLE IF NOT EXISTS ai_meta (
@@ -610,14 +848,47 @@ class AISearchService:
                     created TEXT NOT NULL DEFAULT '',
                     updated TEXT NOT NULL DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS ai_detections (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    path TEXT NOT NULL,
+                    det_idx INTEGER NOT NULL DEFAULT 0,
+                    class_id INTEGER NOT NULL DEFAULT 0,
+                    class_name TEXT NOT NULL DEFAULT '',
+                    score REAL NOT NULL DEFAULT 0,
+                    box TEXT NOT NULL DEFAULT '[]',
+                    updated TEXT NOT NULL DEFAULT '',
+                    UNIQUE(path, det_idx)
+                );
+                CREATE INDEX IF NOT EXISTS idx_ai_detections_path ON ai_detections(path);
+                CREATE INDEX IF NOT EXISTS idx_ai_detections_class ON ai_detections(class_id);
+                CREATE TABLE IF NOT EXISTS ai_regions (
+                    path TEXT NOT NULL,
+                    det_idx INTEGER NOT NULL DEFAULT 0,
+                    class_id INTEGER NOT NULL DEFAULT 0,
+                    class_name TEXT NOT NULL DEFAULT '',
+                    score REAL NOT NULL DEFAULT 0,
+                    vec BLOB NOT NULL,
+                    PRIMARY KEY(path, det_idx)
+                );
                 """
             )
             cols = [str(r[1]) for r in c.execute("PRAGMA table_info(ai_items)").fetchall()]
-            if "face_ver" not in cols:
-                c.execute("ALTER TABLE ai_items ADD COLUMN face_ver INTEGER NOT NULL DEFAULT 0")
+            extra_cols = {
+                "face_ver": "INTEGER NOT NULL DEFAULT 0",
+                "detect_ok": "INTEGER NOT NULL DEFAULT 0",
+                "detect_count": "INTEGER NOT NULL DEFAULT 0",
+                "detect_ver": "INTEGER NOT NULL DEFAULT 0",
+                "region_ok": "INTEGER NOT NULL DEFAULT 0",
+                "region_ver": "INTEGER NOT NULL DEFAULT 0",
+            }
+            for col, ddl in extra_cols.items():
+                if col not in cols:
+                    c.execute("ALTER TABLE ai_items ADD COLUMN %s %s" % (col, ddl))
             c.commit()
         self._face_built_ver = self._meta_get_int("face_built_ver", 0)
         self._face_scope_ver = self._meta_get_int("face_scope_ver", 0)
+        self._detect_built_ver = self._meta_get_int("detect_built_ver", 0)
+        self._region_built_ver = self._meta_get_int("region_built_ver", 0)
 
     @staticmethod
     def _meta_get(c, key, default=""):
@@ -641,6 +912,12 @@ class AISearchService:
 
     def _face_scope_ok(self):
         return int(getattr(self, "_face_scope_ver", 0) or 0) >= _FACE_SCOPE_VER
+
+    def _detect_built_ok(self):
+        return int(getattr(self, "_detect_built_ver", 0) or 0) >= _DETECT_PIPELINE_VER
+
+    def _region_built_ok(self):
+        return int(getattr(self, "_region_built_ver", 0) or 0) >= _REGION_PIPELINE_VER
 
     def _apply_face_scope_filter(self):
         """清掉网络素材里的人脸记录并让聚类重建；只跑一次。"""
@@ -698,20 +975,33 @@ class AISearchService:
                     "COALESCE(SUM(CASE WHEN status='done' THEN 1 ELSE 0 END),0), "
                     "COALESCE(SUM(CASE WHEN status='error' THEN 1 ELSE 0 END),0), "
                     "COALESCE(SUM(ocr_ok),0), COALESCE(SUM(clip_ok),0), "
-                    "COALESCE(SUM(face_ok),0), COALESCE(SUM(face_count),0) FROM ai_items"
+                    "COALESCE(SUM(face_ok),0), COALESCE(SUM(face_count),0), "
+                    "COALESCE(SUM(detect_ok),0), COALESCE(SUM(detect_count),0), "
+                    "COALESCE(SUM(region_ok),0) FROM ai_items"
                 ).fetchone()
                 people = c.execute("SELECT COUNT(*) FROM ai_people").fetchone()[0]
                 face_pending = c.execute(
                     "SELECT COUNT(*) FROM ai_items WHERE status='done' AND face_ver<? AND face_count>0",
                     (_FACE_PIPELINE_VER,),
                 ).fetchone()[0]
-            total, done, errs, ocr, clip, face, faces = [int(x or 0) for x in r]
+                detect_pending = c.execute(
+                    "SELECT COUNT(*) FROM ai_items WHERE status='done' AND detect_ver<?",
+                    (_DETECT_PIPELINE_VER,),
+                ).fetchone()[0]
+                region_pending = c.execute(
+                    "SELECT COUNT(*) FROM ai_items WHERE status='done' AND region_ver<?",
+                    (_REGION_PIPELINE_VER,),
+                ).fetchone()[0]
+            total, done, errs, ocr, clip, face, faces, det, det_objs, reg = [int(x or 0) for x in r]
             val = {
                 "total": total, "indexed": done, "errors": errs,
                 "pending": max(0, total - done - errs),
                 "ocr_done": ocr, "clip_done": clip, "face_done": face,
                 "faces": faces, "people": int(people or 0),
                 "face_pending": int(face_pending or 0),
+                "detect_done": det, "detect_pending": int(detect_pending or 0),
+                "detect_objects": det_objs, "region_done": reg,
+                "region_pending": int(region_pending or 0),
             }
             with self._counts_lock:
                 self._counts_cache = {"ver": ver, "ts": now, "val": dict(val)}
@@ -719,7 +1009,8 @@ class AISearchService:
         except Exception:
             return {"total": 0, "indexed": 0, "errors": 0, "pending": 0,
                     "ocr_done": 0, "clip_done": 0, "face_done": 0, "faces": 0, "people": 0,
-                    "face_pending": 0}
+                    "face_pending": 0, "detect_done": 0, "detect_pending": 0,
+                    "detect_objects": 0, "region_done": 0, "region_pending": 0}
 
     def models_ready(self):
         for m in _MODEL_MANIFEST:
@@ -761,13 +1052,18 @@ class AISearchService:
         if (enabled and cnt["face_pending"] > 0 and cnt["pending"] == 0
                 and cnt["indexed"] >= cnt["total"] and cnt["total"] > 0):
             st["percent"] = round(100.0 * (cnt["total"] - cnt["face_pending"]) / cnt["total"], 1)
+        extra_pending = int(cnt.get("detect_pending") or 0) + int(cnt.get("region_pending") or 0)
+        if (enabled and extra_pending > 0 and cnt["pending"] == 0
+                and cnt["indexed"] >= cnt["total"] and cnt["total"] > 0):
+            st["percent"] = min(st["percent"], round(100.0 * max(0, cnt["total"] - extra_pending) / cnt["total"], 1))
         if not self._face_built_ok():
             st["people"] = 0
         if not enabled:
             st["phase"] = "disabled"
             st["download"] = None
         elif (st.get("phase") in ("disabled", "starting") and cnt["pending"] == 0
-              and cnt["face_pending"] == 0 and self._face_built_ok() and cnt["total"] > 0):
+              and cnt["face_pending"] == 0 and extra_pending == 0
+              and self._face_built_ok() and self._detect_built_ok() and cnt["total"] > 0):
             st["phase"] = "ready"
         return st
 
@@ -819,11 +1115,14 @@ class AISearchService:
         with self._conn() as c:
             c.executescript(
                 "DELETE FROM ai_items; DELETE FROM ai_embeddings; DELETE FROM ai_faces; "
-                "DELETE FROM ai_people; DELETE FROM ai_meta WHERE key='face_built_ver'; "
-                "DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people');"
+                "DELETE FROM ai_people; DELETE FROM ai_detections; DELETE FROM ai_regions; "
+                "DELETE FROM ai_meta WHERE key IN ('face_built_ver','detect_built_ver','region_built_ver'); "
+                "DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people','ai_detections');"
             )
             c.commit()
         self._face_built_ver = 0
+        self._detect_built_ver = 0
+        self._region_built_ver = 0
         try:
             bp = self._face_names_backup_path()
             if os.path.exists(bp):
@@ -832,6 +1131,7 @@ class AISearchService:
             pass
         self._idx_version += 1
         self._vec_cache = {"ver": -1, "paths": [], "mat": None}
+        self._region_cache = {"ver": -1, "paths": [], "mat": None}
         self._media_fp = None
         with self._lock:
             self._enabled = True
@@ -978,6 +1278,8 @@ class AISearchService:
                 c.executemany("DELETE FROM ai_items WHERE path=?", [(p,) for p in removed])
                 c.executemany("DELETE FROM ai_embeddings WHERE path=?", [(p,) for p in removed])
                 c.executemany("DELETE FROM ai_faces WHERE path=?", [(p,) for p in removed])
+                c.executemany("DELETE FROM ai_detections WHERE path=?", [(p,) for p in removed])
+                c.executemany("DELETE FROM ai_regions WHERE path=?", [(p,) for p in removed])
             reset = []
             new = []
             for p, (mt, sz) in stats.items():
@@ -989,9 +1291,12 @@ class AISearchService:
                         reset.append(p)
                         c.execute("DELETE FROM ai_embeddings WHERE path=?", (p,))
                         c.execute("DELETE FROM ai_faces WHERE path=?", (p,))
+                        c.execute("DELETE FROM ai_detections WHERE path=?", (p,))
+                        c.execute("DELETE FROM ai_regions WHERE path=?", (p,))
                         c.execute(
                             "UPDATE ai_items SET mtime_ns=?, size=?, status='pending', ocr_text='', "
-                            "ocr_ok=0, clip_ok=0, face_ok=0, face_count=0, error='', updated='', face_ver=0 "
+                            "ocr_ok=0, clip_ok=0, face_ok=0, face_count=0, error='', updated='', face_ver=0, "
+                            "detect_ok=0, detect_count=0, detect_ver=0, region_ok=0, region_ver=0 "
                             "WHERE path=?",
                             (mt, sz, p),
                         )
@@ -1010,6 +1315,7 @@ class AISearchService:
         if changed:
             self._idx_version += 1
             self._vec_cache = {"ver": -1, "paths": [], "mat": None}
+            self._region_cache = {"ver": -1, "paths": [], "mat": None}
             self._log("索引对账：新增 %d，变更 %d，移除 %d，待处理 %d" % (len(new), len(reset), len(removed), pending))
         return int(pending)
 
@@ -1076,6 +1382,90 @@ class AISearchService:
             k = 1600.0 / max(w, h)
             im = im.resize((max(1, int(w * k)), max(1, int(h * k))), Image.LANCZOS)
         return im
+
+    def _open_image_fast(self, path, max_side=640):
+        """检测/局部裁剪专用：JPEG 先用 draft 降采样解码，比全尺寸解码快很多。"""
+        from PIL import Image, ImageOps
+        try:
+            import pillow_heif
+            pillow_heif.register_heif_opener()
+        except Exception:
+            pass
+        im = Image.open(path)
+        try:
+            im.draft("RGB", (max_side, max_side))
+        except Exception:
+            pass
+        im.load()
+        try:
+            im = ImageOps.exif_transpose(im)
+        except Exception:
+            pass
+        if getattr(im, "is_animated", False):
+            try:
+                im.seek(0)
+            except Exception:
+                pass
+        im = im.convert("RGB")
+        w, h = im.size
+        if max(w, h) > max_side:
+            k = float(max_side) / max(w, h)
+            im = im.resize((max(1, int(w * k)), max(1, int(h * k))), Image.BILINEAR)
+        return im
+
+    @staticmethod
+    def _normalize_det_list(det_list, w, h):
+        """检测框统一存成原图归一化坐标（0..1），后续局部裁剪不依赖解码尺寸。"""
+        out = []
+        w = max(1.0, float(w))
+        h = max(1.0, float(h))
+        for box, score, cid, cname in det_list or []:
+            try:
+                x1, y1, x2, y2 = [float(v) for v in box[:4]]
+            except Exception:
+                continue
+            out.append(([
+                round(max(0.0, min(1.0, x1 / w)), 5),
+                round(max(0.0, min(1.0, y1 / h)), 5),
+                round(max(0.0, min(1.0, x2 / w)), 5),
+                round(max(0.0, min(1.0, y2 / h)), 5),
+            ], score, cid, cname))
+        return out
+
+    @staticmethod
+    def _detect_region_crops(im, det_list, max_n=_REGION_MAX_PER_ITEM, normalized=False):
+        """对高分检测框做少量带边距的局部裁剪，供 SigLIP2 局部语义检索。"""
+        w, h = im.size
+        out = []
+        for idx, (box, score, cid, cname) in enumerate(det_list or []):
+            if float(score or 0) < _REGION_MIN_SCORE:
+                continue
+            # 人物区域已有专用人脸/人体检测通道，局部裁剪优先留给宠物与物体
+            if int(cid) == 0:
+                continue
+            try:
+                x1, y1, x2, y2 = [float(v) for v in box[:4]]
+            except Exception:
+                continue
+            if normalized:
+                x1, x2 = x1 * w, x2 * w
+                y1, y2 = y1 * h, y2 * h
+            bw, bh = x2 - x1, y2 - y1
+            if bw < 12 or bh < 12:
+                continue
+            pad_x, pad_y = bw * 0.12, bh * 0.12
+            c = (max(0, int(x1 - pad_x)), max(0, int(y1 - pad_y)),
+                 min(w, int(x2 + pad_x) + 1), min(h, int(y2 + pad_y) + 1))
+            if c[2] - c[0] < 8 or c[3] - c[1] < 8:
+                continue
+            try:
+                crop = im.crop(c)
+            except Exception:
+                continue
+            out.append((idx, int(cid), str(cname), float(score), crop))
+            if len(out) >= max_n:
+                break
+        return out
 
     def _face_names_backup_path(self):
         return os.path.join(self.data_dir, "ai_face_names_backup.json")
@@ -1167,7 +1557,10 @@ class AISearchService:
     def _process_item(self, path, mtime_ns, size):
         ocr_text, ocr_ok = "", 0
         clip_ok, face_ok, face_count = 0, 0, 0
+        detect_ok, detect_count, region_ok = 0, 0, 0
         face_list = []
+        det_list = []
+        region_rows = []
         vec = None
         warn = []
         im = self._open_image(path)   # 解码失败直接抛给外层记为 error
@@ -1195,10 +1588,31 @@ class AISearchService:
         else:
             face_ok = 1
             face_count = 0
+        # 常见类别目标检测
+        try:
+            det_list = models.detect_objects(im)
+            detect_ok = 1
+            detect_count = len(det_list)
+        except Exception as e:
+            warn.append("detect:%s" % str(e)[:120])
+        # 检测框局部裁剪的 SigLIP2 语义
+        norm_det_list = self._normalize_det_list(det_list, im.size[0], im.size[1]) if detect_ok else []
+        if detect_ok:
+            try:
+                for det_idx, cid, cname, score, crop in self._detect_region_crops(
+                        im, norm_det_list, normalized=True):
+                    rv = models.embed_image(crop)
+                    region_rows.append((det_idx, cid, cname, score, rv))
+                region_ok = 1
+            except Exception as e:
+                warn.append("region:%s" % str(e)[:120])
+                region_rows = []
         now = _now_iso()
         with self._conn() as c:
             c.execute("DELETE FROM ai_faces WHERE path=?", (path,))
             c.execute("DELETE FROM ai_embeddings WHERE path=?", (path,))
+            c.execute("DELETE FROM ai_detections WHERE path=?", (path,))
+            c.execute("DELETE FROM ai_regions WHERE path=?", (path,))
             if clip_ok and vec is not None:
                 c.execute(
                     "INSERT OR REPLACE INTO ai_embeddings(path, vec) VALUES(?,?)",
@@ -1210,11 +1624,26 @@ class AISearchService:
                     self._assign_face(c, path, idx, box, score, fv)
                 else:
                     self._store_face_unassigned(c, path, idx, box, score, fv)
+            for idx, (box, score, cid, cname) in enumerate(norm_det_list):
+                c.execute(
+                    "INSERT INTO ai_detections(path, det_idx, class_id, class_name, score, box, updated) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (path, idx, int(cid), str(cname), float(score), json.dumps(box), now),
+                )
+            for det_idx, cid, cname, score, rv in region_rows:
+                c.execute(
+                    "INSERT INTO ai_regions(path, det_idx, class_id, class_name, score, vec) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (path, int(det_idx), int(cid), str(cname), float(score), _to_f16(rv)),
+                )
+            region_ver = _REGION_PIPELINE_VER if (detect_ok == 0 or region_ok) else 0
             c.execute(
                 "UPDATE ai_items SET status='done', ocr_text=?, ocr_ok=?, clip_ok=?, face_ok=?, "
-                "face_count=?, error=?, updated=?, face_ver=? WHERE path=?",
+                "face_count=?, error=?, updated=?, face_ver=?, detect_ok=?, detect_count=?, "
+                "detect_ver=?, region_ok=?, region_ver=? WHERE path=?",
                 (ocr_text, ocr_ok, clip_ok, face_ok, face_count, "; ".join(warn), now,
-                 _FACE_PIPELINE_VER, path),
+                 _FACE_PIPELINE_VER, detect_ok, detect_count, _DETECT_PIPELINE_VER,
+                 region_ok, region_ver, path),
             )
             c.commit()
         self._idx_version += 1
@@ -1465,6 +1894,137 @@ class AISearchService:
         self._idx_version += 1
         self._log("人脸重聚类完成：%d 张脸 -> %d 组" % (len(rows), n_new))
 
+    def _detect_refresh_batch(self, limit=64):
+        """给已完成 OCR/语义的老图补跑目标检测；个人拍摄优先，主线程统一落库。"""
+        if not self._ensure_loaded():
+            return 0
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT path FROM ai_items WHERE status='done' AND detect_ver<? "
+                "ORDER BY CASE WHEN path LIKE '%01_拍摄照片%' OR path LIKE '%02_拍摄视频%' "
+                "THEN 0 ELSE 1 END, rowid LIMIT ?",
+                (_DETECT_PIPELINE_VER, int(limit)),
+            ).fetchall()
+        paths = [r[0] for r in rows]
+        if not paths:
+            return 0
+        models = self._models
+
+        def work(p):
+            try:
+                im = self._open_image_fast(p, max_side=640)
+                dets = models.detect_objects(im)
+                return (p, dets, im.size, 1, "")
+            except Exception as e:
+                return (p, [], (0, 0), 0, str(e)[:120])
+
+        workers = min(6, max(1, len(paths)))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-detect") as ex:
+            results = list(ex.map(work, paths))
+        now = _now_iso()
+        with self._conn() as c:
+            for p, dets, size, ok, _warn in results:
+                c.execute("DELETE FROM ai_detections WHERE path=?", (p,))
+                c.execute("DELETE FROM ai_regions WHERE path=?", (p,))
+                if not ok:
+                    c.execute(
+                        "UPDATE ai_items SET detect_ok=0, detect_count=0, detect_ver=?, "
+                        "region_ok=0, region_ver=?, updated=? WHERE path=?",
+                        (_DETECT_PIPELINE_VER, _REGION_PIPELINE_VER, now, p),
+                    )
+                    continue
+                norm = self._normalize_det_list(dets, size[0], size[1])
+                for idx, (box, score, cid, cname) in enumerate(norm):
+                    c.execute(
+                        "INSERT INTO ai_detections(path, det_idx, class_id, class_name, score, box, updated) "
+                        "VALUES(?,?,?,?,?,?,?)",
+                        (p, idx, int(cid), str(cname), float(score), json.dumps(box), now),
+                    )
+                c.execute(
+                    "UPDATE ai_items SET detect_ok=1, detect_count=?, detect_ver=?, "
+                    "region_ok=0, region_ver=0, updated=? WHERE path=?",
+                    (len(norm), _DETECT_PIPELINE_VER, now, p),
+                )
+            c.commit()
+        self._idx_version += 1
+        self._region_cache = {"ver": -1, "paths": [], "mat": None}
+        self._set(current=os.path.basename(paths[0]), phase="indexing")
+        return len(paths)
+
+    def _region_refresh_batch(self, limit=48):
+        """给检测框补算局部裁剪的 SigLIP2 向量；无检测结果的图直接标记完成。"""
+        if not self._ensure_loaded():
+            return 0
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT path FROM ai_items WHERE status='done' AND region_ver<? "
+                "ORDER BY CASE WHEN path LIKE '%01_拍摄照片%' OR path LIKE '%02_拍摄视频%' "
+                "THEN 0 ELSE 1 END, rowid LIMIT ?",
+                (_REGION_PIPELINE_VER, int(limit)),
+            ).fetchall()
+        paths = [r[0] for r in rows]
+        if not paths:
+            return 0
+        det_map = {}
+        with self._conn() as c:
+            qmarks = ",".join("?" * len(paths))
+            drows = c.execute(
+                "SELECT path, class_id, class_name, score, box FROM ai_detections "
+                "WHERE path IN (%s) ORDER BY path, det_idx" % qmarks,
+                tuple(paths),
+            ).fetchall()
+            for p, cid, cname, score, box in drows:
+                try:
+                    b = json.loads(box)
+                except Exception:
+                    continue
+                det_map.setdefault(p, []).append((b, float(score or 0), int(cid), str(cname)))
+        models = self._models
+
+        def work(p):
+            dets = det_map.get(p) or []
+            if not dets:
+                return (p, [], 1, "")
+            try:
+                im = self._open_image_fast(p, max_side=640)
+                crops = self._detect_region_crops(im, dets, normalized=True)
+                out = []
+                for det_idx, cid, cname, score, crop in crops:
+                    rv = models.embed_image(crop)
+                    out.append((det_idx, cid, cname, score, rv))
+                return (p, out, 1, "")
+            except Exception as e:
+                return (p, [], 0, str(e)[:120])
+
+        workers = min(6, max(1, len(paths)))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-region") as ex:
+            results = list(ex.map(work, paths))
+        now = _now_iso()
+        with self._conn() as c:
+            for p, regs, ok, _warn in results:
+                c.execute("DELETE FROM ai_regions WHERE path=?", (p,))
+                if not ok:
+                    c.execute(
+                        "UPDATE ai_items SET region_ok=0, region_ver=?, updated=? WHERE path=?",
+                        (_REGION_PIPELINE_VER, now, p),
+                    )
+                    continue
+                for det_idx, cid, cname, score, rv in regs:
+                    c.execute(
+                        "INSERT INTO ai_regions(path, det_idx, class_id, class_name, score, vec) "
+                        "VALUES(?,?,?,?,?,?)",
+                        (p, int(det_idx), int(cid), str(cname), float(score), _to_f16(rv)),
+                    )
+                c.execute(
+                    "UPDATE ai_items SET region_ok=1, region_ver=?, updated=? WHERE path=?",
+                    (_REGION_PIPELINE_VER, now, p),
+                )
+            c.commit()
+        self._idx_version += 1
+        self._region_cache = {"ver": -1, "paths": [], "mat": None}
+        self._set(current=os.path.basename(paths[0]), phase="indexing")
+        return len(paths)
+
     def _worker(self):
         try:
             while self._enabled and not self._stop:
@@ -1521,6 +2081,37 @@ class AISearchService:
                     self._rebuild_people_all()
                     self._set(phase="ready", current="")
                     continue
+                # 索引已齐：补跑目标检测，再补局部裁剪的 SigLIP2 向量
+                if not self._detect_built_ok():
+                    cnt = self._counts()
+                    if cnt.get("detect_pending", 0) > 0:
+                        self._stage("indexing", error="", download=None)
+                        self._set(started_at=self._status.get("started_at") or time.time())
+                        n = self._detect_refresh_batch()
+                        if n <= 0:
+                            time.sleep(0.2)
+                        continue
+                    with self._conn() as c:
+                        self._meta_set(c, "detect_built_ver", str(_DETECT_PIPELINE_VER))
+                        c.commit()
+                    self._detect_built_ver = _DETECT_PIPELINE_VER
+                    self._idx_version += 1
+                    continue
+                if not self._region_built_ok():
+                    cnt = self._counts()
+                    if cnt.get("region_pending", 0) > 0:
+                        self._stage("indexing", error="", download=None)
+                        self._set(started_at=self._status.get("started_at") or time.time())
+                        n = self._region_refresh_batch()
+                        if n <= 0:
+                            time.sleep(0.2)
+                        continue
+                    with self._conn() as c:
+                        self._meta_set(c, "region_built_ver", str(_REGION_PIPELINE_VER))
+                        c.commit()
+                    self._region_built_ver = _REGION_PIPELINE_VER
+                    self._idx_version += 1
+                    continue
                 # 没活了就每 2 秒轻量对账一次，导入新照片后自动继续
                 self._set(phase="ready", current="", download=None)
                 time.sleep(2.0)
@@ -1576,11 +2167,50 @@ class AISearchService:
         self._vec_cache = {"ver": self._idx_version, "paths": paths, "mat": mat, "ts": time.time()}
         return self._vec_cache
 
+    def _load_region_cache(self):
+        """局部裁剪区域的 SigLIP2 向量矩阵；用于小目标/局部场景召回。"""
+        now = time.time()
+        cache = self._region_cache
+        if cache.get("mat") is not None:
+            if cache.get("ver") == self._idx_version:
+                return cache
+            if now - float(cache.get("ts") or 0.0) < 12.0:
+                return cache
+        import numpy as np
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT r.path, r.vec FROM ai_regions r JOIN ai_items i ON i.path=r.path "
+                "WHERE i.region_ok=1"
+            ).fetchall()
+        if not rows:
+            out = {"ver": self._idx_version, "paths": [], "mat": None, "ts": time.time()}
+            self._region_cache = out
+            return out
+        paths, vecs = [], []
+        for p, blob in rows:
+            try:
+                v = _from_f16(blob)
+            except Exception:
+                continue
+            paths.append(p)
+            vecs.append(v)
+        mat = np.stack(vecs, axis=0).astype(np.float32) if vecs else None
+        if mat is not None:
+            norms = np.linalg.norm(mat, axis=1)
+            norms[norms < 1e-8] = 1.0
+            mat = mat / norms[:, None]
+        out = {"ver": self._idx_version, "paths": paths, "mat": mat, "ts": time.time()}
+        self._region_cache = out
+        return out
+
     def search_semantic(self, query, top_k=None, min_cos=None, rel=None):
         if not self._enabled or self._models is None or not str(query or "").strip():
             return []
         cache = self._load_vec_cache()
-        if cache.get("mat") is None or not cache["paths"]:
+        region = self._load_region_cache()
+        has_full = cache.get("mat") is not None and bool(cache.get("paths"))
+        has_region = region.get("mat") is not None and bool(region.get("paths"))
+        if not has_full and not has_region:
             return []
         try:
             qkey = str(query).strip()
@@ -1597,21 +2227,40 @@ class AISearchService:
             self._log("语义查询失败：%s" % e)
             return []
         import numpy as np
-        mat = cache["mat"]
-        scores = mat @ qv
-        if scores.size == 0:
+        base_min = float(min_cos if min_cos is not None else _SEMANTIC_MIN_COS)
+        base_rel = float(rel if rel is not None else _SEMANTIC_REL)
+        best_by_path = {}
+
+        def merge_hits(paths, mat, cutoff):
+            if mat is None or not paths:
+                return
+            scores = mat @ qv
+            idx = np.nonzero(scores >= cutoff)[0]
+            for i in idx.tolist():
+                p = paths[i]
+                sc = float(scores[i])
+                if sc > best_by_path.get(p, -9.0):
+                    best_by_path[p] = sc
+
+        if has_full:
+            mat = cache["mat"]
+            scores = mat @ qv
+            if scores.size:
+                cutoff = max(base_min, float(scores.max()) * base_rel)
+                merge_hits(cache["paths"], mat, cutoff)
+        if has_region:
+            mat = region["mat"]
+            scores = mat @ qv
+            if scores.size:
+                # 局部裁剪只占整图一小块，阈值比整图稍宽松，优先保召回
+                cutoff = max(base_min, float(scores.max()) * max(0.68, base_rel * 0.90))
+                merge_hits(region["paths"], mat, cutoff)
+        if not best_by_path:
             return []
-        best = float(scores.max())
-        cutoff = max(float(min_cos if min_cos is not None else _SEMANTIC_MIN_COS),
-                     best * float(rel if rel is not None else _SEMANTIC_REL))
-        idx = np.nonzero(scores >= cutoff)[0]
-        if idx.size == 0:
-            return []
-        if top_k is not None and idx.size > top_k:
-            part = idx[(scores[idx]).argsort()[::-1][:top_k]]
-        else:
-            part = idx[(scores[idx]).argsort()[::-1]]
-        return [(cache["paths"][int(i)], float(scores[int(i)])) for i in part]
+        items = sorted(best_by_path.items(), key=lambda kv: -kv[1])
+        if top_k is not None and len(items) > top_k:
+            items = items[:top_k]
+        return items
 
     # ---------- 人物 ----------
     def list_people(self):
@@ -1942,6 +2591,34 @@ class AISearchService:
                     out[p] = {"score": best_score, "badges": ["人物"]}
         return out
 
+    def _detect_matches(self, class_ids):
+        """目标检测通道：按类别召回命中图片，不设结果上限。"""
+        out = {}
+        if not class_ids:
+            return out
+        ids = sorted({int(x) for x in class_ids if 0 <= int(x) < len(_COCO_NAMES)})
+        if not ids:
+            return out
+        qmarks = ",".join("?" * len(ids))
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT d.path, MAX(d.score) AS s, COUNT(*) AS n FROM ai_detections d "
+                "JOIN ai_items i ON i.path=d.path WHERE i.detect_ok=1 AND d.class_id IN (%s) "
+                "GROUP BY d.path" % qmarks,
+                tuple(ids),
+            ).fetchall()
+        for p, s, n in rows:
+            conf = max(0.0, min(1.0, float(s or 0)))
+            cnt = int(n or 1)
+            score = min(0.95, 0.86 + 0.07 * conf + min(0.025, 0.008 * max(0, cnt - 1)))
+            out[p] = {
+                "score": round(score, 3),
+                "badges": ["画面语义"],
+                "det_score": round(conf, 4),
+                "det_count": cnt,
+            }
+        return out
+
     def search(self, q, scope="all", limit=None):
         q = str(q or "").strip()
         scope = scope if scope in ("all", "files", "ocr", "visual", "people") else "all"
@@ -1955,7 +2632,7 @@ class AISearchService:
         rows = self._media_rows()
         merged = {}
 
-        def add(path, score, badges, sem_cos=None):
+        def add(path, score, badges, sem_cos=None, det_score=None, det_count=None):
             if path not in rows:
                 return
             cur = merged.get(path)
@@ -1969,6 +2646,9 @@ class AISearchService:
                         cur["badges"].append(b)
             if sem_cos is not None:
                 cur["sem_cos"] = max(float(cur.get("sem_cos") or 0), float(sem_cos))
+            if det_score is not None:
+                cur["det_score"] = max(float(cur.get("det_score") or 0), float(det_score))
+                cur["det_count"] = max(int(cur.get("det_count") or 0), int(det_count or 0))
 
         partial = False
         # 1) 文件/标签/信息
@@ -1983,7 +2663,13 @@ class AISearchService:
         if scope in ("all", "people"):
             for p, r in self._face_matches(q, qn, scope, limit).items():
                 add(p, r["score"], r["badges"])
-        # 4) 开放语义：与精确命中共存时不收紧阈值，避免有 OCR/文件名命中时把真正的
+        # 4) 常见类别目标检测（猫/狗/人/车等）
+        det_classes = _detect_classes_for_query(q) if (qn and scope in ("all", "visual")) else set()
+        if det_classes:
+            for p, r in self._detect_matches(det_classes).items():
+                add(p, r["score"], r["badges"], det_score=r.get("det_score"),
+                    det_count=r.get("det_count"))
+        # 5) 开放语义 + 局部裁剪语义：与精确命中共存时不收紧阈值，避免有 OCR/文件名命中时把真正的
         # 实拍画面匹配全部挤掉；结果无上限，语义候选也不再按 top_k 截断。
         if scope in ("all", "visual") and qn:
             sem = self.search_semantic(
@@ -2000,33 +2686,66 @@ class AISearchService:
         for v in merged.values():
             extra = min(0.04, 0.015 * max(0, len(v["badges"]) - 1))
             v["score"] = min(0.999, v["score"] + extra)
+            # 目标检测和整图语义同时命中，比单路命中更可信
+            if v.get("det_score") is not None and v.get("sem_cos") is not None:
+                v["score"] = min(0.985, v["score"] + 0.025)
             order = {b: i for i, b in enumerate(_BADGE_ORDER)}
             v["badges"].sort(key=lambda b: order.get(b, 99))
         if scope == "all":
-            # 精确/OCR 命中按原分排序；语义命中里优先个人拍摄照片，再按余弦排序。
-            # 每 2 条精确命中穿插 1 条画面语义，避免实拍匹配被上百条文件名/OCR 挤到末尾。
-            exact, visual = [], []
-            for p, v in merged.items():
-                if "画面语义" in v["badges"] and len(v["badges"]) == 1:
-                    visual.append((p, v))
-                else:
-                    exact.append((p, v))
-            exact.sort(key=lambda kv: (-kv[1]["score"], kv[0]))
-            visual.sort(key=lambda kv: (
+            if det_classes:
+                def _visual_tier(kv):
+                    p, v = kv
+                    personal = _is_personal_capture(p)
+                    has_det = v.get("det_score") is not None
+                    has_sem = v.get("sem_cos") is not None
+                    if has_det:
+                        tier = 0 if personal else 3
+                    elif has_sem:
+                        tier = 1 if personal else 5
+                    else:
+                        tier = 2 if personal else 4
+                    if has_det:
+                        sub = (-float(v["score"]), -float(v.get("det_score") or 0),
+                               -float(v.get("sem_cos") or 0))
+                    elif has_sem:
+                        sub = (-float(v.get("sem_cos") or 0), -float(v["score"]))
+                    else:
+                        sub = (-float(v["score"]),)
+                    return (tier,) + sub + (p,)
+                ordered = sorted(merged.items(), key=_visual_tier)
+            else:
+                # 精确/OCR 命中按原分排序；语义命中里优先个人拍摄照片，再按余弦排序。
+                # 每 2 条精确命中穿插 1 条画面语义，避免实拍匹配被上百条文件名/OCR 挤到末尾。
+                exact, visual = [], []
+                for p, v in merged.items():
+                    if "画面语义" in v["badges"] and len(v["badges"]) == 1:
+                        visual.append((p, v))
+                    else:
+                        exact.append((p, v))
+                exact.sort(key=lambda kv: (-kv[1]["score"], kv[0]))
+                visual.sort(key=lambda kv: (
+                    0 if _is_personal_capture(kv[0]) else 1,
+                    -kv[1].get("sem_cos", kv[1]["score"]),
+                    kv[0],
+                ))
+                ordered = []
+                i = j = 0
+                while i < len(exact) or j < len(visual):
+                    for _ in range(2):
+                        if i < len(exact):
+                            ordered.append(exact[i])
+                            i += 1
+                    if j < len(visual):
+                        ordered.append(visual[j])
+                        j += 1
+        elif scope == "visual" and det_classes:
+            ordered = sorted(merged.items(), key=lambda kv: (
                 0 if _is_personal_capture(kv[0]) else 1,
-                -kv[1].get("sem_cos", kv[1]["score"]),
+                -kv[1]["score"],
+                -float(kv[1].get("det_score") or 0),
+                -float(kv[1].get("sem_cos") or 0),
                 kv[0],
             ))
-            ordered = []
-            i = j = 0
-            while i < len(exact) or j < len(visual):
-                for _ in range(2):
-                    if i < len(exact):
-                        ordered.append(exact[i])
-                        i += 1
-                if j < len(visual):
-                    ordered.append(visual[j])
-                    j += 1
         else:
             ordered = sorted(merged.items(), key=lambda kv: (-kv[1]["score"], kv[0]))
         if limit is not None:
