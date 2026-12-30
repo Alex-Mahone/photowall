@@ -16,6 +16,7 @@ import time
 import traceback
 import urllib.request
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 
 # 模型文件清单：优先国内镜像，失败再回退官方站点。
 _HF_MIRROR = "https://hf-mirror.com"
@@ -48,18 +49,18 @@ _MODEL_MANIFEST = [
     {
         "rel": "face/detection.onnx",
         "urls": [
-            _HF_MIRROR + "/immich-app/buffalo_s/resolve/main/detection/model.onnx",
-            _HF_OFFICIAL + "/immich-app/buffalo_s/resolve/main/detection/model.onnx",
+            _HF_MIRROR + "/immich-app/buffalo_l/resolve/main/detection/model.onnx",
+            _HF_OFFICIAL + "/immich-app/buffalo_l/resolve/main/detection/model.onnx",
         ],
-        "size": 2524817,
+        "size": 16923827,
     },
     {
         "rel": "face/recognition.onnx",
         "urls": [
-            _HF_MIRROR + "/immich-app/buffalo_s/resolve/main/recognition/model.onnx",
-            _HF_OFFICIAL + "/immich-app/buffalo_s/resolve/main/recognition/model.onnx",
+            _HF_MIRROR + "/immich-app/buffalo_l/resolve/main/recognition/model.onnx",
+            _HF_OFFICIAL + "/immich-app/buffalo_l/resolve/main/recognition/model.onnx",
         ],
-        "size": 13616099,
+        "size": 174383860,
     },
 ]
 
@@ -67,13 +68,19 @@ _AI_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".heic", ".h
 _BADGE_ORDER = ("文件名", "标签", "信息", "图中文字", "人物", "画面语义")
 _SIGLIP_SIZE = 224
 _SIGLIP_MAX_LEN = 64
-_FACE_MIN_SCORE = 0.55
+_FACE_MIN_SCORE = 0.65
 _FACE_MIN_SIZE = 24.0
-_FACE_CLUSTER_SIM = 0.43
+_FACE_CLUSTER_SIM = 0.42
+_FACE_MERGE_SIM = 0.44
+_FACE_LINK_SIM = 0.52
+_FACE_PIPELINE_VER = 2
+_FACE_SCOPE_VER = 2
+_FACE_SKIP_DIRS = ("03_网络素材",)
 _SEMANTIC_MIN_COS = 0.072
 _SEMANTIC_REL = 0.78
 _QUERY_LIMIT_MAX = 200
 _INDEX_CHUNK_SLEEP = 0.01
+_OCR_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def _now_iso():
@@ -82,6 +89,56 @@ def _now_iso():
 
 def _norm_text(s):
     return re.sub(r"\s+", "", str(s or "").lower())
+
+
+def _ocr_informative_len(tok):
+    """一个 OCR 片段里有多少「像正文」的字符；水印/Logo/编号碎片接近 0。"""
+    tok = _norm_text(tok)
+    if not tok:
+        return 0
+    cjk = len(_OCR_CJK_RE.findall(tok))
+    alnum = sum(1 for ch in tok if ch.isalnum())
+    if cjk >= 2:
+        return len(tok)
+    if cjk == 1 and len(tok) >= 3:
+        return len(tok)
+    if alnum >= 4 and cjk >= 1:
+        return len(tok)
+    if alnum >= 6 and not tok.isdigit():
+        return len(tok)
+    return 0
+
+
+def _ocr_match_quality(text, qn):
+    """返回 0..1 的 OCR 文本可信度（供排序用，不丢弃原始 ocr_text）。"""
+    tn = _norm_text(text)
+    total = len(tn)
+    if not total:
+        return 0.0
+    if total >= 12:
+        return 1.0
+    tokens = [_norm_text(t) for t in re.split(r"\s+", str(text or "").strip()) if t.strip()]
+    informative = sum(_ocr_informative_len(t) for t in tokens)
+    ratio = min(1.0, informative / max(1, total))
+    if qn and any(qn in t and _ocr_informative_len(t) > 0 for t in tokens):
+        ratio = max(ratio, 0.65)
+    if total <= 2:
+        ratio *= 0.6
+    return max(0.0, min(1.0, ratio))
+
+
+def _ocr_search_score(text, qn, terms):
+    """OCR 文本命中后的排序分；正文/文档高，短 Logo 水印碎片低。"""
+    tn = _norm_text(text)
+    if not tn:
+        return None
+    if qn and qn not in tn and not (len(terms) > 1 and all(t in tn for t in terms)):
+        return None
+    q = _ocr_match_quality(text, qn if qn in tn else (terms[0] if terms else qn))
+    score = 0.72 + 0.18 * q
+    if qn and tn == qn and len(qn) >= 2:
+        score += 0.02
+    return round(min(0.90, score), 3)
 
 
 def _to_f16(vec):
@@ -96,6 +153,12 @@ def _from_f16(blob):
 
 def _image_ext(path):
     return os.path.splitext(path)[1].lower()
+
+
+def _face_allowed(path):
+    """人物识别只针对个人拍摄照片；网络素材里的动漫、表情包、网图不参与人脸聚类。"""
+    parts = str(path or "").replace("\\", "/").split("/")
+    return not any(seg in _FACE_SKIP_DIRS for seg in parts)
 
 
 class _ModelBundle:
@@ -246,6 +309,45 @@ class _ModelBundle:
         return self._FACE_TEMPLATE
 
     @staticmethod
+    def _geometry_ok(box, kp):
+        """用 5 点关键点排除耳朵、后脑勺等退化成「人脸框」的误检。"""
+        import numpy as np
+        x1, y1, x2, y2 = [float(x) for x in box]
+        w = max(1.0, x2 - x1)
+        h = max(1.0, y2 - y1)
+        ar = w / h
+        if ar < 0.5 or ar > 1.9:
+            return False
+        kp = np.asarray(kp, dtype=np.float32)
+        eye = kp[1] - kp[0]
+        iod = float(np.linalg.norm(eye))
+        if iod < 0.10 * w or iod > 0.90 * w:
+            return False
+        em = (kp[0] + kp[1]) * 0.5
+        mm = (kp[3] + kp[4]) * 0.5
+        axis = mm - em
+        al = float(np.linalg.norm(axis))
+        if al < 0.12 * h or al > 0.90 * h:
+            return False
+        cos = abs(float(np.dot(eye, axis)) / (iod * al + 1e-6))
+        if cos > 0.80:
+            return False
+        mouth_w = float(np.linalg.norm(kp[4] - kp[3]))
+        if mouth_w < 0.30 * iod or mouth_w > 2.5 * iod:
+            return False
+        ax = axis / (al + 1e-6)
+        nv = kp[2] - em
+        proj = float(np.dot(nv, ax))
+        perp = float(np.linalg.norm(nv - ax * proj))
+        if proj < -0.05 * al or proj > 1.05 * al or perp > 1.5 * iod:
+            return False
+        mx, my = w * 0.35, h * 0.35
+        if (np.any(kp[:, 0] < x1 - mx) or np.any(kp[:, 0] > x2 + mx)
+                or np.any(kp[:, 1] < y1 - my) or np.any(kp[:, 1] > y2 + my)):
+            return False
+        return True
+
+    @staticmethod
     def _nms(boxes, scores, thresh=0.4):
         np = __import__("numpy")
         x1, y1, x2, y2 = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
@@ -337,6 +439,7 @@ class _ModelBundle:
         scores = np.concatenate(all_scores)
         kps = np.concatenate(all_kps)
         keep = self._nms(boxes, scores, 0.4)
+        keep = [i for i in keep if self._geometry_ok(boxes[i], kps[i])]
         if not keep:
             return []
         # 按置信度保留，最多 12 张脸，避免合影异常占用索引时间
@@ -457,9 +560,14 @@ class AISearchService:
                     face_ok INTEGER NOT NULL DEFAULT 0,
                     face_count INTEGER NOT NULL DEFAULT 0,
                     error TEXT NOT NULL DEFAULT '',
-                    updated TEXT NOT NULL DEFAULT ''
+                    updated TEXT NOT NULL DEFAULT '',
+                    face_ver INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE INDEX IF NOT EXISTS idx_ai_items_status ON ai_items(status);
+                CREATE TABLE IF NOT EXISTS ai_meta (
+                    key TEXT PRIMARY KEY,
+                    val TEXT NOT NULL DEFAULT ''
+                );
                 CREATE TABLE IF NOT EXISTS ai_embeddings (
                     path TEXT PRIMARY KEY,
                     vec BLOB NOT NULL
@@ -488,7 +596,68 @@ class AISearchService:
                 );
                 """
             )
+            cols = [str(r[1]) for r in c.execute("PRAGMA table_info(ai_items)").fetchall()]
+            if "face_ver" not in cols:
+                c.execute("ALTER TABLE ai_items ADD COLUMN face_ver INTEGER NOT NULL DEFAULT 0")
             c.commit()
+        self._face_built_ver = self._meta_get_int("face_built_ver", 0)
+        self._face_scope_ver = self._meta_get_int("face_scope_ver", 0)
+
+    @staticmethod
+    def _meta_get(c, key, default=""):
+        r = c.execute("SELECT val FROM ai_meta WHERE key=?", (key,)).fetchone()
+        return r[0] if r else default
+
+    @staticmethod
+    def _meta_set(c, key, val):
+        c.execute("INSERT INTO ai_meta(key, val) VALUES(?, ?) "
+                  "ON CONFLICT(key) DO UPDATE SET val=excluded.val", (key, str(val)))
+
+    def _meta_get_int(self, key, default=0):
+        try:
+            with self._conn() as c:
+                return int(self._meta_get(c, key, str(default)) or default)
+        except Exception:
+            return int(default)
+
+    def _face_built_ok(self):
+        return int(getattr(self, "_face_built_ver", 0) or 0) >= _FACE_PIPELINE_VER
+
+    def _face_scope_ok(self):
+        return int(getattr(self, "_face_scope_ver", 0) or 0) >= _FACE_SCOPE_VER
+
+    def _apply_face_scope_filter(self):
+        """清掉网络素材里的人脸记录并让聚类重建；只跑一次。"""
+        with self._conn() as c:
+            bad_faces = []
+            for fid, p, score in c.execute("SELECT id, path, det_score FROM ai_faces").fetchall():
+                if (not _face_allowed(p)) or float(score or 0) < _FACE_MIN_SCORE:
+                    bad_faces.append((int(fid),))
+            if bad_faces:
+                c.executemany("DELETE FROM ai_faces WHERE id=?", bad_faces)
+            bad_items = []
+            for p, cnt in c.execute("SELECT path, face_count FROM ai_items").fetchall():
+                if not _face_allowed(p) and int(cnt or 0) > 0:
+                    bad_items.append((p,))
+            if bad_items:
+                c.executemany(
+                    "UPDATE ai_items SET face_count=0, face_ver=?, updated=? WHERE path=?",
+                    [( _FACE_PIPELINE_VER, _now_iso(), p[0]) for p in bad_items],
+                )
+            # 按剩余人脸重新校准每张图片的人脸数（低分误检被清掉后可能从有变无）
+            c.execute(
+                "UPDATE ai_items SET face_count=(SELECT COUNT(*) FROM ai_faces f WHERE f.path=ai_items.path)"
+            )
+            self._meta_set(c, "face_scope_ver", str(_FACE_SCOPE_VER))
+            removed = len(bad_faces)
+            if removed > 0:
+                self._meta_set(c, "face_built_ver", "0")
+            c.commit()
+        self._face_scope_ver = _FACE_SCOPE_VER
+        if removed > 0:
+            self._face_built_ver = 0
+            self._idx_version += 1
+        self._log("人物范围过滤：移除网络素材/低分误检人脸 %d 张" % removed)
 
     def _set(self, **kw):
         with self._lock:
@@ -510,16 +679,22 @@ class AISearchService:
                     "COALESCE(SUM(face_ok),0), COALESCE(SUM(face_count),0) FROM ai_items"
                 ).fetchone()
                 people = c.execute("SELECT COUNT(*) FROM ai_people").fetchone()[0]
+                face_pending = c.execute(
+                    "SELECT COUNT(*) FROM ai_items WHERE status='done' AND face_ver<? AND face_count>0",
+                    (_FACE_PIPELINE_VER,),
+                ).fetchone()[0]
             total, done, errs, ocr, clip, face, faces = [int(x or 0) for x in r]
             return {
                 "total": total, "indexed": done, "errors": errs,
                 "pending": max(0, total - done - errs),
                 "ocr_done": ocr, "clip_done": clip, "face_done": face,
                 "faces": faces, "people": int(people or 0),
+                "face_pending": int(face_pending or 0),
             }
         except Exception:
             return {"total": 0, "indexed": 0, "errors": 0, "pending": 0,
-                    "ocr_done": 0, "clip_done": 0, "face_done": 0, "faces": 0, "people": 0}
+                    "ocr_done": 0, "clip_done": 0, "face_done": 0, "faces": 0, "people": 0,
+                    "face_pending": 0}
 
     def models_ready(self):
         for m in _MODEL_MANIFEST:
@@ -558,10 +733,16 @@ class AISearchService:
         st["model_dir"] = self.model_dir
         st["semantic_ready"] = bool(self._models is not None and cnt["clip_done"] > 0)
         st["percent"] = round(100.0 * cnt["indexed"] / cnt["total"], 1) if cnt["total"] else (100.0 if enabled and st.get("phase") == "ready" else 0.0)
+        if (enabled and cnt["face_pending"] > 0 and cnt["pending"] == 0
+                and cnt["indexed"] >= cnt["total"] and cnt["total"] > 0):
+            st["percent"] = round(100.0 * (cnt["total"] - cnt["face_pending"]) / cnt["total"], 1)
+        if not self._face_built_ok():
+            st["people"] = 0
         if not enabled:
             st["phase"] = "disabled"
             st["download"] = None
-        elif st.get("phase") in ("disabled", "starting") and cnt["pending"] == 0 and cnt["total"] > 0:
+        elif (st.get("phase") in ("disabled", "starting") and cnt["pending"] == 0
+              and cnt["face_pending"] == 0 and self._face_built_ok() and cnt["total"] > 0):
             st["phase"] = "ready"
         return st
 
@@ -613,9 +794,17 @@ class AISearchService:
         with self._conn() as c:
             c.executescript(
                 "DELETE FROM ai_items; DELETE FROM ai_embeddings; DELETE FROM ai_faces; "
-                "DELETE FROM ai_people; DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people');"
+                "DELETE FROM ai_people; DELETE FROM ai_meta WHERE key='face_built_ver'; "
+                "DELETE FROM sqlite_sequence WHERE name IN ('ai_faces','ai_people');"
             )
             c.commit()
+        self._face_built_ver = 0
+        try:
+            bp = self._face_names_backup_path()
+            if os.path.exists(bp):
+                os.remove(bp)
+        except Exception:
+            pass
         self._idx_version += 1
         self._vec_cache = {"ver": -1, "paths": [], "mat": None}
         self._media_fp = None
@@ -777,7 +966,8 @@ class AISearchService:
                         c.execute("DELETE FROM ai_faces WHERE path=?", (p,))
                         c.execute(
                             "UPDATE ai_items SET mtime_ns=?, size=?, status='pending', ocr_text='', "
-                            "ocr_ok=0, clip_ok=0, face_ok=0, face_count=0, error='', updated='' WHERE path=?",
+                            "ocr_ok=0, clip_ok=0, face_ok=0, face_count=0, error='', updated='', face_ver=0 "
+                            "WHERE path=?",
                             (mt, sz, p),
                         )
             if reset:
@@ -862,6 +1052,39 @@ class AISearchService:
             im = im.resize((max(1, int(w * k)), max(1, int(h * k))), Image.LANCZOS)
         return im
 
+    def _face_names_backup_path(self):
+        return os.path.join(self.data_dir, "ai_face_names_backup.json")
+
+    def _prepare_face_backup(self):
+        """人脸重识别前，先把已命名人物记过的照片路径存一份，重聚类后再按路径重合度把名字接回去。"""
+        path = self._face_names_backup_path()
+        if os.path.exists(path):
+            return
+        data = []
+        try:
+            with self._conn() as c:
+                rows = c.execute("SELECT id, name FROM ai_people WHERE name<>''").fetchall()
+                for pid, name in rows:
+                    ps = [r[0] for r in c.execute(
+                        "SELECT DISTINCT path FROM ai_faces WHERE person_id=?", (int(pid),)
+                    ).fetchall()]
+                    if ps:
+                        data.append({"name": str(name), "paths": ps})
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception as e:
+            self._log("保存人物命名备份失败：%s" % e)
+
+    def _store_face_unassigned(self, c, path, face_idx, box, score, vec):
+        now = _now_iso()
+        c.execute(
+            "INSERT INTO ai_faces(path, face_idx, box, det_score, vec, person_id, updated) "
+            "VALUES(?,?,?,?,?,0,?)",
+            (path, face_idx, json.dumps(box), float(score), _to_f16(vec), now),
+        )
+
     def _assign_face(self, c, path, face_idx, box, score, vec):
         np = __import__("numpy")
         rows = c.execute("SELECT id, face_count, centroid FROM ai_people").fetchall()
@@ -936,13 +1159,17 @@ class AISearchService:
             clip_ok = 1
         except Exception as e:
             warn.append("clip:%s" % str(e)[:120])
-        # 人脸（检测失败不影响 OCR/语义）
-        try:
-            face_list = models.detect_faces(im)
+        # 人脸（检测失败不影响 OCR/语义；网络素材不参与人物聚类）
+        if _face_allowed(path):
+            try:
+                face_list = models.detect_faces(im)
+                face_ok = 1
+                face_count = len(face_list)
+            except Exception as e:
+                warn.append("face:%s" % str(e)[:120])
+        else:
             face_ok = 1
-            face_count = len(face_list)
-        except Exception as e:
-            warn.append("face:%s" % str(e)[:120])
+            face_count = 0
         now = _now_iso()
         with self._conn() as c:
             c.execute("DELETE FROM ai_faces WHERE path=?", (path,))
@@ -952,12 +1179,17 @@ class AISearchService:
                     "INSERT OR REPLACE INTO ai_embeddings(path, vec) VALUES(?,?)",
                     (path, _to_f16(vec)),
                 )
+            face_built = self._face_built_ok()
             for idx, (box, score, fv) in enumerate(face_list):
-                self._assign_face(c, path, idx, box, score, fv)
+                if face_built:
+                    self._assign_face(c, path, idx, box, score, fv)
+                else:
+                    self._store_face_unassigned(c, path, idx, box, score, fv)
             c.execute(
                 "UPDATE ai_items SET status='done', ocr_text=?, ocr_ok=?, clip_ok=?, face_ok=?, "
-                "face_count=?, error=?, updated=? WHERE path=?",
-                (ocr_text, ocr_ok, clip_ok, face_ok, face_count, "; ".join(warn), now, path),
+                "face_count=?, error=?, updated=?, face_ver=? WHERE path=?",
+                (ocr_text, ocr_ok, clip_ok, face_ok, face_count, "; ".join(warn), now,
+                 _FACE_PIPELINE_VER, path),
             )
             c.commit()
         self._idx_version += 1
@@ -975,6 +1207,239 @@ class AISearchService:
             pass
         self._idx_version += 1
 
+    def _face_refresh_batch(self):
+        """只重跑人脸（不重跑 OCR/语义）；4 路并行解码与检测，主线程统一落库。"""
+        if not self._ensure_loaded():
+            return 0
+        self._prepare_face_backup()
+        skip_sql = "".join(" AND path NOT LIKE ?" for _ in _FACE_SKIP_DIRS)
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT path FROM ai_items WHERE status='done' AND face_ver<? AND face_count>0"
+                + skip_sql +
+                " ORDER BY rowid LIMIT 48",
+                [_FACE_PIPELINE_VER] + ["%" + d + "%" for d in _FACE_SKIP_DIRS],
+            ).fetchall()
+        paths = [r[0] for r in rows if _face_allowed(r[0])]
+        if not paths:
+            return 0
+        models = self._models
+        try:
+            models._template()
+        except Exception:
+            pass
+
+        def work(p):
+            try:
+                im = self._open_image(p)
+                faces = models.detect_faces(im)
+                return (p, faces, 1, "")
+            except Exception as e:
+                return (p, [], 0, str(e)[:120])
+
+        workers = min(8, max(1, len(paths)))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="pw-face") as ex:
+            results = list(ex.map(work, paths))
+        now = _now_iso()
+        with self._conn() as c:
+            for p, faces, ok, warn in results:
+                if not ok:
+                    # 单张解码失败不丢旧记录，也不阻塞整库刷新
+                    c.execute("UPDATE ai_items SET face_ver=?, updated=? WHERE path=?",
+                              (_FACE_PIPELINE_VER, now, p))
+                    continue
+                c.execute("DELETE FROM ai_faces WHERE path=?", (p,))
+                for idx, (box, score, vec) in enumerate(faces):
+                    self._store_face_unassigned(c, p, idx, box, score, vec)
+                c.execute(
+                    "UPDATE ai_items SET face_ok=1, face_count=?, face_ver=?, updated=? WHERE path=?",
+                    (len(faces), _FACE_PIPELINE_VER, now, p),
+                )
+            c.commit()
+        self._idx_version += 1
+        self._set(current=os.path.basename(paths[0]), phase="indexing")
+        return len(paths)
+
+    @staticmethod
+    def _cluster_vectors(vecs, det_scores):
+        """全量人脸向量离线聚类：高相似连边 + 簇质心合并 + 离群点剔除。"""
+        import numpy as np
+        n = len(vecs)
+        if n == 0:
+            return np.zeros(0, dtype=np.int32), np.zeros(0, dtype=np.int32)
+        V = np.stack(vecs, axis=0).astype(np.float32)
+        norms = np.linalg.norm(V, axis=1)
+        norms[norms < 1e-8] = 1.0
+        V = V / norms[:, None]
+
+        parent = list(range(n))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        def union(a, b):
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+        # 1) 高相似边（只覆盖 i<j 的上三角）
+        block = 512
+        for start in range(0, n, block):
+            end = min(n, start + block)
+            S = V[start:end] @ V.T
+            ri, cj = np.nonzero(S >= _FACE_LINK_SIM)
+            if ri.size == 0:
+                continue
+            keep = cj > (ri + start)
+            for a, b in zip(ri[keep].tolist(), cj[keep].tolist()):
+                union(start + int(a), int(b))
+
+        def compact(labs):
+            mp = {}
+            out = np.empty(n, dtype=np.int32)
+            for i in range(n):
+                v = int(labs[i])
+                if v not in mp:
+                    mp[v] = len(mp)
+                out[i] = mp[v]
+            return out, len(mp)
+
+        labels, k = compact([find(i) for i in range(n)])
+
+        def centroids(lbls, kk):
+            C = np.zeros((kk, V.shape[1]), dtype=np.float32)
+            np.add.at(C, lbls, V)
+            nn = np.linalg.norm(C, axis=1)
+            nn[nn < 1e-8] = 1.0
+            return C / nn[:, None]
+
+        # 2) 质心合并：把被拆开的同一个人重新并回一组
+        for _ in range(8):
+            C = centroids(labels, k)
+            S = C @ C.T
+            np.fill_diagonal(S, -9.0)
+            ii, jj = np.nonzero(np.triu(S >= _FACE_MERGE_SIM, 1))
+            if ii.size == 0:
+                break
+            mp2 = list(range(k))
+
+            def f2(a):
+                while mp2[a] != a:
+                    mp2[a] = mp2[mp2[a]]
+                    a = mp2[a]
+                return a
+
+            for a, b in zip(ii.tolist(), jj.tolist()):
+                ra, rb = f2(int(a)), f2(int(b))
+                if ra != rb:
+                    mp2[rb] = ra
+            new_labs = np.asarray([f2(int(x)) for x in labels], dtype=np.int32)
+            labels, k2 = compact(new_labs)
+            if k2 >= k:
+                break
+            k = k2
+
+        # 3) 离群点清理：跟本簇质心明显不像的，重新找最像的簇，否则独立成组
+        C = centroids(labels, k)
+        sims = np.sum(V * C[labels], axis=1)
+        sizes = np.bincount(labels, minlength=k)
+        out_idx = np.nonzero((sims < 0.20) & (sizes[labels] > 1))[0]
+        if out_idx.size:
+            B = V[out_idx] @ C.T
+            for row, i in enumerate(out_idx.tolist()):
+                cur = int(labels[i])
+                B[row, cur] = -9.0
+                best = int(np.argmax(B[row]))
+                if float(B[row, best]) >= _FACE_CLUSTER_SIM:
+                    labels[i] = best
+                else:
+                    labels[i] = k
+                    k += 1
+            labels, k = compact(labels)
+
+        # 覆盖人脸 id 的 det_score 作为封面优先级
+        return labels, np.asarray(det_scores, dtype=np.float32)
+
+    def _rebuild_people_all(self):
+        """全部人脸落库后做一次全局重聚类，并把旧人物名字按照片路径重合度接回去。"""
+        import numpy as np
+        self._prepare_face_backup()
+        backup = []
+        try:
+            with open(self._face_names_backup_path(), "r", encoding="utf-8") as f:
+                backup = json.load(f) or []
+        except Exception:
+            backup = []
+        with self._conn() as c:
+            rows = [r for r in c.execute("SELECT id, path, det_score, vec FROM ai_faces ORDER BY id").fetchall()
+                    if _face_allowed(r[1])]
+            now = _now_iso()
+            c.execute("DELETE FROM ai_people")
+            c.execute("DELETE FROM sqlite_sequence WHERE name='ai_people'")
+            if not rows:
+                c.execute("UPDATE ai_items SET face_ver=? WHERE status='done'", (_FACE_PIPELINE_VER,))
+                self._meta_set(c, "face_built_ver", str(_FACE_PIPELINE_VER))
+                c.commit()
+                self._face_built_ver = _FACE_PIPELINE_VER
+                self._idx_version += 1
+                return
+            vecs, dets = [], []
+            for _fid, _p, score, blob in rows:
+                try:
+                    vecs.append(_from_f16(blob))
+                    dets.append(float(score or 0))
+                except Exception:
+                    vecs.append(np.zeros(512, dtype=np.float32))
+                    dets.append(0.0)
+            labels, _ = self._cluster_vectors(vecs, dets)
+            groups = {}
+            for i, lab in enumerate(labels.tolist()):
+                groups.setdefault(int(lab), []).append(i)
+            path_to_labs = {}
+            for i, (_fid, p, _s, _b) in enumerate(rows):
+                path_to_labs.setdefault(p, set()).add(int(labels[i]))
+            name_for = {}
+            for ent in backup:
+                nm = str(ent.get("name") or "").strip()
+                ps = ent.get("paths") or []
+                if not nm or not ps:
+                    continue
+                cnt = {}
+                for p in ps:
+                    for lab in path_to_labs.get(p, ()):
+                        cnt[lab] = cnt.get(lab, 0) + 1
+                if not cnt:
+                    continue
+                best_lab, best_n = max(cnt.items(), key=lambda kv: kv[1])
+                if best_n > 0 and best_lab not in name_for:
+                    name_for[best_lab] = nm[:40]
+            n_new = 0
+            for lab, idxs in groups.items():
+                sub = np.stack([vecs[i] for i in idxs], axis=0).astype(np.float32)
+                cen = sub.mean(axis=0)
+                nn = float(np.linalg.norm(cen))
+                cen = cen / nn if nn > 1e-8 else cen
+                cover_i = max(idxs, key=lambda i: dets[i])
+                cover_fid = int(rows[cover_i][0])
+                cur = c.execute(
+                    "INSERT INTO ai_people(name, cover_face_id, face_count, centroid, created, updated) "
+                    "VALUES(?, ?, ?, ?, ?, ?)",
+                    (name_for.get(lab, ""), cover_fid, len(idxs), _to_f16(cen), now, now),
+                )
+                pid = int(cur.lastrowid)
+                c.executemany("UPDATE ai_faces SET person_id=? WHERE id=?",
+                              [(pid, int(rows[i][0])) for i in idxs])
+                n_new += 1
+            c.execute("UPDATE ai_items SET face_ver=? WHERE status='done'", (_FACE_PIPELINE_VER,))
+            self._meta_set(c, "face_built_ver", str(_FACE_PIPELINE_VER))
+            c.commit()
+        self._face_built_ver = _FACE_PIPELINE_VER
+        self._idx_version += 1
+        self._log("人脸重聚类完成：%d 张脸 -> %d 组" % (len(rows), n_new))
+
     def _worker(self):
         try:
             while self._enabled and not self._stop:
@@ -988,32 +1453,52 @@ class AISearchService:
                     time.sleep(0.35)
                     continue
                 pending = self._sync_index(force=False)
-                if pending <= 0:
-                    # 没活了就每 2 秒轻量对账一次，导入新照片后自动继续
-                    self._set(phase="ready", current="", download=None)
-                    time.sleep(2.0)
+                if pending > 0:
+                    self._stage("indexing", error="", download=None)
+                    with self._conn() as c:
+                        row = c.execute(
+                            "SELECT path, mtime_ns, size FROM ai_items WHERE status='pending' "
+                            "ORDER BY rowid LIMIT 1"
+                        ).fetchone()
+                    if not row:
+                        time.sleep(0.2)
+                        continue
+                    path, mt, sz = row[0], int(row[1] or 0), int(row[2] or 0)
+                    self._set(current=os.path.basename(path),
+                              started_at=self._status.get("started_at") or time.time())
+                    try:
+                        self._process_item(path, mt, sz)
+                        self._idx_version += 1
+                    except Exception as e:
+                        self._log("索引失败 %s: %s" % (os.path.basename(path), e))
+                        self._mark_error(path, e)
+                        self._set(last_error=str(e)[:200])
+                    self._set(last_done=os.path.basename(path))
+                    if _INDEX_CHUNK_SLEEP:
+                        time.sleep(_INDEX_CHUNK_SLEEP)
                     continue
-                self._stage("indexing", error="", download=None)
-                with self._conn() as c:
-                    row = c.execute(
-                        "SELECT path, mtime_ns, size FROM ai_items WHERE status='pending' "
-                        "ORDER BY rowid LIMIT 1"
-                    ).fetchone()
-                if not row:
-                    time.sleep(0.2)
+                # 索引已齐：人物范围过滤一次（去掉网络素材里的动漫/表情包人脸）
+                if not self._face_scope_ok():
+                    self._stage("indexing", error="", download=None)
+                    self._apply_face_scope_filter()
                     continue
-                path, mt, sz = row[0], int(row[1] or 0), int(row[2] or 0)
-                self._set(current=os.path.basename(path), started_at=self._status.get("started_at") or time.time())
-                try:
-                    self._process_item(path, mt, sz)
-                    self._idx_version += 1
-                except Exception as e:
-                    self._log("索引失败 %s: %s" % (os.path.basename(path), e))
-                    self._mark_error(path, e)
-                    self._set(last_error=str(e)[:200])
-                self._set(last_done=os.path.basename(path))
-                if _INDEX_CHUNK_SLEEP:
-                    time.sleep(_INDEX_CHUNK_SLEEP)
+                # 索引已齐：如人脸流水线升级，只补跑人脸并全局重聚类
+                if not self._face_built_ok():
+                    cnt = self._counts()
+                    if cnt["face_pending"] > 0:
+                        self._stage("indexing", error="", download=None)
+                        self._set(started_at=self._status.get("started_at") or time.time())
+                        n = self._face_refresh_batch()
+                        if n <= 0:
+                            time.sleep(0.2)
+                        continue
+                    self._set(phase="indexing", current="", download=None)
+                    self._rebuild_people_all()
+                    self._set(phase="ready", current="")
+                    continue
+                # 没活了就每 2 秒轻量对账一次，导入新照片后自动继续
+                self._set(phase="ready", current="", download=None)
+                time.sleep(2.0)
         except Exception as e:
             self._log("索引线程异常：%s\n%s" % (e, traceback.format_exc(limit=5)))
             self._stage("error", error=str(e)[:500])
@@ -1099,6 +1584,8 @@ class AISearchService:
 
     # ---------- 人物 ----------
     def list_people(self):
+        if not self._face_built_ok():
+            return []
         people = []
         with self._conn() as c:
             rows = c.execute(
@@ -1211,13 +1698,9 @@ class AISearchService:
                 "SELECT path, ocr_text FROM ai_items WHERE ocr_ok=1 AND ocr_text<>''"
             ).fetchall()
         for p, text in rows:
-            tn = _norm_text(text)
-            if not tn:
-                continue
-            if qn and qn in tn:
-                out[p] = {"score": 0.90, "badges": ["图中文字"]}
-            elif len(terms) > 1 and all(t in tn for t in terms):
-                out[p] = {"score": 0.86, "badges": ["图中文字"]}
+            sc = _ocr_search_score(text, qn, terms)
+            if sc is not None:
+                out[p] = {"score": sc, "badges": ["图中文字"]}
         return out
 
     def _person_generic(self, qn, scope, q):
@@ -1250,6 +1733,8 @@ class AISearchService:
                     out[p] = {"score": 0.78, "badges": ["人物"]}
                 return out
             if not qn:
+                return out
+            if not self._face_built_ok():
                 return out
             people = c.execute("SELECT id, name FROM ai_people WHERE name<>''").fetchall()
             matched = []

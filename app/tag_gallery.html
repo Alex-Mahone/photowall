@@ -12491,6 +12491,7 @@ function aiStatusText(st){
  if(st.phase==='loading')return '加载模型…';
  if(st.phase==='paused')return '已暂停';
  if(st.total&&st.indexed<st.total)return '索引中 '+st.indexed+'/'+st.total;
+ if(st.face_pending>0&&st.total)return '更新人脸 '+(st.total-st.face_pending)+'/'+st.total;
  if(st.phase==='ready')return '已就绪';
  return st.phase||'准备中';
 }
@@ -12531,6 +12532,7 @@ function aiSetStatusText(st){
  if(st.phase==='paused')return '已暂停';
  const total=+st.total||0,idx=+st.indexed||0,pend=+st.pending||0;
  if(total&&(pend>0||idx<total))return (st.phase==='loading'&&!st.models_ready&&!idx)?'加载模型…':('索引中 '+idx.toLocaleString()+' / '+total.toLocaleString());
+ if(st.face_pending>0&&total)return '更新人脸 '+(total-(+st.face_pending||0)).toLocaleString()+' / '+total.toLocaleString();
  if(st.phase==='loading'||st.phase==='starting')return '准备中…';
  if(st.phase==='ready'||(total&&pend===0))return '已就绪';
  return st.phase||'准备中';
@@ -12539,7 +12541,9 @@ function aiSetStatusText(st){
 function renderAiSettings(force){
  const statusEl=$('aiSetStatus');if(!statusEl)return;
  const st=AI.status,err=!!(st&&st.enabled&&st.phase==='error'),dl=st&&st.download;
- const pct=st&&st.enabled?(dl?(+dl.percent||0):(st.total?(+st.percent||Math.round((+st.indexed||0)/(+st.total||1)*100)):(st.phase==='ready'?100:0))):0;
+ const _facePend=st&&st.face_pending>0&&(+st.pending||0)===0&&(+st.indexed||0)>=(+st.total||0);
+ const _pctBase=st&&st.enabled?(dl?(+dl.percent||0):(st.total?(+st.percent||Math.round((+st.indexed||0)/(+st.total||1)*100)):(st.phase==='ready'?100:0))):0;
+ const pct=_facePend&&st.total?Math.round(100*(st.total-st.face_pending)/st.total):_pctBase;
  statusEl.textContent=aiSetStatusText(st);
  const pctEl=$('aiSetPct');if(pctEl)pctEl.textContent=st&&st.enabled&&!(st.phase==='error')?(Math.round(pct)+'%'):'';
  const prog=$('aiSetProg'),fill=$('aiSetFill');
@@ -12557,13 +12561,14 @@ function renderAiSettings(force){
  else if(st.total){
   const bits=['已索引 '+(+st.indexed||0).toLocaleString()+' / '+(+st.total||0).toLocaleString()+' 张'];
   if(st.pending)bits.push('待处理 '+(+st.pending).toLocaleString());
+  if(st.face_pending)bits.push('更新人脸 '+(+st.face_pending).toLocaleString());
   if(st.errors)bits.push('失败 '+st.errors);
   bits.push('人物 '+(st.people||0)+' 组');
   meta=bits.join(' · ');
-  if(st.current&&st.pending>0)meta+='<span class="ai-set-cur">正在处理：'+esc(st.current)+'</span>';
+  if(st.current&&((+st.pending||0)>0||(+st.face_pending||0)>0))meta+='<span class="ai-set-cur">正在处理：'+esc(st.current)+'</span>';
  }else meta='正在扫描图库…';
  const metaEl=$('aiSetMeta');if(metaEl)metaEl.innerHTML=meta;
- const sig=[AI.enabled,st&&st.phase,err?1:0,st&&st.pending>0?1:0,st&&st.total?1:0].join('|');
+ const sig=[AI.enabled,st&&st.phase,err?1:0,st&&st.pending>0?1:0,st&&st.face_pending>0?1:0,st&&st.total?1:0].join('|');
  if(!force&&sig===AI._setSig)return;
  AI._setSig=sig;
  const act=$('aiSetActions');if(!act)return;
@@ -12572,7 +12577,7 @@ function renderAiSettings(force){
   if(!st.enabled)h='<button type="button" class="primary" id="aiSetEnable">启用 AI 搜索</button>';
   else if(st.phase==='error')h='<button type="button" class="primary" id="aiSetRetry">重试</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
   else if(st.phase==='paused')h='<button type="button" class="primary" id="aiSetResume">继续索引</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
-  else h='<button type="button" id="aiSetPause"'+(st.pending>0?'':' disabled')+'>暂停</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
+  else h='<button type="button" id="aiSetPause"'+(st.pending>0||st.face_pending>0?'':' disabled')+'>暂停</button><button type="button" id="aiSetRebuild">重建索引</button><button type="button" class="danger" id="aiSetDisable">停用</button>';
  }
  act.innerHTML=h;
  const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn};
@@ -12710,7 +12715,7 @@ async function aiBoot(){
  const st=await aiFetchStatus();
  if(AI.enabled){
   if(AI.scope==='people')aiLoadPeople();
-  aiPoll(st&&st.phase==='ready'?12000:800);
+  aiPoll(st&&st.phase==='ready'?12000:(st&&st.face_pending>0&&!(+st.pending>0)?2000:800));
  }
 }
 async function aiRunSearch(tok){
