@@ -1845,6 +1845,11 @@ body.trashview #reviewBar{display:none!important}
   background:linear-gradient(transparent,rgba(0,0,0,.66));white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 .tw-item:hover .tw-n{opacity:1}
+/* 回收站空态：不放在列表左上角写说明，改为内容区居中的淡水印（空垃圾桶图标 + 文字） */
+.tw-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  min-height:calc(100vh - 220px);color:var(--sub);opacity:.3;pointer-events:none;user-select:none}
+.tw-empty svg{width:78px;height:78px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tw-empty span{font-size:18px;font-weight:600;letter-spacing:.12em}
 /* 清空回收站动画（只挂在 .more-motion 下，由设置「更多动效」控制）：
    整页动画，不给每张缩略图单独做动画——整个「最近删除」页面作为一块
    轻轻上移、缩小并淡出，内容换成空态后再整体淡入。只动 transform/opacity。 */
@@ -14994,8 +14999,8 @@ function paintTrashWall(){
  const page=$('trashView');if(page)page.classList.remove('emptying');
  box.replaceChildren();
  if(!TW_ITEMS.length){
-  const p=document.createElement('div');p.className='desc';
-  p.textContent='还没有删除记录。删掉的图会先来这里，标签、评分、备注一起留着。';
+  const p=document.createElement('div');p.className='tw-empty';
+  p.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M11 19h42"/><path d="M25 19v-4.5a2.5 2.5 0 0 1 2.5-2.5h9a2.5 2.5 0 0 1 2.5 2.5V19"/><path d="M17 19l3.2 33.1A4 4 0 0 0 24.2 56h15.6a4 4 0 0 0 4-3.9L47 19"/><path d="M27 28v19M37 28v19"/></svg><span>回收站为空</span>';
   box.appendChild(p);return;
  }
  const frag=document.createDocumentFragment();
