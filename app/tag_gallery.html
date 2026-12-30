@@ -13,7 +13,7 @@
   --drawer-bg:#e4e9f0;
   --selbg:#c8d3e0; --selbg2:#dbe4ee; --seldeep:var(--accent); --selframe:4px; --warn1:#f2c40c; --warn2:#1a1a1a;
   --shadow:0 2px 4px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.1);
-  --col-w:180px; --gap:16px; --radius:8px;
+  --col-w:180px; --gap:16px; --radius:8px; --search-w:240px;
   --btn-radius:18px;
   /* 灯箱胶片条「预览框」（当前这张的外框）：颜色/粗细可在开发者面板里调，默认跟主题色。
      不放在各个主题块里重复声明，用 var(--accent) 这样深浅主题各自取值 */
@@ -102,7 +102,7 @@ h1{font-size:26px;font-weight:600;letter-spacing:0;white-space:nowrap;font-famil
 .icon-btn{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:16px}
 .icon-btn svg{display:block}
 /* 搜索框并入顶栏按钮组，紧挨「筛选」左侧；窄窗口自动收缩让整行放得下 */
-.searchbox{position:relative;flex:0 0 240px;width:240px;min-width:240px;max-width:240px;height:32px;display:flex;align-items:center}
+.searchbox{position:relative;flex:0 0 var(--search-w,240px);width:var(--search-w,240px);min-width:var(--search-w,240px);max-width:var(--search-w,240px);height:32px;display:flex;align-items:center}
 #q{width:100%;min-width:0;height:32px;box-sizing:border-box;padding-top:0;padding-bottom:0;padding-right:34px;background:var(--card);border-radius:var(--btn-radius)}
 /* 清除按钮：只在搜索框里有字时出现，贴右侧，不额外占一行 */
 /* 垂直居中用 translate 属性：全局 button:active 的 transform 会覆盖 transform:translateY(-50%)，按下时清除按钮会掉下去 */
@@ -4247,8 +4247,8 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
 }
 
 /* ===== 本地 AI 搜索（OCR / 语义向量 / 人物） ===== */
-.searchbox{flex:0 0 240px;width:240px;min-width:240px;max-width:240px}
-.searchbox.ai-on{flex:0 0 284px;width:284px;min-width:284px;max-width:284px}
+.searchbox{flex:0 0 var(--search-w,240px);width:var(--search-w,240px);min-width:var(--search-w,240px);max-width:var(--search-w,240px)}
+.searchbox.ai-on{flex:0 0 calc(var(--search-w,240px) + 44px);width:calc(var(--search-w,240px) + 44px);min-width:calc(var(--search-w,240px) + 44px);max-width:calc(var(--search-w,240px) + 44px)}
 .searchbox #q{padding-left:40px!important}
 .searchbox.ai-on #q{padding-left:70px!important}
 .ai-btn{position:absolute;left:5px;top:50%;transform:translateY(-50%);z-index:2;height:24px;min-width:28px;padding:0 7px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--sub);font-size:10.5px;font-weight:700;letter-spacing:.1px;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;white-space:nowrap}
@@ -5032,6 +5032,7 @@ html.kd-fx-glow .kd-stamp.pos-left,html.kd-fx-glow .kd-stamp.pos-right{display:n
       <button type="button" class="dv-sw" data-c="#c02f6b" title="玫红" style="background:#c02f6b"></button>
     </div></div>
     <div class="dv-row"><span class="dv-k">底纹</span><div class="segmented" id="devBgSeg" style="flex:1"><button type="button" data-bg="gray">灰</button><button type="button" data-bg="white">白</button></div></div>
+    <div class="dv-row" title="顶部搜索栏长度（px）；AI 模式会自动再宽 44px"><span class="dv-k">搜索栏长度 <b id="devSearchWVal">240px</b></span><input type="range" id="devSearchW" min="140" max="480" step="2" value="240"></div>
     <div class="dv-row" title="四个角统一；Windows 11 原生标题栏只支持 0 / 4 / 8px 三档圆角（系统 DWM 限制）"><span class="dv-k">窗口圆角 <b id="devWinRVal">8px</b></span><div class="segmented" id="devWinRSeg" style="flex:1"><button type="button" data-wr="0">直角</button><button type="button" data-wr="4">4px</button><button type="button" data-wr="8">8px</button></div></div>
 
     <div class="dv-sec">图片墙</div>
@@ -6092,12 +6093,12 @@ const DEFAULTS={thumbSize:180,confirmDelete:true,hiddenTag:'隐藏',showHidden:f
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  winR:8,
  albumPill:true,tagPill:true,tagInline:false,
- imgR:8,gapCozy:18,gapCompact:6,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagModeText:false,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
+ imgR:8,gapCozy:18,gapCompact:6,searchW:240,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,bandPill:true,startFolder:'',selPopGap:35,rateCk:false,filterIcon:false,tagBar:true,tagMode:'any',tagModeText:false,tagIcon:true,setIcon:true,tagIco:0,customDefault:null,devH:0,
  lbFilmH:78,lbSideW:300,treeW:298,pageWhite:false,
  sortIcon:true,infoIcon:true,layoutIcon:true,importIcon:true,emExportIcon:false,emResetIcon:false,emSaveIcon:false,
  btnIco:{filter:0,tag:0,set:0,sort:0,info:0,layout:0,import:0,edit:0,emExport:0,emReset:0,emSave:0},btnIcoSvg:{},infoRows:{}};
  /* 开发者面板「重置默认」用的那套值：主题色回跟随主题、圆角 8、间距 22/7、网格框 #739AC9·4px、预览框 #1879CD·2px */
- const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
+ const DEV_DEFAULTS={accent:'',kdDelColor:'',kdKeepColor:'',kdDragFb:'stamp',kdBackMask:42,kdRevealBezier:[0.42,0,1,1],imgR:8,gapCozy:22,gapCompact:7,searchW:240,emRowGap:8,emSecGap:16,emLineLen:100,emPresetSize:86,emFilm:true,winR:8,
   selColor:'',selW:4,filmColor:'',filmW:2,filmDim:72,bandPill:true,albumPill:true,tagPill:true,tagInline:false,selPopGap:35,rateCk:false,tagModeText:false,moreColor:false,tagPack:true,pressY:1,
  drawerColor:'',drawerShRange:11,drawerShDepth:22,
  filterIcon:false,tagIcon:true,setIcon:true,devH:0,
@@ -6591,6 +6592,12 @@ function applySettings(){
  if($('devGapCozy')){
   $('devGapCozy').value=gc;$('devGapCozyVal').textContent=gc+'px';
   $('devGapCompact').value=gk;$('devGapCompactVal').textContent=gk+'px';
+ }
+ /* 搜索栏长度：基础宽度喂 CSS 变量，AI 模式在此基础上自动加 44px 容纳 AI 按钮 */
+ const sw=Math.max(140,Math.min(480,Math.round(settings.searchW==null?240:+settings.searchW||240)));
+ document.documentElement.style.setProperty('--search-w',sw+'px');
+ if($('devSearchW')){
+  $('devSearchW').value=sw;$('devSearchWVal').textContent=sw+'px';
  }
  /* 编辑器右侧调整项间距：行距/分组间距只喂 CSS 变量，改完即时作用于已打开的编辑器 */
  const erg=Math.max(2,Math.min(18,settings.emRowGap==null?8:+settings.emRowGap||8));
@@ -13989,6 +13996,7 @@ function devGapApply(key,val){
 }
 $('devGapCozy').oninput=e=>devGapApply('gapCozy',+e.target.value);
 $('devGapCompact').oninput=e=>devGapApply('gapCompact',+e.target.value);
+$('devSearchW').oninput=e=>{settings.searchW=+e.target.value;saveSettings();applySettings()};
 /* 筛选菜单中间宽度：只改 CSS 变量，弹层是 flex 排版，改完立刻重排，不用重画墙 */
 $('devSelPopGap').oninput=e=>{settings.selPopGap=+e.target.value;saveSettings();applySettings()};
 /* 编辑器调整项间距：只改 CSS 变量，光色/局部面板即时生效，不用重画墙或重渲染照片 */
