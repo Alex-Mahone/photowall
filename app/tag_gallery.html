@@ -1829,6 +1829,8 @@ html.morecolor .imp-counts b{color:var(--c)}
 body.trashview #trashView{display:block}
 body.trashview #grid{display:none}
 body.trashview #tlRail{display:none}
+/* 回收站不是照片墙，不显示当前照片分组的动态日期条 */
+body.trashview .date-float{display:none!important}
 /* 回收站里别挂着整理模式的键位条：这里不认那套键 */
 body.trashview #reviewBar{display:none!important}
 .tv-head{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
